@@ -294,6 +294,30 @@ describe("knowledge surface transient content", () => {
     expect(resolvers).toHaveLength(1);
   });
 
+  it("a delayed expiry callback still clears and never extends the deadline", async () => {
+    const harness = makeHarness();
+    await harness.surface.search("repeat", 5);
+    expect(harness.surface.snapshot().hits).toHaveLength(1);
+    // Jump the clock past the deadline without firing timers (delayed callback),
+    // then read the snapshot: the deadline check must clear regardless.
+    harness.advance(10_001);
+    expect(harness.surface.snapshot().hits).toHaveLength(0);
+    // And firing any remnants afterwards cannot resurrect content.
+    await harness.tick(0);
+    expect(harness.surface.snapshot().hits).toHaveLength(0);
+  });
+
+  it("poll freshness extends from the check, bounded by its own deadline", async () => {
+    const harness = makeHarness();
+    await harness.surface.search("repeat", 5);
+    await harness.tick(5_000); // successful poll at t=5000, deadline now t=15000
+    expect(harness.surface.snapshot().hits).toHaveLength(1);
+    harness.advance(9_999); // t=14999, still within the refreshed deadline (timers not fired)
+    expect(harness.surface.snapshot().hits).toHaveLength(1);
+    harness.advance(2); // t=15001 > deadline
+    expect(harness.surface.snapshot().hits).toHaveLength(0);
+  });
+
   it("clears on wake and on close, and on failed status checks", async () => {
     const harness = makeHarness();
     await harness.surface.search("repeat", 5);

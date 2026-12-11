@@ -82,16 +82,24 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
   let opened: { readonly title: string; readonly text: string } | null = null;
   let pollTimer: unknown = null;
   let expiryTimer: unknown = null;
-  let pollInFlight = false;
+  let pollInFlight: { readonly generation: number; readonly sequence: number } | null = null;
+  // Absolute monotonic deadline (from deps.now at the successful observation).
+  // Delayed callbacks cannot extend it: every transition re-checks it against now().
+  let validUntil: number | null = null;
 
-  const snapshot = (): KnowledgeSurfaceSnapshot => ({
-    status,
-    generation,
-    requestSequence,
-    authorizationRevision,
-    hits,
-    opened,
-  });
+  const snapshot = (): KnowledgeSurfaceSnapshot => {
+    if (validUntil !== null && deps.now() > validUntil && authorizationRevision !== null) {
+      clear("unavailable");
+    }
+    return {
+      status,
+      generation,
+      requestSequence,
+      authorizationRevision,
+      hits,
+      opened,
+    };
+  };
 
   const notify = () => deps.onChange?.(snapshot());
 
@@ -111,6 +119,7 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
     hits = [];
     opened = null;
     authorizationRevision = null;
+    validUntil = null;
     stopTimers();
     if (nextStatus !== undefined) {
       status = nextStatus;
@@ -128,15 +137,19 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
     }
   };
 
-  // Explicit expiry: at the freshness deadline the retained content is actually
-  // cleared (with generation advance and notification), never merely hidden.
+  // Explicit expiry at the absolute deadline: the callback re-checks now() first,
+  // so a delayed timer still clears (never extends), and a prompt timer cannot
+  // clear content whose deadline was legitimately refreshed by a newer check.
   const scheduleExpiry = () => {
     if (expiryTimer !== null) {
       deps.clearTimer(expiryTimer);
     }
+    const remaining = validUntil === null ? freshnessMs : Math.max(0, validUntil - deps.now());
     expiryTimer = deps.setTimer(() => {
-      clear("unavailable");
-    }, freshnessMs);
+      if (validUntil !== null && deps.now() >= validUntil) {
+        clear("unavailable");
+      }
+    }, remaining);
   };
 
   const startPolling = () => {
@@ -148,10 +161,10 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
   };
 
   const pollOnce = async () => {
-    if (pollInFlight) return;
-    pollInFlight = true;
+    if (pollInFlight !== null) return;
     const polledGeneration = generation;
     const polledSequence = requestSequence;
+    pollInFlight = { generation: polledGeneration, sequence: polledSequence };
     try {
       const result = await deps.transport.authorization();
       if (polledGeneration !== generation || polledSequence !== requestSequence) return;
@@ -159,14 +172,24 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
         clear("unavailable");
         return;
       }
-      // A successful check from an allowed observation extends freshness from the
-      // check time, not from when the older content arrived.
+      // Freshness extends from this observation's completion time (now), bounded by
+      // the deadline it sets — never from when older content arrived.
+      if (validUntil !== null && deps.now() > validUntil) {
+        clear("unavailable");
+        return;
+      }
+      validUntil = deps.now() + freshnessMs;
       startPolling();
     } catch (error) {
       if (polledGeneration !== generation || polledSequence !== requestSequence) return;
       clearForFailure(error);
     } finally {
-      pollInFlight = false;
+      if (
+        pollInFlight?.generation === polledGeneration &&
+        pollInFlight?.sequence === polledSequence
+      ) {
+        pollInFlight = null;
+      }
     }
   };
 
@@ -178,6 +201,7 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
     opened = null;
     authorizationRevision = result.authorizationRevision;
     status = "ready";
+    validUntil = deps.now() + freshnessMs;
     startPolling();
     notify();
   };
@@ -188,13 +212,13 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
     search: async (query, limit = 20) => {
       const mySequence = ++requestSequence;
       const searchGeneration = generation;
-      const currentStatus = await deps.status();
-      if (mySequence !== requestSequence || searchGeneration !== generation) return;
-      if (currentStatus !== "ready") {
-        clear(currentStatus);
-        return;
-      }
       try {
+        const currentStatus = await deps.status();
+        if (mySequence !== requestSequence || searchGeneration !== generation) return;
+        if (currentStatus !== "ready") {
+          clear(currentStatus);
+          return;
+        }
         const result = await deps.transport.search({ query, limit });
         if (mySequence !== requestSequence || searchGeneration !== generation) return;
         acceptSearch(result);
@@ -220,6 +244,7 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
         opened = { title: result.title, text: result.text };
         authorizationRevision = result.authorizationRevision;
         status = "ready";
+        validUntil = deps.now() + freshnessMs;
         startPolling();
         notify();
       } catch (error) {
