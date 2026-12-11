@@ -70,3 +70,18 @@ anything.
 - [03 · Release](./operations/03_release.md)
 - [04 · Observability](./operations/04_observability.md)
 - [05 · Relay observability](./operations/05_relay-observability.md)
+
+### Praxis rebaseline
+
+Architecture for Techne as the unified Praxis user experience (documentation only; no runtime change).
+
+- [Praxis rebaseline index](./architecture/praxis-rebaseline/README.md)
+- [Techne inventory](./architecture/praxis-rebaseline/01-inventory.md)
+- [Responsibilities and general assistant architecture](./architecture/praxis-rebaseline/02-responsibilities.md)
+- [Unified UX](./architecture/praxis-rebaseline/03-ux-architecture.md)
+- [Logos integration](./architecture/praxis-rebaseline/04-logos-integration.md)
+- [Agora integration](./architecture/praxis-rebaseline/05-agora-integration.md)
+- [Providers and platform](./architecture/praxis-rebaseline/06-providers-and-platform.md)
+- [Branding and distribution](./architecture/praxis-rebaseline/07-branding-and-distribution.md)
+- [Data, security and migration](./architecture/praxis-rebaseline/08-data-security-and-migration.md)
+- [Roadmap and acceptance](./architecture/praxis-rebaseline/09-roadmap-and-acceptance.md)
