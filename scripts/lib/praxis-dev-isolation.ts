@@ -1,6 +1,16 @@
 // @effect-diagnostics nodeBuiltinImport:off - Dev/build isolation runs synchronously before an Effect runtime exists.
 import * as NodePath from "node:path";
 
+import {
+  PraxisIsolationError,
+  assertNoViolations,
+  checkDesktopIdentity,
+  checkIsolatedPath,
+  checkIsolatedUserDataDirectory,
+  type IsolationContext,
+  type IsolationViolation,
+} from "@t3tools/shared/praxisIsolation";
+
 const UPSTREAM_T3_HOST_SUFFIX = "t3.codes";
 const UPSTREAM_TELEMETRY_KEYS = new Set(["phc_XOWci4oZP4VvLiEyrFqkFjP4CZn55mjYYBMREK5Wd6m"]);
 const UPSTREAM_CLERK_PUBLISHABLE_KEYS = new Set(["pk_live_Y2xlcmsudDMuY29kZXMk"]);
@@ -43,8 +53,14 @@ export function isUpstreamT3Url(value: string | undefined): boolean {
     return false;
   }
   try {
-    const hostname = new URL(trimmed).hostname.toLowerCase();
-    return hostname === UPSTREAM_T3_HOST_SUFFIX || hostname.endsWith(`.${UPSTREAM_T3_HOST_SUFFIX}`);
+    const url = new URL(trimmed);
+    const hostname = url.hostname.toLowerCase();
+    if (hostname === UPSTREAM_T3_HOST_SUFFIX || hostname.endsWith(`.${UPSTREAM_T3_HOST_SUFFIX}`)) {
+      return true;
+    }
+    // Release, update-feed and model-manifest locations of the upstream repository.
+    const isGitHubHost = hostname === "github.com" || hostname === "raw.githubusercontent.com";
+    return isGitHubHost && url.pathname.toLowerCase().startsWith("/pingdotgg/");
   } catch {
     return false;
   }
@@ -81,7 +97,11 @@ export function sanitizeDevSlug(value: string): string {
 export interface DevIsolationInput {
   readonly devHome: string;
   readonly repoName: string;
+  readonly repoRoot: string;
+  readonly context: IsolationContext;
 }
+
+export { PraxisIsolationError };
 
 export type EnvRecord = Readonly<Record<string, string | undefined>>;
 
@@ -130,30 +150,46 @@ export function applyPraxisDevIsolation(
   input: DevIsolationInput,
 ): Record<string, string | undefined> {
   const output = stripUpstreamServiceEnv(env);
+  const violations: Array<IsolationViolation> = [];
 
-  // Only keep an explicit telemetry opt-in when it targets a non-upstream endpoint.
-  const hasExplicitNonUpstreamTelemetry =
-    Boolean(output.T3CODE_TELEMETRY_HOST?.trim()) && Boolean(output.T3CODE_TELEMETRY_KEY?.trim());
-  if (!hasExplicitNonUpstreamTelemetry && !env.T3CODE_TELEMETRY_ENABLED) {
-    output.T3CODE_TELEMETRY_ENABLED = "false";
-  } else if (isUpstreamT3Url(env.T3CODE_TELEMETRY_HOST)) {
-    output.T3CODE_TELEMETRY_ENABLED = "false";
-  } else {
-    output.T3CODE_TELEMETRY_ENABLED = env.T3CODE_TELEMETRY_ENABLED ?? "false";
+  violations.push(...checkIsolatedPath(input.devHome, input.context, { subject: "T3CODE_HOME" }));
+
+  // The environment that wins here is the final merge of the host, .env.local and .env, so an
+  // inherited or file-provided value is judged exactly like an explicit one.
+  const configuredUserData = output.T3CODE_DESKTOP_USER_DATA_DIR?.trim();
+  if (configuredUserData && !NodePath.isAbsolute(configuredUserData)) {
+    violations.push({
+      subject: "T3CODE_DESKTOP_USER_DATA_DIR",
+      detail: `${configuredUserData} must be an absolute path`,
+    });
   }
+  const userDataDir = configuredUserData || NodePath.join(input.devHome, "electron-user-data");
+  const allowedRoots = [input.devHome, NodePath.join(input.repoRoot, ".praxis-dev")];
+  violations.push(...checkIsolatedUserDataDirectory(userDataDir, input.context, allowedRoots));
+
+  const runtimeName = output.T3CODE_DESKTOP_RUNTIME_NAME?.trim() || "Praxis Techne Dev";
+  const appUserModelId =
+    output.T3CODE_DESKTOP_APP_USER_MODEL_ID?.trim() ||
+    `dev.praxis.techne.${sanitizeDevSlug(input.repoName)}`;
+  violations.push(...checkDesktopIdentity({ runtimeName, appUserModelId }, input.context.platform));
+
+  assertNoViolations(violations);
+
+  // Telemetry stays off unless the owner supplied both a non-upstream endpoint and a key
+  // (upstream values were stripped above) and explicitly enabled it.
+  const explicitOptIn =
+    output.T3CODE_TELEMETRY_ENABLED === "true" &&
+    Boolean(output.T3CODE_TELEMETRY_HOST?.trim()) &&
+    Boolean(output.T3CODE_TELEMETRY_KEY?.trim());
+  output.T3CODE_TELEMETRY_ENABLED = explicitOptIn ? "true" : "false";
 
   output.PRAXIS_DEV_ISOLATED = "1";
   output.T3CODE_DISABLE_AUTO_UPDATE = "1";
   output.T3CODE_DISABLE_REMOTE_MODEL_MANIFEST = "1";
   output.T3CODE_SKIP_PROTOCOL_REGISTRATION = "1";
-  output.T3CODE_DESKTOP_USER_DATA_DIR =
-    output.T3CODE_DESKTOP_USER_DATA_DIR?.trim() ||
-    NodePath.join(input.devHome, "electron-user-data");
-  output.T3CODE_DESKTOP_APP_USER_MODEL_ID =
-    output.T3CODE_DESKTOP_APP_USER_MODEL_ID?.trim() ||
-    `dev.praxis.techne.${sanitizeDevSlug(input.repoName)}`;
-  output.T3CODE_DESKTOP_RUNTIME_NAME =
-    output.T3CODE_DESKTOP_RUNTIME_NAME?.trim() || "Praxis Techne Dev";
+  output.T3CODE_DESKTOP_USER_DATA_DIR = userDataDir;
+  output.T3CODE_DESKTOP_APP_USER_MODEL_ID = appUserModelId;
+  output.T3CODE_DESKTOP_RUNTIME_NAME = runtimeName;
 
   return output;
 }
