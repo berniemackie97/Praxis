@@ -628,13 +628,14 @@ export function makeLogosKnowledgeClient(
       }
       return decoded.accessToken;
     } finally {
-      if (ownedFlight !== null) {
+      const flightToComplete = ownedFlight;
+      if (flightToComplete !== null) {
         yield* lifecycleLock
           .withPermits(1)(
             Effect.gen(function* () {
               const state = yield* Ref.get(lifecycleRef);
-              if (state.renewalInFlight === ownedFlight) {
-                yield* Deferred.succeed(ownedFlight, void 0).pipe(Effect.ignore);
+              if (state.renewalInFlight === flightToComplete) {
+                yield* Deferred.succeed(flightToComplete, void 0).pipe(Effect.ignore);
                 yield* Ref.set(lifecycleRef, { ...state, renewalInFlight: null });
               }
             }),
