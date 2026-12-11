@@ -2,6 +2,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off - Derives the per-data-root Keychain account name synchronously.
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
+import * as NodeTls from "node:tls";
 import * as NodeOS from "node:os";
 
 import {
@@ -135,7 +136,7 @@ interface KeyringEntryLike {
  * One item per Techne data root: the account is the SHA-256 of the state directory.
  * Without a working secure store every operation fails closed as `disabled`.
  */
-const makeKeychainLogosSecretStore = (stateDirectory: string): LogosSecretStore => {
+export const makeKeychainLogosSecretStore = (stateDirectory: string): LogosSecretStore => {
   const account = `logos-knowledge:${NodeCrypto.createHash("sha256").update(stateDirectory).digest("hex")}`;
   const withEntry = <A>(f: (entry: KeyringEntryLike) => Promise<A>) =>
     Effect.tryPromise({
@@ -183,18 +184,31 @@ export type LogosTransport = (
 const requireUndici = NodeModule.createRequire(import.meta.url);
 
 /**
- * Pinned-TLS transport: the pairing certificate is the only trust anchor and hostname
- * verification stays on. `undici` is external to the CLI bundle (see outboundHttp.ts).
+ * Pinned-TLS transport: the pairing certificate is the only trust anchor (exact fingerprint
+ * checked during the handshake), hostname/IP verification stays on, redirects are refused,
+ * and the body is capped while streaming. `undici` is external to the CLI bundle.
  */
-const makePinnedLogosTransport = (): LogosTransport => (request) =>
+export const makePinnedLogosTransport = (): LogosTransport => (request) =>
   Effect.tryPromise({
     try: async () => {
       const undici = requireUndici("undici") as typeof Undici;
+      const pinnedFingerprint = new NodeCrypto.X509Certificate(request.pinnedCertificate)
+        .fingerprint256;
       const dispatcher = new undici.Agent({
         connect: {
           ca: request.pinnedCertificate,
           rejectUnauthorized: true,
-          servername: "127.0.0.1",
+          // No servername: Node TLS forbids IP literals there; IP SAN identity comes from the URL host.
+          checkServerIdentity: (
+            host: string,
+            cert: { fingerprint256?: string } & Parameters<typeof NodeTls.checkServerIdentity>[1],
+          ) => {
+            const identityError = NodeTls.checkServerIdentity(host, cert);
+            if (identityError !== undefined) return identityError;
+            return cert.fingerprint256 === pinnedFingerprint
+              ? undefined
+              : new Error("Logos server certificate does not match the paired certificate");
+          },
         },
       });
       try {
@@ -203,14 +217,46 @@ const makePinnedLogosTransport = (): LogosTransport => (request) =>
           headers: request.headers,
           ...(request.bodyText === undefined ? {} : { body: request.bodyText }),
           dispatcher,
+          redirect: "error",
           signal: AbortSignal.timeout(30_000),
         });
-        return { status: response.status, bodyText: await response.text() };
+        const contentType = response.headers.get("content-type")?.split(";")[0]?.trim();
+        if (contentType !== "application/json") {
+          throw new Error(`Unexpected Logos content type: ${contentType ?? "missing"}`);
+        }
+        if (response.body === null) {
+          throw new Error("Missing Logos response body");
+        }
+        const reader = response.body.getReader();
+        const chunks: Array<Uint8Array> = [];
+        let total = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > KNOWLEDGE_UTF8_LIMITS.requestBody) {
+            await reader.cancel().catch(() => undefined);
+            throw new Error("Logos response exceeds the knowledge/1 size limit");
+          }
+          chunks.push(value);
+        }
+        const bytes = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          bytes.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+        const bodyText = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        return { status: response.status, bodyText };
       } finally {
         await dispatcher.close().catch(() => undefined);
       }
     },
-    catch: (cause) => new LogosTransportError({ detail: String(cause) }),
+    catch: (cause) => {
+      const nested =
+        cause instanceof Error && cause.cause instanceof Error ? `: ${cause.cause.message}` : "";
+      return new LogosTransportError({ detail: `${String(cause)}${nested}` });
+    },
   });
 
 export interface LogosKnowledgeClientDeps {
@@ -302,6 +348,21 @@ export class LogosKnowledgeClient extends Context.Service<
   }
 >()("t3/knowledge/LogosKnowledgeClient") {}
 
+function isValidStoredCredential(stored: StoredLogosCredential): boolean {
+  if (
+    decodeTokenRequestOption({ grantId: stored.grantId, renewalSecret: stored.renewalSecret })
+      ._tag === "None"
+  ) {
+    return false;
+  }
+  try {
+    const parsed = new NodeCrypto.X509Certificate(stored.certificate);
+    return parsed.fingerprint256.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export function makeLogosKnowledgeClient(
   deps: LogosKnowledgeClientDeps,
 ): LogosKnowledgeClient["Service"] {
@@ -314,6 +375,7 @@ export function makeLogosKnowledgeClient(
     readonly expiresAtMs: number;
   } | null>(null);
   const revokedRef = Ref.makeUnsafe(false);
+  const authorizationRevisionRef = Ref.makeUnsafe<string | null>(null);
   const renewalLock = Semaphore.makeUnsafe(1);
 
   const requireLocal = Effect.gen(function* () {
@@ -333,10 +395,13 @@ export function makeLogosKnowledgeClient(
     return { baseUrl: `https://${record.address}:${record.port}` };
   });
 
-  const problemOf = (response: LogosTransportResponse): Problem | null =>
-    response.status >= 400
-      ? decodeStrict(KnowledgeProblem, response.bodyText, (data) => hasOnlyKeys(data, PROBLEM_KEYS))
-      : null;
+  const problemOf = (response: LogosTransportResponse): Problem | null => {
+    if (response.status < 400) return null;
+    const decoded = decodeStrict(KnowledgeProblem, response.bodyText, (data) =>
+      hasOnlyKeys(data, PROBLEM_KEYS),
+    );
+    return decoded !== null && decoded.status === response.status ? decoded : null;
+  };
 
   const renewToken = (discovery: { readonly baseUrl: string }, certificate: string) =>
     renewalLock.withPermits(1)(
@@ -350,6 +415,11 @@ export function makeLogosKnowledgeClient(
         );
         if (stored === null) {
           return yield* denied("not-paired", "No Logos pairing exists.");
+        }
+        if (!isValidStoredCredential(stored)) {
+          yield* deps.secretStore.clear.pipe(Effect.ignore);
+          yield* Ref.set(accessTokenRef, null);
+          return yield* denied("not-paired", "Stored pairing is malformed.");
         }
         const body = { grantId: stored.grantId, renewalSecret: stored.renewalSecret };
         if (decodeTokenRequestOption(body)._tag === "None") {
@@ -373,11 +443,37 @@ export function makeLogosKnowledgeClient(
           yield* Ref.set(revokedRef, true);
           return yield* denied("not-paired", "Pairing was revoked or its secret was consumed.");
         }
+        if (response.status !== 200) {
+          const problem = problemOf(response);
+          return yield* denied(
+            "unavailable",
+            problem === null
+              ? `Logos token renewal returned ${response.status}.`
+              : `Logos token renewal returned ${problem.code}.`,
+          );
+        }
         const decoded = decodeStrict(KnowledgeTokenResponse, response.bodyText, (data) =>
           hasOnlyKeys(data, keys("accessToken", "expiresAt", "renewalSecret")),
         );
-        if (decoded === null || !isRealKnowledgeTimestamp(decoded.expiresAt)) {
+        const expiresAtMs = decoded === null ? Number.NaN : Date.parse(decoded.expiresAt);
+        if (
+          decoded === null ||
+          !isRealKnowledgeTimestamp(decoded.expiresAt) ||
+          !(expiresAtMs > deps.now() && expiresAtMs <= deps.now() + 900_000)
+        ) {
           return yield* denied("unavailable", "Logos token response was invalid.");
+        }
+        // Compare-and-swap: if pairing replaced the credential mid-renewal, discard this
+        // response entirely instead of overwriting the newer credential or caching its token.
+        const current = yield* deps.secretStore.get.pipe(Effect.option);
+        const currentValue = Option.isSome(current) ? current.value : null;
+        if (
+          currentValue === null ||
+          currentValue.grantId !== stored.grantId ||
+          currentValue.renewalSecret !== stored.renewalSecret
+        ) {
+          yield* Ref.set(accessTokenRef, null);
+          return yield* denied("unavailable", "Credential was replaced during token renewal.");
         }
         // Rotation: store the new secret before the new token is ever used.
         const storedNext = yield* deps.secretStore
@@ -392,10 +488,7 @@ export function makeLogosKnowledgeClient(
           yield* deps.secretStore.clear.pipe(Effect.ignore);
           return yield* denied("not-paired", "Renewal secret could not be stored securely.");
         }
-        yield* Ref.set(accessTokenRef, {
-          token: decoded.accessToken,
-          expiresAtMs: Date.parse(decoded.expiresAt),
-        });
+        yield* Ref.set(accessTokenRef, { token: decoded.accessToken, expiresAtMs });
         return decoded.accessToken;
       }),
     );
@@ -415,6 +508,11 @@ export function makeLogosKnowledgeClient(
     );
     if (stored === null) {
       return yield* denied("not-paired", "No Logos pairing exists.");
+    }
+    if (!isValidStoredCredential(stored)) {
+      yield* deps.secretStore.clear.pipe(Effect.ignore);
+      yield* Ref.set(accessTokenRef, null);
+      return yield* denied("not-paired", "Stored pairing is malformed.");
     }
     if (yield* Ref.get(revokedRef)) {
       return yield* denied("access-revoked", "Logos access was revoked.");
@@ -441,12 +539,23 @@ export function makeLogosKnowledgeClient(
     if (response.status === 404) {
       return yield* denied("not-found", "Unknown, unauthorized or revoked source.");
     }
-    if (response.status >= 400) {
+    if (response.status !== 200) {
       const problem = problemOf(response);
       return yield* denied(
         "unavailable",
         problem === null ? `Logos returned ${response.status}.` : `Logos returned ${problem.code}.`,
       );
+    }
+    // If pairing replaced the credential while this request was in flight, its result
+    // belongs to the old grant and must not reach the caller or repopulate any state.
+    const current = yield* deps.secretStore.get.pipe(Effect.option);
+    const currentValue = Option.isSome(current) ? current.value : null;
+    if (
+      currentValue === null ||
+      currentValue.grantId !== stored.grantId ||
+      currentValue.certificate !== stored.certificate
+    ) {
+      return yield* denied("unavailable", "Credential was replaced during the request.");
     }
     const decoded = decodeStrict(input.schema, response.bodyText, input.closed);
     if (decoded === null || (input.validate !== undefined && !input.validate(decoded))) {
@@ -463,53 +572,56 @@ export function makeLogosKnowledgeClient(
     if (!record.contracts.includes(KNOWLEDGE_CONTRACT_HEADER)) {
       return "incompatible-version" as const;
     }
-    const stored = yield* deps.secretStore.get.pipe(Effect.orElseSucceed(() => null));
-    return stored === null ? "not-paired" : "ready";
+    const stored = yield* deps.secretStore.get.pipe(Effect.exit);
+    if (stored._tag === "Failure") return "disabled" as const;
+    return stored.value === null ? "not-paired" : "ready";
   });
 
-  const pair: LogosKnowledgeClient["Service"]["pair"] = Effect.fn("LogosKnowledgeClient.pair")(
-    function* (bundle: PairingBundle) {
-      yield* requireLocal;
-      if (decodePairingBundleOption(bundle)._tag === "None") {
-        return yield* denied("invalid-request", "Pairing bundle is invalid.");
-      }
-      const discovery = yield* requireDiscovery;
-      const response = yield* deps
-        .transport({
-          url: `${discovery.baseUrl}/v1/pair`,
-          method: "POST",
-          headers: {
-            "X-Praxis-Contract": KNOWLEDGE_CONTRACT_HEADER,
-            "Content-Type": "application/json",
-          },
-          bodyText: JSON.stringify({ code: bundle.code }),
-          pinnedCertificate: bundle.certificate,
-        })
-        .pipe(Effect.mapError(() => denied("unavailable", "Logos pairing failed.")));
-      if (response.status === 401) {
-        return yield* denied("not-paired", "Pairing code was invalid, expired or already used.");
-      }
-      const decoded =
-        response.status < 400
-          ? decodeStrict(KnowledgePairResponse, response.bodyText, (data) =>
-              hasOnlyKeys(data, keys("grantId", "renewalSecret")),
-            )
-          : null;
-      if (decoded === null) {
-        return yield* denied("unavailable", "Logos pairing response was invalid.");
-      }
-      yield* deps.secretStore
-        .set({
-          grantId: decoded.grantId,
-          renewalSecret: decoded.renewalSecret,
-          certificate: bundle.certificate,
-        })
-        .pipe(Effect.mapError(() => denied("disabled", "Pairing cannot be stored securely.")));
-      yield* Ref.set(revokedRef, false);
-      yield* Ref.set(accessTokenRef, null);
-      return "ready" as const;
-    },
-  );
+  const pairLocked = Effect.fn("LogosKnowledgeClient.pair")(function* (bundle: PairingBundle) {
+    yield* requireLocal;
+    if (decodePairingBundleOption(bundle)._tag === "None") {
+      return yield* denied("invalid-request", "Pairing bundle is invalid.");
+    }
+    const discovery = yield* requireDiscovery;
+    const response = yield* deps
+      .transport({
+        url: `${discovery.baseUrl}/v1/pair`,
+        method: "POST",
+        headers: {
+          "X-Praxis-Contract": KNOWLEDGE_CONTRACT_HEADER,
+          "Content-Type": "application/json",
+        },
+        bodyText: JSON.stringify({ code: bundle.code }),
+        pinnedCertificate: bundle.certificate,
+      })
+      .pipe(Effect.mapError(() => denied("unavailable", "Logos pairing failed.")));
+    if (response.status === 401) {
+      return yield* denied("not-paired", "Pairing code was invalid, expired or already used.");
+    }
+    const decoded =
+      response.status < 400
+        ? decodeStrict(KnowledgePairResponse, response.bodyText, (data) =>
+            hasOnlyKeys(data, keys("grantId", "renewalSecret")),
+          )
+        : null;
+    if (decoded === null) {
+      return yield* denied("unavailable", "Logos pairing response was invalid.");
+    }
+    yield* deps.secretStore
+      .set({
+        grantId: decoded.grantId,
+        renewalSecret: decoded.renewalSecret,
+        certificate: bundle.certificate,
+      })
+      .pipe(Effect.mapError(() => denied("disabled", "Pairing cannot be stored securely.")));
+    yield* Ref.set(revokedRef, false);
+    yield* Ref.set(accessTokenRef, null);
+    return "ready" as const;
+  });
+
+  // Pairing and renewal share one lock: they can never overwrite each other's credentials.
+  const pair: LogosKnowledgeClient["Service"]["pair"] = (bundle) =>
+    renewalLock.withPermits(1)(pairLocked(bundle));
 
   const search: LogosKnowledgeClient["Service"]["search"] = Effect.fn(
     "LogosKnowledgeClient.search",
@@ -548,15 +660,32 @@ export function makeLogosKnowledgeClient(
       if (!closedCitation(citation) || decodeCitationOption(citation)._tag === "None") {
         return yield* denied("invalid-request", "Citation is invalid.");
       }
-      return yield* call({
+      const decoded = yield* call({
         path: "/v1/knowledge/open",
         method: "POST",
         bodyText: JSON.stringify({ citation }),
         schema: KnowledgeOpenResponse,
         closed: (data) =>
           hasOnlyKeys(data, keys("authorizationRevision", "title", "textByteOffset", "text")),
-        validate: (decoded) => fitsKnowledgeUtf8Limit(decoded.text, "text"),
+        validate: (decoded) => {
+          if (!fitsKnowledgeUtf8Limit(decoded.text, "text")) return false;
+          const bytes = new TextEncoder().encode(decoded.text);
+          const start = citation.locator.byteOffset - decoded.textByteOffset;
+          const end = start + citation.locator.byteLength;
+          if (start < 0 || end > bytes.length) return false;
+          const continuation = (byte: number) => (byte & 0xc0) === 0x80;
+          return (
+            !continuation(bytes[start] ?? 0) &&
+            (end >= bytes.length || !continuation(bytes[end] ?? 0))
+          );
+        },
       });
+      const tracked = yield* Ref.get(authorizationRevisionRef);
+      if (tracked !== null && tracked !== decoded.authorizationRevision) {
+        return yield* denied("unavailable", "Authorization revision changed since search.");
+      }
+      yield* Ref.set(authorizationRevisionRef, decoded.authorizationRevision);
+      return decoded;
     },
   );
 
@@ -568,7 +697,9 @@ export function makeLogosKnowledgeClient(
       schema: KnowledgeAuthorizationResponse,
       closed: (data) => hasOnlyKeys(data, keys("authorizationRevision", "grantExpiresAt")),
       validate: (decoded) => isRealKnowledgeTimestamp(decoded.grantExpiresAt),
-    });
+    }).pipe(
+      Effect.tap((decoded) => Ref.set(authorizationRevisionRef, decoded.authorizationRevision)),
+    );
 
   return LogosKnowledgeClient.of({ state, pair, search, open, authorization });
 }

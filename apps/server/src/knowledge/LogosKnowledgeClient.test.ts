@@ -15,10 +15,28 @@ import {
 const GRANT_ID = "a0000001-0000-4000-8000-000000000000";
 const SECRET_1 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const SECRET_2 = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA";
-const CERT = "-----BEGIN CERTIFICATE-----\nU1lOVEhFVElD\n-----END CERTIFICATE-----\n";
+const CERT = `-----BEGIN CERTIFICATE-----
+MIIC+TCCAeGgAwIBAgIUV1/f7l3ltLgD3b2KrTUDduGkBiswDQYJKoZIhvcNAQEL
+BQAwFDESMBAGA1UEAwwJMTI3LjAuMC4xMB4XDTI2MTIxMTE4MTAzN1oXDTM2MTIw
+ODE4MTAzN1owFDESMBAGA1UEAwwJMTI3LjAuMC4xMIIBIjANBgkqhkiG9w0BAQEF
+AAOCAQ8AMIIBCgKCAQEAo3J1XOB3y+g2K9dl6PU4AJdL+LxdQzMC5A2WC10r3HoW
+bJBxoEBTM2lhNRoEmYNUM2mqxncPkI4iPoa8xUjXrXnTdIyscIEh5QfSmWL+FKCd
+Pva1UjK0XRM04VRNLQRg/BrPjqLm5ejvVEkRWO4I/hwP2LJcjjDkQGle+wvwF5yQ
+a2PLEwtsQZ8jXTy3cbOkd3TudOndfNzVf1Iw1J94BSeXvsJurduRCOh4ufvAL2nN
+eS+pMEUAmvnoC61SspjE1q7a9VOl8sbWhhQbDNZinN84iVm8E3nXv/6LT3R4MFkl
+kT+giAxdHmjNZ+isY9+gJqogA71a/KkdZXpsx+iprQIDAQABo0MwQTAdBgNVHQ4E
+FgQUBfEji2g61fh5Dc1Joa/IirXNUxMwDwYDVR0TAQH/BAUwAwEB/zAPBgNVHREE
+CDAGhwR/AAABMA0GCSqGSIb3DQEBCwUAA4IBAQBH1LyanwmX6DTqlVJcWrvNc4po
+0LMsLccUOltxmXEWQmcB4x4hFKkkcnak0NcUrcd1tkmiZSEErWvUAsxg4ZPKt7XM
+l1DBgNK/6oiPo3AdQh//hrlMCG66pg5jv7Yr2ntlJEnddgDAjgnu+VZojVkDnJUU
+2WqxhJUmcSk0JGlP2hBnkPDgXgIdMafoSXEaNzdelsj/Vfde4vgJQYdPJI08hdJ8
+Qpe3vkdJpxJQfRm+/s+9i+X0hN56saDqsRYDJWH6hb98lkS3pEUP4Dz+LSiHEL1F
+sjg0l1adjnb3BsYubMD6gSgUNOTMmGErdHJvDIpOFhRAtGhaaQeUiGUN/b40
+-----END CERTIFICATE-----
+`;
 const REVISION = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA";
 const NOW = Date.parse("2026-12-11T15:00:00Z");
-const EXPIRES = "2026-12-11T16:00:00Z";
+const EXPIRES = "2026-12-11T15:15:00Z";
 
 const citation = {
   sourceId: GRANT_ID,
@@ -230,6 +248,49 @@ describe("LogosKnowledgeClient (synthetic transport)", () => {
       const error = yield* client.search({ query: "repeat", limit: 1 }).pipe(Effect.flip);
       expect(error.state).toBe("access-revoked");
       expect(yield* client.state).toBe("access-revoked");
+    }),
+  );
+
+  it.effect("pairing replaces the credential and clears the cached token", () =>
+    Effect.gen(function* () {
+      const server = makeFakeServer();
+      const store = makeInMemoryLogosSecretStore(stored);
+      const client = makeClient(server, store);
+
+      yield* client.search({ query: "repeat", limit: 1 });
+      expect(server.tokenCalls()).toBe(1);
+      expect(store.current()?.renewalSecret).toBe(SECRET_2);
+
+      // Cached token is reused while valid.
+      yield* client.search({ query: "repeat", limit: 1 });
+      expect(server.tokenCalls()).toBe(1);
+
+      yield* client.pair({ contract: "knowledge/1", certificate: CERT, code: SECRET_1 });
+      yield* client.search({ query: "repeat", limit: 1 });
+      expect(server.tokenCalls()).toBe(2);
+    }),
+  );
+
+  it.effect("concurrent pairing and searches settle on one consistent credential", () =>
+    Effect.gen(function* () {
+      const server = makeFakeServer();
+      const store = makeInMemoryLogosSecretStore(stored);
+      const client = makeClient(server, store);
+
+      const results = yield* Effect.all(
+        [
+          client.pair({ contract: "knowledge/1", certificate: CERT, code: SECRET_1 }),
+          client.search({ query: "repeat", limit: 1 }),
+          client.search({ query: "repeat", limit: 1 }),
+        ],
+        { concurrency: "unbounded" },
+      );
+      // Pairing and renewal share one lock: no interleaving corrupts the stored credential,
+      // and whichever order won, a follow-up search works with a single live credential.
+      expect([SECRET_1, SECRET_2]).toContain(store.current()?.renewalSecret);
+      expect(results[0]).toBe("ready");
+      yield* client.search({ query: "repeat", limit: 1 });
+      expect(yield* client.state).toBe("ready");
     }),
   );
 
