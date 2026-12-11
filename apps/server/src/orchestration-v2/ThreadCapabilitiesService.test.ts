@@ -80,7 +80,9 @@ const makeLayer = (workspaceRoot: string) => {
     Layer.provide(NodeCrypto.layerSecureRandom),
   );
 
-  return Layer.mergeAll(NodeServices.layer, config, projects, projectServiceLayer, managedFolders);
+  return Layer.mergeAll(config, projects, projectServiceLayer, managedFolders).pipe(
+    Layer.provideMerge(NodeServices.layer),
+  );
 };
 
 describe("ThreadCapabilitiesService and workspace capability boundaries", () => {
@@ -144,7 +146,6 @@ describe("ThreadCapabilitiesService and workspace capability boundaries", () => 
             projects,
             getThreadShell: (threadId) => Effect.succeed(shells.get(threadId) ?? null),
             path,
-            fs: yield* FileSystem.FileSystem,
           });
 
           for (const deniedCapability of [
@@ -266,7 +267,6 @@ describe("ThreadCapabilitiesService and workspace capability boundaries", () => 
             projects,
             getThreadShell: () => Effect.succeed(null),
             path,
-            fs,
           });
         const healthyProjects: Pick<ProjectStore.ProjectStoreV2["Service"], "get" | "list"> = {
           get: (projectId: ProjectId) => {
@@ -315,6 +315,58 @@ describe("ThreadCapabilitiesService and workspace capability boundaries", () => 
           .assertThreadCapability(ThreadId.make("thread:missing"), "terminal")
           .pipe(Effect.flip);
         expect(unknownThreadDenied._tag).toBe("ThreadCapabilityDeniedError");
+
+        // Explicit readOnly:false never overrides an archived project's restriction.
+        const archivedForced = yield* capabilities.forProject(archivedRow.projectId, {
+          readOnly: false,
+        });
+        expect(archivedForced.capabilities.terminal).toBe(false);
+        expect(archivedForced.capabilities.filesystemWrite).toBe(false);
+        expect(archivedForced.capabilities.filesystem).toBe(true);
+        const archivedWsDenied = yield* capabilities
+          .assertWorkspaceCapability(archivedRow.workspaceRoot, "filesystemWrite", {
+            readOnly: false,
+          })
+          .pipe(Effect.flip);
+        expect(archivedWsDenied._tag).toBe("ThreadCapabilityDeniedError");
+
+        // A deleted project's path is denied, never a standalone-operation fallback.
+        const deletedPathDenied = yield* capabilities
+          .assertWorkspaceCapability(deletedRow.workspaceRoot, "git")
+          .pipe(Effect.flip);
+        expect(deletedPathDenied._tag).toBe("ThreadCapabilityDeniedError");
+
+        // A dangling symlink into the restricted root still resolves to that root.
+        const dangling = path.join(tempRoot, "dangling");
+        yield* Effect.sync(() =>
+          NodeFS.symlinkSync(path.join(personalRoot, "not-there-yet"), dangling, "dir"),
+        );
+        const danglingDenied = yield* capabilities
+          .assertWorkspaceCapability(path.join(dangling, "file.txt"), "git")
+          .pipe(Effect.flip);
+        expect(danglingDenied._tag).toBe("ThreadCapabilityDeniedError");
+        expect(danglingDenied.projectKind).toBe("personal");
+
+        // Permission-denied ancestors cannot be canonicalized: deny, no lexical fallback.
+        const lockedDir = path.join(tempRoot, "locked");
+        yield* fs.makeDirectory(path.join(lockedDir, "inner"), { recursive: true });
+        yield* Effect.gen(function* () {
+          yield* Effect.sync(() => NodeFS.chmodSync(lockedDir, 0o000));
+          const canStillResolve = yield* Effect.sync(() => {
+            try {
+              NodeFS.realpathSync(path.join(lockedDir, "inner"));
+              return true;
+            } catch {
+              return false;
+            }
+          });
+          if (!canStillResolve) {
+            const lockedDenied = yield* capabilities
+              .assertWorkspaceCapability(path.join(lockedDir, "inner"), "git")
+              .pipe(Effect.flip);
+            expect(lockedDenied._tag).toBe("ThreadCapabilityDeniedError");
+          }
+        }).pipe(Effect.ensuring(Effect.sync(() => NodeFS.chmodSync(lockedDir, 0o755))));
 
         // Project-store failure is unverifiable context, never "no matching project".
         const failing = makeService({

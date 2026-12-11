@@ -12,12 +12,15 @@ import {
   RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import * as ServerConfig from "../config.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
@@ -82,23 +85,85 @@ export const RuntimePolicyV2Error = Schema.Union([
 export type RuntimePolicyV2Error = typeof RuntimePolicyV2Error.Type;
 
 /**
- * Restricted execution is allowed only where proven by construction: the seeded dev replay
- * agent (recorded events, no native tools). ACP `noAccess` and native tool denylists do not
- * prove a boundary against arbitrary agents, subagents or config overrides, so real providers
- * fail closed; replay success proves nothing about real-provider security.
+ * Restricted execution is allowed only for the seeded dev replay fixture, verified against
+ * its live configuration (exact executable/script, no injecting env, dev-only). ACP `noAccess`
+ * and tool denylists prove no boundary for real providers, so they fail closed.
  */
 const DEV_REPLAY_INSTANCE_ID = "devReplay";
 const DEV_REPLAY_DRIVER_KIND = "acpRegistry";
+const RESTRICTED_ENV_DENYLIST = new Set([
+  "NODE_OPTIONS",
+  "NODE_PATH",
+  "LD_PRELOAD",
+  "DYLD_INSERT_LIBRARIES",
+  "DYLD_LIBRARY_PATH",
+]);
 
-function isVerifiedRestrictedExecutionInstance(input: {
+const isVerifiedRestrictedExecutionInstance = Effect.fn(
+  "RuntimePolicyV2.isVerifiedRestrictedExecutionInstance",
+)(function* (input: {
   readonly instanceId: ProviderInstanceId;
   readonly driverKind: ProviderDriverKind | undefined;
-}): boolean {
+}) {
+  if (
+    String(input.instanceId) !== DEV_REPLAY_INSTANCE_ID ||
+    input.driverKind !== DEV_REPLAY_DRIVER_KIND
+  ) {
+    return false;
+  }
+  const serverConfig = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+  if (Option.isNone(serverConfig) || serverConfig.value.devUrl === undefined) {
+    return false;
+  }
+  const settingsService = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+  const pathService = yield* Effect.serviceOption(Path.Path);
+  if (Option.isNone(settingsService) || Option.isNone(pathService)) {
+    return false;
+  }
+  const settings = yield* settingsService.value.getSettings.pipe(Effect.option);
+  if (Option.isNone(settings)) {
+    return false;
+  }
+  const instance = settings.value.providerInstances[input.instanceId];
+  if (
+    instance === undefined ||
+    instance.driver !== DEV_REPLAY_DRIVER_KIND ||
+    instance.enabled === false
+  ) {
+    return false;
+  }
+  if (
+    (instance.environment ?? []).some((entry) =>
+      RESTRICTED_ENV_DENYLIST.has(entry.name.toUpperCase()),
+    )
+  ) {
+    return false;
+  }
+  const config = instance.config as
+    | {
+        readonly source?: unknown;
+        readonly commandPath?: unknown;
+        readonly commandArgs?: unknown;
+      }
+    | undefined;
+  if (config === undefined || config.source !== "local") {
+    return false;
+  }
+  const executablePath = yield* HostProcess.ExecutablePath;
+  const agentPathOption = yield* pathService.value
+    .fromFileUrl(new URL("../../scripts/dev-replay-agent.ts", import.meta.url))
+    .pipe(Effect.option);
+  if (Option.isNone(agentPathOption)) {
+    return false;
+  }
+  const agentPath = agentPathOption.value;
   return (
-    String(input.instanceId) === DEV_REPLAY_INSTANCE_ID &&
-    input.driverKind === DEV_REPLAY_DRIVER_KIND
+    config.commandPath === executablePath &&
+    Array.isArray(config.commandArgs) &&
+    config.commandArgs.length === 1 &&
+    config.commandArgs[0] === agentPath
   );
-}
+});
 
 export const RuntimePolicyV2Override = Schema.Struct({
   cwd: Schema.optional(Schema.String),
@@ -222,13 +287,13 @@ export const layerFromProjectStore: Layer.Layer<
 
         if (requiresRestrictedExecution) {
           const driver = instance?.driverKind;
-          if (
-            instance === undefined ||
-            !isVerifiedRestrictedExecutionInstance({
+          const verified =
+            instance !== undefined &&
+            (yield* isVerifiedRestrictedExecutionInstance({
               instanceId: input.modelSelection.instanceId,
               driverKind: driver,
-            })
-          ) {
+            }));
+          if (!verified) {
             return yield* new RuntimePolicyCapabilityUnsupportedError({
               threadId: input.thread.id,
               projectId: input.thread.projectId,

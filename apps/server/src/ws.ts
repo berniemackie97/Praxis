@@ -2023,7 +2023,6 @@ export const layerWsRpc = (
         projects: projectStore,
         getThreadShell: (threadId) => threadManagement.getThreadShell(threadId),
         path: yield* Path.Path,
-        fs: yield* FileSystem.FileSystem,
       });
       const requireThreadCapability = (threadId: ThreadId | string, capability: string) =>
         threadCapabilities

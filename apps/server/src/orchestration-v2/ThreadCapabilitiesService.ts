@@ -20,9 +20,9 @@ import {
   resolveProjectKind,
 } from "@t3tools/contracts";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
+import { canonicalizePath, PraxisIsolationError } from "@t3tools/shared/praxisIsolation";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -118,27 +118,21 @@ const pathMatchesRoot = (candidate: string, root: string, path: Path.Path): bool
   );
 };
 
-/** Resolves symlinks through the deepest existing ancestor so a caller-supplied path cannot alias into a restricted workspace undetected. */
-const canonicalizeForComparison = Effect.fn("ThreadCapabilitiesService.canonicalize")(function* (
-  input: string,
-  fs: FileSystem.FileSystem,
-  path: Path.Path,
-) {
-  let current = path.resolve(input);
-  const tail: Array<string> = [];
-  for (;;) {
-    const real = yield* fs.realPath(current).pipe(Effect.option);
-    if (Option.isSome(real)) {
-      return tail.length === 0 ? real.value : path.join(real.value, ...[...tail].reverse());
-    }
-    const parent = path.dirname(current);
-    if (parent === current) {
-      return path.resolve(input);
-    }
-    tail.push(path.basename(current));
-    current = parent;
-  }
-});
+/**
+ * Canonicalizes through symlinks via the shared isolation utility: a missing suffix walks
+ * to the deepest existing ancestor, dangling links are followed, and any other failure
+ * (permission, loop, unresolvable) throws — callers deny instead of falling back to lexical
+ * matching, so an unverifiable path can never slip past a restricted workspace.
+ */
+const canonicalizeForComparison = (input: string, path: Path.Path): string =>
+  canonicalizePath(path.resolve(input));
+
+const effectiveOptionsFor = (
+  row: ProjectStore.ProjectRow,
+  options: ThreadCapabilityContextOptions | undefined,
+): ThreadCapabilityContextOptions | undefined =>
+  // Archived projects are read-only history; an explicit readOnly:false never overrides that.
+  row.archivedAt !== null ? { ...options, readOnly: true } : options;
 
 export function makeThreadCapabilitiesService<E = never>(deps: {
   readonly projects: Pick<ProjectStore.ProjectStoreV2["Service"], "get" | "list">;
@@ -146,9 +140,8 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
     threadId: ThreadId,
   ) => Effect.Effect<OrchestrationV2ThreadShell | null, E>;
   readonly path: Path.Path;
-  readonly fs: FileSystem.FileSystem;
 }): ThreadCapabilitiesService["Service"] {
-  const { projects, getThreadShell, path, fs } = deps;
+  const { projects, getThreadShell, path } = deps;
 
   const forProject: ThreadCapabilitiesService["Service"]["forProject"] = Effect.fn(
     "ThreadCapabilitiesService.forProject",
@@ -171,12 +164,10 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
       });
     }
     const kind = resolveProjectKind(project.value.kind);
-    // Archived projects keep readable history only: mutating capabilities narrow off.
-    const effectiveOptions =
-      project.value.archivedAt !== null
-        ? { ...options, readOnly: options?.readOnly ?? true }
-        : options;
-    const capabilities = narrowThreadCapabilities(deriveThreadCapabilities(kind), effectiveOptions);
+    const capabilities = narrowThreadCapabilities(
+      deriveThreadCapabilities(kind),
+      effectiveOptionsFor(project.value, options),
+    );
     return { kind, capabilities };
   });
 
@@ -269,7 +260,7 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
           });
         }
         // A store failure is unverifiable context: fail closed, never treat it as "no project".
-        const allProjects = yield* projects.list({ includeDeleted: false }).pipe(
+        const allProjects = yield* projects.list({ includeDeleted: true }).pipe(
           Effect.mapError(
             () =>
               new ThreadCapabilityDeniedError({
@@ -278,7 +269,19 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
               }),
           ),
         );
-        const canonicalCwd = yield* canonicalizeForComparison(cwd, fs, path);
+        // Canonical identity or denial: never fall back to lexical matching when a path
+        // cannot be resolved (permission errors, symlink loops, dangling unresolvable links).
+        const canonicalCwd = yield* Effect.try({
+          try: () => canonicalizeForComparison(cwd, path),
+          catch: (cause) =>
+            new ThreadCapabilityDeniedError({
+              capability,
+              detail:
+                cause instanceof PraxisIsolationError
+                  ? "Workspace path could not be verified."
+                  : "Workspace path could not be verified.",
+            }),
+        });
         const matched: Array<ProjectStore.ProjectRow> = [];
         for (const project of allProjects) {
           const roots = [
@@ -286,7 +289,15 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
             ...project.trackedFolders.map((folder) => folder.path),
           ];
           for (const root of roots) {
-            const canonicalRoot = yield* canonicalizeForComparison(root, fs, path);
+            const canonicalRoot = yield* Effect.try({
+              try: () => canonicalizeForComparison(root, path),
+              catch: () =>
+                new ThreadCapabilityDeniedError({
+                  capability,
+                  projectId: project.projectId,
+                  detail: "Workspace context could not be verified.",
+                }),
+            });
             if (pathMatchesRoot(canonicalCwd, canonicalRoot, path)) {
               matched.push(project);
               break;
@@ -295,14 +306,27 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
         }
         // No project claims this path: a standalone owner operation. The RPC layer has
         // already scope-checked the caller; there is no restricted thread context to widen.
+        // Deleted projects are in the list above precisely so their paths never land here.
         if (matched.length === 0) {
           return;
+        }
+        for (const project of matched) {
+          if (project.deletedAt !== null) {
+            return yield* new ThreadCapabilityDeniedError({
+              capability,
+              projectId: project.projectId,
+              detail: "Workspace context for a deleted project is unavailable.",
+            });
+          }
         }
         // Overlapping roots are ambiguous: the most restrictive matching kind wins, so a
         // restricted context nested inside (or containing) a repository still fails closed.
         for (const project of matched) {
           const kind = resolveProjectKind(project.kind);
-          const capabilities = narrowThreadCapabilities(deriveThreadCapabilities(kind), options);
+          const capabilities = narrowThreadCapabilities(
+            deriveThreadCapabilities(kind),
+            effectiveOptionsFor(project, options),
+          );
           if (!hasThreadCapability(capabilities, capability)) {
             return yield* new ThreadCapabilityDeniedError({
               capability,
@@ -333,13 +357,13 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
                 ...options,
                 readOnly: true,
               })
-            : narrowThreadCapabilities(deriveThreadCapabilities(resolveProjectKind(row.kind)), {
-                ...options,
-                runtimeMode: options?.runtimeMode ?? shell.runtimeMode,
-                ...(row.archivedAt !== null && options?.readOnly === undefined
-                  ? { readOnly: true }
-                  : {}),
-              });
+            : narrowThreadCapabilities(
+                deriveThreadCapabilities(resolveProjectKind(row.kind)),
+                effectiveOptionsFor(row, {
+                  ...options,
+                  runtimeMode: options?.runtimeMode ?? shell.runtimeMode,
+                }),
+              );
         return {
           ...shell,
           capabilities,
@@ -372,7 +396,6 @@ const make = Effect.gen(function* () {
     projects,
     getThreadShell: (threadId) => projections.getThreadShell(threadId),
     path,
-    fs: yield* FileSystem.FileSystem,
   });
 });
 
