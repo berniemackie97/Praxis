@@ -548,4 +548,91 @@ describe("LogosKnowledgeClient (synthetic transport)", () => {
       expect(followUp.state).toBe("not-paired");
     }),
   );
+
+  it.effect("every renewal waiter resolves exactly once on success", () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const started = yield* Deferred.make<void>();
+      const server = makeFakeServer({ tokenGate: gate, tokenStarted: started });
+      const client = makeClient(server, makeInMemoryLogosSecretStore(stored));
+      const first = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 1 }).pipe(Effect.exit),
+      );
+      yield* Deferred.await(started);
+      const waiterA = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 1 }).pipe(Effect.exit),
+      );
+      const waiterB = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 1 }).pipe(Effect.exit),
+      );
+      const waiterC = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 1 }).pipe(Effect.exit),
+      );
+      const waiters = [waiterA, waiterB, waiterC];
+      yield* Deferred.succeed(gate, void 0);
+      for (const waiter of [first, ...waiters]) {
+        const exit = yield* Fiber.await(waiter);
+        expect(exit._tag).toBe("Success");
+        if (exit._tag === "Success") {
+          expect(exit.value._tag).toBe("Success");
+        }
+      }
+      expect(server.tokenCalls()).toBe(1);
+    }),
+  );
+
+  it.effect("every renewal waiter resolves exactly once on renewal failure", () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const started = yield* Deferred.make<void>();
+      const server = makeFakeServer({
+        tokenGate: gate,
+        tokenStarted: started,
+        tokenStatus: 401,
+      });
+      const client = makeClient(server, makeInMemoryLogosSecretStore(stored));
+      const first = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 1 }).pipe(Effect.exit),
+      );
+      yield* Deferred.await(started);
+      const waiterA = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 1 }).pipe(Effect.exit),
+      );
+      const waiterB = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 1 }).pipe(Effect.exit),
+      );
+      const waiters = [waiterA, waiterB];
+      yield* Deferred.succeed(gate, void 0);
+      for (const waiter of [first, ...waiters]) {
+        const exit = yield* Fiber.await(waiter);
+        expect(exit._tag).toBe("Success");
+      }
+      expect(server.tokenCalls()).toBeGreaterThanOrEqual(1);
+    }),
+  );
+
+  it.effect("an interrupted renewal still completes its flight waiters", () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const started = yield* Deferred.make<void>();
+      const server = makeFakeServer({ tokenGate: gate, tokenStarted: started });
+      const client = makeClient(server, makeInMemoryLogosSecretStore(stored));
+
+      const renewer = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 1 }).pipe(Effect.exit),
+      );
+      yield* Deferred.await(started);
+      const waiter = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 1 }).pipe(Effect.exit),
+      );
+      // Let the waiter reach its claim and suspend on the flight.
+      for (let i = 0; i < 20; i++) {
+        yield* Effect.yieldNow;
+      }
+      yield* Fiber.interrupt(renewer);
+      const waiterExit = yield* Fiber.await(waiter);
+      expect(waiterExit._tag).toBe("Success");
+      yield* Deferred.succeed(gate, void 0);
+    }),
+  );
 });

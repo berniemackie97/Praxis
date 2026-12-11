@@ -5,6 +5,7 @@ import * as NodeModule from "node:module";
 import * as NodeTls from "node:tls";
 
 import {
+  canonicalizePath,
   findUpstreamPathCollision,
   resolveIsolationContext,
 } from "@t3tools/shared/praxisIsolation";
@@ -185,6 +186,17 @@ export type LogosTransport = (
   request: LogosTransportRequest,
 ) => Effect.Effect<LogosTransportResponse, LogosTransportError>;
 
+function mediaTypeMatches(raw: string | null, expected: string): boolean {
+  if (raw === null) return false;
+  const parts = raw.split(";").map((part) => part.trim());
+  if (parts[0]?.toLowerCase() !== expected) return false;
+  if (parts.length === 1) return true;
+  if (parts.length > 2) return false;
+  const parameter = parts[1] ?? "";
+  const match = /^charset\s*=\s*"?([^";]+)"?$/i.exec(parameter);
+  return match !== null && (match[1] ?? "").trim().toLowerCase() === "utf-8";
+}
+
 const requireUndici = NodeModule.createRequire(import.meta.url);
 
 /**
@@ -224,12 +236,13 @@ export const makePinnedLogosTransport = (): LogosTransport => (request) =>
           redirect: "error",
           signal: AbortSignal.timeout(30_000),
         });
-        const contentType = response.headers.get("content-type")?.split(";")[0]?.trim();
-        // Success: application/json. Errors: application/problem+json.
+        // Shared media-type rule: type/subtype matched case-insensitively; the only
+        // tolerated parameter is a single charset=utf-8 (quoting/case per RFC).
+        const rawContentType = response.headers.get("content-type");
         const expectedContentType =
           response.status >= 400 ? "application/problem+json" : "application/json";
-        if (contentType !== expectedContentType) {
-          throw new Error(`Unexpected Logos content type: ${contentType ?? "missing"}`);
+        if (!mediaTypeMatches(rawContentType, expectedContentType)) {
+          throw new Error(`Unexpected Logos content type: ${rawContentType ?? "missing"}`);
         }
         if (response.body === null) {
           throw new Error("Missing Logos response body");
@@ -405,18 +418,6 @@ export function makeLogosKnowledgeClient(
     renewalInFlight: null,
   });
   const lifecycleLock = Semaphore.makeUnsafe(1);
-
-  // Single-Ref update: atomic without the lock, so invalidation never queues behind
-  // a transition that is itself waiting on the lifecycle lock.
-  const invalidateCredentialState = Ref.update(lifecycleRef, (state) => ({
-    generation: state.generation + 1,
-    revoked: state.revoked,
-    accessToken: null,
-    authorizationRevision: null,
-    authorizationSequence: 0,
-    renewalInFlight: null,
-  }));
-
   const requireLocal = Effect.gen(function* () {
     if (!deps.isLocalOwnerContext()) {
       return yield* denied("disabled", "Knowledge access requires the local desktop session.");
@@ -495,7 +496,28 @@ export function makeLogosKnowledgeClient(
       return yield* denied("unavailable", "Token renewal did not produce a token.");
     }
 
-    try {
+    const completeOwnedFlight = Effect.gen(function* () {
+      const flightToComplete = ownedFlight;
+      if (flightToComplete !== null) {
+        // Every owned flight completes its own Deferred exactly once, even when the
+        // state reference was already detached by a commit/replacement transition.
+        // Identity comparison gates only removal of the active state reference.
+        yield* Deferred.succeed(flightToComplete, void 0).pipe(Effect.ignore);
+        yield* lifecycleLock
+          .withPermits(1)(
+            Effect.gen(function* () {
+              const state = yield* Ref.get(lifecycleRef);
+              if (state.renewalInFlight === flightToComplete) {
+                yield* Ref.set(lifecycleRef, { ...state, renewalInFlight: null });
+              }
+            }),
+          )
+          .pipe(Effect.ignore);
+      }
+    });
+    // NOTE: generator try/finally does not reliably run on error propagation in
+    // forked fibers in this Effect version; ensuring() is the reliable boundary.
+    return yield* Effect.gen(function* () {
       const stored = yield* deps.secretStore.get.pipe(
         Effect.mapError(() => denied("disabled", "Secure credential store unavailable.")),
       );
@@ -503,8 +525,23 @@ export function makeLogosKnowledgeClient(
         return yield* denied("not-paired", "No Logos pairing exists.");
       }
       if (!isValidStoredCredential(stored)) {
-        yield* deps.secretStore.clear.pipe(Effect.ignore);
-        yield* invalidateCredentialState;
+        // Generation-checked cleanup: only the originating generation may clear and
+        // invalidate, inside the same serialized transition.
+        yield* lifecycleLock.withPermits(1)(
+          Effect.gen(function* () {
+            const current = yield* Ref.get(lifecycleRef);
+            if (current.generation !== snapshot.generation) return;
+            yield* deps.secretStore.clear.pipe(Effect.ignore);
+            yield* Ref.set(lifecycleRef, {
+              ...current,
+              generation: current.generation + 1,
+              accessToken: null,
+              authorizationRevision: null,
+              authorizationSequence: 0,
+              renewalInFlight: null,
+            });
+          }),
+        );
         return yield* denied("not-paired", "Stored pairing is malformed.");
       }
       if (stored.grantId !== snapshot.grantId) {
@@ -526,7 +563,7 @@ export function makeLogosKnowledgeClient(
           pinnedCertificate: snapshot.certificate,
         })
         .pipe(Effect.mapError(() => denied("unavailable", "Logos token renewal failed.")));
-      if (response.status === 401) {
+      if (response.status === 401 && problemOf(response) !== null) {
         // Generation-checked revocation: an obsolete flight must not revoke or clear a
         // replacement credential. Store clear happens inside the same transition.
         const applied = yield* lifecycleLock.withPermits(1)(
@@ -627,22 +664,7 @@ export function makeLogosKnowledgeClient(
         return yield* denied("unavailable", "Credential was replaced during token renewal.");
       }
       return decoded.accessToken;
-    } finally {
-      const flightToComplete = ownedFlight;
-      if (flightToComplete !== null) {
-        yield* lifecycleLock
-          .withPermits(1)(
-            Effect.gen(function* () {
-              const state = yield* Ref.get(lifecycleRef);
-              if (state.renewalInFlight === flightToComplete) {
-                yield* Deferred.succeed(flightToComplete, void 0).pipe(Effect.ignore);
-                yield* Ref.set(lifecycleRef, { ...state, renewalInFlight: null });
-              }
-            }),
-          )
-          .pipe(Effect.ignore);
-      }
-    }
+    }).pipe(Effect.ensuring(completeOwnedFlight));
   });
 
   const call = Effect.fn("LogosKnowledgeClient.call")(function* <A>(input: {
@@ -719,15 +741,20 @@ export function makeLogosKnowledgeClient(
         ) {
           return false;
         }
+        // Revocation requires a validated problem tuple matching the HTTP status;
+        // a malformed body cannot trigger authoritative state transitions.
         if (response.status === 401 || response.status === 403) {
-          yield* Ref.set(lifecycleRef, {
-            generation: current.generation + 1,
-            revoked: true,
-            accessToken: null,
-            authorizationRevision: null,
-            authorizationSequence: 0,
-            renewalInFlight: null,
-          });
+          const problem = problemOf(response);
+          if (problem !== null) {
+            yield* Ref.set(lifecycleRef, {
+              generation: current.generation + 1,
+              revoked: true,
+              accessToken: null,
+              authorizationRevision: null,
+              authorizationSequence: 0,
+              renewalInFlight: null,
+            });
+          }
         }
         return true;
       }),
@@ -1022,7 +1049,15 @@ export const layer = Layer.effect(
       if (!isDarwin || !syntheticOptIn || fixtureRoot === undefined || fixtureRoot.length === 0) {
         return null;
       }
-      const recordPath = path.join(fixtureRoot, "integration", "logos.json");
+      // Canonical fixture identity: the root must exist, resolve without symlinks in
+      // any component, and its integration/logos.json must resolve to the same
+      // canonical location — an env flag alone never proves a synthetic fixture.
+      const canonicalRootOption = yield* fs.realPath(fixtureRoot).pipe(Effect.option);
+      const canonicalRoot = Option.isSome(canonicalRootOption) ? canonicalRootOption.value : null;
+      if (canonicalRoot === null) return null;
+      const canonicalFixtureRoot = canonicalizePath(path.resolve(fixtureRoot));
+      if (canonicalFixtureRoot !== canonicalRoot) return null;
+      const recordPath = path.join(canonicalFixtureRoot, "integration", "logos.json");
       if (
         findUpstreamPathCollision(recordPath, resolveIsolationContext(syntheticEnv)) !== undefined
       ) {
