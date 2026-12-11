@@ -4361,6 +4361,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       "orchestration_v2.driver": command.modelSelection.instanceId,
     });
 
+    // A thread cannot exist without its project: every later read (kind, capabilities,
+    // runtime policy) assumes the projection row ThreadLaunchService resolved at creation.
+    const project = yield* projects.get(command.projectId).pipe(mapDispatchError(command));
+    if (Option.isNone(project) || project.value.deletedAt !== null) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Project ${command.projectId} was not found for thread creation.`,
+      });
+    }
     // Tombstones reserve their ids too; recreating one would overwrite its history.
     const existing = yield* findThread(command.threadId);
     if (existing !== null) {
