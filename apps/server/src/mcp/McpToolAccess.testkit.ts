@@ -1,4 +1,5 @@
 import {
+  deriveThreadCapabilities,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
   ProjectId,
@@ -6,6 +7,7 @@ import {
   ProviderInstanceId,
   RunId,
   type RuntimeMode,
+  type ThreadCapabilities,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -22,6 +24,7 @@ export const liveThreadShell = (
     readonly runtimeMode?: RuntimeMode;
     readonly interactionMode?: ProviderInteractionMode;
     readonly activeRunId?: RunId | null;
+    readonly capabilities?: ThreadCapabilities | undefined;
   } = {},
 ): OrchestrationV2ThreadShell => {
   const providerInstanceId = ProviderInstanceId.make("codex");
@@ -54,6 +57,7 @@ export const liveThreadShell = (
     archivedAt: null,
     settledOverride: null,
     settledAt: null,
+    capabilities: modes.capabilities ?? deriveThreadCapabilities("repository"),
     lastVisitedAt: null,
     deletedAt: null,
   };

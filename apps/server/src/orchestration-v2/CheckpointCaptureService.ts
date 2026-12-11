@@ -1,6 +1,8 @@
 import {
   CheckpointScopeId,
   CommandId,
+  deriveThreadCapabilities,
+  hasThreadCapability,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointScope,
   type OrchestrationV2ExecutionNode,
@@ -20,6 +22,7 @@ import * as Schema from "effect/Schema";
 import * as CheckpointService from "./CheckpointService.ts";
 import * as EventSink from "./EventSink.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { makeInterruptResultTurnItem } from "./runInterruptResult.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
@@ -68,12 +71,29 @@ export const layer: Layer.Layer<
     const ids = yield* IdAllocator.IdAllocatorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+    const projectStoreOption = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
 
     const execute = Effect.fn("orchestrationV2.checkpointCapture.execute")(function* (input: {
       readonly threadId: ThreadId;
       readonly runId: RunId;
       readonly scopeId: CheckpointScopeId;
     }) {
+      if (Option.isSome(projectStoreOption)) {
+        const threadShell = yield* projections
+          .getThreadShell(input.threadId)
+          .pipe(Effect.orElseSucceed(() => null));
+        if (threadShell !== null) {
+          const project = yield* projectStoreOption.value
+            .get(threadShell.projectId, { includeDeleted: true })
+            .pipe(Effect.orElseSucceed(() => Option.none<ProjectStore.ProjectRow>()));
+          if (
+            Option.isSome(project) &&
+            !hasThreadCapability(deriveThreadCapabilities(project.value.kind), "checkpoints")
+          ) {
+            return;
+          }
+        }
+      }
       const context = yield* projections.getCheckpointCaptureContext(input.threadId, input, {
         preservedCheckpoints: "baselines",
       });

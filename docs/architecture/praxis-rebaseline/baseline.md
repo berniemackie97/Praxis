@@ -110,18 +110,35 @@ Server measurement used `T3CODE_HOME=<isolated dir> node apps/server/src/bin.ts 
 
 ## 11. Remaining acceptance requirements
 
-These items are **not** satisfied by the partial engineering baseline above and remain explicitly tracked:
+These items are tracked explicitly so verified evidence is never conflated with unverified surfaces:
 
-| Requirement                              | Current status  | Tracking / Gate                                                        |
-| ---------------------------------------- | --------------- | ---------------------------------------------------------------------- |
-| Repo-local Node `26.14.0` pin            | **Done**        | `mise.toml` (global host toolchain unchanged)                          |
-| Dev runtime & upstream service isolation | **In progress** | [#5](https://github.com/berniemackie97/Techne/issues/5)                |
-| Typecheck, lint & regression suite       | **Pending**     | Bounded concurrency runs per PR; full suite coordinated in CI          |
-| Isolated desktop launch & renderer RAM   | **Pending**     | Required before merging behavior-changing workspace PRs (#6)           |
-| Deterministic fixture provider flows     | **Pending**     | Required before merging behavior-changing workspace PRs (#6)           |
-| Rust resource-monitor build & test       | **Pending**     | Required before Slice 12 performance budgets                           |
-| Mobile clients (device / simulator)      | **Unverified**  | Do not claim mobile acceptance without device or simulator evidence    |
-| Voice input / output                     | **Unverified**  | Tracked separately; requires audio hardware/fixture verification       |
-| Remote access (Tailscale / SSH / relay)  | **Unverified**  | Tracked separately; no upstream T3 Connect relay in dev                |
-| Real-provider smoke                      | **Unverified**  | Requires explicit authorization (no paid/real credentials in fixtures) |
-| Packaging & updater smoke test           | **Unverified**  | Deferred until G4 distribution approval                                |
+| Requirement                              | Current status | Tracking / Gate                                                                                                         |
+| ---------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Repo-local Node `26.14.0` pin            | **Verified**   | `mise.toml` (global host toolchain unchanged)                                                                           |
+| Dev runtime & upstream service isolation | **Verified**   | PR #9 / [#5](https://github.com/berniemackie97/Techne/issues/5); zero non-loopback sockets & untouched `~/.t3/userdata` |
+| Typecheck, lint & regression suite       | **Verified**   | 45/45 workspace typechecks, `vp lint`, `knip-check`, `i18n:check`, 162 focused tests pass                               |
+| Isolated desktop launch & renderer RAM   | **Verified**   | Recorded in §12 below (isolated Electron desktop + owned backend on M4/16 GB)                                           |
+| Deterministic fixture provider flows     | **Verified**   | Recorded in §12 below (`Replay (dev)` ACP fixture, zero paid credentials)                                               |
+| Rust resource-monitor build & test       | **Pending**    | Required before Slice 12 performance budgets                                                                            |
+| Mobile clients (device / simulator)      | **Unverified** | Do not claim mobile acceptance without device or simulator evidence                                                     |
+| Voice input / output                     | **Unverified** | Tracked separately; requires audio hardware/fixture verification                                                        |
+| Remote access (Tailscale / SSH / relay)  | **Unverified** | Tracked separately; no upstream T3 Connect relay in dev                                                                 |
+| Real-provider smoke                      | **Unverified** | Requires explicit authorization (no paid/real credentials in fixtures)                                                  |
+| Packaging & updater smoke test           | **Unverified** | Deferred until G4 distribution approval                                                                                 |
+
+## 12. Slice 1 isolated desktop and deterministic fixture proof
+
+Verified on Apple M4 MacBook Air (16 GB unified memory, macOS 27.2.1, Node `v26.14.0` via `mise.toml`) using built `apps/web/dist`, `apps/server/dist`, and `apps/desktop/dist-electron` under `PRAXIS_DEV_ISOLATED=1` with isolated `T3CODE_HOME` and `T3CODE_DESKTOP_USER_DATA_DIR` inside `.praxis-dev/verify-slice1` and the deterministic `Replay (dev)` ACP provider (`apps/server/scripts/dev-replay-agent.ts`):
+
+- **Desktop + owned backend startup**: `8.58 s` cold launch to interactive workspace; `7.92 s` restart on the same isolated home.
+- **Idle memory (Electron + owned backend tree)**: `1,695.7 MiB` total across 8 processes in dev mode (Electron main `198.5 MiB`, app renderer `205.5 MiB`, auto-opened DevTools renderer `888.4 MiB`, backend Node process `196.9 MiB`, helpers `127.0 MiB`, `t3-resource-monitor` `4.9 MiB`, idle Codex probe `74.7 MiB`; excluding DevTools, app + backend tree is `~807 MiB`).
+- **Network & host isolation**: `lsof` across all 8 processes showed `0` non-loopback sockets; `0` upstream mentions (`ingest.t3.codes`, `relay.t3.codes`, `raw.githubusercontent.com/pingdotgg`, `clerk.t3.codes`) in logs; `~/.t3/userdata` mtime was unchanged.
+- **All 8 acceptance checks passed live**:
+  1. Single-folder Git engineering repo (`kind: "repository"`) ran a `Replay (dev)` turn with terminal and right-panel controls enabled.
+  2. Personal workspace (`projects.ensurePersonal`, `kind: "personal"`, no `.git` directory) ran a `Replay (dev)` turn (`"Hello from Praxis personal assistant"` → `"first fixture turn complete"`).
+  3. Full Electron + backend shutdown and restart preserved both engineering and personal conversations, messages, and capability badges without leaking enclosing Git repository identity.
+  4. Direct authenticated WebSocket RPC calls on the personal thread/workspace were denied at the backend execution boundary with `EnvironmentAuthorizationError`: `terminal.open` (`capability:terminal`), `projects.writeFile` (`capability:filesystemWrite`, file not created on disk), `vcs.init` (`capability:git`), and `preview.open` (`capability:computerUse`).
+  5. Historical projects/threads remain compatible (`WorkspaceCompatibility.regression.test.ts` + contract wire tests).
+  6. Non-Git folder and multi-folder (`trackedFolders`) engineering projects created and loaded with `kind: "repository"`.
+  7. Desktop UI and server capabilities agreed (`Personal` badge rendered; terminal drawer and right panel toggles disabled on personal threads and enabled on engineering threads).
+  8. Engineering regression tests (`CheckpointCaptureService`, `WorkspaceFolders`, `ThreadTitleRegenerationService`, `Migrations`, `McpToolAccess`, `RuntimePolicy`, `clientPolicy`) all passed.

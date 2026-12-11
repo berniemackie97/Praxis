@@ -79,6 +79,7 @@ interface ChatTerminalActionsInput {
   readonly activeTerminalLabelsById: ReadonlyMap<string, string>;
   readonly panelTerminalIds: ReadonlySet<string>;
   readonly canReuseTerminal: boolean;
+  readonly terminalEnabled?: boolean;
   readonly gitCwd: string | null;
   readonly setTerminalUiLaunchContext: Dispatch<SetStateAction<TerminalLaunchContext | null>>;
   readonly setThreadError: ReturnType<typeof makeThreadErrorSetter>;
@@ -103,6 +104,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     activeTerminalLabelsById,
     panelTerminalIds,
     canReuseTerminal,
+    terminalEnabled = true,
     gitCwd,
     setTerminalUiLaunchContext,
     setThreadError,
@@ -148,6 +150,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
   const toggleTerminalVisibility = () => {
     if (!activeThreadRef) return;
     const nextOpen = !terminalUiState.terminalOpen;
+    if (nextOpen && !terminalEnabled) return;
     if (
       nextOpen &&
       !readEnvironmentScope(environmentId, AuthTerminalReadScope) &&
@@ -177,7 +180,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
   };
   const toggleTerminalVisibilityStable = useStableCallback(toggleTerminalVisibility);
   const splitTerminal = (direction: "horizontal" | "vertical" = "horizontal") => {
-    if (!activeThreadRef || hasReachedSplitLimit) return;
+    if (!activeThreadRef || !terminalEnabled || hasReachedSplitLimit) return;
     const launched = terminalActions.launchTerminal({
       place: (terminalId) =>
         direction === "vertical"
@@ -190,7 +193,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
   };
   const splitTerminalStable = useStableCallback(splitTerminal);
   const createNewTerminal = () => {
-    if (!activeThreadRef) return;
+    if (!activeThreadRef || !terminalEnabled) return;
     const launched = terminalActions.launchTerminal({
       place: (terminalId) => storeNewTerminal(activeThreadRef, terminalId),
     });

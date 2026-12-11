@@ -2689,6 +2689,23 @@ const subagentDeviceInstructions: HookCallback = () =>
     },
   });
 
+export function claudeDisallowedToolsForCapabilities(
+  capabilities: ProviderAdapter.ProviderAdapterV2RuntimePolicy["capabilities"],
+): ReadonlyArray<string> | undefined {
+  if (capabilities === undefined) return undefined;
+  const disallowed: Array<string> = [];
+  if (!capabilities.terminal) {
+    disallowed.push("Bash", "KillShell", "BashOutput");
+  }
+  if (!capabilities.filesystemWrite) {
+    disallowed.push("Edit", "Write", "MultiEdit", "NotebookEdit");
+  }
+  if (!capabilities.filesystem) {
+    disallowed.push("Read", "Glob", "Grep", "LS");
+  }
+  return disallowed.length === 0 ? undefined : disallowed;
+}
+
 export function makeClaudeQueryOptions(input: {
   readonly modelSelection: ModelSelection;
   readonly modelCatalog?: ClaudeModelCatalog;
@@ -14994,6 +15011,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               : claudeSdkLaunchArgSettings(launchArgSettings),
             mcpOverrides.sdkSettings,
           );
+          const capabilityDisallowedTools = claudeDisallowedToolsForCapabilities(
+            turnInput.runtimePolicy.capabilities,
+          );
           const queryOptions = makeClaudeQueryOptions({
             agentFeedback: turnInput.agentFeedback ?? "off",
             modelSelection: turnInput.modelSelection,
@@ -15024,12 +15044,19 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             ...(mcpOverrides.allowedTools === undefined
               ? {}
               : { allowedTools: mcpOverrides.allowedTools }),
+            ...(capabilityDisallowedTools === undefined
+              ? {}
+              : { disallowedTools: capabilityDisallowedTools }),
             ...(mcpOverrides.mcpServers === undefined
               ? {}
               : { mcpServers: mcpOverrides.mcpServers }),
-            deviceToolsAvailable: mcpSession?.capabilities?.has("device") === true,
-            permissionMode: queryPolicy.permissionMode,
-            ...(queryPolicy.allowDangerouslySkipPermissions === undefined
+            deviceToolsAvailable:
+              turnInput.runtimePolicy.capabilities?.computerUse !== false &&
+              mcpSession?.capabilities?.has("device") === true,
+            permissionMode:
+              capabilityDisallowedTools !== undefined ? "default" : queryPolicy.permissionMode,
+            ...(capabilityDisallowedTools !== undefined ||
+            queryPolicy.allowDangerouslySkipPermissions === undefined
               ? {}
               : {
                   allowDangerouslySkipPermissions: queryPolicy.allowDangerouslySkipPermissions,

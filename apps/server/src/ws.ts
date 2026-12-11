@@ -219,6 +219,7 @@ import {
 } from "./orchestration-v2/WireProjection.ts";
 import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
+import * as ThreadCapabilitiesService from "./orchestration-v2/ThreadCapabilitiesService.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
 import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
@@ -1351,15 +1352,23 @@ const enrichProjectShells = Effect.fn("ws.orchestrationV2.enrichProjectShells")(
       Effect.forEach(
         projects,
         (project) =>
-          projectEnrichment.getAvailable(project.workspaceRoot).pipe(
-            Effect.map((enrichment) => ({
-              project: {
-                ...project,
-                repositoryIdentity: enrichment.repositoryIdentity,
-              },
-              repositoryIdentityResolved: enrichment.repositoryIdentityResolved,
-            })),
-          ),
+          project.kind !== undefined && project.kind !== "repository"
+            ? Effect.succeed({
+                project: {
+                  ...project,
+                  repositoryIdentity: null,
+                },
+                repositoryIdentityResolved: true,
+              })
+            : projectEnrichment.getAvailable(project.workspaceRoot).pipe(
+                Effect.map((enrichment) => ({
+                  project: {
+                    ...project,
+                    repositoryIdentity: enrichment.repositoryIdentity,
+                  },
+                  repositoryIdentityResolved: enrichment.repositoryIdentityResolved,
+                })),
+              ),
         { concurrency: 16 },
       ).pipe(
         Effect.map((enriched) => ({
@@ -2010,6 +2019,19 @@ export const layerWsRpc = (
       const projectStore = yield* ProjectStore.ProjectStoreV2;
       const projectService = yield* ProjectService.ProjectService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const threadCapabilities = ThreadCapabilitiesService.makeThreadCapabilitiesService({
+        projects: projectStore,
+        getThreadShell: (threadId) => threadManagement.getThreadShell(threadId),
+        path: yield* Path.Path,
+      });
+      const requireThreadCapability = (threadId: ThreadId | string, capability: string) =>
+        threadCapabilities
+          .assertThreadCapability(ThreadId.make(threadId), capability)
+          .pipe(Effect.mapError(ThreadCapabilitiesService.toRpcCapabilityError));
+      const requireWorkspaceCapability = (cwd: string, capability: string) =>
+        threadCapabilities
+          .assertWorkspaceCapability(cwd, capability)
+          .pipe(Effect.mapError(ThreadCapabilitiesService.toRpcCapabilityError));
       const threadWorkspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
       const threadSearch = yield* ThreadSearch.ThreadSearch;
@@ -3889,6 +3911,12 @@ export const layerWsRpc = (
               (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
             ),
           ),
+        [WS_METHODS.projectsEnsurePersonal]: () =>
+          managedFolders.ensurePersonalProject.pipe(
+            Effect.mapError(
+              (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
+            ),
+          ),
         [WS_METHODS.projectsCreateNew]: (input) =>
           managedFolders
             .createNamedProject(input)
@@ -3919,7 +3947,8 @@ export const layerWsRpc = (
           projectCloneTracker.retry(input.projectId).pipe(Effect.map((applied) => ({ applied }))),
         [WS_METHODS.subscribeProjectClones]: () => projectCloneTracker.stream,
         [WS_METHODS.sourceControlPublishRepository]: (input) =>
-          sourceControlRepositories.publishRepository(input).pipe(
+          requireWorkspaceCapability(input.cwd, "git").pipe(
+            Effect.andThen(sourceControlRepositories.publishRepository(input)),
             // A failed push still leaves the new remote added.
             Effect.ensuring(
               repositoryIdentityResolver
@@ -3987,15 +4016,19 @@ export const layerWsRpc = (
             ),
           ),
         [WS_METHODS.projectsWriteFile]: (input) =>
-          workspaceFileSystem.writeFile(input).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ProjectWriteFileError({
-                  cwd: input.cwd,
-                  relativePath: input.relativePath,
-                  ...projectFileFailureContext(cause),
-                  cause,
-                }),
+          requireWorkspaceCapability(input.cwd, "filesystemWrite").pipe(
+            Effect.andThen(
+              workspaceFileSystem.writeFile(input).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProjectWriteFileError({
+                      cwd: input.cwd,
+                      relativePath: input.relativePath,
+                      ...projectFileFailureContext(cause),
+                      cause,
+                    }),
+                ),
+              ),
             ),
           ),
         [WS_METHODS.projectsMutate]: (mutation) =>
@@ -4135,9 +4168,13 @@ export const layerWsRpc = (
         [WS_METHODS.subscribeVcsStatus]: (input) => vcsStatusBroadcaster.streamStatus(input),
         [WS_METHODS.subscribeWorktreeSetup]: (input) => worktreeSetupTracker.stream(input.threadId),
         [WS_METHODS.worktreeSetupCancel]: (input) =>
-          worktreeSetupTracker
-            .cancel(input.threadId)
-            .pipe(Effect.map((cancelled) => ({ cancelled }))),
+          requireThreadCapability(input.threadId, "worktrees").pipe(
+            Effect.andThen(
+              worktreeSetupTracker
+                .cancel(input.threadId)
+                .pipe(Effect.map((cancelled) => ({ cancelled }))),
+            ),
+          ),
         [WS_METHODS.vcsRefreshStatus]: (input) =>
           vcsStatusBroadcaster
             .refreshStatus(input.cwd, { localOnly: input.localOnly ?? false })
@@ -4152,7 +4189,8 @@ export const layerWsRpc = (
               ),
             ),
         [WS_METHODS.vcsPull]: (input) =>
-          gitWorkflow.pullCurrentBranch(input.cwd).pipe(
+          requireWorkspaceCapability(input.cwd, "git").pipe(
+            Effect.andThen(gitWorkflow.pullCurrentBranch(input.cwd)),
             Effect.matchCauseEffect({
               onFailure: (cause) => Effect.failCause(cause),
               onSuccess: (result) =>
@@ -4160,118 +4198,154 @@ export const layerWsRpc = (
             }),
           ),
         [WS_METHODS.gitRunStackedAction]: (input) =>
-          Stream.callback<
-            GitActionProgressEvent,
-            GitManagerServiceError,
-            Effect.Services<ReturnType<typeof assertCheckoutIdle>>
-          >((queue) =>
-            Effect.context<Effect.Services<ReturnType<typeof assertCheckoutIdle>>>().pipe(
-              Effect.flatMap((services) =>
-                gitWorkflow.runStackedAction(input, {
-                  actionId: input.actionId,
-                  progressReporter: {
-                    publish: (event) => Queue.offer(queue, event).pipe(Effect.asVoid),
-                  },
-                  // Checked once the branch name is ready: preparing it can take a while.
-                  beforeCheckout: assertCheckoutIdle(
-                    "GitWorkflowService.runStackedAction",
-                    input.cwd,
-                  ).pipe(Effect.provide(services)),
-                }),
-              ),
-              Effect.matchCauseEffect({
-                // Earlier steps (branch, commit) may have landed before the failing one.
-                onFailure: (cause) =>
-                  refreshGitStatus(input.cwd).pipe(Effect.andThen(Queue.failCause(queue, cause))),
-                onSuccess: (result) =>
-                  (input.threadId === undefined
-                    ? Effect.void
-                    : linkCreatedPullRequest({
-                        threadId: input.threadId,
-                        cwd: input.cwd,
-                        result,
-                        commandId: serverCommandId("pr-created-link"),
-                      }).pipe(
-                        Effect.provideService(Orchestrator.OrchestratorV2, orchestrationEngine),
-                        Effect.provideService(ProjectService.ProjectService, projectService),
-                        Effect.provideService(
-                          RepositoryIdentityResolver.RepositoryIdentityResolver,
-                          repositoryIdentityResolver,
-                        ),
-                      )
-                  ).pipe(
-                    Effect.andThen(
-                      refreshPushedPullRequests(input, result).pipe(
-                        Effect.provideService(Orchestrator.OrchestratorV2, orchestrationEngine),
-                        Effect.provideService(ProjectStore.ProjectStoreV2, projectStore),
-                        Effect.provideService(PullRequestService.PullRequestService, pullRequests),
-                      ),
+          Stream.unwrap(
+            requireWorkspaceCapability(input.cwd, "git").pipe(
+              Effect.as(
+                Stream.callback<
+                  GitActionProgressEvent,
+                  GitManagerServiceError,
+                  Effect.Services<ReturnType<typeof assertCheckoutIdle>>
+                >((queue) =>
+                  Effect.context<Effect.Services<ReturnType<typeof assertCheckoutIdle>>>().pipe(
+                    Effect.flatMap((services) =>
+                      gitWorkflow.runStackedAction(input, {
+                        actionId: input.actionId,
+                        progressReporter: {
+                          publish: (event) => Queue.offer(queue, event).pipe(Effect.asVoid),
+                        },
+                        // Checked once the branch name is ready: preparing it can take a while.
+                        beforeCheckout: assertCheckoutIdle(
+                          "GitWorkflowService.runStackedAction",
+                          input.cwd,
+                        ).pipe(Effect.provide(services)),
+                      }),
                     ),
-                    Effect.andThen(refreshGitStatus(input.cwd)),
-                    Effect.andThen(Queue.end(queue).pipe(Effect.asVoid)),
+                    Effect.matchCauseEffect({
+                      // Earlier steps (branch, commit) may have landed before the failing one.
+                      onFailure: (cause) =>
+                        refreshGitStatus(input.cwd).pipe(
+                          Effect.andThen(Queue.failCause(queue, cause)),
+                        ),
+                      onSuccess: (result) =>
+                        (input.threadId === undefined
+                          ? Effect.void
+                          : linkCreatedPullRequest({
+                              threadId: input.threadId,
+                              cwd: input.cwd,
+                              result,
+                              commandId: serverCommandId("pr-created-link"),
+                            }).pipe(
+                              Effect.provideService(
+                                Orchestrator.OrchestratorV2,
+                                orchestrationEngine,
+                              ),
+                              Effect.provideService(ProjectService.ProjectService, projectService),
+                              Effect.provideService(
+                                RepositoryIdentityResolver.RepositoryIdentityResolver,
+                                repositoryIdentityResolver,
+                              ),
+                            )
+                        ).pipe(
+                          Effect.andThen(
+                            refreshPushedPullRequests(input, result).pipe(
+                              Effect.provideService(
+                                Orchestrator.OrchestratorV2,
+                                orchestrationEngine,
+                              ),
+                              Effect.provideService(ProjectStore.ProjectStoreV2, projectStore),
+                              Effect.provideService(
+                                PullRequestService.PullRequestService,
+                                pullRequests,
+                              ),
+                            ),
+                          ),
+                          Effect.andThen(refreshGitStatus(input.cwd)),
+                          Effect.andThen(Queue.end(queue).pipe(Effect.asVoid)),
+                        ),
+                    }),
                   ),
-              }),
+                ),
+              ),
             ),
           ),
-        [WS_METHODS.gitResolvePullRequest]: (input) => gitWorkflow.resolvePullRequest(input),
+        [WS_METHODS.gitResolvePullRequest]: (input) =>
+          requireWorkspaceCapability(input.cwd, "git").pipe(
+            Effect.andThen(gitWorkflow.resolvePullRequest(input)),
+          ),
         [WS_METHODS.gitPreparePullRequestThread]: (input) =>
-          (input.mode === "local"
-            ? assertCheckoutIdle("GitWorkflowService.preparePullRequestThread", input.cwd)
-            : Effect.void
-          ).pipe(
+          requireWorkspaceCapability(input.cwd, "git").pipe(
+            Effect.andThen(
+              input.mode === "local"
+                ? assertCheckoutIdle("GitWorkflowService.preparePullRequestThread", input.cwd)
+                : Effect.void,
+            ),
             Effect.andThen(gitWorkflow.preparePullRequestThread(input)),
             Effect.tap(() => refreshGitStatus(input.cwd)),
           ),
         [WS_METHODS.vcsListRefs]: (input) => gitWorkflow.listRefs(input),
         [WS_METHODS.vcsCreateWorktree]: (input) =>
-          // A project that tracks repositories gets a task folder, as its new worktree threads do.
-          taskFolders.createForProjectFolder(input, { projectCommands }).pipe(
-            Effect.mapError(
-              (cause) =>
-                new GitCommandError({
-                  operation: "TaskFolders.create",
-                  command: "git worktree add",
-                  cwd: input.cwd,
-                  detail: cause.detail,
-                }),
+          requireWorkspaceCapability(input.cwd, "worktrees").pipe(
+            Effect.andThen(
+              // A project that tracks repositories gets a task folder, as its new worktree threads do.
+              taskFolders.createForProjectFolder(input, { projectCommands }).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new GitCommandError({
+                      operation: "TaskFolders.create",
+                      command: "git worktree add",
+                      cwd: input.cwd,
+                      detail: cause.detail,
+                    }),
+                ),
+                Effect.filterOrElse(
+                  (created) => created !== null,
+                  () => gitWorkflow.createWorktree(input),
+                ),
+                Effect.tap(() => refreshGitStatus(input.cwd)),
+              ),
             ),
-            Effect.filterOrElse(
-              (created) => created !== null,
-              () => gitWorkflow.createWorktree(input),
-            ),
-            Effect.tap(() => refreshGitStatus(input.cwd)),
           ),
         [WS_METHODS.vcsRemoveWorktree]: (input) =>
-          // A thread's worktree may be a task folder: its repositories' worktrees go with it.
-          taskFolders
-            .removeIfTaskFolder({ path: input.path, force: input.force === true, projectCommands })
-            .pipe(
-              Effect.mapError(
-                (cause) =>
-                  new GitCommandError({
-                    operation: "TaskFolders.remove",
-                    command: "git worktree remove",
-                    cwd: input.cwd,
-                    detail: cause.detail,
-                  }),
-              ),
-              Effect.flatMap((removed) =>
-                removed ? Effect.void : gitWorkflow.removeWorktree(input),
-              ),
-              // No project-root refresh here: the client awaits vcs.refreshStatus right after, and a
-              // second refresh would queue behind this one and reread an unchanged repository.
-              // Subscribers of the removed checkout learn it is no longer a repository.
-              Effect.tap(() =>
-                vcsStatusBroadcaster
-                  .refreshLocalStatus(input.path)
-                  .pipe(Effect.ignoreCause({ log: true }), Effect.forkDetach, Effect.asVoid),
-              ),
+          requireWorkspaceCapability(input.cwd, "worktrees").pipe(
+            Effect.andThen(
+              // A thread's worktree may be a task folder: its repositories' worktrees go with it.
+              taskFolders
+                .removeIfTaskFolder({
+                  path: input.path,
+                  force: input.force === true,
+                  projectCommands,
+                })
+                .pipe(
+                  Effect.mapError(
+                    (cause) =>
+                      new GitCommandError({
+                        operation: "TaskFolders.remove",
+                        command: "git worktree remove",
+                        cwd: input.cwd,
+                        detail: cause.detail,
+                      }),
+                  ),
+                  Effect.flatMap((removed) =>
+                    removed ? Effect.void : gitWorkflow.removeWorktree(input),
+                  ),
+                  // No project-root refresh here: the client awaits vcs.refreshStatus right after, and a
+                  // second refresh would queue behind this one and reread an unchanged repository.
+                  // Subscribers of the removed checkout learn it is no longer a repository.
+                  Effect.tap(() =>
+                    vcsStatusBroadcaster
+                      .refreshLocalStatus(input.path)
+                      .pipe(Effect.ignoreCause({ log: true }), Effect.forkDetach, Effect.asVoid),
+                  ),
+                ),
             ),
+          ),
         [WS_METHODS.vcsCreateRef]: (input) =>
-          (input.switchRef
-            ? assertCheckoutIdle("GitWorkflowService.createRef", input.cwd)
-            : Effect.void
-          ).pipe(
+          requireWorkspaceCapability(input.cwd, "git").pipe(
+            Effect.andThen(
+              input.switchRef
+                ? assertCheckoutIdle("GitWorkflowService.createRef", input.cwd)
+                : Effect.void,
+            ),
             Effect.andThen(gitWorkflow.createRef(input)),
             Effect.tap(() =>
               input.switchRef
@@ -4280,17 +4354,31 @@ export const layerWsRpc = (
             ),
           ),
         [WS_METHODS.vcsSwitchRef]: (input) =>
-          assertCheckoutIdle("GitWorkflowService.switchRef", input.cwd).pipe(
+          requireWorkspaceCapability(input.cwd, "git").pipe(
+            Effect.andThen(assertCheckoutIdle("GitWorkflowService.switchRef", input.cwd)),
             Effect.andThen(gitWorkflow.switchRef(input)),
             Effect.tap(() => vcsStatusBroadcaster.refreshAfterCheckout(input.cwd)),
           ),
         [WS_METHODS.vcsInit]: (input) =>
-          vcsProvisioning.initRepository(input).pipe(Effect.tap(() => refreshGitStatus(input.cwd))),
-        [WS_METHODS.reviewGetBranchCommits]: (input) => review.getBranchCommits(input),
-        [WS_METHODS.reviewGetDiffPreview]: (input) => review.getDiffPreview(input),
-        [WS_METHODS.reviewGetDiffFileContents]: (input) => review.getDiffFileContents(input),
+          requireWorkspaceCapability(input.cwd, "git").pipe(
+            Effect.andThen(vcsProvisioning.initRepository(input)),
+            Effect.tap(() => refreshGitStatus(input.cwd)),
+          ),
+        [WS_METHODS.reviewGetBranchCommits]: (input) =>
+          requireWorkspaceCapability(input.cwd, "diffs").pipe(
+            Effect.andThen(review.getBranchCommits(input)),
+          ),
+        [WS_METHODS.reviewGetDiffPreview]: (input) =>
+          requireWorkspaceCapability(input.cwd, "diffs").pipe(
+            Effect.andThen(review.getDiffPreview(input)),
+          ),
+        [WS_METHODS.reviewGetDiffFileContents]: (input) =>
+          requireWorkspaceCapability(input.cwd, "diffs").pipe(
+            Effect.andThen(review.getDiffFileContents(input)),
+          ),
         [WS_METHODS.terminalOpen]: (input) =>
-          prepareTerminalLaunch(input).pipe(
+          requireThreadCapability(input.threadId, "terminal").pipe(
+            Effect.andThen(prepareTerminalLaunch(input)),
             Effect.flatMap((launch) =>
               terminalManager
                 .open(launch.input)
@@ -4299,7 +4387,8 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.terminalAttach]: (input, metadata) =>
           Stream.unwrap(
-            prepareTerminalLaunch(input).pipe(
+            requireThreadCapability(input.threadId, "terminal").pipe(
+              Effect.andThen(prepareTerminalLaunch(input)),
               Effect.map((launch) =>
                 terminalManager
                   .attachOutputStream(launch.input, terminalViewerId(metadata))
@@ -4308,17 +4397,33 @@ export const layerWsRpc = (
             ),
           ),
         [WS_METHODS.terminalWrite]: (input, metadata) =>
-          terminalManager.write(input, terminalViewerId(metadata)),
+          requireThreadCapability(input.threadId, "terminal").pipe(
+            Effect.andThen(terminalManager.write(input, terminalViewerId(metadata))),
+          ),
         [WS_METHODS.terminalResize]: (input, metadata) =>
-          terminalManager.resize(input, terminalViewerId(metadata)),
-        [WS_METHODS.terminalClear]: (input) => terminalManager.clear(input),
-        [WS_METHODS.terminalClose]: (input) => terminalManager.close(input),
+          requireThreadCapability(input.threadId, "terminal").pipe(
+            Effect.andThen(terminalManager.resize(input, terminalViewerId(metadata))),
+          ),
+        [WS_METHODS.terminalClear]: (input) =>
+          requireThreadCapability(input.threadId, "terminal").pipe(
+            Effect.andThen(terminalManager.clear(input)),
+          ),
+        [WS_METHODS.terminalClose]: (input) =>
+          requireThreadCapability(input.threadId, "terminal").pipe(
+            Effect.andThen(terminalManager.close(input)),
+          ),
         [WS_METHODS.terminalObserve]: (input) =>
-          terminalOutputStream(
-            (listener, registerCleanup) =>
-              terminalManager.observeStream(input, listener, registerCleanup),
-            (listener, registerCleanup) =>
-              terminalManager.resyncStream(input, listener, registerCleanup),
+          Stream.unwrap(
+            requireThreadCapability(input.threadId, "terminal").pipe(
+              Effect.as(
+                terminalOutputStream(
+                  (listener, registerCleanup) =>
+                    terminalManager.observeStream(input, listener, registerCleanup),
+                  (listener, registerCleanup) =>
+                    terminalManager.resyncStream(input, listener, registerCleanup),
+                ),
+              ),
+            ),
           ),
         [WS_METHODS.subscribeTerminalMetadata]: (_input) =>
           Stream.callback<TerminalMetadataStreamEvent>((queue) =>
@@ -4327,10 +4432,22 @@ export const layerWsRpc = (
               (unsubscribe) => Effect.sync(unsubscribe),
             ),
           ),
-        [WS_METHODS.previewOpen]: (input) => previewManager.open(input),
-        [WS_METHODS.previewResize]: (input) => previewManager.resize(input),
-        [WS_METHODS.previewAdjust]: (input) => previewManager.adjust(input),
-        [WS_METHODS.previewClose]: (input) => previewManager.close(input),
+        [WS_METHODS.previewOpen]: (input) =>
+          requireThreadCapability(input.threadId, "computerUse").pipe(
+            Effect.andThen(previewManager.open(input)),
+          ),
+        [WS_METHODS.previewResize]: (input) =>
+          requireThreadCapability(input.threadId, "computerUse").pipe(
+            Effect.andThen(previewManager.resize(input)),
+          ),
+        [WS_METHODS.previewAdjust]: (input) =>
+          requireThreadCapability(input.threadId, "computerUse").pipe(
+            Effect.andThen(previewManager.adjust(input)),
+          ),
+        [WS_METHODS.previewClose]: (input) =>
+          requireThreadCapability(input.threadId, "computerUse").pipe(
+            Effect.andThen(previewManager.close(input)),
+          ),
         [WS_METHODS.previewList]: (input) => previewManager.list(input),
         [WS_METHODS.previewClearProfile]: (input) => serverBrowser.clearProfile(input.profileId),
         [WS_METHODS.previewReportProfiles]: (input) => reportProfiles(input),
@@ -4354,10 +4471,14 @@ export const layerWsRpc = (
                     : deviceService.list,
               ),
         [WS_METHODS.deviceOpen]: (input) =>
-          threadWorkspaceRoot(input.threadId).pipe(
+          requireThreadCapability(input.threadId, "computerUse").pipe(
+            Effect.andThen(threadWorkspaceRoot(input.threadId)),
             Effect.flatMap((workspaceRoot) => deviceService.open(input, { workspaceRoot })),
           ),
-        [WS_METHODS.deviceClose]: (input) => deviceService.close(input),
+        [WS_METHODS.deviceClose]: (input) =>
+          requireThreadCapability(input.threadId, "computerUse").pipe(
+            Effect.andThen(deviceService.close(input)),
+          ),
         [WS_METHODS.deviceShutdown]: (input) => deviceService.shutdown(input),
         [WS_METHODS.deviceDetail]: (input) => deviceService.detail(input),
         [WS_METHODS.deviceAction]: (input) => deviceService.action(input),

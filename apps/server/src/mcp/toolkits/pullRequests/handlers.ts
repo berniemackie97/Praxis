@@ -1040,57 +1040,61 @@ const make = Effect.gen(function* () {
     ),
     watch_pull_request: writesThread((input) => setWatching(input, true)),
     unwatch_pull_request: writesThread((input) => setWatching(input, false)),
-    write_pull_request_guides: McpToolAccess.writesWithCapability((input) =>
-      Effect.gen(function* () {
-        const located = yield* locateAll(input.pullRequests);
-        const guides = yield* Effect.forEach(
-          located,
-          (entry) =>
-            Effect.gen(function* () {
-              if (entry.target === null) {
-                return {
-                  host: entry.input.host ?? "",
-                  repository: entry.input.repository ?? "",
-                  number: entry.input.number ?? 0,
-                  url: entry.input.url ?? "",
-                  outcome: "failed" as const,
-                  detail: entry.failure,
+    write_pull_request_guides: McpToolAccess.writesWithCapability(
+      (input) =>
+        Effect.gen(function* () {
+          const located = yield* locateAll(input.pullRequests);
+          const guides = yield* Effect.forEach(
+            located,
+            (entry) =>
+              Effect.gen(function* () {
+                if (entry.target === null) {
+                  return {
+                    host: entry.input.host ?? "",
+                    repository: entry.input.repository ?? "",
+                    number: entry.input.number ?? 0,
+                    url: entry.input.url ?? "",
+                    outcome: "failed" as const,
+                    detail: entry.failure,
+                  };
+                }
+                const identity = {
+                  host: entry.target.host,
+                  repository: entry.target.repository,
+                  number: entry.target.number,
+                  url: entry.target.url,
                 };
-              }
-              const identity = {
-                host: entry.target.host,
-                repository: entry.target.repository,
-                number: entry.target.number,
-                url: entry.target.url,
-              };
-              if (entry.project === undefined) {
-                return {
-                  ...identity,
-                  outcome: "failed" as const,
-                  detail: new PullRequestProjectNotFoundError({
-                    repository: entry.target.repository,
-                  }).message,
-                };
-              }
-              return yield* reviewGuides.generate(guideReference(entry.project, entry.target)).pipe(
-                Effect.map((result) => ({
-                  ...identity,
-                  outcome: result.started ? ("started" as const) : ("running" as const),
-                  detail: null,
-                })),
-                Effect.catch((error) =>
-                  Effect.succeed({
+                if (entry.project === undefined) {
+                  return {
                     ...identity,
                     outcome: "failed" as const,
-                    detail: guideFailureDetail(error),
-                  }),
-                ),
-              );
-            }),
-          { concurrency: 4 },
-        );
-        return { guides };
-      }),
+                    detail: new PullRequestProjectNotFoundError({
+                      repository: entry.target.repository,
+                    }).message,
+                  };
+                }
+                return yield* reviewGuides
+                  .generate(guideReference(entry.project, entry.target))
+                  .pipe(
+                    Effect.map((result) => ({
+                      ...identity,
+                      outcome: result.started ? ("started" as const) : ("running" as const),
+                      detail: null,
+                    })),
+                    Effect.catch((error) =>
+                      Effect.succeed({
+                        ...identity,
+                        outcome: "failed" as const,
+                        detail: guideFailureDetail(error),
+                      }),
+                    ),
+                  );
+              }),
+            { concurrency: 4 },
+          );
+          return { guides };
+        }),
+      { requiredThreadCapability: "pullRequests" },
     ),
     read_pull_request_guide: McpToolAccess.reads((input) =>
       Effect.gen(function* () {
@@ -1210,287 +1214,298 @@ const make = Effect.gen(function* () {
         };
       }),
     ),
-    pull_request_create: McpToolAccess.writesWithCapability((input) =>
-      Effect.gen(function* () {
-        const thread = yield* requireThread(PullRequestForgeError, undefined);
-        const project = yield* projectOf(thread, PullRequestForgeError);
-        if (project === undefined) {
-          return yield* new PullRequestProjectNotFoundError({ repository: "" });
-        }
-        const cwd = yield* pullRequestCwd(thread, project);
-        const create = (
-          pushHooks?: Parameters<
-            GitManager.GitManager["Service"]["createPullRequest"]
-          >[0]["pushHooks"],
-        ) =>
-          git
-            .createPullRequest({
-              cwd,
-              headBranch: input.head,
-              projectId: project.id,
-              title: input.title,
-              body: input.body,
-              baseBranch: input.base,
-              draft: input.draft,
-              private: input.private,
-              labels: input.labels,
-              pushHooks,
-            })
-            .pipe(
-              Effect.mapError((error) =>
-                isPushHooksUnapproved(error)
-                  ? error
-                  : isPullRequestNotOpened(error)
-                    ? new PullRequestForgeError({
-                        detail: `${error.message} ${error.cause.message}`,
-                        ...forgeFailureReason(error),
-                        cause: error,
-                      })
-                    : forgeFailure(error),
-              ),
-            );
-        // The repository's push hooks are its owner's code. Below Full access the agent's own
-        // commands wait for a person, so these do too: by the rule a worktree's commands follow.
-        const fullAccess =
-          TaskFolders.projectCommandsForAgent(thread.linkOrigin, thread, maxRuntimeMode) ===
-          "permitted";
-        let hooksSkipped = false;
-        const createOnceApproved = Effect.gen(function* () {
-          // A client asked by the last call's answer is back with the reply. It is read before
-          // any push: a decline pushes nothing, whatever the hooks are by now.
-          const reply = yield* McpClientInput.answered("push-hooks");
-          if (reply !== undefined && reply.answer !== "accepted") {
-            return yield* new PullRequestForgeError({
-              detail: reply.answer === "declined" ? PUSH_HOOKS_DECLINED : PUSH_HOOKS_UNCONFIRMED,
-            });
+    pull_request_create: McpToolAccess.writesWithCapability(
+      (input) =>
+        Effect.gen(function* () {
+          const thread = yield* requireThread(PullRequestForgeError, undefined);
+          const project = yield* projectOf(thread, PullRequestForgeError);
+          if (project === undefined) {
+            return yield* new PullRequestProjectNotFoundError({ repository: "" });
           }
-          const approved = reply === undefined ? undefined : pushHooksRequestOf(reply.state);
-          let approvedDigest: string | null = approved?.digest ?? null;
-          // A hook edited while the person reads the question is asked about again; the limit
-          // bounds one that keeps changing.
-          for (let requests = approved?.request ?? 0; ; requests++) {
-            const outcome:
-              | GitManager.GitCreatePullRequestResult
-              | GitManager.GitPushHooksUnapprovedError = yield* create({ approvedDigest }).pipe(
-              Effect.catchTags({
-                GitPushHooksUnapprovedError: (unapproved) => Effect.succeed(unapproved),
-              }),
-            );
-            if (!isPushHooksUnapproved(outcome)) return outcome;
-            if (requests >= PUSH_HOOKS_MAX_REQUESTS) {
-              return yield* new PullRequestForgeError({ detail: PUSH_HOOKS_KEPT_CHANGING });
-            }
-            const pushHooks = pushHooksNamed(cwd, outcome);
-            const answer = yield* McpClientInput.askApproval({
-              key: "push-hooks",
-              state: pushHooksRequestState(outcome, requests + 1),
-              message: pushHooksQuestion(pushHooks, outcome),
-              pushHooks,
-            });
-            if (answer === "accepted") {
-              approvedDigest = outcome.digest;
-              continue;
-            }
-            if (answer === "unavailable") {
-              hooksSkipped = true;
-              return yield* create("off").pipe(
-                Effect.catchTags({ GitPushHooksUnapprovedError: forgeFailure }),
+          const cwd = yield* pullRequestCwd(thread, project);
+          const create = (
+            pushHooks?: Parameters<
+              GitManager.GitManager["Service"]["createPullRequest"]
+            >[0]["pushHooks"],
+          ) =>
+            git
+              .createPullRequest({
+                cwd,
+                headBranch: input.head,
+                projectId: project.id,
+                title: input.title,
+                body: input.body,
+                baseBranch: input.base,
+                draft: input.draft,
+                private: input.private,
+                labels: input.labels,
+                pushHooks,
+              })
+              .pipe(
+                Effect.mapError((error) =>
+                  isPushHooksUnapproved(error)
+                    ? error
+                    : isPullRequestNotOpened(error)
+                      ? new PullRequestForgeError({
+                          detail: `${error.message} ${error.cause.message}`,
+                          ...forgeFailureReason(error),
+                          cause: error,
+                        })
+                      : forgeFailure(error),
+                ),
               );
+          // The repository's push hooks are its owner's code. Below Full access the agent's own
+          // commands wait for a person, so these do too: by the rule a worktree's commands follow.
+          const fullAccess =
+            TaskFolders.projectCommandsForAgent(thread.linkOrigin, thread, maxRuntimeMode) ===
+            "permitted";
+          let hooksSkipped = false;
+          const createOnceApproved = Effect.gen(function* () {
+            // A client asked by the last call's answer is back with the reply. It is read before
+            // any push: a decline pushes nothing, whatever the hooks are by now.
+            const reply = yield* McpClientInput.answered("push-hooks");
+            if (reply !== undefined && reply.answer !== "accepted") {
+              return yield* new PullRequestForgeError({
+                detail: reply.answer === "declined" ? PUSH_HOOKS_DECLINED : PUSH_HOOKS_UNCONFIRMED,
+              });
             }
+            const approved = reply === undefined ? undefined : pushHooksRequestOf(reply.state);
+            let approvedDigest: string | null = approved?.digest ?? null;
+            // A hook edited while the person reads the question is asked about again; the limit
+            // bounds one that keeps changing.
+            for (let requests = approved?.request ?? 0; ; requests++) {
+              const outcome:
+                | GitManager.GitCreatePullRequestResult
+                | GitManager.GitPushHooksUnapprovedError = yield* create({ approvedDigest }).pipe(
+                Effect.catchTags({
+                  GitPushHooksUnapprovedError: (unapproved) => Effect.succeed(unapproved),
+                }),
+              );
+              if (!isPushHooksUnapproved(outcome)) return outcome;
+              if (requests >= PUSH_HOOKS_MAX_REQUESTS) {
+                return yield* new PullRequestForgeError({ detail: PUSH_HOOKS_KEPT_CHANGING });
+              }
+              const pushHooks = pushHooksNamed(cwd, outcome);
+              const answer = yield* McpClientInput.askApproval({
+                key: "push-hooks",
+                state: pushHooksRequestState(outcome, requests + 1),
+                message: pushHooksQuestion(pushHooks, outcome),
+                pushHooks,
+              });
+              if (answer === "accepted") {
+                approvedDigest = outcome.digest;
+                continue;
+              }
+              if (answer === "unavailable") {
+                hooksSkipped = true;
+                return yield* create("off").pipe(
+                  Effect.catchTags({ GitPushHooksUnapprovedError: forgeFailure }),
+                );
+              }
+              return yield* new PullRequestForgeError({
+                detail:
+                  answer === "declined"
+                    ? PUSH_HOOKS_DECLINED
+                    : answer === "unconfirmed"
+                      ? PUSH_HOOKS_UNCONFIRMED
+                      : // Never read: the question is this call's answer.
+                        "Waiting for approval.",
+              });
+            }
+          });
+          const created = yield* fullAccess
+            ? create().pipe(Effect.catchTags({ GitPushHooksUnapprovedError: forgeFailure }))
+            : createOnceApproved;
+          if (created.url === undefined) {
             return yield* new PullRequestForgeError({
-              detail:
-                answer === "declined"
-                  ? PUSH_HOOKS_DECLINED
-                  : answer === "unconfirmed"
-                    ? PUSH_HOOKS_UNCONFIRMED
-                    : // Never read: the question is this call's answer.
-                      "Waiting for approval.",
+              detail: `The host accepted the PR but does not list it yet. Find it with pull_request_list.${created.notDrafted === undefined ? "" : " It was not made a draft."}`,
             });
           }
-        });
-        const created = yield* fullAccess
-          ? create().pipe(Effect.catchTags({ GitPushHooksUnapprovedError: forgeFailure }))
-          : createOnceApproved;
-        if (created.url === undefined) {
-          return yield* new PullRequestForgeError({
-            detail: `The host accepted the PR but does not list it yet. Find it with pull_request_list.${created.notDrafted === undefined ? "" : " It was not made a draft."}`,
-          });
-        }
-        const target = yield* resolveTarget({ url: created.url }, project);
-        yield* linkToThread(thread, target);
-        const notes = [
-          ...(hooksSkipped ? [PUSH_HOOKS_SKIPPED] : []),
-          ...(created.labelsAdded === false ? [LABELS_NOT_ADDED] : []),
-          ...(created.notDrafted === undefined
-            ? []
-            : [
-                `It is open, and was not made a draft: ${created.notDrafted} Say so, and leave it open.`,
-              ]),
-        ];
-        return {
-          ...identityOf(target),
-          headBranch: created.headBranch,
-          created: created.status === "created",
-          ...(notes.length === 0 ? {} : { note: notes.join(" ") }),
-          ...(thread.lineage.relationshipToParent === "subagent"
-            ? { next: CHILD_PULL_REQUEST_REPORT_NEXT }
-            : {}),
-        };
-      }),
+          const target = yield* resolveTarget({ url: created.url }, project);
+          yield* linkToThread(thread, target);
+          const notes = [
+            ...(hooksSkipped ? [PUSH_HOOKS_SKIPPED] : []),
+            ...(created.labelsAdded === false ? [LABELS_NOT_ADDED] : []),
+            ...(created.notDrafted === undefined
+              ? []
+              : [
+                  `It is open, and was not made a draft: ${created.notDrafted} Say so, and leave it open.`,
+                ]),
+          ];
+          return {
+            ...identityOf(target),
+            headBranch: created.headBranch,
+            created: created.status === "created",
+            ...(notes.length === 0 ? {} : { note: notes.join(" ") }),
+            ...(thread.lineage.relationshipToParent === "subagent"
+              ? { next: CHILD_PULL_REQUEST_REPORT_NEXT }
+              : {}),
+          };
+        }),
+      { requiredThreadCapability: "pullRequests" },
     ),
-    pull_request_update: McpToolAccess.writesWithCapability((input) =>
-      Effect.gen(function* () {
-        if (
-          input.title === undefined &&
-          input.body === undefined &&
-          input.ready === undefined &&
-          input.state === undefined &&
-          input.addLabels === undefined &&
-          input.removeLabels === undefined &&
-          input.requestReviewers === undefined
-        ) {
-          return yield* new PullRequestNothingToDoError({
-            detail: "Pass title, body, ready, state, addLabels, removeLabels, or requestReviewers.",
-          });
-        }
-        const { target, ref } = yield* locate(input);
-        if (input.title !== undefined || input.body !== undefined) {
-          yield* pullRequests
-            .update({
-              ...ref,
-              ...(input.title === undefined ? {} : { title: input.title }),
-              ...(input.body === undefined ? {} : { body: input.body }),
-            })
-            .pipe(Effect.mapError(forgeFailure));
-        }
-        for (const [labels, applied] of [
-          [input.addLabels, true],
-          [input.removeLabels, false],
-        ] as const) {
-          if (labels !== undefined) {
+    pull_request_update: McpToolAccess.writesWithCapability(
+      (input) =>
+        Effect.gen(function* () {
+          if (
+            input.title === undefined &&
+            input.body === undefined &&
+            input.ready === undefined &&
+            input.state === undefined &&
+            input.addLabels === undefined &&
+            input.removeLabels === undefined &&
+            input.requestReviewers === undefined
+          ) {
+            return yield* new PullRequestNothingToDoError({
+              detail:
+                "Pass title, body, ready, state, addLabels, removeLabels, or requestReviewers.",
+            });
+          }
+          const { target, ref } = yield* locate(input);
+          if (input.title !== undefined || input.body !== undefined) {
             yield* pullRequests
-              .setLabels({ ...ref, labels, applied })
+              .update({
+                ...ref,
+                ...(input.title === undefined ? {} : { title: input.title }),
+                ...(input.body === undefined ? {} : { body: input.body }),
+              })
               .pipe(Effect.mapError(forgeFailure));
           }
-        }
-        if (input.requestReviewers !== undefined) {
-          const reviewers = yield* Effect.forEach(input.requestReviewers, (name) =>
-            reviewerNamed(ref, name),
-          );
-          yield* pullRequests
-            .requestReviewers({ ...ref, reviewers, requested: true })
-            .pipe(Effect.mapError(forgeFailure));
-        }
-        if (input.ready !== undefined) {
-          yield* pullRequests
-            .runAction({ ...ref, action: input.ready ? "ready" : "draft" })
-            .pipe(Effect.mapError(forgeFailure));
-        }
-        if (input.state !== undefined) {
-          yield* pullRequests
-            .runAction({ ...ref, action: input.state === "closed" ? "close" : "reopen" })
-            .pipe(Effect.mapError(forgeFailure));
-        }
-        return identityOf(target);
-      }),
-    ),
-    pull_request_respond: McpToolAccess.writesWithCapability((input) =>
-      Effect.gen(function* () {
-        if (
-          input.body === undefined &&
-          (input.reviewThreadId === undefined || input.resolved === undefined)
-        ) {
-          return yield* new PullRequestNothingToDoError({
-            detail: "Pass body, or reviewThreadId with resolved.",
-          });
-        }
-        if (input.reviewThreadId === undefined && input.resolved !== undefined) {
-          return yield* new PullRequestNothingToDoError({
-            detail: "resolved needs reviewThreadId.",
-          });
-        }
-        const { target, ref } = yield* locate(input);
-        const reviewThreadId = input.reviewThreadId;
-        if (input.body !== undefined) {
-          yield* (
-            reviewThreadId === undefined
-              ? pullRequests.comment({ ...ref, body: input.body })
-              : pullRequests.replyToThread({ ...ref, threadId: reviewThreadId, body: input.body })
-          ).pipe(Effect.mapError(forgeFailure));
-        }
-        if (reviewThreadId !== undefined && input.resolved !== undefined) {
-          yield* pullRequests
-            .setThreadResolution({ ...ref, threadId: reviewThreadId, resolved: input.resolved })
-            .pipe(
-              Effect.mapError((error) =>
-                input.body === undefined
-                  ? forgeFailure(error)
-                  : new PullRequestForgeError({
-                      // A retry with the body would post the reply twice.
-                      detail: `The reply was posted, but setting resolved failed: ${error.message} Retry without body.`,
-                      ...forgeFailureReason(error),
-                      cause: error,
-                    }),
-              ),
+          for (const [labels, applied] of [
+            [input.addLabels, true],
+            [input.removeLabels, false],
+          ] as const) {
+            if (labels !== undefined) {
+              yield* pullRequests
+                .setLabels({ ...ref, labels, applied })
+                .pipe(Effect.mapError(forgeFailure));
+            }
+          }
+          if (input.requestReviewers !== undefined) {
+            const reviewers = yield* Effect.forEach(input.requestReviewers, (name) =>
+              reviewerNamed(ref, name),
             );
-        }
-        return {
-          ...identityOf(target),
-          replied: input.body !== undefined,
-          resolved: input.resolved ?? null,
-        };
-      }),
+            yield* pullRequests
+              .requestReviewers({ ...ref, reviewers, requested: true })
+              .pipe(Effect.mapError(forgeFailure));
+          }
+          if (input.ready !== undefined) {
+            yield* pullRequests
+              .runAction({ ...ref, action: input.ready ? "ready" : "draft" })
+              .pipe(Effect.mapError(forgeFailure));
+          }
+          if (input.state !== undefined) {
+            yield* pullRequests
+              .runAction({ ...ref, action: input.state === "closed" ? "close" : "reopen" })
+              .pipe(Effect.mapError(forgeFailure));
+          }
+          return identityOf(target);
+        }),
+      { requiredThreadCapability: "pullRequests" },
     ),
-    pull_request_review: McpToolAccess.writesWithCapability((input) =>
-      Effect.gen(function* () {
-        if (input.verdict === "approve" && input.expectedHeadSha === undefined) {
-          return yield* new PullRequestForgeError({
-            detail:
-              "Approving needs expectedHeadSha: the headSha pull_request_read reported for the commits you reviewed.",
-          });
-        }
-        const { target, ref } = yield* locate(input);
-        const comments = yield* reviewComments(ref, input.comments ?? []);
-        yield* pullRequests
-          .submitReview({
-            ...ref,
-            verdict: input.verdict,
-            body: input.body ?? "",
-            comments,
-            ...(input.expectedHeadSha === undefined
-              ? {}
-              : { expectedHeadSha: input.expectedHeadSha }),
-          })
-          .pipe(Effect.mapError(forgeFailure));
-        return identityOf(target);
-      }),
+    pull_request_respond: McpToolAccess.writesWithCapability(
+      (input) =>
+        Effect.gen(function* () {
+          if (
+            input.body === undefined &&
+            (input.reviewThreadId === undefined || input.resolved === undefined)
+          ) {
+            return yield* new PullRequestNothingToDoError({
+              detail: "Pass body, or reviewThreadId with resolved.",
+            });
+          }
+          if (input.reviewThreadId === undefined && input.resolved !== undefined) {
+            return yield* new PullRequestNothingToDoError({
+              detail: "resolved needs reviewThreadId.",
+            });
+          }
+          const { target, ref } = yield* locate(input);
+          const reviewThreadId = input.reviewThreadId;
+          if (input.body !== undefined) {
+            yield* (
+              reviewThreadId === undefined
+                ? pullRequests.comment({ ...ref, body: input.body })
+                : pullRequests.replyToThread({ ...ref, threadId: reviewThreadId, body: input.body })
+            ).pipe(Effect.mapError(forgeFailure));
+          }
+          if (reviewThreadId !== undefined && input.resolved !== undefined) {
+            yield* pullRequests
+              .setThreadResolution({ ...ref, threadId: reviewThreadId, resolved: input.resolved })
+              .pipe(
+                Effect.mapError((error) =>
+                  input.body === undefined
+                    ? forgeFailure(error)
+                    : new PullRequestForgeError({
+                        // A retry with the body would post the reply twice.
+                        detail: `The reply was posted, but setting resolved failed: ${error.message} Retry without body.`,
+                        ...forgeFailureReason(error),
+                        cause: error,
+                      }),
+                ),
+              );
+          }
+          return {
+            ...identityOf(target),
+            replied: input.body !== undefined,
+            resolved: input.resolved ?? null,
+          };
+        }),
+      { requiredThreadCapability: "pullRequests" },
     ),
-    pull_request_merge: McpToolAccess.writesWithCapability((input) =>
-      Effect.gen(function* () {
-        const { target, ref } = yield* locate(input);
-        const stack = input.stack === true ? yield* stackMergeScope(ref, input) : {};
-        yield* pullRequests
-          .runAction({
-            ...ref,
-            action: input.auto === true ? "enable-auto-merge" : "merge",
-            expectedHeadSha: input.expectedHeadSha,
-            ...(input.method === undefined ? {} : { mergeMethod: input.method }),
-            ...stack,
-          })
-          .pipe(Effect.mapError(forgeFailure));
-        // The host has acted by now, so a failed read is not a failed merge: an error here
-        // would invite a second merge.
-        return yield* pullRequests.summary({ ...ref, allowStale: false }).pipe(
-          Effect.match({
-            onSuccess: (after) => ({ ...identityOf(target), state: after.state }),
-            onFailure: (error) => ({
-              ...identityOf(target),
-              state: null,
-              note: `${input.auto === true ? "Auto-merge is on" : "The host accepted the merge"}, but reading the PR afterwards failed: ${error.message} Do not ${input.auto === true ? "enable it" : "merge"} again. pull_request_read shows its state.`,
+    pull_request_review: McpToolAccess.writesWithCapability(
+      (input) =>
+        Effect.gen(function* () {
+          if (input.verdict === "approve" && input.expectedHeadSha === undefined) {
+            return yield* new PullRequestForgeError({
+              detail:
+                "Approving needs expectedHeadSha: the headSha pull_request_read reported for the commits you reviewed.",
+            });
+          }
+          const { target, ref } = yield* locate(input);
+          const comments = yield* reviewComments(ref, input.comments ?? []);
+          yield* pullRequests
+            .submitReview({
+              ...ref,
+              verdict: input.verdict,
+              body: input.body ?? "",
+              comments,
+              ...(input.expectedHeadSha === undefined
+                ? {}
+                : { expectedHeadSha: input.expectedHeadSha }),
+            })
+            .pipe(Effect.mapError(forgeFailure));
+          return identityOf(target);
+        }),
+      { requiredThreadCapability: "pullRequests" },
+    ),
+    pull_request_merge: McpToolAccess.writesWithCapability(
+      (input) =>
+        Effect.gen(function* () {
+          const { target, ref } = yield* locate(input);
+          const stack = input.stack === true ? yield* stackMergeScope(ref, input) : {};
+          yield* pullRequests
+            .runAction({
+              ...ref,
+              action: input.auto === true ? "enable-auto-merge" : "merge",
+              expectedHeadSha: input.expectedHeadSha,
+              ...(input.method === undefined ? {} : { mergeMethod: input.method }),
+              ...stack,
+            })
+            .pipe(Effect.mapError(forgeFailure));
+          // The host has acted by now, so a failed read is not a failed merge: an error here
+          // would invite a second merge.
+          return yield* pullRequests.summary({ ...ref, allowStale: false }).pipe(
+            Effect.match({
+              onSuccess: (after) => ({ ...identityOf(target), state: after.state }),
+              onFailure: (error) => ({
+                ...identityOf(target),
+                state: null,
+                note: `${input.auto === true ? "Auto-merge is on" : "The host accepted the merge"}, but reading the PR afterwards failed: ${error.message} Do not ${input.auto === true ? "enable it" : "merge"} again. pull_request_read shows its state.`,
+              }),
             }),
-          }),
-        );
-      }),
+          );
+        }),
+      { requiredThreadCapability: "pullRequests" },
     ),
     ci_logs: McpToolAccess.reads((input) =>
       Effect.gen(function* () {
@@ -1505,32 +1520,34 @@ const make = Effect.gen(function* () {
         return { ...identityOf(target), checks };
       }),
     ),
-    ci_rerun: McpToolAccess.writesWithCapability((input) =>
-      Effect.gen(function* () {
-        const { thread, target, ref } = yield* locate(input);
-        const checks = yield* pullRequests
-          .rerunChecks({ ...ref, ...(input.check === undefined ? {} : { check: input.check }) })
-          .pipe(Effect.mapError(forgeFailure));
-        // Like a push, a rerun makes a watch's finished checks stale, so the thread keeps working
-        // until a read sees them run. The rerun already happened, so a failed reopen only logs.
-        if (
-          checks.some((check) => check.rerun) &&
-          threadPullRequestsOf(thread).some((link) => link.watch?.checksPending !== undefined)
-        ) {
-          yield* engine
-            .dispatch({
-              type: "thread.pull-request-watch.checks-reopen",
-              commandId: yield* commandId("mcp-ci-rerun-checks", thread.id),
-              threadId: thread.id,
-            })
-            .pipe(
-              Effect.catchCause((cause) =>
-                Effect.logWarning("reopening a watch's checks after a rerun failed", cause),
-              ),
-            );
-        }
-        return { ...identityOf(target), checks };
-      }),
+    ci_rerun: McpToolAccess.writesWithCapability(
+      (input) =>
+        Effect.gen(function* () {
+          const { thread, target, ref } = yield* locate(input);
+          const checks = yield* pullRequests
+            .rerunChecks({ ...ref, ...(input.check === undefined ? {} : { check: input.check }) })
+            .pipe(Effect.mapError(forgeFailure));
+          // Like a push, a rerun makes a watch's finished checks stale, so the thread keeps working
+          // until a read sees them run. The rerun already happened, so a failed reopen only logs.
+          if (
+            checks.some((check) => check.rerun) &&
+            threadPullRequestsOf(thread).some((link) => link.watch?.checksPending !== undefined)
+          ) {
+            yield* engine
+              .dispatch({
+                type: "thread.pull-request-watch.checks-reopen",
+                commandId: yield* commandId("mcp-ci-rerun-checks", thread.id),
+                threadId: thread.id,
+              })
+              .pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("reopening a watch's checks after a rerun failed", cause),
+                ),
+              );
+          }
+          return { ...identityOf(target), checks };
+        }),
+      { requiredThreadCapability: "pullRequests" },
     ),
   } satisfies McpToolAccess.Handlers<typeof PullRequestsToolkit.tools>;
 });

@@ -12,10 +12,13 @@ import type {
 import {
   type ChatAttachment,
   CommandId,
+  deriveThreadCapabilities,
+  EMPTY_THREAD_CAPABILITIES,
   isDelegatedAppThread,
   isListedThreadLineage,
   isOrchestrationV2WorkActive,
   MessageId,
+  narrowThreadCapabilities,
   OrchestrationV2StopWorkflowError,
   type OrchestrationV2StopWorkflowInput,
   OrchestrationV2ForceStopThreadError,
@@ -30,14 +33,17 @@ import {
   type OrchestrationV2CreationSource,
   type OrchestrationV2LinkedSender,
   type OrchestrationV2Run,
+  type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadShellSnapshot,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadTranscript,
   type OrchestrationV2TurnItem,
   ProjectId,
+  type ProjectKind,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   ProviderInstanceId,
   type ProviderSessionId,
+  resolveProjectKind,
   resolveProjectProviderInstanceEnabled,
   RunId,
   type ScheduledTaskId,
@@ -65,6 +71,7 @@ import * as Stream from "effect/Stream";
 
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectStore from "./ProjectStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { projectedRowEncodedBytes } from "./threadHistoryPaging.ts";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
@@ -642,6 +649,87 @@ const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const receipts = yield* CommandReceiptStore.CommandReceiptStoreV2;
   const worktreeRestore = yield* ThreadWorktreeRestore;
+  const projectStoreOption = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
+
+  const attachCapabilitiesToShells = Effect.fn(
+    "ThreadManagementService.attachCapabilitiesToShells",
+  )(function* (shells: ReadonlyArray<OrchestrationV2ThreadShell>) {
+    if (shells.length === 0 || Option.isNone(projectStoreOption)) return shells;
+    const projectIds = [...new Set(shells.map((shell) => shell.projectId))];
+    const rows = yield* projectStoreOption.value
+      .list({ projectIds, includeDeleted: true })
+      .pipe(Effect.orElseSucceed(() => [] as ReadonlyArray<ProjectStore.ProjectRow>));
+    const kindByProjectId = new Map<ProjectId, ProjectKind>(
+      rows.map((row) => [row.projectId, resolveProjectKind(row.kind)]),
+    );
+    return shells.map((shell) => {
+      const kind = kindByProjectId.get(shell.projectId);
+      return {
+        ...shell,
+        capabilities:
+          kind === undefined
+            ? EMPTY_THREAD_CAPABILITIES
+            : narrowThreadCapabilities(deriveThreadCapabilities(kind), {
+                runtimeMode: shell.runtimeMode,
+              }),
+      };
+    });
+  });
+
+  const getThreadShellWithCapabilities: ThreadManagementServiceShape["getThreadShell"] = (
+    threadId,
+  ) =>
+    orchestrator
+      .getThreadShell(threadId)
+      .pipe(
+        Effect.flatMap((shell) =>
+          shell === null
+            ? Effect.succeed(null)
+            : attachCapabilitiesToShells([shell]).pipe(
+                Effect.map(([enriched]) => enriched ?? shell),
+              ),
+        ),
+      );
+
+  const getShellSnapshotWithCapabilities: ThreadManagementServiceShape["getShellSnapshot"] = (
+    options,
+  ) =>
+    orchestrator.getShellSnapshot(options).pipe(
+      Effect.flatMap((snapshot) =>
+        Effect.all({
+          threads: attachCapabilitiesToShells(snapshot.threads),
+          archivedThreads: attachCapabilitiesToShells(snapshot.archivedThreads),
+        }).pipe(
+          Effect.map(({ threads, archivedThreads }) => ({
+            ...snapshot,
+            threads,
+            archivedThreads,
+          })),
+        ),
+      ),
+    );
+
+  const readShellSnapshotWithCapabilities: ThreadManagementServiceShape["readShellSnapshot"] = (
+    options,
+  ) =>
+    orchestrator.readShellSnapshot(options).pipe(
+      Effect.map((readSnapshot) =>
+        readSnapshot.pipe(
+          Effect.flatMap((snapshot) =>
+            Effect.all({
+              threads: attachCapabilitiesToShells(snapshot.threads),
+              archivedThreads: attachCapabilitiesToShells(snapshot.archivedThreads),
+            }).pipe(
+              Effect.map(({ threads, archivedThreads }) => ({
+                ...snapshot,
+                threads,
+                archivedThreads,
+              })),
+            ),
+          ),
+        ),
+      ),
+    );
 
   const assertProviderInstanceEnabled: ThreadManagementServiceShape["assertProviderInstanceEnabled"] =
     (input) =>
@@ -2092,13 +2180,13 @@ const make = Effect.gen(function* () {
     getThreadSnapshotWindow,
     getProjectThreadRecords,
     getAgentAwarenessSnapshot: orchestrator.getAgentAwarenessSnapshot,
-    getShellSnapshot: orchestrator.getShellSnapshot,
+    getShellSnapshot: getShellSnapshotWithCapabilities,
     listActiveSubagentThreadIds: orchestrator.listActiveSubagentThreadIds,
     countThreads: orchestrator.countThreads,
     listActiveShellIndex: orchestrator.listActiveShellIndex,
     listOlderSettledThreads: orchestrator.listOlderSettledThreads,
-    readShellSnapshot: orchestrator.readShellSnapshot,
-    getThreadShell: orchestrator.getThreadShell,
+    readShellSnapshot: readShellSnapshotWithCapabilities,
+    getThreadShell: getThreadShellWithCapabilities,
     findAppOwnedTaskThreadId: orchestrator.findAppOwnedTaskThreadId,
     listAppOwnedChildThreadIds: Effect.fn("ThreadManagementService.listAppOwnedChildThreadIds")(
       function (threadId) {
