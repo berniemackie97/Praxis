@@ -18,6 +18,7 @@ Techne is a maintained private derivative of T3 Code (MIT source license; T3 Cod
 
 | Document                                                               | Deliverables                                                                        |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [00-owner-decisions.md](00-owner-decisions.md)                         | Owner direction recorded 2026-12-11                                                 |
 | [01-inventory.md](01-inventory.md)                                     | Techne architecture inventory; engineering capability baseline; tests; performance  |
 | [02-responsibilities.md](02-responsibilities.md)                       | Cross-repository responsibility matrix; general-purpose assistant architecture      |
 | [03-ux-architecture.md](03-ux-architecture.md)                         | Unified Praxis information architecture and interaction model                       |
@@ -40,12 +41,16 @@ The recommended direction is **not** a rewrite and **not** a second chat runtime
 4. Grow the information architecture from the existing chat/thread core with contextual areas (Knowledge, Memory, Workforce, Automations) rather than a capability-per-sidebar-item dump.
 5. Rebrand and repackage only after these contracts are reviewed, as a separate coordinated slice.
 
-## Owner decisions requested before implementation
+## Owner decisions recorded
 
-1. **Workspace model:** approve the typed workspace-context abstraction (or choose a different shape) in [02-responsibilities.md](02-responsibilities.md#4-proposed-general-assistant-architecture).
-2. **Knowledge UX depth:** which Logos workflows are conversational first versus dedicated screens ([04-logos-integration.md](04-logos-integration.md)).
-3. **Workforce scope in Techne:** read/oversight only first, or delegation and approvals from day one ([05-agora-integration.md](05-agora-integration.md)).
-4. **Integration transport:** Praxis-owned HTTP/event contracts versus MCP-style tool contracts for Logos and Agora ([06-providers-and-platform.md](06-providers-and-platform.md)).
-5. **Distribution:** private/self-hosted only initially, or retain App Store/Play/npm channels under Praxis identity ([07-branding-and-distribution.md](07-branding-and-distribution.md)).
+The owner reviewed this rebaseline on 2026-12-11 and approved the direction. The full record is in [00-owner-decisions.md](00-owner-decisions.md). In summary:
+
+1. **Workspace model:** proceed with typed workspace contexts and server-owned capability descriptors. Keep one runtime, event store, session lifecycle and provider architecture. Do not make a filesystem directory or repository a permanent requirement for every conversation; a personal directory is at most an initial compatibility mechanism. Capability descriptors must change backend behavior and authorization, not merely hide UI. Validate compatibility against all existing project types, including non-Git directories.
+2. **Logos UX:** a comprehensive knowledge/memory/skills experience with dedicated screens, not only conversation.
+3. **Memory and learning:** governed, configurable automatic extraction as well as explicit contributions; consent, review, retention, correction, deletion and consolidation coordinated with Logos/Praxis; no indiscriminate ingestion; revocation must reach citations and caches.
+4. **Agora scope:** comprehensive final workforce experience; read-only is only an initial slice. The first complete release is an end-to-end bounded delegated assignment. Preauthorized policies are required eventually; Paperclip UI retirement waits for verified Techne parity.
+5. **Transport:** typed management interfaces + scoped MCP tools + versioned events, all invoking the same authoritative operations. Wire details remain with Praxis #3.
+6. **Distribution:** Praxis identity, private/local-first/self-hosted initially. No public releases or upstream publishing. Isolate runtime, credentials, telemetry, relay, update feeds and OAuth identities early.
+7. **Shared platform:** coordinate identities, providers, scheduling and authorization through Praxis #3; no competing registry, credential store, scheduler or execution engine. The approvals inbox is a presentation, not an authority.
 
 Verified facts are marked by source paths. Proposals are labeled as proposals.

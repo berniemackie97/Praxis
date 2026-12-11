@@ -51,6 +51,8 @@ Therefore a general assistant cannot be added cleanly as "another app". It eithe
 
 **Proposal, not implemented.** Keep one orchestration runtime, one thread model, one event store, one provider boundary.
 
+Owner direction (2026-12-11): proceed with this direction, but **do not make a real filesystem directory or repository a permanent domain requirement for every Praxis conversation**. A personal workspace directory is at most an initial compatibility mechanism for existing coding harnesses; the longer-term separation of conversational context, execution context and filesystem access must be investigated. Do not create directories, repositories or project records merely to satisfy legacy assumptions. Capability descriptors must change backend behavior and authorization, not only hide UI.
+
 ### 4.1 Typed workspace context
 
 Replace "project is always a repository" with a project-level `kind` (or an equivalent capability descriptor) while keeping `workspaceRoot`:
@@ -68,7 +70,7 @@ Project
 - `personal` is a plain directory (e.g. `~/Praxis/Workspace`); Git panels and worktree actions are hidden by capability, not by forking the thread.
 - `knowledge` and `workforce` are optional anchors for dedicated management conversations; the dedicated screens do not need to be threads.
 
-Alternative considered: make `projectId` optional on threads. Rejected for the first slice because it touches the durable thread shell, search, sidebar grouping and many server projections at once; a project kind is a smaller, reversible change with the same user-visible result.
+Alternative considered: make `projectId` optional on threads. Rejected for the first slice because it touches the durable thread shell, search, sidebar grouping and many server projections at once; a project kind is a smaller, reversible change with the same user-visible result. The owner direction keeps this as a **compatibility step**, not the permanent model: a later slice should allow a conversation to exist without a filesystem project, separating conversational context from execution context and filesystem access.
 
 ### 4.2 Thread context capabilities
 
@@ -105,16 +107,30 @@ Techne may cache retrieved context for a session but is never the canonical stor
 - Voice: existing speech services.
 - Multimodal: provider capability-driven; no new runtime.
 
-## 5. Migration and compatibility
+## 5. Capability enforcement and authorization
+
+Owner direction: a capability descriptor is a **server-side policy input**, not a UI hint.
+
+- The server checks the thread's capabilities before starting terminals, filesystem writes, Git operations, worktree creation, checkpoints, computer-use tools or MCP tools that reach them.
+- A personal thread does not inherit terminal/filesystem/Git/computer-use permissions merely because its provider harness supports them.
+- The effective set is the intersection of the thread capability set, the caller's scopes and the runtime mode (same narrowing pattern as provider capabilities and peer-link mode ceilings).
+- Clients render the effective set; hiding a control is never the boundary (`docs/internals/04_environment-auth.md`).
+- Unknown capabilities fail closed.
+
+## 6. Migration and compatibility
 
 - Existing projects decode as `kind: "repository"`; no data migration is required if the field is optional with a repository default.
 - Existing threads keep their `projectId`; no thread table change in slice 1.
 - Clients negotiate the field through contracts (`packages/contracts`), with older-server compatibility.
 - Sidebar grouping continues to group by project; personal projects simply have no repository identity.
+- Validate against **all existing project types**, including non-Git directories, multi-folder projects and archived projects. Preserve old clients, historical threads, event replay, projections and persisted data compatibility.
+- The longer-term no-project conversation model requires its own migration assessment before implementation.
 
-## 6. Acceptance for the architecture
+## 7. Acceptance for the architecture
 
 - A personal thread runs with no Git repository present and shows no diff/worktree/PR/terminal affordances it cannot use.
+- The server denies terminal, filesystem write, Git and computer-use operations for a personal thread even when the provider could execute them.
 - An engineering thread is behaviorally unchanged: project scripts, worktrees, checkpoints, diffs, review, terminals, PRs.
 - Both use the same orchestration, event store, provider adapters and connection runtime.
 - No second conversation runtime, database or provider catalog is introduced.
+- Existing non-Git and multi-folder projects still load, replay and render.

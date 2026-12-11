@@ -11,6 +11,8 @@ Authority: **Agora** owns workforce and operational state: organizations, employ
 - Techne never authorizes spending or external side effects on its own; Agora enforces budget and approval policy.
 - Consumer model subscriptions do not imply unattended execution rights; provider authorization is a Praxis/Agora concern.
 
+Owner direction (2026-12-11): the intended final experience is **comprehensive management and operational interaction** inside Techne. Read-only management may be an initial slice but is **not the final integration**. The first complete workforce release must support an end-to-end bounded delegated assignment: employee selection, progress, governance, approval, cancellation and evidence review. Direct management interaction and conversational delegation are both required. Initial delegation may require confirmation, but the eventual platform must support explicit preauthorized policies for routine bounded work; do not require confirmation where a valid limited authorization already exists. Agora remains the policy, budget, permission and state authority. Paperclip UI retirement is gated on verified Techne parity.
+
 ## 2. Integration shape
 
 Agora already exposes a REST API, an MCP server (44 tools at baseline), a CLI and an event/activity model (Agora rebaseline §2.4). Proposal:
@@ -71,6 +73,7 @@ Every list is filtered by the caller's grants; counts included.
 6. **Cancel and recover.** Cancel requests go to Agora, which owns authority and recovery; Techne renders the resulting state.
 7. **Manage people.** Create/edit employees, reporting lines, goals and projects in the Workforce area.
 8. **Cost review.** Period costs and per-assignment usage are rendered read-only; Techne never edits accounting records.
+9. **Preauthorized routine work.** An owner-defined policy (employee, task class, budget cap, expiry, allowed projects) lets a bounded assignment start without a per-action confirmation. Agora evaluates and enforces the policy; Techne shows what was authorized and what ran. Anything outside the policy returns to explicit approval.
 
 ## 5. Conversation delegation contract
 

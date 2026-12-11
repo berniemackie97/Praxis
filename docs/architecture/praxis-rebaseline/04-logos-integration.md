@@ -10,6 +10,8 @@ Authority: **Logos** owns knowledge, memory, learning, skills and access (Logos 
 - Authorization is enforced by Logos at the data boundary, using caller identity and grants supplied by Praxis; Techne passes identity, never decides knowledge permissions itself.
 - Logos remains headless; its native workbench is not ported.
 
+Owner direction (2026-12-11): a comprehensive second-brain experience is required. Conversational access is important but **insufficient** as the complete product. Techne owns rendering and interaction; Logos owns canonical knowledge, memory, learning, skills, evidence and authorization at its data boundary. Navigation structure remains subject to usability investigation.
+
 ## 2. Integration shape
 
 Proposal: **two complementary contracts**, both owned/coordinated through Praxis.
@@ -53,8 +55,10 @@ All reads return only what the caller's grants allow, including counts and snipp
 | Evidence panel       | Thread right panel                         | Show citations behind an answer                    |
 | Memory review        | Global **Memory** area + inbox cards       | Approve, edit, reject, forget                      |
 | Memory search        | Composer action / settings                 | "What do you remember about X?"                    |
+| Agent/project memory | Memory area scopes                         | Per-assistant and per-project memory               |
+| Learning activity    | Memory area tab                            | What was learned, from where                       |
+| Consolidation        | Memory area                                | Merge, dedupe and summarize proposed memories      |
 | Skills catalog       | Global **Skills** area + composer mentions | Discover and enable                                |
-| Learning history     | Memory area tab                            | Review what was learned and from where             |
 | Import/export        | Knowledge toolbar + settings               | Ingest documents, export scopes                    |
 | Diagnostics/recovery | Settings → Knowledge                       | Status, reindex, backup info                       |
 
@@ -84,22 +88,42 @@ user turn -> provider -> MCP tool call -> Logos contract -> evidence
 - Citations are stored with the turn (not re-fetched to render), so history remains stable if a source is later revoked; opening a revoked source fails closed.
 - The assistant must be able to answer without Logos (offline or denied) and say what it could not access.
 
-## 6. Data ownership and privacy
+## 6. Governed automatic extraction
+
+Owner direction: do not reduce Logos integration to a manual "Save to Memory" button. Support both explicit contributions and **configurable, governed automatic extraction** of useful information from authorized interactions.
+
+- Extractable kinds: user preferences, decisions, observations, project knowledge, task outcomes and learned procedures.
+- Policy is per user/workspace: off, propose-only, auto-accept for low-risk kinds, or review-required.
+- Every proposal carries provenance (thread, turn, source), confidence, scope and a sensitivity classification.
+- Credentials, secrets, sensitive tool output and unprotected third-party content are never proposed.
+- Review, retention, correction, deletion and consolidation are coordinated with Logos and Praxis.
+- Automatic extraction never becomes canonical without the configured policy; default is propose-only until the owner changes it.
+- The assistant can say what it extracted and where it came from.
+
+## 7. Data ownership, privacy and revocation
 
 - Techne stores conversation content and citation references in its own SQLite state (`apps/server/src/persistence/`).
 - Logos stores accepted sources, memories and skills; it owns retention, deduplication, correction and deletion.
-- Contribution is opt-in per item or per explicit user action; never automatic for all conversations.
+- Contributions follow the configured extraction policy; automatic extraction is governed, not indiscriminate.
 - Secrets and sensitive tool output are never proposed as memories.
 - Export and deletion flows are Logos-owned; Techne only invokes them.
 
-## 7. Failure and offline behavior
+**Citations and caches.** A citation kept in Techne history must not remain a permanently readable copy of content the user later loses access to.
+
+- Store citation references plus the minimum renderable metadata (title, locator, timestamp, a short excerpt only if policy allows).
+- On revocation or deletion, Techne revalidates references and redacts protected excerpts and cached source text; the audit trail keeps that a citation existed and was revoked, without the protected content.
+- Distinguish **audit metadata** (who asked, when, which source id, outcome) from **protected source content** (excerpts, cached pages, embeddings).
+- Display caches are keyed by authorization scope and invalidated on revocation; they are never authoritative.
+- Exported conversations follow the same redaction rules.
+
+## 8. Failure and offline behavior
 
 - Logos unavailable: knowledge actions are disabled with an explanation; conversations continue with provider and local tools.
 - Contract version mismatch: Techne shows a compatibility notice; no silent fallback to direct data access.
 - Partial import: job status is durable in Logos; Techne can resume watching.
 - Revoked access mid-thread: citations remain readable as stored text, but source opening and new retrieval fail closed.
 
-## 8. Open questions for Logos and Praxis
+## 9. Open questions for Logos and Praxis
 
 1. Final transport (HTTP/JSON + SSE versus gRPC/other) and versioning.
 2. Identity representation: which Praxis caller identity and grant model Logos accepts.

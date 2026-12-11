@@ -81,9 +81,10 @@ From `SECURITY.md`, `docs/internals/04_environment-auth.md`, `05_remote.md`:
 
 ## 7. Privacy and retention
 
-- Conversation-derived knowledge contribution is opt-in with per-item review.
+- Conversation-derived knowledge contribution follows the configured policy (propose-only by default; automatic acceptance only where the owner opted in).
 - Techne keeps conversation history until the user deletes/archives per existing settings; Logos and Agora own their retention.
 - Secrets and sensitive tool output are never proposed as memory or knowledge.
+- Citation excerpts and source caches are policy-bounded and revalidated on revocation; protected content is redacted while audit metadata (source id, time, outcome) remains. Display caches are never authoritative.
 - Export/deletion flows are owned by each authority; Techne invokes them and reports status.
 - Telemetry remains opt-out and local-first; no new mandatory cloud dependency.
 

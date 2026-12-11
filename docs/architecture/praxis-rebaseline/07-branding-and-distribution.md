@@ -62,6 +62,9 @@ Status: inventory and plan only. **No runtime rebranding is performed here.** Th
 3. **Isolate runtime state.** A renamed application must not read or write `~/.t3/userdata` as if it were the same install; migration or a new root is required with a recovery path.
 4. **Never impersonate upstream services.** Do not reuse `t3.codes` domains, Clerk instance, relay, npm package, update feed, App Store listing or signing identities.
 5. **No search-and-replace rebrand.** Every identifier in §1 needs an explicit disposition.
+6. **Private, local-first and self-hosted initially.** No public packages, App Store/Play listings, public releases or upstream publishing workflows. Desktop, web, mobile and remote access are preserved where technically appropriate.
+7. **Isolate before integrating.** Runtime, credential, telemetry, relay, update-feed, OAuth-identity and data-path isolation is not deferred to the end of the roadmap. It happens before integrated development execution.
+8. **Do not touch the installed T3 application.** Its data and credentials are never silently shared or modified.
 
 ## 3. Disposition table
 
@@ -82,22 +85,23 @@ Status: inventory and plan only. **No runtime rebranding is performed here.** Th
 
 ## 4. Phased plan
 
-**Phase 0 – Now (this PR):** inventory only; no changes.
+**Phase 0 – Now (this PR):** inventory only; no identity changes.
 
-**Phase 1 – Identity decision:** owner approves product name usage, icon direction and distribution scope (private/self-hosted versus public). Output: branding decision record.
+**Phase 1 – Runtime and credential isolation (early, before integrated development):** a Praxis-owned development data root, isolated credentials/secure storage, upstream telemetry and relay disabled or redirected for development, update feeds disabled, OAuth identities not reused. The installed T3 application is untouched. Verified backup/restore only if any existing data is copied; never point two installs at one live database.
 
-**Phase 2 – Isolated runtime:** introduce a Praxis data root and migration from `~/.t3/userdata` with verified backup/restore; keep the old install readable for comparison. No user data loss.
+**Phase 2 – Desktop identity:** new app id, product name, protocol scheme, icons, updater feed and signing identities for development artifacts; smoke-test that the Praxis-named build contacts no T3 service.
 
-**Phase 3 – Desktop identity:** new app id, product name, protocol scheme, icons, updater feed, signing identities; build and smoke-test a Praxis-named desktop artifact that does not contact T3 services.
+**Phase 3 – Web/mobile identity:** local/hosted web origin decision, Clerk/identity replacement or removal, mobile bundle ids, Expo project and URL schemes. No store submission.
 
-**Phase 4 – Web/mobile identity:** hosted web domain (or local-only), Clerk/identity replacement or removal, mobile bundle ids, Expo project, store listings, URL schemes.
+**Phase 4 – Coordination with architecture/integration:** visual rebrand, docs and marketing after the workspace, Logos and Agora contracts settle.
 
-**Phase 5 – Distribution:** npm package, AUR, release channels, docs and marketing. Public release only with owner approval and license/trademark review.
+**Phase 5 – Distribution (only if the owner later approves):** package names, release channels, AUR, stores. Public release requires license/trademark review. Until then, private/self-hosted deployment only.
 
 ## 5. Verification
 
 - No binary, bundle or installer references T3 Code as its product identity.
 - No runtime path, keychain entry, protocol handler or update feed is shared with an upstream install.
+- Development builds do not send telemetry, connect to the upstream relay or check upstream update feeds.
 - MIT and third-party notices are present in packaged artifacts.
 - The renamed app launches, migrates a copied database, connects to its own server and updates from its own feed.
 - Repository history and upstream attribution remain intact.

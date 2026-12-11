@@ -42,7 +42,7 @@ No option is chosen here. Techne recommends A as the smallest change that remove
 
 ## 4. Shared platform requirements for the Praxis workstream
 
-This is Techne's input to Praxis #3, not a binding decision.
+This is Techne's input to Praxis #3, not a binding decision. Owner direction (2026-12-11): coordinate assistant profiles, provider configuration, execution identities, agent identities, automation, scheduling, authentication and authorization through Praxis #3. Do not establish another competing platform-wide registry, credential store, scheduling system or execution engine. Techne owns interactive conversation state and the user experience while consuming shared capabilities through appropriate contracts. A unified approvals inbox is a presentation of authoritative approval records from their owning subsystems, not a new approval authority.
 
 1. **Identity and authorization.** One caller identity across Techne, Logos and Agora, with scoped grants; local-first owner identity; no shared mutable database required. Techne's environment sessions (`apps/server/src/auth/`) are a working local model but not a platform identity.
 2. **Service contracts and versioning.** Typed, versioned APIs plus event streams for knowledge/memory and workforce; capability negotiation like Techne's client/server version skew handling (`apps/web/src/versionSkew.ts`).
@@ -54,6 +54,7 @@ This is Techne's input to Praxis #3, not a binding decision.
 8. **Recovery.** Durable stores with backup/restore proof (Logos already has recovery sets); no cross-component transaction assumed.
 9. **Extensions.** MCP for tools, plugins where a component already has a plugin boundary; no universal plugin framework prematurely.
 10. **Synchronization transport.** Praxis owns device identity and transport; Logos owns knowledge-specific sync semantics; Agora owns operational sync. Do not build a shared message bus without measured need.
+11. **Transport shape (owner direction).** Typed management interfaces for application workflows, scoped MCP tools for agent workflows and versioned events for asynchronous updates. Both interfaces invoke the same authoritative operations and authorization policies; no duplicate business logic. Wire protocol, identity, discovery, event semantics and compatibility remain provisional pending Praxis #3.
 
 ## 5. Execution topology constraints
 
