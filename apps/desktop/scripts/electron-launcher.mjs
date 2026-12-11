@@ -14,10 +14,13 @@ const devBundleIdSuffix = NodePath.basename(repoRoot)
   .toLowerCase()
   .replaceAll(/[^a-z0-9]+/g, "");
 const APP_DISPLAY_NAME = isDevelopment ? "T3 Code (Dev)" : "T3 Code (Beta)";
+const configuredDevBundleId = process.env.T3CODE_DESKTOP_APP_USER_MODEL_ID?.trim();
 const APP_BUNDLE_ID = isDevelopment
-  ? `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`
+  ? configuredDevBundleId || `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`
   : "com.t3tools.t3code";
-const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3code-dev"] : ["t3code"];
+const SKIP_PROTOCOL_REGISTRATION = process.env.T3CODE_SKIP_PROTOCOL_REGISTRATION === "1";
+const APP_PROTOCOL_SCHEMES =
+  isDevelopment && SKIP_PROTOCOL_REGISTRATION ? [] : isDevelopment ? ["t3code-dev"] : ["t3code"];
 const LAUNCHER_VERSION = 20;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
@@ -116,6 +119,13 @@ function makeDevelopmentEnvironmentScript(environment) {
     ["T3CODE_OTLP_EXPORT_INTERVAL_MS", environment.T3CODE_OTLP_EXPORT_INTERVAL_MS],
     ["T3CODE_OTLP_HEADERS", environment.T3CODE_OTLP_HEADERS],
     ["T3CODE_OTLP_PROTOCOL", environment.T3CODE_OTLP_PROTOCOL],
+    ["T3CODE_DISABLE_AUTO_UPDATE", environment.T3CODE_DISABLE_AUTO_UPDATE],
+    ["T3CODE_DISABLE_REMOTE_MODEL_MANIFEST", environment.T3CODE_DISABLE_REMOTE_MODEL_MANIFEST],
+    ["PRAXIS_DEV_ISOLATED", environment.PRAXIS_DEV_ISOLATED],
+    ["T3CODE_TELEMETRY_ENABLED", environment.T3CODE_TELEMETRY_ENABLED],
+    ["T3CODE_SKIP_PROTOCOL_REGISTRATION", environment.T3CODE_SKIP_PROTOCOL_REGISTRATION],
+    ["T3CODE_DESKTOP_USER_DATA_DIR", environment.T3CODE_DESKTOP_USER_DATA_DIR],
+    ["T3CODE_DESKTOP_RUNTIME_NAME", environment.T3CODE_DESKTOP_RUNTIME_NAME],
     ["T3CODE_DESKTOP_APP_USER_MODEL_ID", APP_BUNDLE_ID],
   ].filter((entry) => typeof entry[1] === "string" && entry[1].trim().length > 0);
   return [
@@ -175,6 +185,10 @@ function writeDevelopmentLauncherScript(targetBinaryPath, electronBinaryPath) {
 }
 
 function registerMacLauncherBundle(appBundlePath) {
+  if (isDevelopment && SKIP_PROTOCOL_REGISTRATION) {
+    return;
+  }
+
   runChecked(
     "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
     ["-f", appBundlePath],

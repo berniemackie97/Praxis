@@ -4,6 +4,8 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
+import { stripUpstreamServiceEnv } from "./praxis-dev-isolation.ts";
+
 export interface T3CodePublicConfig {
   readonly clerkPublishableKey: string | undefined;
   readonly clerkJwtTemplate: string | undefined;
@@ -30,12 +32,16 @@ export function loadRepoEnv({
 } = {}): Record<string, string | undefined> {
   const rootEnv = readEnvFile(NodePath.join(repoRoot, ".env"));
   const localEnv = readEnvFile(NodePath.join(repoRoot, ".env.local"));
-  const config = resolvePublicConfig(baseEnv, localEnv, rootEnv);
+  const isolated = baseEnv.PRAXIS_DEV_ISOLATED === "1";
+  const effectiveRootEnv = isolated ? stripUpstreamServiceEnv(rootEnv) : rootEnv;
+  const effectiveLocalEnv = isolated ? stripUpstreamServiceEnv(localEnv) : localEnv;
+  const effectiveBaseEnv = isolated ? stripUpstreamServiceEnv(baseEnv) : baseEnv;
+  const config = resolvePublicConfig(effectiveBaseEnv, effectiveLocalEnv, effectiveRootEnv);
 
   return {
-    ...rootEnv,
-    ...localEnv,
-    ...baseEnv,
+    ...effectiveRootEnv,
+    ...effectiveLocalEnv,
+    ...effectiveBaseEnv,
     ...(config.clerkPublishableKey
       ? {
           T3CODE_CLERK_PUBLISHABLE_KEY: config.clerkPublishableKey,

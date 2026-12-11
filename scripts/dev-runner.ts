@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 
 import * as NodeOS from "node:os";
+// @effect-diagnostics-next-line nodeBuiltinImport:off - Expands an ambient `~/` home before the Effect Path service is bound in dev().
+import * as NodePath from "node:path";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NetService from "@t3tools/shared/Net";
 import { resolveGitWorktreePath, resolveWorktreeT3Home } from "@t3tools/shared/devHome";
+import {
+  findUpstreamPathCollision,
+  resolveIsolationContext,
+} from "@t3tools/shared/praxisIsolation";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Config from "effect/Config";
@@ -23,6 +29,7 @@ import { ChildProcess } from "effect/process";
 import { defaultDevMemoryLimitBytes, enforceDevMemoryLimit } from "./lib/dev-memory-limit.ts";
 import { acquireDevRunnerLock } from "./lib/dev-runner-lock.ts";
 import { type DevShareError, shareDevServer, unshareDevServer } from "./lib/dev-share.ts";
+import { applyPraxisDevIsolation } from "./lib/praxis-dev-isolation.ts";
 import { loadRepoEnv } from "./lib/public-config.ts";
 
 Object.assign(process.env, loadRepoEnv());
@@ -76,6 +83,14 @@ function backendLoopbackHost(host: string | undefined): string {
 
 export const DEFAULT_T3_HOME = Effect.map(Effect.service(Path.Path), (path) =>
   path.join(NodeOS.homedir(), ".t3"),
+);
+
+const REPO_ROOT = Effect.map(Effect.service(Path.Path), (path) =>
+  path.dirname(import.meta.dirname),
+);
+
+export const DEFAULT_PRAXIS_DEV_HOME = Effect.map(Effect.service(Path.Path), (path) =>
+  path.join(path.dirname(import.meta.dirname), ".praxis-dev"),
 );
 
 const MODE_ARGS = {
@@ -338,23 +353,32 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   };
 
   const path = yield* Path.Path;
-  // The server stores an explicit home's state in userdata, which for ~/.t3 is the live
-  // install. Left implicit, dev state goes to ~/.t3/dev.
-  const isLiveHome = resolvedBaseDir === path.join(yield* HostProcess.HomeDirectory, ".t3");
-  if (configuredBaseDir !== undefined && !isLiveHome) {
-    output.T3CODE_HOME = resolvedBaseDir;
-  } else {
-    delete output.T3CODE_HOME;
-  }
+  const repoRoot = yield* REPO_ROOT;
+  const defaultPraxisDevHome = yield* DEFAULT_PRAXIS_DEV_HOME;
+  const isolationContext = resolveIsolationContext(baseEnv, {
+    homeDirectory: yield* HostProcess.HomeDirectory,
+  });
+  // No selected home: use the isolated Praxis dev root. An explicitly selected home is
+  // judged canonically by applyPraxisDevIsolation below and rejected when it overlaps the
+  // installed upstream home (symlinks, aliases and case variants included), never redirected.
+  const effectiveDevHome = configuredBaseDir === undefined ? defaultPraxisDevHome : resolvedBaseDir;
+  output.T3CODE_HOME = effectiveDevHome;
 
   // Managed T3 service shells leak launcher variables that make dev servers fail version checks.
   // Dev-runner servers are never launcher-managed (serviceLauncherClient.ts resolveStartup).
   delete output.T3_SERVICE_LAUNCHER_CONTEXT;
   delete output.T3_BOOT_SERVICE_UNIT;
 
-  // Each worktree has its own state, so a dev server would count as a new
-  // install of the developer's real accounts. Set it explicitly to opt in.
-  output.T3CODE_TELEMETRY_ENABLED = baseEnv.T3CODE_TELEMETRY_ENABLED ?? "false";
+  const isolated = applyPraxisDevIsolation(output, {
+    devHome: effectiveDevHome,
+    repoName: path.basename(repoRoot),
+    repoRoot,
+    context: isolationContext,
+  });
+  Object.keys(output).forEach((key) => {
+    delete output[key];
+  });
+  Object.assign(output, isolated);
 
   if (!isDesktopMode) {
     output.T3CODE_PORT = String(serverPort);
@@ -809,13 +833,30 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
   // (gitignored) `.t3` — see @t3tools/shared/devHome for why this must
   // outrank an ambient T3CODE_HOME. `--home-dir` still wins.
   const worktreeHome = yield* resolveWorktreeT3Home(yield* HostProcess.WorkingDirectory);
-  // Trim before choosing: `--home-dir ""` is not a selection, and treating it
-  // as one would skip the worktree default and land on the shared home —
-  // exactly the outcome this precedence exists to prevent.
+  // `--home-dir ""` is no selection; treating it as one would land on the shared home.
+  // An ambient home leaking from a parent agent shell is dropped when it canonically overlaps
+  // the upstream home; explicit/worktree homes pass through and are rejected downstream on overlap.
+  const ambientHome = hostEnvironment.T3CODE_HOME?.trim() || undefined;
+  const ambientCollides =
+    ambientHome !== undefined &&
+    (() => {
+      try {
+        const context = resolveIsolationContext(hostEnvironment);
+        const expanded =
+          ambientHome === "~"
+            ? context.homeDirectory
+            : ambientHome.startsWith("~/") || ambientHome.startsWith("~\\")
+              ? NodePath.join(context.homeDirectory, ambientHome.slice(2))
+              : ambientHome;
+        return findUpstreamPathCollision(expanded, context) !== undefined;
+      } catch {
+        return true;
+      }
+    })();
   const resolvedT3Home =
     (input.t3Home?.trim() || undefined) ??
     worktreeHome ??
-    (hostEnvironment.T3CODE_HOME?.trim() || undefined);
+    (ambientCollides ? undefined : ambientHome);
   const env = yield* createDevRunnerEnv({
     mode: input.mode,
     baseEnv: hostEnvironment,
@@ -943,7 +984,7 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
   // After sharing, so the warm step sees the same bundled-dev env as Vite.
   yield* prepareFirstStart({
     mode: input.mode,
-    seed: input.seed !== false,
+    seed: input.seed === true,
     worktreeHome: baseDir === worktreeHome ? worktreeHome : undefined,
     env,
   });
@@ -1066,7 +1107,7 @@ const devRunnerCli = Command.make("dev-runner", {
   ),
   seed: Flag.Boolean("seed").pipe(
     Flag.withDescription(
-      "Seed an empty worktree database from ~/.t3 on first start (read-only, via migrate-dev-db) if the source is at most 500 MiB. On by default; --no-seed or T3CODE_DEV_SEED=0 skips it.",
+      "Opt-in: seed an empty worktree database from ~/.t3 on first start (read-only, via migrate-dev-db) if the source is at most 500 MiB. Off by default; pass --seed or T3CODE_DEV_SEED=1 to enable.",
     ),
     Flag.withFallbackConfig(optionalBooleanConfig("T3CODE_DEV_SEED")),
   ),

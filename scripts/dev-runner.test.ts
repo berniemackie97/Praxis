@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import * as NetService from "@t3tools/shared/Net";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { afterAll, assert, describe, it } from "@effect/vitest";
+import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -107,12 +108,22 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           devUrl: undefined,
         } as const;
         const byDefault = yield* createDevRunnerEnv({ ...input, baseEnv: {} });
-        const optedIn = yield* createDevRunnerEnv({
+        const flagOnly = yield* createDevRunnerEnv({
           ...input,
           baseEnv: { T3CODE_TELEMETRY_ENABLED: "true" },
         });
+        const optedIn = yield* createDevRunnerEnv({
+          ...input,
+          baseEnv: {
+            T3CODE_TELEMETRY_ENABLED: "true",
+            T3CODE_TELEMETRY_HOST: "http://127.0.0.1:9000",
+            T3CODE_TELEMETRY_KEY: "local_key",
+          },
+        });
 
         assert.equal(byDefault.T3CODE_TELEMETRY_ENABLED, "false");
+        // The flag alone is not an opt-in: without a non-upstream endpoint and key it stays off.
+        assert.equal(flagOnly.T3CODE_TELEMETRY_ENABLED, "false");
         assert.equal(optedIn.T3CODE_TELEMETRY_ENABLED, "true");
       }),
     );
@@ -191,7 +202,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
     it.effect("expands a home-relative T3 home the way the server does", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
-        const homeFor = (t3Home: string) =>
+        const homeForEffect = (t3Home: string) =>
           createDevRunnerEnv({
             mode: "dev",
             baseEnv: {},
@@ -204,10 +215,9 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
             host: undefined,
             port: undefined,
             devUrl: undefined,
-          }).pipe(
-            Effect.provideService(HostProcess.HomeDirectory, "/home/dev"),
-            Effect.map((env) => env.T3CODE_HOME),
-          );
+          }).pipe(Effect.provideService(HostProcess.HomeDirectory, "/home/dev"));
+        const homeFor = (t3Home: string) =>
+          homeForEffect(t3Home).pipe(Effect.map((env) => env.T3CODE_HOME));
 
         assert.equal(yield* homeFor("~/t3-dev"), path.join("/home/dev", "t3-dev"));
         assert.equal(yield* homeFor("~"), "/home/dev");
@@ -216,9 +226,15 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         assert.equal(yield* homeFor("~someone/t3-dev"), path.resolve("~someone/t3-dev"));
         assert.equal(yield* homeFor("relative/t3-dev"), path.resolve("relative/t3-dev"));
         assert.equal(yield* homeFor("/tmp/t3-dev"), path.resolve("/tmp/t3-dev"));
-        // An explicit ~/.t3 would put state in the live userdata; leaving it implicit selects ~/.t3/dev.
-        assert.equal(yield* homeFor("~/.t3"), undefined);
-        assert.equal(yield* homeFor("/home/dev/.t3/"), undefined);
+        // Explicitly selecting the live ~/.t3 (or a directory inside it) is rejected
+        // canonically, never silently redirected or used for dev state.
+        for (const liveHome of ["~/.t3", "/home/dev/.t3/", "/home/dev/.t3/userdata"]) {
+          const exit = yield* Effect.exit(homeForEffect(liveHome));
+          assert.equal(exit._tag, "Failure");
+          if (exit._tag === "Failure") {
+            assert.include(Cause.pretty(exit.cause), "PraxisIsolationError");
+          }
+        }
       }),
     );
 
@@ -377,53 +393,56 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         }).pipe(Effect.scoped),
       );
 
-      it.effect("seeds a worktree database from ~/.t3 only when it has none", () =>
-        Effect.gen(function* () {
-          const path = yield* Path.Path;
-          const root = yield* makeWorktree;
-          const home = path.join(root, "home");
-          NodeFS.mkdirSync(path.join(home, ".t3", "userdata"), { recursive: true });
-          NodeFS.writeFileSync(path.join(home, ".t3", "userdata", "statev2.sqlite"), "");
+      it.effect(
+        "seeds a worktree database from ~/.t3 only when explicitly opted in and empty",
+        () =>
+          Effect.gen(function* () {
+            const path = yield* Path.Path;
+            const root = yield* makeWorktree;
+            const home = path.join(root, "home");
+            NodeFS.mkdirSync(path.join(home, ".t3", "userdata"), { recursive: true });
+            NodeFS.writeFileSync(path.join(home, ".t3", "userdata", "statev2.sqlite"), "");
 
-          const spawnedArgs = (seed: boolean | undefined) =>
-            Effect.gen(function* () {
-              const spawned: Array<ReadonlyArray<string>> = [];
-              const spawnerLayer = Layer.succeed(
-                ChildProcessSpawner.ChildProcessSpawner,
-                ChildProcessSpawner.make((command) => {
-                  spawned.push(
-                    (command as unknown as { readonly args: ReadonlyArray<string> }).args,
-                  );
-                  return Effect.succeed(mockProcess(0));
-                }),
-              );
-              yield* runDevRunnerWithInput({ ...devServerInput, t3Home: undefined, seed }).pipe(
-                Effect.provide(Layer.mergeAll(emptyConfigLayer, netServiceLayer, spawnerLayer)),
-                Effect.provideService(HostProcess.Platform, "linux"),
-                Effect.provideService(HostProcess.WorkingDirectory, root),
-                Effect.provideService(HostProcess.HomeDirectory, home),
-                Effect.provideService(HostProcess.Environment, {}),
-                // Each run is its own runner process, which releases the state directory lock.
-                Effect.scoped,
-              );
-              return spawned.filter((args) =>
-                args.some((arg) => arg.endsWith("migrate-dev-db.ts")),
-              );
-            });
+            const spawnedArgs = (seed: boolean | undefined) =>
+              Effect.gen(function* () {
+                const spawned: Array<ReadonlyArray<string>> = [];
+                const spawnerLayer = Layer.succeed(
+                  ChildProcessSpawner.ChildProcessSpawner,
+                  ChildProcessSpawner.make((command) => {
+                    spawned.push(
+                      (command as unknown as { readonly args: ReadonlyArray<string> }).args,
+                    );
+                    return Effect.succeed(mockProcess(0));
+                  }),
+                );
+                yield* runDevRunnerWithInput({ ...devServerInput, t3Home: undefined, seed }).pipe(
+                  Effect.provide(Layer.mergeAll(emptyConfigLayer, netServiceLayer, spawnerLayer)),
+                  Effect.provideService(HostProcess.Platform, "linux"),
+                  Effect.provideService(HostProcess.WorkingDirectory, root),
+                  Effect.provideService(HostProcess.HomeDirectory, home),
+                  Effect.provideService(HostProcess.Environment, {}),
+                  // Each run is its own runner process, which releases the state directory lock.
+                  Effect.scoped,
+                );
+                return spawned.filter((args) =>
+                  args.some((arg) => arg.endsWith("migrate-dev-db.ts")),
+                );
+              });
 
-          assert.deepStrictEqual(yield* spawnedArgs(false), []);
-          const [seedArgs] = yield* spawnedArgs(undefined);
-          assert.includeMembers([...(seedArgs ?? [])], ["--base-dir", path.join(root, ".t3")]);
-
-          // Either database means the worktree already has data.
-          for (const name of ["state.sqlite", "statev2.sqlite"]) {
-            const file = path.join(root, ".t3", "userdata", name);
-            NodeFS.mkdirSync(path.dirname(file), { recursive: true });
-            NodeFS.writeFileSync(file, "");
             assert.deepStrictEqual(yield* spawnedArgs(undefined), []);
-            NodeFS.rmSync(file);
-          }
-        }).pipe(Effect.scoped),
+            assert.deepStrictEqual(yield* spawnedArgs(false), []);
+            const [seedArgs] = yield* spawnedArgs(true);
+            assert.includeMembers([...(seedArgs ?? [])], ["--base-dir", path.join(root, ".t3")]);
+
+            // Either database means the worktree already has data.
+            for (const name of ["state.sqlite", "statev2.sqlite"]) {
+              const file = path.join(root, ".t3", "userdata", name);
+              NodeFS.mkdirSync(path.dirname(file), { recursive: true });
+              NodeFS.writeFileSync(file, "");
+              assert.deepStrictEqual(yield* spawnedArgs(true), []);
+              NodeFS.rmSync(file);
+            }
+          }).pipe(Effect.scoped),
       );
     });
   });
