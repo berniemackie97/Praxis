@@ -1,10 +1,14 @@
 import {
+  deriveThreadCapabilities,
   isRuntimeModeAbove,
   managedRuntimeModeCeilingMessage,
   ModelSelection,
   OrchestrationV2AppThread,
   ProjectId,
+  ProjectKind,
+  ProviderDriverKind,
   ProviderInstanceId,
+  resolveProjectKind,
   RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
@@ -54,11 +58,31 @@ export class RuntimePolicyAboveCeilingError extends Schema.TaggedError<RuntimePo
 
 export const isRuntimePolicyAboveCeilingError = Schema.is(RuntimePolicyAboveCeilingError);
 
+export class RuntimePolicyCapabilityUnsupportedError extends Schema.TaggedError<RuntimePolicyCapabilityUnsupportedError>()(
+  "RuntimePolicyCapabilityUnsupportedError",
+  {
+    threadId: ThreadId,
+    projectId: ProjectId,
+    projectKind: ProjectKind,
+    driver: Schema.optional(ProviderDriverKind),
+    providerInstanceId: ProviderInstanceId,
+  },
+) {
+  override get message(): string {
+    const driverLabel = this.driver ?? this.providerInstanceId;
+    return `Provider '${driverLabel}' cannot enforce ${this.projectKind} workspace capability restrictions (no filesystem or terminal access). Select a capability-enforcing provider (such as Claude or Replay (dev)) or use a repository workspace.`;
+  }
+}
+
 export const RuntimePolicyV2Error = Schema.Union([
   RuntimePolicyResolveError,
   RuntimePolicyAboveCeilingError,
+  RuntimePolicyCapabilityUnsupportedError,
 ]);
 export type RuntimePolicyV2Error = typeof RuntimePolicyV2Error.Type;
+
+// Only these drivers enforce restricted non-filesystem/non-terminal execution at the tool boundary.
+const CAPABILITY_ENFORCING_DRIVERS: ReadonlySet<string> = new Set(["acpRegistry", "claudeAgent"]);
 
 export const RuntimePolicyV2Override = Schema.Struct({
   cwd: Schema.optional(Schema.String),
@@ -152,31 +176,57 @@ export const layerFromProjectStore: Layer.Layer<
           instance === undefined
             ? undefined
             : (yield* instance.snapshot.getSnapshot).supportedRuntimeModes;
-        const cwd =
-          input.thread.worktreePath ??
-          (yield* projects.get(input.thread.projectId).pipe(
-            Effect.mapError(
-              (cause) =>
-                new RuntimePolicyResolveError({
-                  projectId: input.thread.projectId,
-                  providerInstanceId: input.modelSelection.instanceId,
-                  cause,
-                }),
-            ),
-            Effect.flatMap(
-              Option.match({
-                onNone: () =>
-                  Effect.fail(
-                    new RuntimePolicyResolveError({
-                      projectId: input.thread.projectId,
-                      providerInstanceId: input.modelSelection.instanceId,
-                      cause: "Project not found.",
-                    }),
-                  ),
-                onSome: (project) => Effect.succeed(project.workspaceRoot),
+        const project = yield* projects.get(input.thread.projectId).pipe(
+          Effect.mapError(
+            (cause) =>
+              new RuntimePolicyResolveError({
+                projectId: input.thread.projectId,
+                providerInstanceId: input.modelSelection.instanceId,
+                cause,
               }),
-            ),
-          ));
+          ),
+          Effect.flatMap(
+            Option.match({
+              onNone: () =>
+                Effect.fail(
+                  new RuntimePolicyResolveError({
+                    projectId: input.thread.projectId,
+                    providerInstanceId: input.modelSelection.instanceId,
+                    cause: "Project not found.",
+                  }),
+                ),
+              onSome: Effect.succeed,
+            }),
+          ),
+        );
+        const projectKind = resolveProjectKind(project.kind);
+        const capabilities = deriveThreadCapabilities(projectKind);
+        const requiresRestrictedExecution =
+          !capabilities.filesystem || !capabilities.filesystemWrite || !capabilities.terminal;
+
+        if (requiresRestrictedExecution) {
+          const driver = instance?.driverKind;
+          if (driver === undefined || !CAPABILITY_ENFORCING_DRIVERS.has(driver)) {
+            return yield* new RuntimePolicyCapabilityUnsupportedError({
+              threadId: input.thread.id,
+              projectId: input.thread.projectId,
+              projectKind,
+              ...(driver === undefined ? {} : { driver }),
+              providerInstanceId: input.modelSelection.instanceId,
+            });
+          }
+          return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+            runtimeMode: "approval-required",
+            interactionMode: input.thread.interactionMode,
+            cwd: project.workspaceRoot,
+            approvalPolicy: "untrusted",
+            sandboxPolicy: { type: "noAccess" },
+            maxRuntimeMode: "approval-required",
+            capabilities,
+          });
+        }
+
+        const cwd = input.thread.worktreePath ?? project.workspaceRoot;
         // The turn can still run in its own cwd, as a single-folder thread does.
         const workspace = yield* workspaceFolders
           .forThread({
@@ -196,6 +246,7 @@ export const layerFromProjectStore: Layer.Layer<
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
+          capabilities,
         });
       }),
     });

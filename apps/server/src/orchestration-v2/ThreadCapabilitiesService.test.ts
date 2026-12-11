@@ -1,0 +1,217 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, it } from "@effect/vitest";
+import {
+  AuthFilesystemReadScope,
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  CommandId,
+  deriveThreadCapabilities,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+
+import * as ServerConfig from "../config.ts";
+import * as GitWorkflow from "../git/GitWorkflowService.ts";
+import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
+import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
+import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
+import * as ProjectService from "../project/ProjectService.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
+import { claudeDisallowedToolsForCapabilities } from "./Adapters/ClaudeAdapterV2.ts";
+import * as ProjectStore from "./ProjectStore.ts";
+import * as RuntimeLayer from "./runtimeLayer.ts";
+import * as ThreadCapabilitiesService from "./ThreadCapabilitiesService.ts";
+
+const makeLayer = (workspaceRoot: string) => {
+  const db = SqlitePersistence.layerMemory;
+  const projects = ProjectStore.layer.pipe(Layer.provide(db));
+  const config = ServerConfig.layerTest(workspaceRoot, { prefix: "praxis-cap-test-" });
+  const projectServiceLayer = RuntimeLayer.layerProjectService.pipe(
+    Layer.provideMerge(ProjectEnrichmentService.layer),
+    Layer.provideMerge(
+      Layer.succeed(WorkspacePaths.WorkspacePaths, {
+        normalizeWorkspaceRoot: (root) => Effect.succeed(root.replace(/\/$/, "")),
+        resolveRelativePathWithinRoot: ({ workspaceRoot: root, relativePath }) =>
+          Effect.succeed({ absolutePath: `${root}/${relativePath}`, relativePath }),
+      }),
+    ),
+    Layer.provideMerge(
+      Layer.succeed(ProjectFaviconResolver.ProjectFaviconResolver, {
+        resolvePath: () => Effect.succeed(null),
+        invalidate: () => Effect.void,
+      }),
+    ),
+    Layer.provideMerge(
+      Layer.effect(
+        RepositoryIdentityResolver.RepositoryIdentityResolver,
+        Effect.sync(() =>
+          RepositoryIdentityResolver.RepositoryIdentityResolver.of({
+            resolve: () => Effect.succeed(null),
+          }),
+        ),
+      ),
+    ),
+    Layer.provideMerge(ServerSettings.layerTest()),
+    Layer.provideMerge(config),
+    Layer.provideMerge(db),
+    Layer.provideMerge(NodeCrypto.layerDigest),
+  );
+
+  const managedFolders = ManagedProjectFolders.layer.pipe(
+    Layer.provide(config),
+    Layer.provide(projectServiceLayer),
+    Layer.provide(Layer.mock(GitWorkflow.GitWorkflowService)({})),
+    Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+    Layer.provide(NodeServices.layer),
+    Layer.provide(NodeCrypto.layerSecureRandom),
+  );
+
+  return Layer.mergeAll(NodeServices.layer, config, projects, projectServiceLayer, managedFolders);
+};
+
+describe("ThreadCapabilitiesService and workspace capability boundaries", () => {
+  it.effect(
+    "creates an idempotent personal project without Git and denies engineering capabilities",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const tempRoot = yield* fs.makeTempDirectoryScoped({ prefix: "praxis-cap-" });
+        const repoRoot = path.join(tempRoot, "repo-project");
+        yield* fs.makeDirectory(repoRoot, { recursive: true });
+
+        return yield* Effect.gen(function* () {
+          const managed = yield* ManagedProjectFolders.ManagedProjectFolders;
+          const projects = yield* ProjectStore.ProjectStoreV2;
+          const projectService = yield* ProjectService.ProjectService;
+
+          const first = yield* managed.ensurePersonalProject;
+          const second = yield* managed.ensurePersonalProject;
+          expect(second.projectId).toBe(first.projectId);
+
+          const personalProject = yield* projects.get(first.projectId);
+          expect(Option.isSome(personalProject)).toBe(true);
+          if (Option.isNone(personalProject)) return;
+          expect(personalProject.value.kind).toBe("personal");
+          expect(yield* fs.exists(path.join(personalProject.value.workspaceRoot, ".git"))).toBe(
+            false,
+          );
+
+          const repoProjectId = ProjectId.make("project:repo:engineering");
+          yield* projectService.create({
+            commandId: CommandId.make("cmd:create:repo"),
+            projectId: repoProjectId,
+            title: "Engineering Repo",
+            workspaceRoot: repoRoot,
+          });
+
+          const personalThreadId = ThreadId.make("thread:personal:1");
+          const repoThreadId = ThreadId.make("thread:repo:1");
+          const shells = new Map([
+            [
+              personalThreadId,
+              {
+                ...liveThreadShell(personalThreadId),
+                projectId: first.projectId,
+                capabilities: deriveThreadCapabilities("personal"),
+              },
+            ],
+            [
+              repoThreadId,
+              {
+                ...liveThreadShell(repoThreadId),
+                projectId: repoProjectId,
+                capabilities: deriveThreadCapabilities("repository"),
+              },
+            ],
+          ]);
+
+          const capabilities = ThreadCapabilitiesService.makeThreadCapabilitiesService({
+            projects,
+            getThreadShell: (threadId) => Effect.succeed(shells.get(threadId) ?? null),
+            path,
+          });
+
+          for (const deniedCapability of [
+            "terminal",
+            "filesystem",
+            "filesystemWrite",
+            "git",
+            "worktrees",
+            "checkpoints",
+            "diffs",
+            "pullRequests",
+            "computerUse",
+            "unknownCapability",
+          ]) {
+            const denied = yield* capabilities
+              .assertThreadCapability(personalThreadId, deniedCapability)
+              .pipe(Effect.flip);
+            expect(denied._tag).toBe("ThreadCapabilityDeniedError");
+            expect(denied.capability).toBe(deniedCapability);
+            const rpcError = ThreadCapabilitiesService.toRpcCapabilityError(denied);
+            expect(rpcError._tag).toBe("EnvironmentAuthorizationError");
+            expect(rpcError.requiredPermission).toBe(`capability:${deniedCapability}`);
+          }
+
+          for (const workspaceCapability of ["filesystemWrite", "git", "worktrees", "diffs"]) {
+            const deniedWorkspace = yield* capabilities
+              .assertWorkspaceCapability(personalProject.value.workspaceRoot, workspaceCapability)
+              .pipe(Effect.flip);
+            expect(deniedWorkspace._tag).toBe("ThreadCapabilityDeniedError");
+            expect(deniedWorkspace.projectKind).toBe("personal");
+
+            yield* capabilities.assertWorkspaceCapability(repoRoot, workspaceCapability);
+          }
+
+          yield* capabilities.assertThreadCapability(repoThreadId, "terminal");
+          yield* capabilities.assertThreadCapability(repoThreadId, "filesystemWrite");
+          yield* capabilities.assertThreadCapability(repoThreadId, "git");
+          yield* capabilities.assertThreadCapability(repoThreadId, "worktrees");
+
+          const narrowDenied = yield* capabilities
+            .assertThreadCapability(repoThreadId, "terminal", {
+              scopes: [AuthOrchestrationReadScope, AuthFilesystemReadScope],
+            })
+            .pipe(Effect.flip);
+          expect(narrowDenied._tag).toBe("ThreadCapabilityDeniedError");
+
+          const readOnlyDenied = yield* capabilities
+            .assertThreadCapability(repoThreadId, "filesystemWrite", {
+              scopes: [AuthOrchestrationOperateScope],
+              readOnly: true,
+            })
+            .pipe(Effect.flip);
+          expect(readOnlyDenied._tag).toBe("ThreadCapabilityDeniedError");
+        }).pipe(Effect.provide(makeLayer(tempRoot)));
+      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it("derives Claude disallowed native tools from restricted thread capabilities", () => {
+    const personalDisallowed = claudeDisallowedToolsForCapabilities(
+      deriveThreadCapabilities("personal"),
+    );
+    expect(personalDisallowed).toContain("Bash");
+    expect(personalDisallowed).toContain("Edit");
+    expect(personalDisallowed).toContain("Write");
+    expect(personalDisallowed).toContain("Read");
+    expect(personalDisallowed).toContain("Glob");
+    expect(personalDisallowed).toContain("Grep");
+
+    const repositoryDisallowed = claudeDisallowedToolsForCapabilities(
+      deriveThreadCapabilities("repository"),
+    );
+    expect(repositoryDisallowed).toBeUndefined();
+  });
+});

@@ -136,6 +136,7 @@ import { sourceControlEnvironment } from "../state/sourceControl";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
+import { usePersonalProject } from "../hooks/usePersonalProject";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
@@ -528,6 +529,7 @@ function OpenCommandPaletteDialog(props: {
   const updateProject = useOrchestrationCommand(projectEnvironment.update, {
     label: "project unarchive",
   });
+  const { personalEnvironmentId, startPersonalThread } = usePersonalProject();
   const { scratchEnvironmentId, scratchWorkspaceRootFor, startScratchThread } = useScratchProject();
   const startTriage = useStartTriage();
   const lookupRepository = useAtomQueryRunner(sourceControlEnvironment.repository, {
@@ -877,6 +879,7 @@ function OpenCommandPaletteDialog(props: {
   const currentProjectEnvironmentId =
     activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null;
   const currentProjectId = activeThread?.projectId ?? activeDraftThread?.projectId ?? null;
+  const personalTargetEnvironmentId = personalEnvironmentId(currentProjectEnvironmentId);
   const scratchTargetEnvironmentId = scratchEnvironmentId(currentProjectEnvironmentId);
   const supportsTriage = (environmentId: EnvironmentId | null) =>
     environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
@@ -1549,6 +1552,25 @@ function OpenCommandPaletteDialog(props: {
       icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
       groups: [{ value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems }],
+    });
+  }
+
+  if (personalTargetEnvironmentId !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:new-personal-conversation",
+      searchTerms: [
+        "personal",
+        "assistant",
+        "chat",
+        "conversation",
+        "general",
+        "new thread",
+        "no git",
+      ],
+      title: gt`New personal conversation`,
+      icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
+      run: () => startPersonalThread(personalTargetEnvironmentId),
     });
   }
 

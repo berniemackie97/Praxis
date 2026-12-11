@@ -224,7 +224,8 @@ export const make = Effect.gen(function* () {
     id: row.projectId,
     title: row.title,
     workspaceRoot: row.workspaceRoot,
-    repositoryIdentity: enrichment?.repositoryIdentity ?? null,
+    kind: row.kind,
+    repositoryIdentity: row.kind === "repository" ? (enrichment?.repositoryIdentity ?? null) : null,
     faviconPath: row.faviconPath ?? enrichment?.faviconPath ?? null,
     defaultModelSelection: row.defaultModelSelection,
     defaultThreadEnvMode: row.defaultThreadEnvMode,
@@ -281,6 +282,9 @@ export const make = Effect.gen(function* () {
   });
 
   const hydrate = Effect.fn("ProjectService.hydrate")(function* (row: ProjectStore.ProjectRow) {
+    if (row.kind !== "repository") {
+      return toProject(row, null);
+    }
     if (row.deletedAt === null) {
       yield* syncFolders(row).pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(scope));
     }
@@ -648,6 +652,7 @@ export const make = Effect.gen(function* () {
           projectId: input.projectId,
           title: input.title,
           workspaceRoot,
+          ...(input.kind === undefined ? {} : { kind: input.kind }),
           ...(input.defaultModelSelection === undefined
             ? {}
             : { defaultModelSelection: input.defaultModelSelection }),
@@ -908,12 +913,14 @@ export const make = Effect.gen(function* () {
   );
 
   const enrichShell = (shell: OrchestrationProjectShell) =>
-    projectEnrichment.getAvailable(shell.workspaceRoot).pipe(
-      Effect.map((enrichment) => ({
-        ...shell,
-        repositoryIdentity: enrichment.repositoryIdentity,
-      })),
-    );
+    shell.kind !== undefined && shell.kind !== "repository"
+      ? Effect.succeed({ ...shell, repositoryIdentity: null })
+      : projectEnrichment.getAvailable(shell.workspaceRoot).pipe(
+          Effect.map((enrichment) => ({
+            ...shell,
+            repositoryIdentity: enrichment.repositoryIdentity,
+          })),
+        );
 
   const getShell: ProjectService["Service"]["getShell"] = Effect.fn("ProjectService.getShell")(
     function* (projectId) {
@@ -964,7 +971,9 @@ export const make = Effect.gen(function* () {
         (row) =>
           hydrate(row).pipe(
             Effect.filterOrElse(
-              (project) => project.repositoryIdentity !== null,
+              (project) =>
+                project.repositoryIdentity !== null ||
+                (project.kind !== undefined && project.kind !== "repository"),
               (project) =>
                 projectEnrichment
                   .readRepositoryIdentity(project.workspaceRoot)

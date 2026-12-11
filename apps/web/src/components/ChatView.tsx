@@ -57,7 +57,10 @@ import { useStableCallback } from "../hooks/useStableCallback";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import { RightPanelSurfaceContent } from "./chat/RightPanelSurfaceContent";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import {
+  isScratchProject,
+  resolveEffectiveThreadCapabilities,
+} from "@t3tools/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@t3tools/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import type { UsageLimitSourceSnapshots } from "@t3tools/contracts";
@@ -1453,6 +1456,16 @@ export default function ChatView(props: ChatViewProps) {
       activeProject,
       environmentById.get(activeProject.environmentId)?.serverConfig?.scratchWorkspaceRoot ?? null,
     );
+  const effectiveCapabilities = resolveEffectiveThreadCapabilities(
+    activeThreadShell,
+    activeProject,
+  );
+  const hasRightPanelCapability =
+    effectiveCapabilities.terminal ||
+    effectiveCapabilities.diffs ||
+    effectiveCapabilities.filesystem ||
+    effectiveCapabilities.pullRequests ||
+    effectiveCapabilities.computerUse;
   const logicalProjectEnvironments = useLogicalProjectEnvironments(
     activeProject,
     activeProjectIsScratch && draftId !== null,
@@ -2057,9 +2070,10 @@ export default function ChatView(props: ChatViewProps) {
   const isGitRepo = knownIsGitRepo ?? true;
   // A plain folder holding tracked repositories has turn diffs without being a Git repository.
   const diffAvailable =
-    isGitRepo ||
-    (activeProject?.trackedFolders?.length ?? 0) > 0 ||
-    turnDiffSummaries.some((summary) => summary.repositories !== undefined);
+    effectiveCapabilities.diffs &&
+    (isGitRepo ||
+      (activeProject?.trackedFolders?.length ?? 0) > 0 ||
+      turnDiffSummaries.some((summary) => summary.repositories !== undefined));
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
   const showProviderSubagentBar = isProviderSubagent;
   const composerMounted = !showProviderSubagentBar;
@@ -2246,6 +2260,7 @@ export default function ChatView(props: ChatViewProps) {
     activeTerminalLabelsById,
     panelTerminalIds,
     canReuseTerminal,
+    terminalEnabled: effectiveCapabilities.terminal,
     gitCwd,
     setTerminalUiLaunchContext,
     setThreadError,
@@ -2301,7 +2316,10 @@ export default function ChatView(props: ChatViewProps) {
   );
   const visiblePullRequestCount = visiblePullRequests.length;
   const pullRequestsSurfaceAvailable =
-    isServerThread && supportsThreadPullRequests && visiblePullRequestCount > 0;
+    effectiveCapabilities.pullRequests &&
+    isServerThread &&
+    supportsThreadPullRequests &&
+    visiblePullRequestCount > 0;
   const linkedItemsSurfaceAvailable =
     pullRequestsSurfaceAvailable ||
     (isServerThread && (activeThreadShell?.issues?.length ?? 0) > 0);
@@ -2572,6 +2590,7 @@ export default function ChatView(props: ChatViewProps) {
     isScratchProject: activeProjectIsScratch,
     isGitRepo,
     tracksGitRepositories: worktreeRepositoryChoices.tracksGitRepositories,
+    hasGitCapability: effectiveCapabilities.git && effectiveCapabilities.worktrees,
   });
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
   const sendEnvMode = resolveSendEnvMode({
@@ -2751,7 +2770,8 @@ export default function ChatView(props: ChatViewProps) {
     activeProjectCwd,
     onDiffPanelOpen,
   });
-  const pullRequestSurfaceAvailable = supportsPullRequests && pullRequestPanelTarget !== null;
+  const pullRequestSurfaceAvailable =
+    effectiveCapabilities.pullRequests && supportsPullRequests && pullRequestPanelTarget !== null;
   const {
     acknowledgeActiveThreadWoke,
     activeBranchMismatchKey,
@@ -3785,16 +3805,21 @@ export default function ChatView(props: ChatViewProps) {
     />
   ) : null;
   const panelToggleControlProps = {
-    terminalAvailable: activeProject !== null,
+    terminalAvailable: activeProject !== null && effectiveCapabilities.terminal,
     terminalOpen: terminalUiState.terminalOpen,
     terminalShortcutLabel: shortcutLabelForCommand(keybindings, "terminal.toggle"),
     threadPanelOpen,
     threadPanelPresentation,
     threadPanelPopoverHandle,
     threadPanelShortcutLabel: shortcutLabelForCommand(keybindings, "threadPanel.toggle"),
-    rightPanelAvailable: activeProject !== null,
+    rightPanelAvailable: activeProject !== null && hasRightPanelCapability,
     rightPanelOpen,
     rightPanelShortcutLabel: shortcutLabelForCommand(keybindings, "rightPanel.toggle"),
+    ...(!hasRightPanelCapability
+      ? {
+          rightPanelUnavailableLabel: gt`Workspace tools are unavailable in this conversation`,
+        }
+      : {}),
     onToggleTerminal: toggleTerminalVisibilityStable,
     onToggleThreadPanel: toggleThreadPanelStable,
     onToggleRightPanel: toggleRightPanelStable,
@@ -3897,6 +3922,7 @@ export default function ChatView(props: ChatViewProps) {
                   : (delegatedFromEnvironment?.label ?? activeThreadShell.linkOrigin.label)
               }
               activeProject={activeProject ?? null}
+              threadCapabilities={effectiveCapabilities}
               parentThreadLink={headerParentThreadLink}
               onOpenThread={onOpenRelatedThreadStable}
               rightPanelOpen={inlineRightPanelOwnsTitleBar}
@@ -4611,13 +4637,17 @@ export default function ChatView(props: ChatViewProps) {
           onAddPullRequests={addPullRequestsSurfaceStable}
           onAddDevice={addDeviceSurfaceStable}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
-          browserAvailable={canOperatePreview && browserAvailable}
-          terminalAvailable={activeProject !== null && canOperateTerminal}
+          browserAvailable={
+            effectiveCapabilities.computerUse && canOperatePreview && browserAvailable
+          }
+          terminalAvailable={
+            activeProject !== null && effectiveCapabilities.terminal && canOperateTerminal
+          }
           diffAvailable={diffAvailable}
-          filesAvailable={activeProject !== null}
+          filesAvailable={activeProject !== null && effectiveCapabilities.filesystem}
           pullRequestAvailable={pullRequestSurfaceAvailable}
           pullRequestsAvailable={linkedItemsSurfaceAvailable}
-          deviceAvailable={activeThreadRef !== null}
+          deviceAvailable={activeThreadRef !== null && effectiveCapabilities.computerUse}
           sideChatAvailable={sideChat.available}
           sideChatDisabledReason={sideChatDisabledReason}
         >

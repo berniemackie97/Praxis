@@ -7,6 +7,7 @@ import {
   type DeviceServiceState,
   type DeviceSummary,
   DeviceToolUnavailableError,
+  hasThreadCapability,
   LOCAL_DEVICE_HOST_ID,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -98,6 +99,20 @@ const requireDeviceAccess = McpInvocationContext.requireThreadMcpCapability("dev
         reason:
           "Agent device access is turned off for this environment. Ask the user to turn on the Device hub and Agent device access in Settings > Integrations > Devices; it applies when the agent session next starts, such as in a new thread.",
       }),
+  ),
+  Effect.tap((scope) =>
+    Effect.gen(function* () {
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      const caller = yield* threads
+        .getThreadShell(scope.thread.threadId)
+        .pipe(Effect.orElseSucceed(() => null));
+      if (!hasThreadCapability(caller?.capabilities, "computerUse")) {
+        return yield* new DeviceToolUnavailableError({
+          reason:
+            "This thread does not hold the 'computerUse' capability required for device tools.",
+        });
+      }
+    }),
   ),
 );
 

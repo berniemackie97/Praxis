@@ -5,6 +5,8 @@ import {
   type ModelSelection,
   type OrchestrationV2AppThread,
   ProjectId,
+  type ProjectKind,
+  ProviderDriverKind,
   ProviderInstanceId,
   type RuntimeMode,
   type ServerProvider,
@@ -69,12 +71,22 @@ function makeThread(input: {
 
 const grokInstanceId = ProviderInstanceId.make("grok");
 const antigravityInstanceId = ProviderInstanceId.make("antigravity");
+const claudeInstanceId = ProviderInstanceId.make("claudeAgent");
+const acpReplayInstanceId = ProviderInstanceId.make("acp-replay");
+const driverKindByInstance = new Map<ProviderInstanceId, ProviderDriverKind>([
+  [providerInstanceId, ProviderDriverKind.make("codex")],
+  [grokInstanceId, ProviderDriverKind.make("grok")],
+  [antigravityInstanceId, ProviderDriverKind.make("antigravity")],
+  [claudeInstanceId, ProviderDriverKind.make("claudeAgent")],
+  [acpReplayInstanceId, ProviderDriverKind.make("acpRegistry")],
+]);
 const supportedRuntimeModesByInstance = new Map<ProviderInstanceId, ReadonlyArray<RuntimeMode>>([
   [grokInstanceId, ["approval-required", "auto", "full-access"]],
   [antigravityInstanceId, ["approval-required", "auto-accept-edits", "full-access"]],
 ]);
 const providerInstanceFor = (instanceId: ProviderInstanceId) =>
   ({
+    driverKind: driverKindByInstance.get(instanceId) ?? ProviderDriverKind.make("codex"),
     snapshot: {
       getSnapshot: Effect.succeed({
         supportedRuntimeModes: supportedRuntimeModesByInstance.get(instanceId),
@@ -99,6 +111,7 @@ const layerWorkspaceFoldersTest = Layer.mock(WorkspaceFolders.WorkspaceFolders)(
 const layerWithPolicy = (
   policy?: ManagedPolicySummary,
   layerWorkspaceFolders: Layer.Layer<WorkspaceFolders.WorkspaceFolders> = layerWorkspaceFoldersTest,
+  projectKind: ProjectKind = "repository",
 ) =>
   RuntimePolicy.layerFromProjectStore.pipe(
     Layer.provide(ServerSettings.layerTest({}, policy)),
@@ -119,6 +132,7 @@ const layerWithPolicy = (
             projectId,
             title: "Project",
             workspaceRoot: "/project-root",
+            kind: projectKind,
             defaultModelSelection: null,
             defaultThreadEnvMode: null,
             hasCustomTitle: false,
@@ -251,3 +265,53 @@ it.layer(
     }),
   );
 });
+
+it.layer(layerWithPolicy(undefined, layerWorkspaceFoldersTest, "personal"))(
+  "RuntimePolicyV2 in a personal workspace context",
+  (it) => {
+    it.effect("enforces noAccess restricted policy on capability-enforcing drivers", () =>
+      Effect.gen(function* () {
+        const policy = yield* RuntimePolicy.RuntimePolicyV2;
+        const now = yield* DateTime.now;
+
+        for (const instanceId of [acpReplayInstanceId, claudeInstanceId]) {
+          const resolved = yield* policy.resolve({
+            thread: makeThread({ now, worktreePath: null, runtimeMode: "full-access" }),
+            modelSelection: { instanceId, model: "test-model" },
+          });
+          assert.equal(resolved.runtimeMode, "approval-required");
+          assert.equal(resolved.approvalPolicy, "untrusted");
+          assert.deepEqual(resolved.sandboxPolicy, { type: "noAccess" });
+          assert.equal(resolved.maxRuntimeMode, "approval-required");
+          assert.isUndefined(resolved.workspace);
+          assert.equal(resolved.capabilities?.filesystem, false);
+          assert.equal(resolved.capabilities?.filesystemWrite, false);
+          assert.equal(resolved.capabilities?.terminal, false);
+          assert.equal(resolved.capabilities?.git, false);
+          assert.equal(resolved.capabilities?.worktrees, false);
+          assert.equal(resolved.capabilities?.computerUse, false);
+        }
+      }),
+    );
+
+    it.effect("fails closed when a harness cannot enforce personal workspace restrictions", () =>
+      Effect.gen(function* () {
+        const policy = yield* RuntimePolicy.RuntimePolicyV2;
+        const now = yield* DateTime.now;
+
+        for (const instanceId of [providerInstanceId, grokInstanceId, antigravityInstanceId]) {
+          const refused = yield* policy
+            .resolve({
+              thread: makeThread({ now, worktreePath: null, runtimeMode: "approval-required" }),
+              modelSelection: { instanceId, model: "test-model" },
+            })
+            .pipe(Effect.flip);
+          assert.equal(refused._tag, "RuntimePolicyCapabilityUnsupportedError");
+          if (refused._tag === "RuntimePolicyCapabilityUnsupportedError") {
+            assert.equal(refused.projectKind, "personal");
+          }
+        }
+      }),
+    );
+  },
+);

@@ -254,11 +254,18 @@ function acpMutationStaysInWorkspace(
   return true;
 }
 
+export function isAcpNoAccessPolicy(runtimePolicy: AcpRuntimePolicy): boolean {
+  return unknownRecord(runtimePolicy.sandboxPolicy)?.type === "noAccess";
+}
+
 function acpOperationDisposition(
   runtimePolicy: AcpRuntimePolicy,
   operation: AcpPolicyOperation,
 ): AcpPermissionDisposition {
   const toolKind = operation.kind ?? "other";
+  if (isAcpNoAccessPolicy(runtimePolicy)) {
+    return toolKind === "think" ? "allow" : "deny";
+  }
   if (isAcpReadKind(toolKind)) {
     return acpReadDisposition(runtimePolicy);
   }

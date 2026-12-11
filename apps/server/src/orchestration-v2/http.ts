@@ -1,9 +1,16 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   AuthOrchestrationReadScope,
+  deriveThreadCapabilities,
+  EMPTY_THREAD_CAPABILITIES,
   EnvironmentHttpApi,
+  narrowThreadCapabilities,
   OrchestrationV2ThreadBoundedSnapshot,
   type OrchestrationProjectShell,
+  type OrchestrationV2ThreadShell,
+  type ProjectId,
+  type ProjectKind,
+  resolveProjectKind,
 } from "@t3tools/contracts";
 import { dedupeHistoryPageBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
 import * as Digest from "effect/crypto/Digest";
@@ -84,13 +91,15 @@ export const layer = HttpApiBuilder.group(
         Effect.forEach(
           projects,
           (project) =>
-            // Use available enrichment only; git probes can take a minute and exceed shell-snapshot budgets.
-            projectEnrichment.getAvailable(project.workspaceRoot).pipe(
-              Effect.map((enrichment) => ({
-                ...project,
-                repositoryIdentity: enrichment.repositoryIdentity,
-              })),
-            ),
+            project.kind !== undefined && project.kind !== "repository"
+              ? Effect.succeed({ ...project, repositoryIdentity: null })
+              : // Use available enrichment only; git probes can take a minute and exceed shell-snapshot budgets.
+                projectEnrichment.getAvailable(project.workspaceRoot).pipe(
+                  Effect.map((enrichment) => ({
+                    ...project,
+                    repositoryIdentity: enrichment.repositoryIdentity,
+                  })),
+                ),
           { concurrency: 16 },
         ),
     );
@@ -115,9 +124,28 @@ export const layer = HttpApiBuilder.group(
           options,
         });
         const projects = yield* enrichProjectShells(snapshot.projects);
+        const kindByProjectId = new Map<ProjectId, ProjectKind>(
+          projects.map((project) => [project.id, resolveProjectKind(project.kind)]),
+        );
+        const attachCapabilities = (
+          thread: OrchestrationV2ThreadShell,
+        ): OrchestrationV2ThreadShell => {
+          const kind = kindByProjectId.get(thread.projectId);
+          return {
+            ...thread,
+            capabilities:
+              kind === undefined
+                ? EMPTY_THREAD_CAPABILITIES
+                : narrowThreadCapabilities(deriveThreadCapabilities(kind), {
+                    runtimeMode: thread.runtimeMode,
+                  }),
+          };
+        };
         return {
           ...snapshot,
           projects,
+          threads: snapshot.threads.map(attachCapabilities),
+          archivedThreads: snapshot.archivedThreads.map(attachCapabilities),
           projectIdentities: projectIdentitiesDigest(projects),
           ...(options.compactShell ? { compactShell: true as const } : {}),
           ...(options.compactIds ? { idTable: true as const } : {}),

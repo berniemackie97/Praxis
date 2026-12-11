@@ -1,5 +1,6 @@
 import {
   type EnvironmentId,
+  hasThreadCapability,
   type OrchestrationV2LinkOrigin,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
@@ -149,11 +150,53 @@ const requireThreadCaller = McpInvocationContext.McpInvocationContext.pipe(
   Effect.flatMap((scope) => McpInvocationContext.requireThreadScope(scope, "This tool")),
 );
 
-export const reads = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
-  declare(
-    (params: P) => handle(params),
+const assertCallerThreadCapability = (capability: string) =>
+  McpInvocationContext.McpInvocationContext.pipe(
+    Effect.flatMap((scope) => {
+      if (scope.thread === undefined) return Effect.void;
+      return loadCaller().pipe(
+        Effect.flatMap(({ caller }) =>
+          hasThreadCapability(caller?.capabilities, capability)
+            ? Effect.void
+            : Effect.fail(
+                new OrchestratorMcpFailure({
+                  code: "capability_denied",
+                  message: `This thread does not hold the '${capability}' capability required by this tool.`,
+                }),
+              ),
+        ),
+      );
+    }),
+  );
+
+export interface ThreadCapabilityAccessOptions {
+  readonly requiredThreadCapability: string;
+}
+
+type ThreadCapabilityServices = Effect.Services<ReturnType<typeof assertCallerThreadCapability>>;
+
+export function reads<P, A, E, R>(
+  handle: (params: P) => Effect.Effect<A, E, R>,
+): Declaration<(params: P) => Effect.Effect<A, E, R>>;
+export function reads<P, A, E, R>(
+  handle: (params: P) => Effect.Effect<A, E, R>,
+  options: ThreadCapabilityAccessOptions,
+): Declaration<
+  (params: P) => Effect.Effect<A, E | OrchestratorMcpFailure, R | ThreadCapabilityServices>
+>;
+export function reads<P, A, E, R>(
+  handle: (params: P) => Effect.Effect<A, E, R>,
+  options?: ThreadCapabilityAccessOptions,
+) {
+  if (options === undefined) {
+    return declare(handle, () => Effect.void);
+  }
+  const capability = options.requiredThreadCapability;
+  return declare(
+    (params: P) => assertCallerThreadCapability(capability).pipe(Effect.andThen(handle(params))),
     () => Effect.void,
   );
+}
 
 // Each of these reads holds one of the server's four SQLite readers for seconds on a large
 // database. A burst of agents reading history took every reader, and UI reads waited behind them.
@@ -163,14 +206,59 @@ const historyReads = Semaphore.makeUnsafe(2);
 export const readsHistory = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
   reads((params: P) => historyReads.withPermits(1)(handle(params)));
 
-export const readsAsCaller = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
-  declare((params: P) => requireThreadCaller.pipe(Effect.flatMap(() => handle(params))), undefined);
+export function readsAsCaller<P, A, E, R>(
+  handle: (params: P) => Effect.Effect<A, E, R>,
+): Declaration<
+  (
+    params: P,
+  ) => Effect.Effect<A, E | OrchestratorMcpFailure, R | Effect.Services<typeof requireThreadCaller>>
+>;
+export function readsAsCaller<P, A, E, R>(
+  handle: (params: P) => Effect.Effect<A, E, R>,
+  options: ThreadCapabilityAccessOptions,
+): Declaration<
+  (
+    params: P,
+  ) => Effect.Effect<
+    A,
+    E | OrchestratorMcpFailure,
+    R | Effect.Services<typeof requireThreadCaller> | ThreadCapabilityServices
+  >
+>;
+export function readsAsCaller<P, A, E, R>(
+  handle: (params: P) => Effect.Effect<A, E, R>,
+  options?: ThreadCapabilityAccessOptions,
+) {
+  if (options === undefined) {
+    return declare(
+      (params: P) => requireThreadCaller.pipe(Effect.flatMap(() => handle(params))),
+      undefined,
+    );
+  }
+  const capability = options.requiredThreadCapability;
+  return declare(
+    (params: P) =>
+      requireThreadCaller.pipe(
+        Effect.andThen(assertCallerThreadCapability(capability)),
+        Effect.flatMap(() => handle(params)),
+      ),
+    undefined,
+  );
+}
 
-export const actsAsCaller = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
+export const actsAsCaller = <P, A, E, R>(
+  handle: (params: P) => Effect.Effect<A, E, R>,
+  options?: ThreadCapabilityAccessOptions,
+) =>
   declare(
     (params: P) =>
       requireThreadCaller.pipe(
         Effect.andThen(writingCaller),
+        Effect.andThen(
+          options === undefined
+            ? Effect.void
+            : assertCallerThreadCapability(options.requiredThreadCapability),
+        ),
         Effect.flatMap(() => handle(params)),
       ),
     undefined,
@@ -220,11 +308,19 @@ export const writesOwnerWork = <P, A, E, R>(
 };
 
 /** Requires handler capability checks, not thread control; linked work is refused the same way. */
-export const writesWithCapability = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
+export const writesWithCapability = <P, A, E, R>(
+  handle: (params: P) => Effect.Effect<A, E, R>,
+  options?: ThreadCapabilityAccessOptions,
+) =>
   declare(
     (params: P) =>
       writingCaller.pipe(
         Effect.tap((caller) => assertNotLinked(caller, "start work here that is not its link's")),
+        Effect.andThen(
+          options === undefined
+            ? Effect.void
+            : assertCallerThreadCapability(options.requiredThreadCapability),
+        ),
         Effect.flatMap(() => handle(params)),
       ),
     () => writingCaller,

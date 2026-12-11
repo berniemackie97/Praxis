@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { dedupeRemoteBranchesWithLocalMatches } from "@t3tools/shared/git";
 import {
   isWorktreeChangeBlocked,
+  offersWorkspaceModes,
   resolveBranchSelectionTarget,
   resolveDraftEnvModeAfterBranchChange,
   resolveBranchToolbarValue,
@@ -277,5 +278,27 @@ describe("resolveConfirmedSelectedRef", () => {
     expect(resolveConfirmedSelectedRef(listed, refs === null ? null : { refs }).worktreePath).toBe(
       expected,
     );
+  });
+});
+
+describe("offersWorkspaceModes", () => {
+  it("hides git workspace modes when thread capabilities deny git or worktrees", () => {
+    expect(
+      offersWorkspaceModes({
+        isScratchProject: false,
+        isGitRepo: true,
+        tracksGitRepositories: true,
+        hasGitCapability: false,
+      }),
+    ).toBe(false);
+
+    expect(
+      offersWorkspaceModes({
+        isScratchProject: false,
+        isGitRepo: true,
+        tracksGitRepositories: false,
+        hasGitCapability: true,
+      }),
+    ).toBe(true);
   });
 });

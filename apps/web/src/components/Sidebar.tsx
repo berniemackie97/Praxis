@@ -143,6 +143,7 @@ import {
   useThreadActions,
 } from "../hooks/useThreadActions";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
+import { usePersonalProject } from "../hooks/usePersonalProject";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
@@ -3282,6 +3283,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ? shortcutLabelForCommand(keybindings, "chat.newLocal")
       : undefined);
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
+  const { personalEnvironmentId, startPersonalThread } = usePersonalProject();
+  const personalTargetEnvironmentId = personalEnvironmentId(primaryEnvironmentId);
+  const handleNewPersonalThread =
+    personalTargetEnvironmentId !== null
+      ? () => {
+          void startPersonalThread(personalTargetEnvironmentId);
+        }
+      : undefined;
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
@@ -3532,6 +3541,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 </Combobox>
               }
               onNewThread={handleNewThreadClick}
+              onNewPersonalThread={handleNewPersonalThread}
               newThreadDisabled={projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
@@ -3659,6 +3669,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     <PlusIcon className="-mx-0.5 size-3" />
                     <T>Add project</T>
                   </button>
+                  {handleNewPersonalThread ? (
+                    <button
+                      type="button"
+                      onClick={handleNewPersonalThread}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                    >
+                      <T>New personal conversation</T>
+                    </button>
+                  ) : null}
                 </>
               ) : scopedProjectGroups.length > 0 ? (
                 <>

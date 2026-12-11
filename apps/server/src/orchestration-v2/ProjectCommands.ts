@@ -1,10 +1,12 @@
 import {
   type CommandId,
+  DEFAULT_PROJECT_KIND,
   type EventId,
   MAX_SCRIPT_ID_LENGTH,
   type ModelSelection,
   type ProjectIconOverride,
   ProjectId,
+  type ProjectKind,
   type ProjectScript,
   type ProjectTrackedFolder,
   SCRIPT_RUN_COMMAND_PATTERN,
@@ -24,6 +26,7 @@ export interface ProjectCreateCommand {
   readonly projectId: ProjectId;
   readonly title: string;
   readonly workspaceRoot: string;
+  readonly kind?: ProjectKind;
   readonly defaultModelSelection?: ModelSelection | null;
   readonly scripts?: ReadonlyArray<ProjectScript>;
   readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
@@ -169,6 +172,17 @@ export function planProjectCommand(input: {
           `Project '${command.projectId}' already exists and cannot be created twice.`,
         );
       }
+      const kind = command.kind ?? DEFAULT_PROJECT_KIND;
+      if (kind !== "repository") {
+        if (command.scripts && command.scripts.length > 0) {
+          return invariant(`Project scripts are only permitted for repository workspaces.`);
+        }
+        if (command.trackedFolders && command.trackedFolders.length > 0) {
+          return invariant(
+            `Tracked repository folders are only permitted for repository workspaces.`,
+          );
+        }
+      }
       const scriptError = invalidScriptId(command.scripts);
       if (scriptError !== undefined) return scriptError;
       const conflict = requireWorkspaceAvailable(command.workspaceRoot);
@@ -180,6 +194,7 @@ export function planProjectCommand(input: {
           projectId: command.projectId,
           title: command.title,
           workspaceRoot: command.workspaceRoot,
+          ...(kind === DEFAULT_PROJECT_KIND ? {} : { kind }),
           defaultModelSelection: command.defaultModelSelection ?? null,
           faviconPath: null,
           projectIcon: null,
@@ -196,6 +211,22 @@ export function planProjectCommand(input: {
     case "project.meta.update": {
       const project = activeProject;
       if (project === undefined) return missingProject();
+      if (project.kind !== "repository") {
+        if (command.scripts && command.scripts.length > 0) {
+          return invariant(`Project scripts are only permitted for repository workspaces.`);
+        }
+        if (command.trackedFolders && command.trackedFolders.length > 0) {
+          return invariant(
+            `Tracked repository folders are only permitted for repository workspaces.`,
+          );
+        }
+        if (command.autoPull === true) {
+          return invariant(`Auto-pull is only permitted for repository workspaces.`);
+        }
+        if (command.defaultThreadEnvMode === "worktree") {
+          return invariant(`Worktree mode is only permitted for repository workspaces.`);
+        }
+      }
       if (
         command.projectIcon?.kind === "monogram" &&
         countProjectMonogramGraphemes(command.projectIcon.text, monogramSegmenter) > 2

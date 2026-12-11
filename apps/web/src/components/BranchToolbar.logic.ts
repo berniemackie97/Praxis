@@ -87,7 +87,9 @@ export function offersWorkspaceModes(input: {
   isScratchProject: boolean;
   isGitRepo: boolean;
   tracksGitRepositories: boolean;
+  hasGitCapability?: boolean;
 }): boolean {
+  if (input.hasGitCapability === false) return false;
   // No project never has git, even while its status loads and isGitRepo still assumes it does.
   return !input.isScratchProject && (input.isGitRepo || input.tracksGitRepositories);
 }
