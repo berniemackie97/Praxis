@@ -2,6 +2,7 @@ import { vi } from "vite-plus/test";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
+  EventId,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -18,6 +19,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -50,6 +52,29 @@ it.effect("a command id reused concurrently for two threads succeeds for only on
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const threadIds = [ThreadId.make("thread:race-a"), ThreadId.make("thread:race-b")];
+    yield* Effect.flatMap(ProjectStore.ProjectStoreV2, (projects) =>
+      projects.apply({
+        sequence: 0,
+        eventId: EventId.make("seed:project:receipt-race"),
+        aggregateKind: "project",
+        aggregateId: ProjectId.make("project:receipt-race"),
+        occurredAt: "2026-01-01T00:00:00.000Z",
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.created",
+        payload: {
+          projectId: ProjectId.make("project:receipt-race"),
+          title: "Receipt race",
+          workspaceRoot: "/tmp/receipt-race",
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      }),
+    );
     for (const threadId of threadIds) {
       yield* orchestrator.dispatch({
         type: "thread.create",

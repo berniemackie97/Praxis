@@ -43,6 +43,7 @@ import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -85,6 +86,31 @@ const makeTestLayer = (
   );
 const layerTest = makeTestLayer();
 
+const seedProject = (projectId: ProjectId) =>
+  Effect.flatMap(ProjectStore.ProjectStoreV2, (projects) =>
+    projects.apply({
+      sequence: 0,
+      eventId: EventId.make(`seed:${projectId}`),
+      aggregateKind: "project",
+      aggregateId: projectId,
+      occurredAt: "2026-01-01T00:00:00.000Z",
+      commandId: null,
+      causationEventId: null,
+      correlationId: null,
+      metadata: {},
+      type: "project.created",
+      payload: {
+        projectId,
+        title: String(projectId),
+        workspaceRoot: "/tmp/control-reads-project",
+        defaultModelSelection: null,
+        scripts: [],
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    }),
+  );
+
 it.effect.each(
   (["provider.switch", "thread.model-selection.set"] as const).flatMap((type) =>
     [
@@ -106,6 +132,7 @@ it.effect.each(
     const runId = RunId.make("run:instance-switch");
     const nodeId = NodeId.make("node:instance-switch");
     const attemptId = RunAttemptId.make("attempt:instance-switch");
+    yield* seedProject(ProjectId.make("project:instance-switch"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-instance-switch"),
@@ -286,6 +313,7 @@ it.effect(
       const threadId = ThreadId.make("thread:approval-feedback");
       const sessionId = ProviderSessionId.make("session:approval-feedback");
       const now = yield* DateTime.now;
+      yield* seedProject(ProjectId.make("project:approval-feedback"));
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("create-approval-feedback"),
@@ -420,6 +448,7 @@ it.effect("a change to a thread's tool overrides waits for its work and replaces
     const threadId = ThreadId.make("thread:tool-overrides");
     const sessionId = ProviderSessionId.make("session:tool-overrides");
     const now = yield* DateTime.now;
+    yield* seedProject(ProjectId.make("project:tool-overrides"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-tool-overrides"),
@@ -509,6 +538,7 @@ it.effect("marks a never-visited thread's first completion unread", () =>
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const threadId = ThreadId.make("thread:completion-watermark");
+    yield* seedProject(ProjectId.make("project:completion-watermark"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-completion-watermark"),
@@ -573,6 +603,7 @@ const completeAndSnoozeThread = Effect.fn("test.completeAndSnoozeThread")(functi
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const threadId = ThreadId.make(`thread:${name}`);
+  yield* seedProject(ProjectId.make(`project:${name}`));
   yield* orchestrator.dispatch({
     type: "thread.create",
     commandId: CommandId.make(`create-${name}`),
@@ -657,6 +688,7 @@ it.effect(
       const outbox = yield* EffectOutbox.EffectOutboxV2;
       const threadId = ThreadId.make("thread:control-dispatch");
       const now = yield* DateTime.now;
+      yield* seedProject(ProjectId.make("project:control-dispatch"));
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("create-control"),
@@ -995,6 +1027,7 @@ it.effect("implements a proposed plan that the command projection leaves out", (
     const threadId = ThreadId.make("thread:implement-plan");
     const planId = PlanId.make("plan:implement-plan");
     const now = yield* DateTime.now;
+    yield* seedProject(ProjectId.make("project:implement-plan"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-implement-plan"),
@@ -1049,6 +1082,7 @@ it.effect("settles only the stopped run's background work, once", () =>
     const threadId = ThreadId.make("thread:settle-binding");
     const providerThreadId = ProviderThreadId.make("provider-thread:settle-binding");
     const now = yield* DateTime.now;
+    yield* seedProject(ProjectId.make("project:settle-binding"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-settle-binding"),
@@ -1242,6 +1276,7 @@ it.effect("wakes the parent once when its delegated task asks a question", () =>
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const reactor = yield* DelegatedTaskQuestionReactor.DelegatedTaskQuestionReactor;
     const parentThreadId = ThreadId.make("thread:question-parent");
+    yield* seedProject(ProjectId.make("project:question"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-question-parent"),
@@ -1576,6 +1611,7 @@ it.effect.each([false])("drops a stale question wake (missed terminal event: %s)
     const reactor = yield* DelegatedTaskQuestionReactor.DelegatedTaskQuestionReactor;
     const eventSink = yield* EventSink.EventSinkV2;
     const parentThreadId = ThreadId.make("thread:stale-question-parent");
+    yield* seedProject(ProjectId.make("project:stale-question"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-stale-question-parent"),
@@ -1826,6 +1862,7 @@ it.effect.each(["after deletion"] as const)(
           nativeId: "native-reimport",
           strength: "strong",
         } as const;
+        yield* seedProject(ProjectId.make("project:native-reimport"));
         const create = (threadId: ThreadId) =>
           orchestrator.dispatch({
             type: "thread.create",
@@ -1885,6 +1922,7 @@ it.effect.each([false])("rejects thread.create for an existing id (deleted: %s)"
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const threadId = ThreadId.make(`thread:duplicate-create:${deleted}`);
+    yield* seedProject(ProjectId.make("project:duplicate-create"));
     const create = {
       type: "thread.create",
       commandId: CommandId.make(`create:${threadId}`),
@@ -1956,6 +1994,7 @@ it.effect("starts, finishes and follows up a task without reading the parent's h
     const sql = yield* SqlClient.SqlClient;
     const parentThreadId = ThreadId.make("thread:long-parent");
     const now = yield* DateTime.now;
+    yield* seedProject(ProjectId.make("project:long-parent"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-long-parent"),
@@ -2196,6 +2235,7 @@ it.effect("replays a thread.create receipt without changing the thread", () =>
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const threadId = ThreadId.make("thread:create-receipt-replay");
+    yield* seedProject(ProjectId.make("project:duplicate-create"));
     const create = {
       type: "thread.create",
       commandId: CommandId.make("create:receipt-replay"),
@@ -2227,6 +2267,7 @@ it.effect("explicit settle clears snooze atomically and stays idempotent after r
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const events = yield* EventSink.EventSinkV2;
     const threadId = ThreadId.make("thread:settle-snoozed");
+    yield* seedProject(ProjectId.make("project:settle-snoozed"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-settle-snoozed"),
@@ -2327,6 +2368,7 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
     const threadId = ThreadId.make("thread:long-history-reads");
     const driver = ProviderDriverKind.make("codex");
     const now = yield* DateTime.now;
+    yield* seedProject(ProjectId.make("project:long-history-reads"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-long-history-reads"),
@@ -2685,6 +2727,7 @@ it.effect(
       const runId = RunId.make("run:bind-active");
       const nodeId = NodeId.make("node:bind-active");
       const attemptId = RunAttemptId.make("attempt:bind-active");
+      yield* seedProject(ProjectId.make("project:bind-active"));
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("create-bind-active"),
@@ -2818,6 +2861,7 @@ it.effect("a message waits for the worktree a launch is still preparing", () =>
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
     const threadId = ThreadId.make("thread:send-before-bind");
+    yield* seedProject(ProjectId.make("project:send-before-bind"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-send-before-bind"),
@@ -2876,6 +2920,7 @@ it.effect("refuses a live question answer keyed by an unknown question id", () =
     const nodeId = NodeId.make("node:unknown-answer-key");
     const questionId = "To test the fix live, I need to restart Helium. Should I restart Helium?";
     const now = yield* DateTime.now;
+    yield* seedProject(ProjectId.make("project:unknown-answer-key"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-unknown-answer-key"),
