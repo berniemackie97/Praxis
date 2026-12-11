@@ -42,27 +42,27 @@ Evidence to record in `docs/architecture/praxis-rebaseline/baseline.md` (added w
 | 11  | Visual branding and distribution   | Identity, packaging, channels (private/self-hosted first)                                                                                           | G4                 | Renamed artifact uses no upstream identity; no public release                                                                               |
 | 12  | Performance hardening              | Measurements, budgets, concurrency limits                                                                                                           | 0, 7               | Budgets met on the target machine                                                                                                           |
 
-## 4. Proposed GitHub work items
+## 4. GitHub work items
 
-Created in Techne after review. Each is a focused issue.
+Focused issues exist for the next work; the remainder are proposed until their slices are approved.
 
-| Title                                                                             | Slice | Notes                                                                                 |
-| --------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------- |
-| `feat: project kind and server-owned thread capability descriptor`                | 1     | Contracts, projection, backend authorization, web/mobile rendering                    |
-| `test: workspace compatibility for non-Git, multi-folder and historical projects` | 1     | Replay, projections, old clients                                                      |
-| `feat: personal workspace and assistant profiles`                                 | 2     | No Git panels; profile config                                                         |
-| `feat: composer knowledge, memory and delegation actions`                         | 2/3/5 | Shared action surface                                                                 |
-| `feat: Logos management contract client`                                          | 3     | Typed client, auth, versioning                                                        |
-| `feat(web): Knowledge, Memory and Skills areas`                                   | 3     | Library, evidence, graph, review, learning, consolidation, import/export, diagnostics |
-| `feat: governed memory extraction and review`                                     | 4     | Policy, provenance, revocation                                                        |
-| `feat: Agora workforce contract client`                                           | 5     | Org, employees, assignments, costs, approvals                                         |
-| `feat: end-to-end delegated assignment`                                           | 5     | Selection, progress, approval, cancel, evidence                                       |
-| `feat: preauthorized bounded work policies`                                       | 6     | Confirmation only when not authorized                                                 |
-| `feat(web): unified Activity and Approvals inbox`                                 | 7     | Presentation of authoritative records                                                 |
-| `feat: generalize automations beyond projects`                                    | 8     | Scheduled tasks and webhooks                                                          |
-| `chore: isolate development runtime, credentials and upstream services`           | 9     | Data root, telemetry, relay, update feed, OAuth                                       |
-| `perf: baseline and budgets on M4/16GB`                                           | 0/12  | Resource-monitor evidence                                                             |
-| `docs: Praxis branding decision record`                                           | 11    | Owner-approved identity                                                               |
+| Title                                                                   | Slice | Issue                                                   | Notes                                                                                 |
+| ----------------------------------------------------------------------- | ----- | ------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `feat: project kind and server-owned thread capability descriptor`      | 1     | [#6](https://github.com/berniemackie97/Techne/issues/6) | Contracts, projection, backend authorization, web/mobile rendering                    |
+| `test: workspace compatibility and capability authorization regression` | 1     | [#4](https://github.com/berniemackie97/Techne/issues/4) | Matrix, replay, old clients, authorization denial                                     |
+| `chore: isolate development runtime, credentials and upstream services` | 9     | [#5](https://github.com/berniemackie97/Techne/issues/5) | Data root, telemetry, relay, update feed, OAuth                                       |
+| `feat: personal workspace and assistant profiles`                       | 2     | proposed                                                | No Git panels; profile config                                                         |
+| `feat: composer knowledge, memory and delegation actions`               | 2/3/5 | proposed                                                | Shared action surface                                                                 |
+| `feat: Logos management contract client`                                | 3     | proposed                                                | Typed client, auth, versioning                                                        |
+| `feat(web): Knowledge, Memory and Skills areas`                         | 3     | proposed                                                | Library, evidence, graph, review, learning, consolidation, import/export, diagnostics |
+| `feat: governed memory extraction and review`                           | 4     | proposed                                                | Policy, provenance, revocation                                                        |
+| `feat: Agora workforce contract client`                                 | 5     | proposed                                                | Org, employees, assignments, costs, approvals                                         |
+| `feat: end-to-end delegated assignment`                                 | 5     | proposed                                                | Selection, progress, approval, cancel, evidence                                       |
+| `feat: preauthorized bounded work policies`                             | 6     | proposed                                                | Confirmation only when not authorized                                                 |
+| `feat(web): unified Activity and Approvals inbox`                       | 7     | proposed                                                | Presentation of authoritative records                                                 |
+| `feat: generalize automations beyond projects`                          | 8     | proposed                                                | Scheduled tasks and webhooks                                                          |
+| `perf: baseline and budgets on M4/16GB`                                 | 0/12  | proposed                                                | Resource-monitor evidence                                                             |
+| `docs: Praxis branding decision record`                                 | 11    | proposed                                                | Owner-approved identity                                                               |
 
 ## 5. Engineering regression baseline
 

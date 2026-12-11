@@ -16,18 +16,19 @@ Techne is a maintained private derivative of T3 Code (MIT source license; T3 Cod
 
 ## What this set contains
 
-| Document                                                               | Deliverables                                                                        |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [00-owner-decisions.md](00-owner-decisions.md)                         | Owner direction recorded 2026-12-11                                                 |
-| [01-inventory.md](01-inventory.md)                                     | Techne architecture inventory; engineering capability baseline; tests; performance  |
-| [02-responsibilities.md](02-responsibilities.md)                       | Cross-repository responsibility matrix; general-purpose assistant architecture      |
-| [03-ux-architecture.md](03-ux-architecture.md)                         | Unified Praxis information architecture and interaction model                       |
-| [04-logos-integration.md](04-logos-integration.md)                     | Logos knowledge, memory and skills integration requirements and flows               |
-| [05-agora-integration.md](05-agora-integration.md)                     | Agora workforce integration requirements and flows                                  |
-| [06-providers-and-platform.md](06-providers-and-platform.md)           | Provider/execution assessment; shared platform requirements for Praxis              |
-| [07-branding-and-distribution.md](07-branding-and-distribution.md)     | Coordinated branding, identity and distribution plan (not executed)                 |
-| [08-data-security-and-migration.md](08-data-security-and-migration.md) | Data ownership, compatibility, migration, security and authorization                |
-| [09-roadmap-and-acceptance.md](09-roadmap-and-acceptance.md)           | Ordered implementation slices, proposed work items, regression and acceptance gates |
+| Document                                                               | Deliverables                                                                       |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [00-owner-decisions.md](00-owner-decisions.md)                         | Owner direction recorded 2026-12-11                                                |
+| [01-inventory.md](01-inventory.md)                                     | Techne architecture inventory; engineering capability baseline; tests; performance |
+| [02-responsibilities.md](02-responsibilities.md)                       | Cross-repository responsibility matrix; general-purpose assistant architecture     |
+| [03-ux-architecture.md](03-ux-architecture.md)                         | Unified Praxis information architecture and interaction model                      |
+| [04-logos-integration.md](04-logos-integration.md)                     | Logos knowledge, memory and skills integration requirements and flows              |
+| [05-agora-integration.md](05-agora-integration.md)                     | Agora workforce integration requirements and flows                                 |
+| [06-providers-and-platform.md](06-providers-and-platform.md)           | Provider/execution assessment; shared platform requirements for Praxis             |
+| [07-branding-and-distribution.md](07-branding-and-distribution.md)     | Coordinated branding, identity and distribution plan (not executed)                |
+| [08-data-security-and-migration.md](08-data-security-and-migration.md) | Data ownership, compatibility, migration, security and authorization               |
+| [09-roadmap-and-acceptance.md](09-roadmap-and-acceptance.md)           | Ordered implementation slices, work items, regression and acceptance gates         |
+| [baseline.md](baseline.md)                                             | Slice 0 reproducible baseline results (2026-12-11)                                 |
 
 ## Summary
 
