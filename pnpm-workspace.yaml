@@ -146,6 +146,10 @@ overrides:
   app-builder-lib: 26.16.1
   electron-updater: 6.8.9
   "@opencode-ai/sdk": 1.15.13
+  # Pin blume's Astro peers to the locked pair: lockfile-free resolution otherwise drifts
+  # to @astrojs/mdx 8.2.x, whose ^0.5.0 satteri peer the locked graph cannot satisfy.
+  "@astrojs/markdown-satteri": "0.4.2"
+  "@astrojs/mdx": "8.1.6"
   expo-modules-core: 58.1.0
   # Keep jsdom's optional peer consistent so Vite+ has one test-runner instance.
   "@exodus/bytes>@noble/hashes": "1.8.0"
