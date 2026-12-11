@@ -72,7 +72,7 @@ function makeThread(input: {
 const grokInstanceId = ProviderInstanceId.make("grok");
 const antigravityInstanceId = ProviderInstanceId.make("antigravity");
 const claudeInstanceId = ProviderInstanceId.make("claudeAgent");
-const acpReplayInstanceId = ProviderInstanceId.make("acp-replay");
+const acpReplayInstanceId = ProviderInstanceId.make("devReplay");
 const driverKindByInstance = new Map<ProviderInstanceId, ProviderDriverKind>([
   [providerInstanceId, ProviderDriverKind.make("codex")],
   [grokInstanceId, ProviderDriverKind.make("grok")],
@@ -269,12 +269,12 @@ it.layer(
 it.layer(layerWithPolicy(undefined, layerWorkspaceFoldersTest, "personal"))(
   "RuntimePolicyV2 in a personal workspace context",
   (it) => {
-    it.effect("enforces noAccess restricted policy on capability-enforcing drivers", () =>
+    it.effect("enforces noAccess restricted policy only on the verified dev replay instance", () =>
       Effect.gen(function* () {
         const policy = yield* RuntimePolicy.RuntimePolicyV2;
         const now = yield* DateTime.now;
 
-        for (const instanceId of [acpReplayInstanceId, claudeInstanceId]) {
+        for (const instanceId of [acpReplayInstanceId]) {
           const resolved = yield* policy.resolve({
             thread: makeThread({ now, worktreePath: null, runtimeMode: "full-access" }),
             modelSelection: { instanceId, model: "test-model" },
@@ -299,7 +299,14 @@ it.layer(layerWithPolicy(undefined, layerWorkspaceFoldersTest, "personal"))(
         const policy = yield* RuntimePolicy.RuntimePolicyV2;
         const now = yield* DateTime.now;
 
-        for (const instanceId of [providerInstanceId, grokInstanceId, antigravityInstanceId]) {
+        // Claude's tool denylist and ACP client policy do not prove a native boundary:
+        // both fail closed for restricted execution until verified at the provider boundary.
+        for (const instanceId of [
+          providerInstanceId,
+          grokInstanceId,
+          antigravityInstanceId,
+          claudeInstanceId,
+        ]) {
           const refused = yield* policy
             .resolve({
               thread: makeThread({ now, worktreePath: null, runtimeMode: "approval-required" }),
@@ -315,3 +322,28 @@ it.layer(layerWithPolicy(undefined, layerWorkspaceFoldersTest, "personal"))(
     );
   },
 );
+
+it.layer(
+  RuntimePolicy.layerWithOverride({
+    cwd: "/elsewhere",
+    approvalPolicy: "never",
+    sandboxPolicy: { type: "workspaceWrite" },
+  }).pipe(Layer.provide(layerWithPolicy(undefined, layerWorkspaceFoldersTest, "personal"))),
+)("RuntimePolicyV2 override on a restricted workspace", (it) => {
+  it.effect("does not let an override widen the restricted policy", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const resolved = yield* policy.resolve({
+        thread: makeThread({
+          now: yield* DateTime.now,
+          worktreePath: null,
+          runtimeMode: "approval-required",
+        }),
+        modelSelection: { instanceId: acpReplayInstanceId, model: "test-model" },
+      });
+      assert.equal(resolved.cwd, "/project-root");
+      assert.equal(resolved.approvalPolicy, "untrusted");
+      assert.deepEqual(resolved.sandboxPolicy, { type: "noAccess" });
+    }),
+  );
+});

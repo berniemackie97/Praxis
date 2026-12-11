@@ -1,3 +1,6 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off - Builds a real symlink layout the Effect FileSystem cannot create.
+import * as NodeFS from "node:fs";
+
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
@@ -141,6 +144,7 @@ describe("ThreadCapabilitiesService and workspace capability boundaries", () => 
             projects,
             getThreadShell: (threadId) => Effect.succeed(shells.get(threadId) ?? null),
             path,
+            fs: yield* FileSystem.FileSystem,
           });
 
           for (const deniedCapability of [
@@ -195,6 +199,138 @@ describe("ThreadCapabilitiesService and workspace capability boundaries", () => 
             .pipe(Effect.flip);
           expect(readOnlyDenied._tag).toBe("ThreadCapabilityDeniedError");
         }).pipe(Effect.provide(makeLayer(tempRoot)));
+      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect(
+    "fails closed on workspace authorization failures, overlaps, symlinks and deleted projects",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const tempRoot = yield* fs.makeTempDirectoryScoped({ prefix: "praxis-cap-authz-" });
+        const repoRoot = path.join(tempRoot, "repo");
+        const personalRoot = path.join(repoRoot, "personal");
+        const aliasRoot = path.join(tempRoot, "alias");
+        yield* fs.makeDirectory(personalRoot, { recursive: true });
+        yield* fs.makeDirectory(path.join(tempRoot, "elsewhere"), { recursive: true });
+        yield* Effect.sync(() => NodeFS.symlinkSync(repoRoot, aliasRoot, "dir"));
+
+        const row = (
+          projectId: string,
+          workspaceRoot: string,
+          kind: "repository" | "personal",
+          extra: { readonly archivedAt?: string | null; readonly deletedAt?: string | null } = {},
+        ): ProjectStore.ProjectRow => ({
+          projectId: ProjectId.make(projectId),
+          title: projectId,
+          hasCustomTitle: false,
+          workspaceRoot,
+          kind,
+          defaultModelSelection: null,
+          defaultThreadEnvMode: null,
+          autoPull: false,
+          faviconPath: null,
+          projectIcon: null,
+          scripts: [],
+          trackedFolders: [],
+          pinnedAt: null,
+          archivedAt: extra.archivedAt ?? null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          deletedAt: extra.deletedAt ?? null,
+        });
+        const repoRow = row("project:authz:repo", repoRoot, "repository");
+        const personalRow = row("project:authz:personal", personalRoot, "personal");
+        const archivedRow = row(
+          "project:authz:archived",
+          path.join(tempRoot, "archived"),
+          "repository",
+          {
+            archivedAt: "2026-01-02T00:00:00.000Z",
+          },
+        );
+        const deletedRow = row(
+          "project:authz:deleted",
+          path.join(tempRoot, "deleted"),
+          "repository",
+          {
+            deletedAt: "2026-01-02T00:00:00.000Z",
+          },
+        );
+        const rows = [repoRow, personalRow, archivedRow, deletedRow];
+        const makeService = (
+          projects: Pick<ProjectStore.ProjectStoreV2["Service"], "get" | "list">,
+        ) =>
+          ThreadCapabilitiesService.makeThreadCapabilitiesService({
+            projects,
+            getThreadShell: () => Effect.succeed(null),
+            path,
+            fs,
+          });
+        const healthyProjects: Pick<ProjectStore.ProjectStoreV2["Service"], "get" | "list"> = {
+          get: (projectId: ProjectId) => {
+            const found = rows.find((entry) => entry.projectId === projectId);
+            return Effect.succeed(found === undefined ? Option.none() : Option.some(found));
+          },
+          list: () => Effect.succeed(rows),
+        };
+        const capabilities = makeService(healthyProjects);
+
+        // Overlapping roots: personal nested inside the repository denies repository operations.
+        const overlapDenied = yield* capabilities
+          .assertWorkspaceCapability(personalRoot, "git")
+          .pipe(Effect.flip);
+        expect(overlapDenied._tag).toBe("ThreadCapabilityDeniedError");
+        expect(overlapDenied.projectKind).toBe("personal");
+        // The repository root itself (outside the personal root) stays functional.
+        yield* capabilities.assertWorkspaceCapability(repoRoot, "git");
+
+        // A symlinked alias into the restricted root cannot escape the policy.
+        const aliasDenied = yield* capabilities
+          .assertWorkspaceCapability(path.join(aliasRoot, "personal"), "terminal")
+          .pipe(Effect.flip);
+        expect(aliasDenied._tag).toBe("ThreadCapabilityDeniedError");
+
+        // No project claims the path: standalone owner operation succeeds.
+        yield* capabilities.assertWorkspaceCapability(path.join(tempRoot, "elsewhere"), "git");
+
+        // Unknown capability fails closed even on an unclaimed path.
+        const unknownDenied = yield* capabilities
+          .assertWorkspaceCapability(path.join(tempRoot, "elsewhere"), "nope")
+          .pipe(Effect.flip);
+        expect(unknownDenied._tag).toBe("ThreadCapabilityDeniedError");
+
+        // Archived projects narrow to read-only; deleted projects are unavailable.
+        const archived = yield* capabilities.forProject(archivedRow.projectId);
+        expect(archived.capabilities.terminal).toBe(false);
+        expect(archived.capabilities.filesystemWrite).toBe(false);
+        const deletedDenied = yield* capabilities
+          .forProject(deletedRow.projectId)
+          .pipe(Effect.flip);
+        expect(deletedDenied._tag).toBe("ThreadCapabilityDeniedError");
+
+        // Unknown thread fails closed.
+        const unknownThreadDenied = yield* capabilities
+          .assertThreadCapability(ThreadId.make("thread:missing"), "terminal")
+          .pipe(Effect.flip);
+        expect(unknownThreadDenied._tag).toBe("ThreadCapabilityDeniedError");
+
+        // Project-store failure is unverifiable context, never "no matching project".
+        const failing = makeService({
+          get: () =>
+            Effect.fail(
+              new ProjectStore.ProjectStoreV2Error({ operation: "get", cause: "boom" as never }),
+            ),
+          list: () =>
+            Effect.fail(
+              new ProjectStore.ProjectStoreV2Error({ operation: "list", cause: "boom" as never }),
+            ),
+        });
+        const storeDenied = yield* failing
+          .assertWorkspaceCapability(repoRoot, "git")
+          .pipe(Effect.flip);
+        expect(storeDenied._tag).toBe("ThreadCapabilityDeniedError");
       }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 

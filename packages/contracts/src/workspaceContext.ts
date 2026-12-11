@@ -147,8 +147,10 @@ export function narrowThreadCapabilities(
     diffs: base.diffs && canReadFs,
     pullRequests: base.pullRequests && canWriteSourceControl && !isReadOnly,
     computerUse: base.computerUse && canOperatePreview && !isReadOnly,
-    knowledge: base.knowledge,
-    memory: base.memory,
+    // Knowledge/memory flags are workspace-context affinity only, never Logos authorization:
+    // the Logos backend enforces its own pairing and grants independently (Techne #7).
+    knowledge: base.knowledge && canOperate,
+    memory: base.memory && canOperate && !isReadOnly,
     workforce: base.workforce && canOperate && !isReadOnly,
     automations: base.automations && canOperate && !isReadOnly,
   };

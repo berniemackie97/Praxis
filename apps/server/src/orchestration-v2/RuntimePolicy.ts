@@ -70,7 +70,7 @@ export class RuntimePolicyCapabilityUnsupportedError extends Schema.TaggedError<
 ) {
   override get message(): string {
     const driverLabel = this.driver ?? this.providerInstanceId;
-    return `Provider '${driverLabel}' cannot enforce ${this.projectKind} workspace capability restrictions (no filesystem or terminal access). Select a capability-enforcing provider (such as Claude or Replay (dev)) or use a repository workspace.`;
+    return `Provider '${driverLabel}' cannot enforce ${this.projectKind} workspace capability restrictions (no filesystem or terminal access). Restricted execution is unavailable for this provider until its boundary is verified; use Replay (dev) for deterministic local testing or a repository workspace.`;
   }
 }
 
@@ -81,8 +81,24 @@ export const RuntimePolicyV2Error = Schema.Union([
 ]);
 export type RuntimePolicyV2Error = typeof RuntimePolicyV2Error.Type;
 
-// Only these drivers enforce restricted non-filesystem/non-terminal execution at the tool boundary.
-const CAPABILITY_ENFORCING_DRIVERS: ReadonlySet<string> = new Set(["acpRegistry", "claudeAgent"]);
+/**
+ * Restricted execution is allowed only where proven by construction: the seeded dev replay
+ * agent (recorded events, no native tools). ACP `noAccess` and native tool denylists do not
+ * prove a boundary against arbitrary agents, subagents or config overrides, so real providers
+ * fail closed; replay success proves nothing about real-provider security.
+ */
+const DEV_REPLAY_INSTANCE_ID = "devReplay";
+const DEV_REPLAY_DRIVER_KIND = "acpRegistry";
+
+function isVerifiedRestrictedExecutionInstance(input: {
+  readonly instanceId: ProviderInstanceId;
+  readonly driverKind: ProviderDriverKind | undefined;
+}): boolean {
+  return (
+    String(input.instanceId) === DEV_REPLAY_INSTANCE_ID &&
+    input.driverKind === DEV_REPLAY_DRIVER_KIND
+  );
+}
 
 export const RuntimePolicyV2Override = Schema.Struct({
   cwd: Schema.optional(Schema.String),
@@ -206,7 +222,13 @@ export const layerFromProjectStore: Layer.Layer<
 
         if (requiresRestrictedExecution) {
           const driver = instance?.driverKind;
-          if (driver === undefined || !CAPABILITY_ENFORCING_DRIVERS.has(driver)) {
+          if (
+            instance === undefined ||
+            !isVerifiedRestrictedExecutionInstance({
+              instanceId: input.modelSelection.instanceId,
+              driverKind: driver,
+            })
+          ) {
             return yield* new RuntimePolicyCapabilityUnsupportedError({
               threadId: input.thread.id,
               projectId: input.thread.projectId,
@@ -263,21 +285,26 @@ export function layerWithOverride(
       return {
         resolve: (input) =>
           base.resolve(input).pipe(
-            Effect.map((policy) =>
-              ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+            Effect.map((policy) => {
+              // An override must never widen a restricted workspace: on a policy that denies
+              // filesystem/terminal, cwd/approval/sandbox overrides are dropped, not applied.
+              const restricted =
+                policy.capabilities !== undefined &&
+                (!policy.capabilities.filesystem || !policy.capabilities.terminal);
+              return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
                 ...policy,
-                ...(override.cwd === undefined ? {} : { cwd: override.cwd }),
-                ...(override.approvalPolicy === undefined
+                ...(restricted || override.cwd === undefined ? {} : { cwd: override.cwd }),
+                ...(restricted || override.approvalPolicy === undefined
                   ? {}
                   : { approvalPolicy: override.approvalPolicy }),
-                ...(override.sandboxPolicy === undefined
+                ...(restricted || override.sandboxPolicy === undefined
                   ? {}
                   : { sandboxPolicy: override.sandboxPolicy }),
                 ...(override.reasoningEffort === undefined
                   ? {}
                   : { reasoningEffort: override.reasoningEffort }),
-              }),
-            ),
+              });
+            }),
           ),
       } satisfies RuntimePolicyV2Shape;
     }),
