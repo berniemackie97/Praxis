@@ -607,4 +607,58 @@ describe("compact shell wire codec", () => {
       expect(decodedUpdated.thread.pullRequests).toBeUndefined();
     }
   });
+
+  it("decodes historical minimal project shells and ignores unknown forward-compatible fields", () => {
+    const legacyServerPayload = {
+      schemaVersion: 1,
+      snapshotSequence: 21,
+      projects: [
+        {
+          id: projectA,
+          title: "Legacy Repo",
+          workspaceRoot: "/Users/dev/legacy-repo",
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: "2026-10-01T00:00:00.000Z",
+          updatedAt: "2026-10-01T00:00:00.000Z",
+        },
+        {
+          id: projectB,
+          title: "Future Workspace",
+          workspaceRoot: "/Users/dev/future-workspace",
+          repositoryIdentity: null,
+          defaultModelSelection: null,
+          scripts: [],
+          archivedAt: "2026-10-02T00:00:00.000Z",
+          createdAt: "2026-10-01T00:00:00.000Z",
+          updatedAt: "2026-10-02T00:00:00.000Z",
+          futureWorkspaceField: "ignored-by-older-clients",
+        },
+      ],
+      threads: [
+        {
+          ...JSON.parse(
+            JSON.stringify(
+              encodeHttp({
+                schemaVersion: 1,
+                snapshotSequence: 21,
+                projects: [],
+                threads: [makeFullThreadShell("thread:compat-historical", { projectId: projectB })],
+                archivedThreads: [],
+              }),
+            ),
+          ).threads[0],
+          futureThreadField: { nested: true },
+        },
+      ],
+      archivedThreads: [],
+    };
+
+    const decoded = decodeHttp(legacyServerPayload);
+    expect(decoded.projects).toHaveLength(2);
+    expect(decoded.projects[0]?.trackedFolders).toBeUndefined();
+    expect(decoded.projects[0]?.archivedAt).toBeUndefined();
+    expect(decoded.projects[1]?.archivedAt).toBe("2026-10-02T00:00:00.000Z");
+    expect(decoded.threads[0]?.projectId).toBe(projectB);
+  });
 });
