@@ -1215,27 +1215,73 @@ const layerSharedApplicationDataPlaneTest = Layer.mergeAll(
 );
 
 it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
-  it.effect("refuses thread creation for a missing project", () =>
+  it.effect("refuses thread creation for a missing or deleted project, and replays receipts", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projects = yield* ProjectStore.ProjectStoreV2;
+      const createFor = (projectId: string, suffix: string) => ({
+        type: "thread.create" as const,
+        createdBy: "user" as const,
+        creationSource: "web" as const,
+        commandId: CommandId.make(`${suffix}-create`),
+        threadId: ThreadId.make(`${suffix}-thread`),
+        projectId: ProjectId.make(projectId),
+        title: suffix,
+        modelSelection,
+        runtimeMode: "full-access" as const,
+        interactionMode: "default" as const,
+        branch: null,
+        worktreePath: null,
+      });
       const refused = yield* orchestrator
-        .dispatch({
-          type: "thread.create",
-          createdBy: "user",
-          creationSource: "web",
-          commandId: CommandId.make("missing-project-create"),
-          threadId: ThreadId.make("missing-project-thread"),
-          projectId: ProjectId.make("missing-project"),
-          title: "Missing project",
-          modelSelection,
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          branch: null,
-          worktreePath: null,
-        })
+        .dispatch(createFor("missing-project", "missing-project"))
         .pipe(Effect.flip);
       assert.equal(refused._tag, "OrchestratorDispatchError");
       assert.include(String(refused.cause), "was not found for thread creation");
+
+      // Deleted projects refuse new threads too (via a real project.delete event).
+      yield* seedProject({
+        projectId: ProjectId.make("deleted-project-fixture"),
+        title: "Deleted fixture",
+        workspaceRoot: "/tmp/deleted-project-fixture",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
+      yield* projects.apply({
+        sequence: 0,
+        eventId: EventId.make("delete:deleted-project-fixture"),
+        aggregateKind: "project",
+        aggregateId: ProjectId.make("deleted-project-fixture"),
+        occurredAt: "2026-01-02T00:00:00.000Z",
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.deleted",
+        payload: {
+          projectId: ProjectId.make("deleted-project-fixture"),
+          deletedAt: "2026-01-02T00:00:00.000Z",
+          updatedAt: "2026-01-02T00:00:00.000Z",
+        },
+      } as never);
+      const refusedDeleted = yield* orchestrator
+        .dispatch(createFor("deleted-project-fixture", "deleted-project"))
+        .pipe(Effect.flip);
+      assert.equal(refusedDeleted._tag, "OrchestratorDispatchError");
+
+      // Legitimate creation works, and the same command replays its receipt identically.
+      yield* seedProject({
+        projectId: ProjectId.make("legit-project-fixture"),
+        title: "Legit fixture",
+        workspaceRoot: "/tmp/legit-project-fixture",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
+      const command = createFor("legit-project-fixture", "legit-project");
+      const created = yield* orchestrator.dispatch(command);
+      const replayed = yield* orchestrator.dispatch(command);
+      assert.equal(replayed.sequence, created.sequence);
+      assert.deepEqual(replayed, { ...created, replayed: true });
     }),
   );
 
