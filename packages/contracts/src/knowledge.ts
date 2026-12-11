@@ -286,3 +286,25 @@ export function isKnowledgeQueryWithinLimits(query: string): boolean {
   const terms = knowledgeQueryTerms(query);
   return terms.length <= 16 && terms.every((term) => [...term].length <= 64);
 }
+
+/** Typed failure surface for knowledge operations (never message-text parsed by clients). */
+export class KnowledgeOperationError extends Schema.TaggedError<KnowledgeOperationError>()(
+  "KnowledgeOperationError",
+  {
+    state: Schema.Literals([
+      "disabled",
+      "not-paired",
+      "unavailable",
+      "incompatible-version",
+      "access-revoked",
+      "invalid-request",
+      "not-found",
+    ]),
+  },
+) {
+  override get message(): string {
+    return `Logos knowledge operation is ${this.state}.`;
+  }
+}
+export type KnowledgeOperationState =
+  (typeof KnowledgeOperationError.fields.state)["Type"] extends infer T ? T : never;

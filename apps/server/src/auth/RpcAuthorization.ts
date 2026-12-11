@@ -24,6 +24,7 @@ import {
   AuthRelayReadScope,
   AuthRelayWriteScope,
   AuthTerminalOperateScope,
+  AuthKnowledgeReadScope,
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2Command,
   type OrchestrationV2ThreadLaunchInput,
@@ -400,3 +401,20 @@ export const requiredScopeForDeviceList = (input: DeviceListInput): AuthEnvironm
   input.retryHostId || input.updateTool
     ? AuthOrchestrationOperateScope
     : AuthOrchestrationReadScope;
+
+/**
+ * Knowledge operations are local-owner only: desktop-managed-local policy, an explicit
+ * knowledge:read scope, and the local desktop session method. Remote, relay, tunnel,
+ * tailnet, guest, shared, agent/MCP and scheduled contexts never satisfy this.
+ */
+export function isKnowledgeAuthorizedSession(input: {
+  readonly policy: string;
+  readonly method: string;
+  readonly scopes: ReadonlyArray<string>;
+}): boolean {
+  return (
+    input.policy === "desktop-managed-local" &&
+    input.method === "browser-session-cookie" &&
+    input.scopes.includes(AuthKnowledgeReadScope)
+  );
+}

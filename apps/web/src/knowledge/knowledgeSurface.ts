@@ -127,14 +127,25 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
     notify();
   };
 
+  // Typed classification from the shared contract error (never message-text matching).
   const clearForFailure = (error: unknown) => {
-    const name = error instanceof Error ? error.name : "";
-    const message = error instanceof Error ? error.message : String(error);
-    if (name === "LogosKnowledgeError" || /revoked|unauthorized|forbidden|401|403/i.test(message)) {
+    const state =
+      error !== null && typeof error === "object" && "_tag" in error
+        ? (error as { readonly _tag?: unknown })._tag
+        : undefined;
+    const innerState =
+      error !== null && typeof error === "object" && "state" in error
+        ? (error as { readonly state?: unknown }).state
+        : undefined;
+    if (state === "KnowledgeOperationError" && innerState === "access-revoked") {
       clear("access-revoked");
-    } else {
-      clear("unavailable");
+      return;
     }
+    if (state === "KnowledgeOperationError" && typeof innerState === "string") {
+      clear(innerState as KnowledgeSurfaceStatus);
+      return;
+    }
+    clear("unavailable");
   };
 
   // Explicit expiry at the absolute deadline: the callback re-checks now() first,

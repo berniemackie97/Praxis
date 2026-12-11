@@ -36,6 +36,7 @@ import {
   RPC_REQUIRED_SCOPES,
   requiredScopeForRpcMethod,
   requiredScopeForDeviceList,
+  isKnowledgeAuthorizedSession,
 } from "./RpcAuthorization.ts";
 import * as RpcAuthorization from "./RpcAuthorization.ts";
 
@@ -912,3 +913,38 @@ it.effect("requires provider management to send /logout through chat", () =>
     ]);
   }).pipe(Effect.scoped),
 );
+
+describe("knowledge session gate", () => {
+  const allowed = {
+    policy: "desktop-managed-local",
+    method: "browser-session-cookie",
+    scopes: ["knowledge:read"],
+  };
+  it("allows only the local desktop session with explicit knowledge:read", () => {
+    expect(isKnowledgeAuthorizedSession(allowed)).toBe(true);
+    expect(isKnowledgeAuthorizedSession({ ...allowed, scopes: [] })).toBe(false);
+    expect(isKnowledgeAuthorizedSession({ ...allowed, scopes: ["orchestration:operate"] })).toBe(
+      false,
+    );
+    for (const policy of ["loopback-browser", "remote-reachable"]) {
+      expect(isKnowledgeAuthorizedSession({ ...allowed, policy })).toBe(false);
+    }
+    for (const method of ["bearer-access-token", "dpop-access-token"]) {
+      expect(isKnowledgeAuthorizedSession({ ...allowed, method })).toBe(false);
+    }
+  });
+
+  it("registers every knowledge RPC behind knowledge:read", () => {
+    for (const method of [
+      WS_METHODS.knowledgeStatus,
+      WS_METHODS.knowledgePair,
+      WS_METHODS.knowledgeSearch,
+      WS_METHODS.knowledgeOpen,
+      WS_METHODS.knowledgeAuthorization,
+    ]) {
+      expect(RPC_REQUIRED_SCOPES[method as keyof typeof RPC_REQUIRED_SCOPES]).toBe(
+        "knowledge:read",
+      );
+    }
+  });
+});

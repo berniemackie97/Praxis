@@ -52,7 +52,7 @@ export const AuthRelayConfigureScope = "relay:configure" as const;
  * Slice-1 Logos knowledge reads. Never part of a default grant: the Logos client additionally
  * requires the local-owner context (desktop-managed-local, no relay/tunnel/tailnet exposure).
  */
-const AuthKnowledgeReadScope = "knowledge:read" as const;
+export const AuthKnowledgeReadScope = "knowledge:read" as const;
 export const AuthEnvironmentScope = Schema.Literals([
   AuthOrchestrationReadScope,
   AuthOrchestrationOperateScope,

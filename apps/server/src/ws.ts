@@ -291,7 +291,13 @@ import * as DefectReporter from "./observability/DefectReporter.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
-import { requiredScopeForDeviceList, rpcAuthorizationError } from "./auth/RpcAuthorization.ts";
+import {
+  isKnowledgeAuthorizedSession,
+  requiredScopeForDeviceList,
+  rpcAuthorizationError,
+} from "./auth/RpcAuthorization.ts";
+import * as LogosKnowledge from "./knowledge/LogosKnowledgeClient.ts";
+import { AuthKnowledgeReadScope, KnowledgeOperationError } from "@t3tools/contracts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import { RpcInstrumentation, rpcInstrumentationLayer } from "./observability/RpcInstrumentation.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
@@ -2178,6 +2184,30 @@ export const layerWsRpc = (
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
       const secretCheck = yield* SecretCheck.SecretCheck;
+      const logosKnowledge = yield* LogosKnowledge.LogosKnowledgeClient;
+      // Knowledge operations are local-owner only: desktop-managed-local policy with an
+      // explicit knowledge:read scope. Remote, relay, tunnel, tailnet, guest, shared,
+      // agent/MCP and scheduled contexts never reach the client (server-side denial).
+      const authorizeKnowledge = {
+        effect: Effect.fn("ws.knowledge.authorize")(function* <A, E, R>(
+          effect: Effect.Effect<A, E, R>,
+        ) {
+          const descriptor = yield* serverAuth.getDescriptor();
+          if (
+            !isKnowledgeAuthorizedSession({
+              policy: descriptor.policy,
+              method: currentSession.method,
+              scopes: currentSession.scopes,
+            })
+          ) {
+            return yield* rpcAuthorizationError(AuthKnowledgeReadScope);
+          }
+          return yield* effect;
+        }),
+      };
+      const toKnowledgeOperationError = (
+        error: LogosKnowledge.LogosKnowledgeError,
+      ): KnowledgeOperationError => new KnowledgeOperationError({ state: error.state });
       const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
       const textGenerators = yield* TextGenerators.TextGenerators;
       const sourceControlRepositories =
@@ -3705,6 +3735,32 @@ export const layerWsRpc = (
           }),
         [WS_METHODS.serverDiscoverSourceControl]: (_input) => sourceControlDiscovery.discover,
         [WS_METHODS.serverCheckSecretSource]: (input) => secretCheck.check(input.source),
+        [WS_METHODS.knowledgeStatus]: (_input) =>
+          authorizeKnowledge.effect(
+            logosKnowledge.state.pipe(
+              Effect.map((state) => ({ state })),
+              Effect.mapError(toKnowledgeOperationError),
+            ),
+          ),
+        [WS_METHODS.knowledgePair]: (input) =>
+          authorizeKnowledge.effect(
+            logosKnowledge.pair(input).pipe(
+              Effect.map((state) => ({ state })),
+              Effect.mapError(toKnowledgeOperationError),
+            ),
+          ),
+        [WS_METHODS.knowledgeSearch]: (input) =>
+          authorizeKnowledge.effect(
+            logosKnowledge.search(input).pipe(Effect.mapError(toKnowledgeOperationError)),
+          ),
+        [WS_METHODS.knowledgeOpen]: (input) =>
+          authorizeKnowledge.effect(
+            logosKnowledge.open(input.citation).pipe(Effect.mapError(toKnowledgeOperationError)),
+          ),
+        [WS_METHODS.knowledgeAuthorization]: (_input) =>
+          authorizeKnowledge.effect(
+            logosKnowledge.authorization().pipe(Effect.mapError(toKnowledgeOperationError)),
+          ),
         [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
           TraceDiagnostics.readTraceDiagnostics({
             traceFilePath: config.serverTracePath,
