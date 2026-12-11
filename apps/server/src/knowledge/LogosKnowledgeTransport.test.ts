@@ -213,7 +213,7 @@ const json = (response: NodeHttp.ServerResponse, status: number, body: unknown) 
 const logosHandler: Handler = (request, response) => {
   if (request.url === "/v1/token") {
     json(response, 200, {
-      accessToken: "access-token-1",
+      accessToken: "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA",
       expiresAt: "2026-12-11T15:15:00Z",
       renewalSecret: SECRET_2,
     });
@@ -286,7 +286,10 @@ describe("LogosKnowledgeClient real TLS transport", () => {
         assert.equal(result.hits[0]?.excerpt, "repeat me.");
         assert.equal(server.requests.length, 2);
         assert.equal(server.requests[0]?.contractHeader, "knowledge/1.0");
-        assert.equal(server.requests[1]?.authorization, "Bearer access-token-1");
+        assert.equal(
+          server.requests[1]?.authorization,
+          "Bearer BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA",
+        );
       } finally {
         yield* Effect.promise(() => server.close());
       }

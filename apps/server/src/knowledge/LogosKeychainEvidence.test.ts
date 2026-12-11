@@ -1,9 +1,13 @@
-// @effect-diagnostics nodeBuiltinImport:off - Spawns the macOS `security` CLI for the same-user Keychain evidence check.
-import * as NodeChildProcess from "node:child_process";
+// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalTimersInEffect:off - PTY child-process boundary with its own kill timer.
 import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Pty from "node-pty";
 
 import {
   LogosSecretStoreError,
@@ -12,63 +16,91 @@ import {
 } from "./LogosKnowledgeClient.ts";
 
 /**
- * Manual evidence test (PRAXIS_KEYCHAIN_EVIDENCE=1): writes a disposable synthetic
- * credential, then reads it via a separate `security` process like a spawned terminal.
- * A silent read blocks non-synthetic use pending owner review. Never use real credentials.
+ * Manual evidence test (PRAXIS_KEYCHAIN_EVIDENCE=1, macOS only): writes a disposable
+ * synthetic credential through the client's Keychain store, then reads it from a fresh
+ * PTY process — the same boundary a Techne-spawned terminal gets. A silent read blocks
+ * non-synthetic use pending owner review. Never use real credentials.
  */
-const enabled = process.env.PRAXIS_KEYCHAIN_EVIDENCE === "1";
+const enabled =
+  process.env.PRAXIS_KEYCHAIN_EVIDENCE === "1" && HostProcess.Platform.defaultValue() === "darwin";
 
-const runSecurity = (args: ReadonlyArray<string>) =>
+const KEYCHAIN_SERVICE = "dev.praxis.techne.logos-knowledge";
+
+const readViaTerminal = (account: string, syntheticSecret: string) =>
   Effect.callback<string, never>((resume) => {
-    const child = NodeChildProcess.spawn("security", [...args], {
-      stdio: ["ignore", "pipe", "pipe"],
+    const terminal = Pty.spawn(
+      "/bin/zsh",
+      ["-lc", `security find-generic-password -s ${KEYCHAIN_SERVICE} -a ${account} -w`],
+      {
+        cols: 120,
+        rows: 24,
+        cwd: NodeOS.tmpdir(),
+        env: { ...process.env, TERM: "xterm-256color" },
+      },
+    );
+    let output = "";
+    const timer = setTimeout(() => {
+      terminal.kill("SIGKILL");
+      resume(Effect.succeed("timeout"));
+    }, 20_000);
+    terminal.onData((data) => {
+      output += data;
+      if (output.includes(syntheticSecret)) {
+        clearTimeout(timer);
+        terminal.kill("SIGKILL");
+        resume(Effect.succeed("silent-read"));
+      }
     });
-    let stdout = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      stdout += chunk.toString("utf8");
+    terminal.onExit(({ exitCode }) => {
+      clearTimeout(timer);
+      resume(Effect.succeed(exitCode === 0 ? "read-without-secret-in-output" : "denied"));
     });
-    child.on("error", () => resume(Effect.succeed(`spawn-error:${stdout}`)));
-    child.on("close", (code) => resume(Effect.succeed(`exit=${String(code)}:${stdout}`)));
   });
 
 describe("Logos Keychain same-user access evidence", () => {
   it.effect.skipIf(!enabled)(
-    "records whether a separate process can silently read the synthetic item",
+    "records whether a Techne-terminal process can silently read the synthetic item",
     () =>
       Effect.gen(function* () {
-        const store: LogosSecretStore = makeKeychainLogosSecretStore(
-          "/tmp/praxis-keychain-evidence",
+        // Unique disposable fixture identity per run: unique state dir => unique account.
+        const stateDir = NodeFS.mkdtempSync(
+          NodePath.join(NodeOS.tmpdir(), "praxis-keychain-evidence-"),
         );
+        const account = `logos-knowledge:${NodeCrypto.createHash("sha256").update(stateDir).digest("hex")}`;
         const synthetic = {
-          grantId: "a0000001-0000-4000-8000-000000000000",
-          renewalSecret: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          grantId: NodeCrypto.randomUUID(),
+          renewalSecret: NodeCrypto.randomBytes(32).toString("base64url"),
           certificate: "synthetic-evidence-only",
         };
-        yield* store
-          .set(synthetic)
-          .pipe(
-            Effect.catch((error: LogosSecretStoreError) =>
-              Effect.die(`keychain write unavailable (integration disabled): ${error.detail}`),
+        const store: LogosSecretStore = makeKeychainLogosSecretStore(stateDir);
+        let outcome = "not-run";
+        let cleanupStatus = "not-run";
+        const run = Effect.gen(function* () {
+          yield* store
+            .set(synthetic)
+            .pipe(
+              Effect.catch((error: LogosSecretStoreError) =>
+                Effect.die(`keychain write unavailable (integration disabled): ${error.detail}`),
+              ),
+            );
+          const readBack = yield* store.get;
+          expect(readBack?.renewalSecret).toBe(synthetic.renewalSecret);
+
+          outcome = yield* readViaTerminal(account, synthetic.renewalSecret);
+        });
+        const cleanup = Effect.gen(function* () {
+          const cleared = yield* store.clear.pipe(Effect.exit);
+          cleanupStatus = cleared._tag === "Success" ? "cleared" : "clear-failed";
+          yield* Effect.sync(() => NodeFS.rmSync(stateDir, { recursive: true, force: true }));
+          // Evidence artifact: outcome class only, never credential material.
+          yield* Effect.sync(() =>
+            NodeFS.writeFileSync(
+              NodePath.join(NodeOS.tmpdir(), "praxis-keychain-evidence-result.txt"),
+              `terminal-read: ${outcome}\ncleanup: ${cleanupStatus}\n`,
             ),
           );
-        const readBack = yield* store.get;
-        expect(readBack?.renewalSecret).toBe(synthetic.renewalSecret);
-
-        const evidenceAccount = `logos-knowledge:${NodeCrypto.createHash("sha256")
-          .update("/tmp/praxis-keychain-evidence")
-          .digest("hex")}`;
-        const cliRead = yield* runSecurity([
-          "find-generic-password",
-          "-s",
-          "dev.praxis.techne.logos-knowledge",
-          "-a",
-          evidenceAccount,
-          "-w",
-        ]);
-        // Recorded evidence only: exit=0 means a same-user process read the item without
-        // this process. The secret itself is never logged.
-        yield* Effect.logInfo(`keychain-evidence security-cli: ${cliRead.split(":")[0]}`);
-        yield* store.clear.pipe(Effect.ignore);
+        });
+        yield* run.pipe(Effect.ensuring(cleanup));
       }),
   );
 });

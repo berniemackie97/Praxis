@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 
 import {
   LogosKnowledgeError,
@@ -63,77 +65,95 @@ interface FakeServer {
   readonly tokenCalls: () => number;
 }
 
-const makeFakeServer = (options: { readonly revokeOnSearch?: boolean } = {}): FakeServer => {
+interface FakeServerOptions {
+  readonly revokeOnSearch?: boolean;
+  readonly hitsOverride?: unknown;
+  readonly openRevision?: string;
+  readonly pairStatus?: number;
+  readonly searchGate?: Deferred.Deferred<void>;
+  readonly searchStarted?: Deferred.Deferred<void>;
+}
+
+const makeFakeServer = (options: FakeServerOptions = {}): FakeServer => {
   const requests: Array<LogosTransportRequest> = [];
   let tokenCalls = 0;
-  const transport: LogosTransport = (request) =>
-    Effect.sync(() => {
-      requests.push(request);
-      if (request.headers["X-Praxis-Contract"] !== "knowledge/1.0") {
-        return {
-          status: 400,
-          bodyText: problem(400, "unsupported_contract", "Unsupported contract version"),
-        };
-      }
-      if (request.url.endsWith("/v1/pair")) {
-        const body = JSON.parse(request.bodyText ?? "{}") as { code?: string };
-        return body.code === SECRET_1
-          ? {
-              status: 200,
-              bodyText: JSON.stringify({ grantId: GRANT_ID, renewalSecret: SECRET_1 }),
-            }
-          : { status: 401, bodyText: problem(401, "unauthorized", "Unauthorized") };
-      }
-      if (request.url.endsWith("/v1/token")) {
-        tokenCalls++;
-        const body = JSON.parse(request.bodyText ?? "{}") as { renewalSecret?: string };
-        return body.renewalSecret === SECRET_1
-          ? {
-              status: 200,
-              bodyText: JSON.stringify({
-                accessToken: "access-token-1",
-                expiresAt: EXPIRES,
-                renewalSecret: SECRET_2,
-              }),
-            }
-          : { status: 401, bodyText: problem(401, "unauthorized", "Unauthorized") };
-      }
-      if (request.headers.Authorization !== "Bearer access-token-1") {
+  const handle = (request: LogosTransportRequest) => {
+    if (request.headers["X-Praxis-Contract"] !== "knowledge/1.0") {
+      return {
+        status: 400,
+        bodyText: problem(400, "unsupported_contract", "Unsupported contract version"),
+      };
+    }
+    if (request.url.endsWith("/v1/pair")) {
+      const body = JSON.parse(request.bodyText ?? "{}") as { code?: string };
+      return body.code === SECRET_1
+        ? {
+            status: options.pairStatus ?? 200,
+            bodyText: JSON.stringify({ grantId: GRANT_ID, renewalSecret: SECRET_1 }),
+          }
+        : { status: 401, bodyText: problem(401, "unauthorized", "Unauthorized") };
+    }
+    if (request.url.endsWith("/v1/token")) {
+      tokenCalls++;
+      const body = JSON.parse(request.bodyText ?? "{}") as { renewalSecret?: string };
+      return body.renewalSecret === SECRET_1
+        ? {
+            status: 200,
+            bodyText: JSON.stringify({
+              accessToken: "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA",
+              expiresAt: EXPIRES,
+              renewalSecret: SECRET_2,
+            }),
+          }
+        : { status: 401, bodyText: problem(401, "unauthorized", "Unauthorized") };
+    }
+    if (request.headers.Authorization !== "Bearer BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA") {
+      return { status: 401, bodyText: problem(401, "unauthorized", "Unauthorized") };
+    }
+    if (request.url.endsWith("/v1/knowledge/search")) {
+      if (options.revokeOnSearch === true) {
         return { status: 401, bodyText: problem(401, "unauthorized", "Unauthorized") };
       }
-      if (request.url.endsWith("/v1/knowledge/search")) {
-        if (options.revokeOnSearch === true) {
-          return { status: 401, bodyText: problem(401, "unauthorized", "Unauthorized") };
+      return {
+        status: 200,
+        bodyText: JSON.stringify({
+          authorizationRevision: REVISION,
+          hits: options.hitsOverride ?? [{ citation, title: "notes.txt", excerpt: "repeat me." }],
+        }),
+      };
+    }
+    if (request.url.endsWith("/v1/knowledge/open")) {
+      return {
+        status: 200,
+        bodyText: JSON.stringify({
+          authorizationRevision: options.openRevision ?? REVISION,
+          title: "notes.txt",
+          textByteOffset: 0,
+          text: "café €5 🚀 launch notes.\nrepeat me.\n",
+        }),
+      };
+    }
+    if (request.url.endsWith("/v1/authorization")) {
+      return {
+        status: 200,
+        bodyText: JSON.stringify({
+          authorizationRevision: REVISION,
+          grantExpiresAt: EXPIRES,
+        }),
+      };
+    }
+    return { status: 404, bodyText: problem(404, "not_found", "Not found") };
+  };
+  const transport: LogosTransport = (request) =>
+    Effect.gen(function* () {
+      requests.push(request);
+      if (request.url.endsWith("/v1/knowledge/search") && options.searchGate !== undefined) {
+        if (options.searchStarted !== undefined) {
+          yield* Deferred.succeed(options.searchStarted, void 0).pipe(Effect.ignore);
         }
-        return {
-          status: 200,
-          bodyText: JSON.stringify({
-            authorizationRevision: REVISION,
-            hits: [{ citation, title: "notes.txt", excerpt: "repeat me." }],
-          }),
-        };
+        yield* Deferred.await(options.searchGate);
       }
-      if (request.url.endsWith("/v1/knowledge/open")) {
-        return {
-          status: 200,
-          bodyText: JSON.stringify({
-            authorizationRevision: REVISION,
-            title: "notes.txt",
-            textByteOffset: 0,
-            text: "café €5 🚀 launch notes.\nrepeat me.\n",
-          }),
-        };
-      }
-      if (request.url.endsWith("/v1/authorization")) {
-        return {
-          status: 200,
-          bodyText: JSON.stringify({
-            authorizationRevision: REVISION,
-            grantExpiresAt: EXPIRES,
-          }),
-        };
-      }
-      return { status: 404, bodyText: problem(404, "not_found", "Not found") };
+      return handle(request);
     });
   return { requests, transport, tokenCalls: () => tokenCalls };
 };
@@ -307,6 +327,121 @@ describe("LogosKnowledgeClient (synthetic transport)", () => {
         .pipe(Effect.flip);
       expect(citationError.state).toBe("invalid-request");
       expect(server.requests).toHaveLength(0);
+    }),
+  );
+
+  it.effect("rejects search responses violating limit, source filter and excerpt length", () =>
+    Effect.gen(function* () {
+      const hit = { citation, title: "notes.txt", excerpt: "repeat me." };
+
+      const overLimit = makeClient(
+        makeFakeServer({ hitsOverride: [hit, hit] }),
+        makeInMemoryLogosSecretStore(stored),
+      );
+      const limitError = yield* overLimit.search({ query: "repeat", limit: 1 }).pipe(Effect.flip);
+      expect(limitError.state).toBe("unavailable");
+
+      const filtered = makeClient(makeFakeServer(), makeInMemoryLogosSecretStore(stored));
+      const filterError = yield* filtered
+        .search({
+          query: "repeat",
+          limit: 5,
+          sourceIds: ["b0000001-0000-4000-8000-000000000000"],
+        })
+        .pipe(Effect.flip);
+      expect(filterError.state).toBe("unavailable");
+
+      const wrongLength = makeClient(
+        makeFakeServer({ hitsOverride: [{ ...hit, excerpt: "short" }] }),
+        makeInMemoryLogosSecretStore(stored),
+      );
+      const lengthError = yield* wrongLength
+        .search({ query: "repeat", limit: 5 })
+        .pipe(Effect.flip);
+      expect(lengthError.state).toBe("unavailable");
+    }),
+  );
+
+  it.effect("rejects an open response whose authorization revision moved since search", () =>
+    Effect.gen(function* () {
+      const client = makeClient(
+        makeFakeServer({ openRevision: "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDA" }),
+        makeInMemoryLogosSecretStore(stored),
+      );
+      yield* client.search({ query: "repeat", limit: 5 });
+      const error = yield* client.open(citation).pipe(Effect.flip);
+      expect(error.state).toBe("unavailable");
+    }),
+  );
+
+  it.effect("requires HTTP 200 for pairing success", () =>
+    Effect.gen(function* () {
+      const client = makeClient(
+        makeFakeServer({ pairStatus: 201 }),
+        makeInMemoryLogosSecretStore(),
+      );
+      const error = yield* client
+        .pair({ contract: "knowledge/1", certificate: CERT, code: SECRET_1 })
+        .pipe(Effect.flip);
+      expect(error.state).toBe("unavailable");
+    }),
+  );
+
+  it.effect("discards a late search success superseded by re-pairing", () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const started = yield* Deferred.make<void>();
+      const server = makeFakeServer({ searchGate: gate, searchStarted: started });
+      const store = makeInMemoryLogosSecretStore(stored);
+      const client = makeClient(server, store);
+
+      const lateSearch = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 5 }).pipe(Effect.exit),
+      );
+      // Wait until the search is inside the gated transport, then replace the pairing.
+      yield* Deferred.await(started);
+      yield* client.pair({ contract: "knowledge/1", certificate: CERT, code: SECRET_1 });
+      yield* Deferred.succeed(gate, void 0);
+      const exit = yield* Fiber.await(lateSearch);
+      expect(exit._tag).toBe("Success");
+      if (exit._tag === "Success") {
+        expect(exit.value._tag).toBe("Failure");
+        if (exit.value._tag === "Failure") {
+          expect(String(exit.value.cause)).toContain("Credential was replaced");
+        }
+      }
+      // The newer pairing is intact and usable.
+      expect(yield* client.state).toBe("ready");
+      expect(store.current()?.grantId).toBe(GRANT_ID);
+      yield* client.search({ query: "repeat", limit: 5 });
+    }),
+  );
+
+  it.effect("a late 401 from a superseded request does not revoke the new pairing", () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const started = yield* Deferred.make<void>();
+      const server = makeFakeServer({
+        searchGate: gate,
+        searchStarted: started,
+        revokeOnSearch: true,
+      });
+      const store = makeInMemoryLogosSecretStore(stored);
+      const client = makeClient(server, store);
+
+      const lateSearch = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 5 }).pipe(Effect.exit),
+      );
+      yield* Deferred.await(started);
+      yield* client.pair({ contract: "knowledge/1", certificate: CERT, code: SECRET_1 });
+      yield* Deferred.succeed(gate, void 0);
+      const exit = yield* Fiber.await(lateSearch);
+      expect(exit._tag).toBe("Success");
+      if (exit._tag === "Success" && exit.value._tag === "Failure") {
+        expect(String(exit.value.cause)).not.toContain("access-revoked");
+      }
+      expect(yield* client.state).toBe("ready");
+      expect(store.current()).not.toBeNull();
     }),
   );
 });

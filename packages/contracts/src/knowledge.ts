@@ -129,7 +129,12 @@ const KNOWLEDGE_BUNDLE_CONTRACT = "knowledge/1" as const;
 
 export const KnowledgePairingBundle = Schema.Struct({
   contract: Schema.Literal(KNOWLEDGE_BUNDLE_CONTRACT),
-  certificate: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+  certificate: Schema.String.check(
+    patternFilter(
+      /^-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----\r?\n?$/,
+    ),
+    Schema.isMaxLength(4096),
+  ),
   code: KnowledgeSecret,
 });
 export type KnowledgePairingBundle = typeof KnowledgePairingBundle.Type;
@@ -150,7 +155,7 @@ export const KnowledgeTokenRequest = Schema.Struct({
 export type KnowledgeTokenRequest = typeof KnowledgeTokenRequest.Type;
 
 export const KnowledgeTokenResponse = Schema.Struct({
-  accessToken: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+  accessToken: KnowledgeSecret,
   expiresAt: KnowledgeTimestamp,
   renewalSecret: KnowledgeSecret,
 });
@@ -162,10 +167,26 @@ export const KnowledgeAuthorizationResponse = Schema.Struct({
 });
 export type KnowledgeAuthorizationResponse = typeof KnowledgeAuthorizationResponse.Type;
 
+const uniqueStringsFilter = Schema.makeFilter(
+  (values: ReadonlyArray<string>) => new Set(values).size === values.length,
+  { expected: "an array of unique strings" },
+);
+
 export const KnowledgeSearchRequest = Schema.Struct({
-  query: Schema.String.check(Schema.isMaxLength(256)),
+  query: Schema.String.check(
+    patternFilter(
+      /^[^\u0000-\u001f\u007f-\u009f]*[^\s\u0000-\u001f\u007f-\u009f][^\u0000-\u001f\u007f-\u009f]*$/,
+    ),
+    Schema.isMaxLength(256),
+  ),
   limit: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
-  sourceIds: Schema.optionalKey(Schema.Array(KnowledgeId)),
+  sourceIds: Schema.optionalKey(
+    Schema.Array(KnowledgeId).check(
+      Schema.isMinLength(1),
+      Schema.isMaxLength(100),
+      uniqueStringsFilter,
+    ),
+  ),
 });
 export type KnowledgeSearchRequest = typeof KnowledgeSearchRequest.Type;
 
@@ -191,7 +212,7 @@ export const KnowledgeDiscoveryRecord = Schema.Struct({
   port: Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 })),
   contracts: Schema.Array(
     Schema.String.check(patternFilter(/^knowledge\/[0-9]{1,3}\.[0-9]{1,3}$/)),
-  ).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(8), uniqueStringsFilter),
   processId: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
   startedAt: KnowledgeTimestamp,
 });
