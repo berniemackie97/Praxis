@@ -1,7 +1,7 @@
 /**
  * Transient knowledge surface state: Logos content lives in memory only, re-checked
- * every 5s and never shown past a 10s freshness bound. Clear events advance the
- * generation first, so late responses from before a clear are always dropped.
+ * every 5s and explicitly cleared at the 10s freshness deadline. Clear events advance
+ * the generation first, so late responses from before a clear are always dropped.
  */
 
 export interface KnowledgeSurfaceCitation {
@@ -45,18 +45,19 @@ export type KnowledgeSurfaceStatus =
 export interface KnowledgeSurfaceSnapshot {
   readonly status: KnowledgeSurfaceStatus;
   readonly generation: number;
+  readonly requestSequence: number;
   readonly authorizationRevision: string | null;
   readonly hits: ReadonlyArray<KnowledgeSurfaceHit>;
   readonly opened: { readonly title: string; readonly text: string } | null;
-  readonly visible: boolean;
 }
 
 export interface KnowledgeSurfaceDeps {
   readonly transport: KnowledgeSurfaceTransport;
   readonly status: () => Promise<KnowledgeSurfaceStatus>;
   readonly now: () => number;
-  readonly setTimer: (callback: () => void, intervalMs: number) => unknown;
+  readonly setTimer: (callback: () => void, delayMs: number) => unknown;
   readonly clearTimer: (handle: unknown) => void;
+  readonly onChange?: (snapshot: KnowledgeSurfaceSnapshot) => void;
   readonly pollIntervalMs?: number;
   readonly freshnessMs?: number;
 }
@@ -74,17 +75,34 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
   const freshnessMs = deps.freshnessMs ?? 10_000;
 
   let generation = 0;
+  let requestSequence = 0;
   let status: KnowledgeSurfaceStatus = "idle";
   let authorizationRevision: string | null = null;
   let hits: ReadonlyArray<KnowledgeSurfaceHit> = [];
   let opened: { readonly title: string; readonly text: string } | null = null;
-  let lastSuccessfulCheckAt: number | null = null;
-  let timer: unknown = null;
+  let pollTimer: unknown = null;
+  let expiryTimer: unknown = null;
+  let pollInFlight = false;
 
-  const stopPolling = () => {
-    if (timer !== null) {
-      deps.clearTimer(timer);
-      timer = null;
+  const snapshot = (): KnowledgeSurfaceSnapshot => ({
+    status,
+    generation,
+    requestSequence,
+    authorizationRevision,
+    hits,
+    opened,
+  });
+
+  const notify = () => deps.onChange?.(snapshot());
+
+  const stopTimers = () => {
+    if (pollTimer !== null) {
+      deps.clearTimer(pollTimer);
+      pollTimer = null;
+    }
+    if (expiryTimer !== null) {
+      deps.clearTimer(expiryTimer);
+      expiryTimer = null;
     }
   };
 
@@ -93,88 +111,105 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
     hits = [];
     opened = null;
     authorizationRevision = null;
-    lastSuccessfulCheckAt = null;
-    stopPolling();
+    stopTimers();
     if (nextStatus !== undefined) {
       status = nextStatus;
     }
+    notify();
   };
 
   const clearForFailure = (error: unknown) => {
+    const name = error instanceof Error ? error.name : "";
     const message = error instanceof Error ? error.message : String(error);
-    if (/revoked|unauthorized|forbidden|401|403/i.test(message)) {
+    if (name === "LogosKnowledgeError" || /revoked|unauthorized|forbidden|401|403/i.test(message)) {
       clear("access-revoked");
     } else {
       clear("unavailable");
     }
   };
 
+  // Explicit expiry: at the freshness deadline the retained content is actually
+  // cleared (with generation advance and notification), never merely hidden.
+  const scheduleExpiry = () => {
+    if (expiryTimer !== null) {
+      deps.clearTimer(expiryTimer);
+    }
+    expiryTimer = deps.setTimer(() => {
+      clear("unavailable");
+    }, freshnessMs);
+  };
+
   const startPolling = () => {
-    stopPolling();
-    timer = deps.setTimer(() => {
+    stopTimers();
+    scheduleExpiry();
+    pollTimer = deps.setTimer(() => {
       void pollOnce();
     }, pollIntervalMs);
   };
 
   const pollOnce = async () => {
+    if (pollInFlight) return;
+    pollInFlight = true;
     const polledGeneration = generation;
+    const polledSequence = requestSequence;
     try {
       const result = await deps.transport.authorization();
-      if (polledGeneration !== generation) return;
+      if (polledGeneration !== generation || polledSequence !== requestSequence) return;
       if (result.authorizationRevision !== authorizationRevision) {
         clear("unavailable");
         return;
       }
-      lastSuccessfulCheckAt = deps.now();
+      // A successful check from an allowed observation extends freshness from the
+      // check time, not from when the older content arrived.
+      startPolling();
     } catch (error) {
-      if (polledGeneration !== generation) return;
+      if (polledGeneration !== generation || polledSequence !== requestSequence) return;
       clearForFailure(error);
+    } finally {
+      pollInFlight = false;
     }
   };
 
-  const isVisible = () =>
-    authorizationRevision !== null &&
-    lastSuccessfulCheckAt !== null &&
-    deps.now() - lastSuccessfulCheckAt <= freshnessMs;
+  const acceptSearch = (result: {
+    readonly authorizationRevision: string;
+    readonly hits: ReadonlyArray<KnowledgeSurfaceHit>;
+  }) => {
+    hits = result.hits;
+    opened = null;
+    authorizationRevision = result.authorizationRevision;
+    status = "ready";
+    startPolling();
+    notify();
+  };
 
   return {
-    snapshot: () => ({
-      status,
-      generation,
-      authorizationRevision,
-      hits: isVisible() ? hits : [],
-      opened: isVisible() ? opened : null,
-      visible: isVisible(),
-    }),
+    snapshot,
 
     search: async (query, limit = 20) => {
+      const mySequence = ++requestSequence;
       const searchGeneration = generation;
       const currentStatus = await deps.status();
-      if (searchGeneration !== generation) return;
+      if (mySequence !== requestSequence || searchGeneration !== generation) return;
       if (currentStatus !== "ready") {
         clear(currentStatus);
         return;
       }
       try {
         const result = await deps.transport.search({ query, limit });
-        if (searchGeneration !== generation) return;
-        hits = result.hits;
-        opened = null;
-        authorizationRevision = result.authorizationRevision;
-        lastSuccessfulCheckAt = deps.now();
-        status = "ready";
-        startPolling();
+        if (mySequence !== requestSequence || searchGeneration !== generation) return;
+        acceptSearch(result);
       } catch (error) {
-        if (searchGeneration !== generation) return;
+        if (mySequence !== requestSequence || searchGeneration !== generation) return;
         clearForFailure(error);
       }
     },
 
     open: async (citation) => {
+      const mySequence = ++requestSequence;
       const openGeneration = generation;
       try {
         const result = await deps.transport.open(citation);
-        if (openGeneration !== generation) return;
+        if (mySequence !== requestSequence || openGeneration !== generation) return;
         if (
           authorizationRevision !== null &&
           result.authorizationRevision !== authorizationRevision
@@ -184,11 +219,11 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
         }
         opened = { title: result.title, text: result.text };
         authorizationRevision = result.authorizationRevision;
-        lastSuccessfulCheckAt = deps.now();
         status = "ready";
         startPolling();
+        notify();
       } catch (error) {
-        if (openGeneration !== generation) return;
+        if (mySequence !== requestSequence || openGeneration !== generation) return;
         clearForFailure(error);
       }
     },
