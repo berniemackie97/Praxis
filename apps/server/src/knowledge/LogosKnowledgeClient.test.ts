@@ -72,6 +72,8 @@ interface FakeServerOptions {
   readonly pairStatus?: number;
   readonly searchGate?: Deferred.Deferred<void>;
   readonly searchStarted?: Deferred.Deferred<void>;
+  readonly searchRevision?: string;
+  readonly authorizationRevisionValue?: string;
 }
 
 const makeFakeServer = (options: FakeServerOptions = {}): FakeServer => {
@@ -117,7 +119,7 @@ const makeFakeServer = (options: FakeServerOptions = {}): FakeServer => {
       return {
         status: 200,
         bodyText: JSON.stringify({
-          authorizationRevision: REVISION,
+          authorizationRevision: options.searchRevision ?? REVISION,
           hits: options.hitsOverride ?? [{ citation, title: "notes.txt", excerpt: "repeat me." }],
         }),
       };
@@ -137,7 +139,7 @@ const makeFakeServer = (options: FakeServerOptions = {}): FakeServer => {
       return {
         status: 200,
         bodyText: JSON.stringify({
-          authorizationRevision: REVISION,
+          authorizationRevision: options.authorizationRevisionValue ?? REVISION,
           grantExpiresAt: EXPIRES,
         }),
       };
@@ -365,7 +367,7 @@ describe("LogosKnowledgeClient (synthetic transport)", () => {
   it.effect("rejects an open response whose authorization revision moved since search", () =>
     Effect.gen(function* () {
       const client = makeClient(
-        makeFakeServer({ openRevision: "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDA" }),
+        makeFakeServer({ openRevision: "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEA" }),
         makeInMemoryLogosSecretStore(stored),
       );
       yield* client.search({ query: "repeat", limit: 5 });
@@ -442,6 +444,40 @@ describe("LogosKnowledgeClient (synthetic transport)", () => {
       }
       expect(yield* client.state).toBe("ready");
       expect(store.current()).not.toBeNull();
+    }),
+  );
+
+  it.effect("a superseded authorization observation cannot overwrite a newer one", () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const started = yield* Deferred.make<void>();
+      const server = makeFakeServer({
+        searchGate: gate,
+        searchStarted: started,
+        searchRevision: "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEA",
+        authorizationRevisionValue: REVISION,
+      });
+      const client = makeClient(server, makeInMemoryLogosSecretStore(stored));
+
+      const slowSearch = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 5 }).pipe(Effect.exit),
+      );
+      yield* Deferred.await(started);
+      // A newer authorization observation lands while the search is still in flight.
+      const fresh = yield* client.authorization();
+      expect(fresh.authorizationRevision).toBe(REVISION);
+      yield* Deferred.succeed(gate, void 0);
+      const exit = yield* Fiber.await(slowSearch);
+      expect(exit._tag).toBe("Success");
+      if (exit._tag === "Success") {
+        expect(exit.value._tag).toBe("Failure");
+        if (exit.value._tag === "Failure") {
+          expect(String(exit.value.cause)).toContain("superseded");
+        }
+      }
+      // The tracked revision is still the newer observation.
+      const after = yield* client.authorization();
+      expect(after.authorizationRevision).toBe(REVISION);
     }),
   );
 });

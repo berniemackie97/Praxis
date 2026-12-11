@@ -6,6 +6,10 @@ import * as NodeTls from "node:tls";
 import * as NodeOS from "node:os";
 
 import {
+  findUpstreamPathCollision,
+  resolveIsolationContext,
+} from "@t3tools/shared/praxisIsolation";
+import {
   fitsKnowledgeUtf8Limit,
   hasDuplicateJsonMembers,
   hasOnlyKeys,
@@ -33,6 +37,7 @@ import {
   KnowledgeTokenResponse,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -370,23 +375,45 @@ export function makeLogosKnowledgeClient(
     detail === undefined
       ? new LogosKnowledgeError({ state })
       : new LogosKnowledgeError({ state, detail });
-  const accessTokenRef = Ref.makeUnsafe<{
-    readonly token: string;
-    readonly expiresAtMs: number;
-    readonly grantId: string;
+  /**
+   * One authoritative lifecycle state, mutated only under `lifecycleLock`. Network calls
+   * run outside the lock; every response is accepted through the lock and only if its
+   * generation and same-family sequence are still current, so obsolete operations can
+   * never modify newer state (stale content, spurious revocation, resurfaced tokens).
+   */
+  interface LifecycleState {
     readonly generation: number;
-  } | null>(null);
-  const revokedRef = Ref.makeUnsafe(false);
-  const authorizationRevisionRef = Ref.makeUnsafe<string | null>(null);
-  // Bumped whenever the pairing is replaced or revoked. Responses captured under an older
-  // generation are discarded wholesale: no stale content, no revocation of the new pairing.
-  const credentialGenerationRef = Ref.makeUnsafe(0);
-  const invalidateCredentialState = Effect.gen(function* () {
-    yield* Ref.update(credentialGenerationRef, (generation) => generation + 1);
-    yield* Ref.set(accessTokenRef, null);
-    yield* Ref.set(authorizationRevisionRef, null);
+    readonly revoked: boolean;
+    readonly accessToken: {
+      readonly token: string;
+      readonly expiresAtMs: number;
+      readonly grantId: string;
+      readonly generation: number;
+    } | null;
+    readonly authorizationRevision: string | null;
+    readonly authorizationSequence: number;
+    readonly renewalInFlight: Deferred.Deferred<void> | null;
+  }
+  const lifecycleRef = Ref.makeUnsafe<LifecycleState>({
+    generation: 0,
+    revoked: false,
+    accessToken: null,
+    authorizationRevision: null,
+    authorizationSequence: 0,
+    renewalInFlight: null,
   });
-  const renewalLock = Semaphore.makeUnsafe(1);
+  const lifecycleLock = Semaphore.makeUnsafe(1);
+
+  // Single-Ref update: atomic without the lock, so invalidation never queues behind
+  // a transition that is itself waiting on the lifecycle lock.
+  const invalidateCredentialState = Ref.update(lifecycleRef, (state) => ({
+    generation: state.generation + 1,
+    revoked: state.revoked,
+    accessToken: null,
+    authorizationRevision: null,
+    authorizationSequence: 0,
+    renewalInFlight: null,
+  }));
 
   const requireLocal = Effect.gen(function* () {
     if (!deps.isLocalOwnerContext()) {
@@ -419,10 +446,17 @@ export function makeLogosKnowledgeClient(
     readonly generation: number;
   }
 
-  const renewToken = (discovery: { readonly baseUrl: string }, snapshot: CredentialSnapshot) =>
-    renewalLock.withPermits(1)(
+  // Single-flight renewal without holding the lifecycle lock across the network:
+  // the in-flight marker lives in lifecycle state; waiters re-read the cache after
+  // the renewer commits. Pairing/acceptance transitions never queue behind the wire.
+  const renewToken = Effect.fn("LogosKnowledgeClient.renewToken")(function* (
+    discovery: { readonly baseUrl: string },
+    snapshot: CredentialSnapshot,
+  ) {
+    const ready = yield* lifecycleLock.withPermits(1)(
       Effect.gen(function* () {
-        const cached = yield* Ref.get(accessTokenRef);
+        const state = yield* Ref.get(lifecycleRef);
+        const cached = state.accessToken;
         if (
           cached !== null &&
           cached.generation === snapshot.generation &&
@@ -431,96 +465,162 @@ export function makeLogosKnowledgeClient(
         ) {
           return cached.token;
         }
-        const stored = yield* deps.secretStore.get.pipe(
-          Effect.mapError(() => denied("disabled", "Secure credential store unavailable.")),
-        );
-        if (stored === null) {
-          return yield* denied("not-paired", "No Logos pairing exists.");
-        }
-        if (!isValidStoredCredential(stored)) {
-          yield* deps.secretStore.clear.pipe(Effect.ignore);
-          yield* invalidateCredentialState;
-          return yield* denied("not-paired", "Stored pairing is malformed.");
-        }
-        if (stored.grantId !== snapshot.grantId) {
-          return yield* denied("unavailable", "Credential was replaced during token renewal.");
-        }
-        const body = { grantId: stored.grantId, renewalSecret: stored.renewalSecret };
-        if (decodeTokenRequestOption(body)._tag === "None") {
-          return yield* denied("not-paired", "Stored pairing is malformed.");
-        }
-        const response = yield* deps
-          .transport({
-            url: `${discovery.baseUrl}/v1/token`,
-            method: "POST",
-            headers: {
-              "X-Praxis-Contract": KNOWLEDGE_CONTRACT_HEADER,
-              "Content-Type": "application/json",
-            },
-            bodyText: JSON.stringify(body),
-            pinnedCertificate: snapshot.certificate,
-          })
-          .pipe(Effect.mapError(() => denied("unavailable", "Logos token renewal failed.")));
-        if (response.status === 401) {
-          yield* invalidateCredentialState;
-          yield* deps.secretStore.clear.pipe(Effect.ignore);
-          yield* Ref.set(revokedRef, true);
-          return yield* denied("not-paired", "Pairing was revoked or its secret was consumed.");
-        }
-        if (response.status !== 200) {
-          const problem = problemOf(response);
-          return yield* denied(
-            "unavailable",
-            problem === null
-              ? `Logos token renewal returned ${response.status}.`
-              : `Logos token renewal returned ${problem.code}.`,
-          );
-        }
-        const decoded = decodeStrict(KnowledgeTokenResponse, response.bodyText, (data) =>
-          hasOnlyKeys(data, keys("accessToken", "expiresAt", "renewalSecret")),
-        );
-        const expiresAtMs = decoded === null ? Number.NaN : Date.parse(decoded.expiresAt);
-        if (
-          decoded === null ||
-          !isRealKnowledgeTimestamp(decoded.expiresAt) ||
-          !(expiresAtMs > deps.now() && expiresAtMs <= deps.now() + 900_000)
-        ) {
-          return yield* denied("unavailable", "Logos token response was invalid.");
-        }
-        // Compare-and-swap: if pairing replaced the credential mid-renewal, discard this
-        // response entirely instead of overwriting the newer credential or caching its token.
-        const current = yield* deps.secretStore.get.pipe(Effect.option);
-        const currentValue = Option.isSome(current) ? current.value : null;
-        if (
-          currentValue === null ||
-          currentValue.grantId !== stored.grantId ||
-          currentValue.renewalSecret !== stored.renewalSecret ||
-          (yield* Ref.get(credentialGenerationRef)) !== snapshot.generation
-        ) {
-          return yield* denied("unavailable", "Credential was replaced during token renewal.");
-        }
-        // Rotation: store the new secret before the new token is ever used.
-        const storedNext = yield* deps.secretStore
-          .set({
-            grantId: stored.grantId,
-            renewalSecret: decoded.renewalSecret,
-            certificate: stored.certificate,
-          })
-          .pipe(Effect.exit);
-        if (storedNext._tag === "Failure") {
-          yield* invalidateCredentialState;
-          yield* deps.secretStore.clear.pipe(Effect.ignore);
-          return yield* denied("not-paired", "Renewal secret could not be stored securely.");
-        }
-        yield* Ref.set(accessTokenRef, {
-          token: decoded.accessToken,
-          expiresAtMs,
-          grantId: stored.grantId,
-          generation: snapshot.generation,
-        });
-        return decoded.accessToken;
+        if (state.renewalInFlight !== null) return state.renewalInFlight;
+        const flight = yield* Deferred.make<void>();
+        yield* Ref.set(lifecycleRef, { ...state, renewalInFlight: flight });
+        return undefined;
       }),
     );
+    if (ready !== undefined) {
+      if (typeof ready === "string") return ready;
+      // Another fiber is renewing: wait for its commit, then re-read the cache.
+      yield* Deferred.await(ready);
+      const stateAfter = yield* Ref.get(lifecycleRef);
+      if (stateAfter.generation !== snapshot.generation) {
+        return yield* denied("unavailable", "Credential was replaced during token renewal.");
+      }
+      const cachedAfter = stateAfter.accessToken;
+      if (
+        cachedAfter !== null &&
+        cachedAfter.generation === snapshot.generation &&
+        cachedAfter.grantId === snapshot.grantId &&
+        cachedAfter.expiresAtMs > deps.now() + 5_000
+      ) {
+        return cachedAfter.token;
+      }
+      return yield* denied("unavailable", "Token renewal did not produce a token.");
+    }
+
+    try {
+      const stored = yield* deps.secretStore.get.pipe(
+        Effect.mapError(() => denied("disabled", "Secure credential store unavailable.")),
+      );
+      if (stored === null) {
+        return yield* denied("not-paired", "No Logos pairing exists.");
+      }
+      if (!isValidStoredCredential(stored)) {
+        yield* deps.secretStore.clear.pipe(Effect.ignore);
+        yield* invalidateCredentialState;
+        return yield* denied("not-paired", "Stored pairing is malformed.");
+      }
+      if (stored.grantId !== snapshot.grantId) {
+        return yield* denied("unavailable", "Credential was replaced during token renewal.");
+      }
+      const body = { grantId: stored.grantId, renewalSecret: stored.renewalSecret };
+      if (decodeTokenRequestOption(body)._tag === "None") {
+        return yield* denied("not-paired", "Stored pairing is malformed.");
+      }
+      const response = yield* deps
+        .transport({
+          url: `${discovery.baseUrl}/v1/token`,
+          method: "POST",
+          headers: {
+            "X-Praxis-Contract": KNOWLEDGE_CONTRACT_HEADER,
+            "Content-Type": "application/json",
+          },
+          bodyText: JSON.stringify(body),
+          pinnedCertificate: snapshot.certificate,
+        })
+        .pipe(Effect.mapError(() => denied("unavailable", "Logos token renewal failed.")));
+      if (response.status === 401) {
+        yield* lifecycleLock.withPermits(1)(
+          Ref.set(lifecycleRef, {
+            generation: (yield* Ref.get(lifecycleRef)).generation + 1,
+            revoked: true,
+            accessToken: null,
+            authorizationRevision: null,
+            authorizationSequence: 0,
+            renewalInFlight: null,
+          }),
+        );
+        yield* deps.secretStore.clear.pipe(Effect.ignore);
+        return yield* denied("not-paired", "Pairing was revoked or its secret was consumed.");
+      }
+      if (response.status !== 200) {
+        const problem = problemOf(response);
+        return yield* denied(
+          "unavailable",
+          problem === null
+            ? `Logos token renewal returned ${response.status}.`
+            : `Logos token renewal returned ${problem.code}.`,
+        );
+      }
+      const decoded = decodeStrict(KnowledgeTokenResponse, response.bodyText, (data) =>
+        hasOnlyKeys(data, keys("accessToken", "expiresAt", "renewalSecret")),
+      );
+      const expiresAtMs = decoded === null ? Number.NaN : Date.parse(decoded.expiresAt);
+      if (
+        decoded === null ||
+        !isRealKnowledgeTimestamp(decoded.expiresAt) ||
+        !(expiresAtMs > deps.now() && expiresAtMs <= deps.now() + 900_000)
+      ) {
+        return yield* denied("unavailable", "Logos token response was invalid.");
+      }
+      // Commit under the lifecycle lock: discard entirely if the credential was
+      // replaced mid-renewal, store the rotated secret before caching the token.
+      const committed = yield* lifecycleLock.withPermits(1)(
+        Effect.gen(function* () {
+          const current = yield* Ref.get(lifecycleRef);
+          if (current.generation !== snapshot.generation) return false;
+          const storedNow = yield* deps.secretStore.get.pipe(Effect.option);
+          const currentValue = Option.isSome(storedNow) ? storedNow.value : null;
+          if (
+            currentValue === null ||
+            currentValue.grantId !== stored.grantId ||
+            currentValue.renewalSecret !== stored.renewalSecret
+          ) {
+            return false;
+          }
+          const storedNext = yield* deps.secretStore
+            .set({
+              grantId: stored.grantId,
+              renewalSecret: decoded.renewalSecret,
+              certificate: stored.certificate,
+            })
+            .pipe(Effect.option);
+          if (Option.isNone(storedNext)) return "store-failed" as const;
+          yield* Ref.set(lifecycleRef, {
+            ...current,
+            renewalInFlight: null,
+            accessToken: {
+              token: decoded.accessToken,
+              expiresAtMs,
+              grantId: stored.grantId,
+              generation: snapshot.generation,
+            },
+          });
+          return true;
+        }),
+      );
+      if (committed === "store-failed") {
+        yield* lifecycleLock.withPermits(1)(
+          Ref.set(lifecycleRef, {
+            ...(yield* Ref.get(lifecycleRef)),
+            renewalInFlight: null,
+            accessToken: null,
+          }),
+        );
+        yield* deps.secretStore.clear.pipe(Effect.ignore);
+        return yield* denied("not-paired", "Renewal secret could not be stored securely.");
+      }
+      if (committed !== true) {
+        return yield* denied("unavailable", "Credential was replaced during token renewal.");
+      }
+      return decoded.accessToken;
+    } finally {
+      yield* lifecycleLock
+        .withPermits(1)(
+          Effect.gen(function* () {
+            const state = yield* Ref.get(lifecycleRef);
+            if (state.renewalInFlight !== null) {
+              yield* Deferred.succeed(state.renewalInFlight, void 0).pipe(Effect.ignore);
+              yield* Ref.set(lifecycleRef, { ...state, renewalInFlight: null });
+            }
+          }),
+        )
+        .pipe(Effect.ignore);
+    }
+  });
 
   const call = Effect.fn("LogosKnowledgeClient.call")(function* <A>(input: {
     readonly path: string;
@@ -543,13 +643,14 @@ export function makeLogosKnowledgeClient(
       yield* invalidateCredentialState;
       return yield* denied("not-paired", "Stored pairing is malformed.");
     }
-    if (yield* Ref.get(revokedRef)) {
+    const lifecycle = yield* Ref.get(lifecycleRef);
+    if (lifecycle.revoked) {
       return yield* denied("access-revoked", "Logos access was revoked.");
     }
     const snapshot: CredentialSnapshot = {
       grantId: stored.grantId,
       certificate: stored.certificate,
-      generation: yield* Ref.get(credentialGenerationRef),
+      generation: lifecycle.generation,
     };
     const token = yield* renewToken(discovery, snapshot);
     const response = yield* deps
@@ -565,21 +666,39 @@ export function makeLogosKnowledgeClient(
         pinnedCertificate: snapshot.certificate,
       })
       .pipe(Effect.mapError(() => denied("unavailable", "Logos request failed.")));
-    // Generation check before interpreting ANY response: a late success must not return
-    // stale content, and a late 401 must not revoke or clear the newer pairing.
-    const currentAfter = yield* deps.secretStore.get.pipe(Effect.option);
-    const currentValue = Option.isSome(currentAfter) ? currentAfter.value : null;
-    if (
-      (yield* Ref.get(credentialGenerationRef)) !== snapshot.generation ||
-      currentValue === null ||
-      currentValue.grantId !== snapshot.grantId ||
-      currentValue.certificate !== snapshot.certificate
-    ) {
+    // Acceptance boundary, serialized under the lifecycle lock: only a still-current
+    // generation may interpret the response. A late 401 from an obsolete generation
+    // must not revoke or clear the newer pairing.
+    const accepted = yield* lifecycleLock.withPermits(1)(
+      Effect.gen(function* () {
+        const current = yield* Ref.get(lifecycleRef);
+        if (current.generation !== snapshot.generation) return false;
+        const storedNow = yield* deps.secretStore.get.pipe(Effect.option);
+        const currentValue = Option.isSome(storedNow) ? storedNow.value : null;
+        if (
+          currentValue === null ||
+          currentValue.grantId !== snapshot.grantId ||
+          currentValue.certificate !== snapshot.certificate
+        ) {
+          return false;
+        }
+        if (response.status === 401 || response.status === 403) {
+          yield* Ref.set(lifecycleRef, {
+            generation: current.generation + 1,
+            revoked: true,
+            accessToken: null,
+            authorizationRevision: null,
+            authorizationSequence: 0,
+            renewalInFlight: null,
+          });
+        }
+        return true;
+      }),
+    );
+    if (!accepted) {
       return yield* denied("unavailable", "Credential was replaced during the request.");
     }
     if (response.status === 401 || response.status === 403) {
-      yield* invalidateCredentialState;
-      yield* Ref.set(revokedRef, true);
       return yield* denied("access-revoked", "Logos denied the request.");
     }
     if (response.status === 404) {
@@ -601,7 +720,7 @@ export function makeLogosKnowledgeClient(
 
   const state: LogosKnowledgeClient["Service"]["state"] = Effect.gen(function* () {
     if (!deps.isLocalOwnerContext()) return "disabled" as const;
-    if (yield* Ref.get(revokedRef)) return "access-revoked" as const;
+    if ((yield* Ref.get(lifecycleRef)).revoked) return "access-revoked" as const;
     const record = yield* deps.readDiscovery;
     if (record === null) return "unavailable" as const;
     if (!record.contracts.includes(KNOWLEDGE_CONTRACT_HEADER)) {
@@ -655,14 +774,60 @@ export function makeLogosKnowledgeClient(
         certificate: bundle.certificate,
       })
       .pipe(Effect.mapError(() => denied("disabled", "Pairing cannot be stored securely.")));
-    yield* invalidateCredentialState;
-    yield* Ref.set(revokedRef, false);
+    // pairLocked runs under the lifecycle lock (see `pair`): update state directly.
+    yield* Ref.set(lifecycleRef, {
+      generation: (yield* Ref.get(lifecycleRef)).generation + 1,
+      revoked: false,
+      accessToken: null,
+      authorizationRevision: null,
+      authorizationSequence: 0,
+      renewalInFlight: null,
+    });
     return "ready" as const;
   });
 
   // Pairing and renewal share one lock: they can never overwrite each other's credentials.
   const pair: LogosKnowledgeClient["Service"]["pair"] = (bundle) =>
-    renewalLock.withPermits(1)(pairLocked(bundle));
+    lifecycleLock.withPermits(1)(pairLocked(bundle));
+
+  /**
+   * Serialized authorization acceptance: assigns the next same-family sequence under the
+   * lifecycle lock. A response whose sequence was overtaken by a newer observation is
+   * stale and rejected here, never overwriting the current view — revisions are opaque
+   * MACs and are never compared numerically or lexically.
+   */
+  const acceptAuthorizationRevision = (
+    generationAtStart: number,
+    sequenceAtStart: number,
+    revision: string,
+    options: { readonly requireTrackedRevision?: boolean } = {},
+  ) =>
+    lifecycleLock.withPermits(1)(
+      Effect.gen(function* () {
+        const current = yield* Ref.get(lifecycleRef);
+        if (current.generation !== generationAtStart) {
+          return yield* denied("unavailable", "Credential was replaced during the request.");
+        }
+        if (current.authorizationSequence !== sequenceAtStart) {
+          return yield* denied(
+            "unavailable",
+            "A newer authorization observation superseded this response.",
+          );
+        }
+        if (
+          options.requireTrackedRevision === true &&
+          current.authorizationRevision !== null &&
+          current.authorizationRevision !== revision
+        ) {
+          return yield* denied("unavailable", "Authorization revision changed since search.");
+        }
+        yield* Ref.set(lifecycleRef, {
+          ...current,
+          authorizationRevision: revision,
+          authorizationSequence: current.authorizationSequence + 1,
+        });
+      }),
+    );
 
   const search: LogosKnowledgeClient["Service"]["search"] = Effect.fn(
     "LogosKnowledgeClient.search",
@@ -679,7 +844,8 @@ export function makeLogosKnowledgeClient(
     if (decodeSearchRequestOption(body)._tag === "None") {
       return yield* denied("invalid-request", "Search request is invalid.");
     }
-    const generationAtStart = yield* Ref.get(credentialGenerationRef);
+    const generationAtStart = (yield* Ref.get(lifecycleRef)).generation;
+    const sequenceAtStart = (yield* Ref.get(lifecycleRef)).authorizationSequence;
     const decoded = yield* call({
       path: "/v1/knowledge/search",
       method: "POST",
@@ -702,10 +868,11 @@ export function makeLogosKnowledgeClient(
             (input.sourceIds === undefined || input.sourceIds.includes(hit.citation.sourceId)),
         ),
     });
-    if ((yield* Ref.get(credentialGenerationRef)) !== generationAtStart) {
-      return yield* denied("unavailable", "Credential was replaced during the request.");
-    }
-    yield* Ref.set(authorizationRevisionRef, decoded.authorizationRevision);
+    yield* acceptAuthorizationRevision(
+      generationAtStart,
+      sequenceAtStart,
+      decoded.authorizationRevision,
+    );
     return decoded;
   });
 
@@ -714,7 +881,8 @@ export function makeLogosKnowledgeClient(
       if (!closedCitation(citation) || decodeCitationOption(citation)._tag === "None") {
         return yield* denied("invalid-request", "Citation is invalid.");
       }
-      const generationAtStart = yield* Ref.get(credentialGenerationRef);
+      const generationAtStart = (yield* Ref.get(lifecycleRef)).generation;
+      const sequenceAtStart = (yield* Ref.get(lifecycleRef)).authorizationSequence;
       const decoded = yield* call({
         path: "/v1/knowledge/open",
         method: "POST",
@@ -735,14 +903,12 @@ export function makeLogosKnowledgeClient(
           );
         },
       });
-      if ((yield* Ref.get(credentialGenerationRef)) !== generationAtStart) {
-        return yield* denied("unavailable", "Credential was replaced during the request.");
-      }
-      const tracked = yield* Ref.get(authorizationRevisionRef);
-      if (tracked !== null && tracked !== decoded.authorizationRevision) {
-        return yield* denied("unavailable", "Authorization revision changed since search.");
-      }
-      yield* Ref.set(authorizationRevisionRef, decoded.authorizationRevision);
+      yield* acceptAuthorizationRevision(
+        generationAtStart,
+        sequenceAtStart,
+        decoded.authorizationRevision,
+        { requireTrackedRevision: true },
+      );
       return decoded;
     },
   );
@@ -750,7 +916,8 @@ export function makeLogosKnowledgeClient(
   const authorization: LogosKnowledgeClient["Service"]["authorization"] = Effect.fn(
     "LogosKnowledgeClient.authorization",
   )(function* () {
-    const generationAtStart = yield* Ref.get(credentialGenerationRef);
+    const generationAtStart = (yield* Ref.get(lifecycleRef)).generation;
+    const sequenceAtStart = (yield* Ref.get(lifecycleRef)).authorizationSequence;
     const decoded = yield* call({
       path: "/v1/authorization",
       method: "GET",
@@ -759,10 +926,11 @@ export function makeLogosKnowledgeClient(
       closed: (data) => hasOnlyKeys(data, keys("authorizationRevision", "grantExpiresAt")),
       validate: (decoded) => isRealKnowledgeTimestamp(decoded.grantExpiresAt),
     });
-    if ((yield* Ref.get(credentialGenerationRef)) !== generationAtStart) {
-      return yield* denied("unavailable", "Credential was replaced during the request.");
-    }
-    yield* Ref.set(authorizationRevisionRef, decoded.authorizationRevision);
+    yield* acceptAuthorizationRevision(
+      generationAtStart,
+      sequenceAtStart,
+      decoded.authorizationRevision,
+    );
     return decoded;
   });
 
@@ -782,8 +950,15 @@ export const layer = Layer.effect(
     const path = yield* Path.Path;
     // oxlint-disable-next-line t3code/no-global-process-runtime -- Layer construction runs before the Effect runtime wires HostProcess here.
     const isDarwin = process.platform === "darwin";
+    // Synthetic-only gate: Logos #573 has not landed, so the client must never pair
+    // with an owner-data listener. Discovery is refused unless the explicit synthetic
+    // opt-in is set, and records under protected upstream locations are ignored.
+    // Reading the flag synchronously keeps the gate ahead of any effectful config.
+    // @effect-diagnostics-next-line processEnvInEffect:off - Synchronous startup gate before services bind.
+    const syntheticOptIn = process.env.PRAXIS_LOGOS_SYNTHETIC === "1";
+    const syntheticEnv = process.env;
     const readDiscovery = Effect.gen(function* () {
-      if (!isDarwin) return null;
+      if (!isDarwin || !syntheticOptIn) return null;
       const home = NodeOS.homedir();
       const recordPath = path.join(
         home,
@@ -793,6 +968,11 @@ export const layer = Layer.effect(
         "run",
         "logos.json",
       );
+      if (
+        findUpstreamPathCollision(recordPath, resolveIsolationContext(syntheticEnv)) !== undefined
+      ) {
+        return null;
+      }
       const text = yield* fs.readFileString(recordPath).pipe(Effect.option);
       if (Option.isNone(text)) return null;
       return decodeStrict(KnowledgeDiscoveryRecord, text.value, (data) =>
