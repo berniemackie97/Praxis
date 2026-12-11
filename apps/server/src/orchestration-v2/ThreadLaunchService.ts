@@ -4,6 +4,10 @@ import * as TerminalManager from "../terminal/Manager.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CommandId,
+  deriveThreadCapabilities,
+  hasThreadCapability,
+  resolveProjectKind,
+  ThreadCapabilityDeniedError,
   type ChatAttachment,
   type MessageId,
   type ModelSelection,
@@ -655,6 +659,26 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
+
+    const projectCapabilities = deriveThreadCapabilities(project.kind);
+    if (
+      (input.workspaceStrategy.type === "worktree" ||
+        input.workspaceStrategy.type === "existing_worktree") &&
+      !hasThreadCapability(projectCapabilities, "worktrees")
+    ) {
+      return yield* mapError(
+        input,
+        "provision-worktree",
+        threadId,
+      )(
+        new ThreadCapabilityDeniedError({
+          capability: "worktrees",
+          projectKind: resolveProjectKind(project.kind),
+          projectId: input.projectId,
+          threadId,
+        }),
+      );
+    }
 
     const reused = input.reusedWorktree;
     const tracked = input.workspaceStrategy.type === "worktree" || reused !== undefined;

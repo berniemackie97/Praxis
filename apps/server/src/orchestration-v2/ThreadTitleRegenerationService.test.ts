@@ -80,6 +80,7 @@ function makeHarness(
               projectId,
               title: "Project",
               workspaceRoot: "/repo",
+              kind: "repository",
               defaultModelSelection: modelSelection,
               defaultThreadEnvMode: null,
               hasCustomTitle: false,

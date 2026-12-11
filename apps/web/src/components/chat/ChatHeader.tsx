@@ -1,7 +1,9 @@
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
+  resolveProjectKind,
   type ScopedThreadRef,
+  type ThreadCapabilities,
   type ThreadId,
 } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "~/contextMenuSource";
@@ -59,6 +61,7 @@ interface ChatHeaderProps {
   activeThreadLinkOrigin?: string | null | undefined;
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
+  threadCapabilities?: ThreadCapabilities | undefined;
   parentThreadLink: { threadId: ThreadId; title: string } | null;
   onOpenThread: (threadId: ThreadId) => void;
   rightPanelOpen: boolean;
@@ -84,6 +87,7 @@ export const ChatHeader = memo(function ChatHeader({
   activeThreadLinkOrigin,
   isServerThread,
   activeProject,
+  threadCapabilities,
   parentThreadLink,
   onOpenThread,
   rightPanelOpen,
@@ -94,10 +98,17 @@ export const ChatHeader = memo(function ChatHeader({
   const gt = useGT();
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const activeProjectKind = resolveProjectKind(activeProject?.kind);
+  const isRestrictedWorkspace =
+    threadCapabilities !== undefined &&
+    !threadCapabilities.filesystem &&
+    !threadCapabilities.terminal;
   const activeProjectName = activeProject
     ? activeProject.isScratch
       ? gt`No project`
-      : resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
+      : activeProjectKind === "personal"
+        ? gt`Personal`
+        : resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
     : undefined;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);
@@ -408,6 +419,20 @@ export const ChatHeader = memo(function ChatHeader({
               <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
             </SharedTooltipTrigger>
           )}
+          {renamingTitle === null && isRestrictedWorkspace ? (
+            <SharedTooltipTrigger
+              render={
+                <Badge
+                  variant="outline"
+                  size="sm"
+                  data-workspace-capability-badge={activeProjectKind}
+                />
+              }
+              label={gt`Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.`}
+            >
+              {activeProjectKind === "personal" ? gt`Personal` : gt`Conversation only`}
+            </SharedTooltipTrigger>
+          ) : null}
           {renamingTitle === null && activeThreadLinkOrigin ? (
             <SharedTooltipTrigger
               render={<Badge variant="info" size="sm" />}

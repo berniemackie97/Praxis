@@ -1,19 +1,26 @@
 import {
+  deriveThreadCapabilities,
   isRuntimeModeAbove,
   managedRuntimeModeCeilingMessage,
   ModelSelection,
   OrchestrationV2AppThread,
   ProjectId,
+  ProjectKind,
+  ProviderDriverKind,
   ProviderInstanceId,
+  resolveProjectKind,
   RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import * as ServerConfig from "../config.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
@@ -54,11 +61,109 @@ export class RuntimePolicyAboveCeilingError extends Schema.TaggedError<RuntimePo
 
 export const isRuntimePolicyAboveCeilingError = Schema.is(RuntimePolicyAboveCeilingError);
 
+export class RuntimePolicyCapabilityUnsupportedError extends Schema.TaggedError<RuntimePolicyCapabilityUnsupportedError>()(
+  "RuntimePolicyCapabilityUnsupportedError",
+  {
+    threadId: ThreadId,
+    projectId: ProjectId,
+    projectKind: ProjectKind,
+    driver: Schema.optional(ProviderDriverKind),
+    providerInstanceId: ProviderInstanceId,
+  },
+) {
+  override get message(): string {
+    const driverLabel = this.driver ?? this.providerInstanceId;
+    return `Provider '${driverLabel}' cannot enforce ${this.projectKind} workspace capability restrictions (no filesystem or terminal access). Restricted execution is unavailable for this provider until its boundary is verified; use Replay (dev) for deterministic local testing or a repository workspace.`;
+  }
+}
+
 export const RuntimePolicyV2Error = Schema.Union([
   RuntimePolicyResolveError,
   RuntimePolicyAboveCeilingError,
+  RuntimePolicyCapabilityUnsupportedError,
 ]);
 export type RuntimePolicyV2Error = typeof RuntimePolicyV2Error.Type;
+
+/**
+ * Restricted execution is allowed only for the seeded dev replay fixture, verified against
+ * its live configuration (exact executable/script, no injecting env, dev-only). ACP `noAccess`
+ * and tool denylists prove no boundary for real providers, so they fail closed.
+ */
+const DEV_REPLAY_INSTANCE_ID = "devReplay";
+const DEV_REPLAY_DRIVER_KIND = "acpRegistry";
+const RESTRICTED_ENV_DENYLIST = new Set([
+  "NODE_OPTIONS",
+  "NODE_PATH",
+  "LD_PRELOAD",
+  "DYLD_INSERT_LIBRARIES",
+  "DYLD_LIBRARY_PATH",
+]);
+
+const isVerifiedRestrictedExecutionInstance = Effect.fn(
+  "RuntimePolicyV2.isVerifiedRestrictedExecutionInstance",
+)(function* (input: {
+  readonly instanceId: ProviderInstanceId;
+  readonly driverKind: ProviderDriverKind | undefined;
+}) {
+  if (
+    String(input.instanceId) !== DEV_REPLAY_INSTANCE_ID ||
+    input.driverKind !== DEV_REPLAY_DRIVER_KIND
+  ) {
+    return false;
+  }
+  const serverConfig = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+  if (Option.isNone(serverConfig) || serverConfig.value.devUrl === undefined) {
+    return false;
+  }
+  const settingsService = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+  const pathService = yield* Effect.serviceOption(Path.Path);
+  if (Option.isNone(settingsService) || Option.isNone(pathService)) {
+    return false;
+  }
+  const settings = yield* settingsService.value.getSettings.pipe(Effect.option);
+  if (Option.isNone(settings)) {
+    return false;
+  }
+  const instance = settings.value.providerInstances[input.instanceId];
+  if (
+    instance === undefined ||
+    instance.driver !== DEV_REPLAY_DRIVER_KIND ||
+    instance.enabled === false
+  ) {
+    return false;
+  }
+  if (
+    (instance.environment ?? []).some((entry) =>
+      RESTRICTED_ENV_DENYLIST.has(entry.name.toUpperCase()),
+    )
+  ) {
+    return false;
+  }
+  const config = instance.config as
+    | {
+        readonly source?: unknown;
+        readonly commandPath?: unknown;
+        readonly commandArgs?: unknown;
+      }
+    | undefined;
+  if (config === undefined || config.source !== "local") {
+    return false;
+  }
+  const executablePath = yield* HostProcess.ExecutablePath;
+  const agentPathOption = yield* pathService.value
+    .fromFileUrl(new URL("../../scripts/dev-replay-agent.ts", import.meta.url))
+    .pipe(Effect.option);
+  if (Option.isNone(agentPathOption)) {
+    return false;
+  }
+  const agentPath = agentPathOption.value;
+  return (
+    config.commandPath === executablePath &&
+    Array.isArray(config.commandArgs) &&
+    config.commandArgs.length === 1 &&
+    config.commandArgs[0] === agentPath
+  );
+});
 
 export const RuntimePolicyV2Override = Schema.Struct({
   cwd: Schema.optional(Schema.String),
@@ -152,31 +257,63 @@ export const layerFromProjectStore: Layer.Layer<
           instance === undefined
             ? undefined
             : (yield* instance.snapshot.getSnapshot).supportedRuntimeModes;
-        const cwd =
-          input.thread.worktreePath ??
-          (yield* projects.get(input.thread.projectId).pipe(
-            Effect.mapError(
-              (cause) =>
-                new RuntimePolicyResolveError({
-                  projectId: input.thread.projectId,
-                  providerInstanceId: input.modelSelection.instanceId,
-                  cause,
-                }),
-            ),
-            Effect.flatMap(
-              Option.match({
-                onNone: () =>
-                  Effect.fail(
-                    new RuntimePolicyResolveError({
-                      projectId: input.thread.projectId,
-                      providerInstanceId: input.modelSelection.instanceId,
-                      cause: "Project not found.",
-                    }),
-                  ),
-                onSome: (project) => Effect.succeed(project.workspaceRoot),
+        const project = yield* projects.get(input.thread.projectId).pipe(
+          Effect.mapError(
+            (cause) =>
+              new RuntimePolicyResolveError({
+                projectId: input.thread.projectId,
+                providerInstanceId: input.modelSelection.instanceId,
+                cause,
               }),
-            ),
-          ));
+          ),
+          Effect.flatMap(
+            Option.match({
+              onNone: () =>
+                Effect.fail(
+                  new RuntimePolicyResolveError({
+                    projectId: input.thread.projectId,
+                    providerInstanceId: input.modelSelection.instanceId,
+                    cause: "Project not found.",
+                  }),
+                ),
+              onSome: Effect.succeed,
+            }),
+          ),
+        );
+        const projectKind = resolveProjectKind(project.kind);
+        const capabilities = deriveThreadCapabilities(projectKind);
+        const requiresRestrictedExecution =
+          !capabilities.filesystem || !capabilities.filesystemWrite || !capabilities.terminal;
+
+        if (requiresRestrictedExecution) {
+          const driver = instance?.driverKind;
+          const verified =
+            instance !== undefined &&
+            (yield* isVerifiedRestrictedExecutionInstance({
+              instanceId: input.modelSelection.instanceId,
+              driverKind: driver,
+            }));
+          if (!verified) {
+            return yield* new RuntimePolicyCapabilityUnsupportedError({
+              threadId: input.thread.id,
+              projectId: input.thread.projectId,
+              projectKind,
+              ...(driver === undefined ? {} : { driver }),
+              providerInstanceId: input.modelSelection.instanceId,
+            });
+          }
+          return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+            runtimeMode: "approval-required",
+            interactionMode: input.thread.interactionMode,
+            cwd: project.workspaceRoot,
+            approvalPolicy: "untrusted",
+            sandboxPolicy: { type: "noAccess" },
+            maxRuntimeMode: "approval-required",
+            capabilities,
+          });
+        }
+
+        const cwd = input.thread.worktreePath ?? project.workspaceRoot;
         // The turn can still run in its own cwd, as a single-folder thread does.
         const workspace = yield* workspaceFolders
           .forThread({
@@ -196,6 +333,7 @@ export const layerFromProjectStore: Layer.Layer<
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
+          capabilities,
         });
       }),
     });
@@ -212,21 +350,26 @@ export function layerWithOverride(
       return {
         resolve: (input) =>
           base.resolve(input).pipe(
-            Effect.map((policy) =>
-              ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+            Effect.map((policy) => {
+              // An override must never widen a restricted workspace: on a policy that denies
+              // filesystem/terminal, cwd/approval/sandbox overrides are dropped, not applied.
+              const restricted =
+                policy.capabilities !== undefined &&
+                (!policy.capabilities.filesystem || !policy.capabilities.terminal);
+              return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
                 ...policy,
-                ...(override.cwd === undefined ? {} : { cwd: override.cwd }),
-                ...(override.approvalPolicy === undefined
+                ...(restricted || override.cwd === undefined ? {} : { cwd: override.cwd }),
+                ...(restricted || override.approvalPolicy === undefined
                   ? {}
                   : { approvalPolicy: override.approvalPolicy }),
-                ...(override.sandboxPolicy === undefined
+                ...(restricted || override.sandboxPolicy === undefined
                   ? {}
                   : { sandboxPolicy: override.sandboxPolicy }),
                 ...(override.reasoningEffort === undefined
                   ? {}
                   : { reasoningEffort: override.reasoningEffort }),
-              }),
-            ),
+              });
+            }),
           ),
       } satisfies RuntimePolicyV2Shape;
     }),

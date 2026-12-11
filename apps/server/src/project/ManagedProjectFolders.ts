@@ -71,6 +71,8 @@ export class ScratchProjectError extends Schema.TaggedError<ScratchProjectError>
 export const scratchFolderRoot = (baseDir: string, path: Path.Path) =>
   path.resolve(baseDir, "scratch");
 
+const personalFolderRoot = (baseDir: string, path: Path.Path) => path.resolve(baseDir, "personal");
+
 export type ScratchError = ScratchUnavailableError | ScratchFolderError | ScratchProjectError;
 
 // The spawner checks cwd before spawning, so NotFound from spawn itself means a missing executable.
@@ -114,6 +116,7 @@ export class ManagedProjectFolders extends Context.Service<
   {
     readonly scratchRoot: Effect.Effect<Option.Option<string>>;
     readonly ensureScratchProject: Effect.Effect<{ readonly projectId: ProjectId }, ScratchError>;
+    readonly ensurePersonalProject: Effect.Effect<{ readonly projectId: ProjectId }, ScratchError>;
     readonly isScratchProject: (projectId: ProjectId) => Effect.Effect<boolean>;
     readonly folderForThread: (input: {
       readonly projectId: ProjectId;
@@ -349,6 +352,49 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const ensurePersonalProject: ManagedProjectFolders["Service"]["ensurePersonalProject"] =
+    Effect.gen(function* () {
+      const workspaceRoot = personalFolderRoot(config.baseDir, path);
+      yield* makeScratchFolder(workspaceRoot);
+      const existingPersonal = yield* projects
+        .getByWorkspaceRoot(workspaceRoot)
+        .pipe(Effect.mapError((cause) => new ScratchProjectError({ workspaceRoot, cause })));
+      if (Option.isSome(existingPersonal) && existingPersonal.value.kind === "personal") {
+        return { projectId: existingPersonal.value.id };
+      }
+      const id = yield* random
+        .uuidV4()
+        .pipe(Effect.mapError((cause) => new ScratchProjectError({ workspaceRoot, cause })));
+      const bootstrapped = yield* projects
+        .bootstrap({
+          commandId: CommandId.make(`personal-project:${id}`),
+          projectId: ProjectId.make(id),
+          title: "Personal",
+          workspaceRoot,
+          kind: "personal",
+        })
+        .pipe(
+          Effect.catchTags({
+            ProjectConflictError: (conflict) =>
+              Effect.succeed({
+                project: { id: conflict.conflictingProjectId },
+                created: false,
+              }),
+          }),
+          Effect.mapError((cause) => new ScratchProjectError({ workspaceRoot, cause })),
+        );
+      if (bootstrapped.created) {
+        yield* projects
+          .update({
+            commandId: CommandId.make(`personal-project-icon:${id}`),
+            projectId: bootstrapped.project.id,
+            projectIcon: { kind: "lucide", name: "sparkles", color: "indigo" },
+          })
+          .pipe(Effect.mapError((cause) => new ScratchProjectError({ workspaceRoot, cause })));
+      }
+      return { projectId: bootstrapped.project.id };
+    });
+
   const isScratchRoot = (projectId: ProjectId, root: string) =>
     projects.getById(projectId).pipe(
       Effect.map(
@@ -522,6 +568,7 @@ const make = Effect.gen(function* () {
   return ManagedProjectFolders.of({
     scratchRoot,
     ensureScratchProject,
+    ensurePersonalProject,
     isScratchProject,
     folderForThread,
     namedProjectsRoot,

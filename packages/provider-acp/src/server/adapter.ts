@@ -120,6 +120,7 @@ import {
   acpMcpToolApprovalElicitationDisposition,
   acpChangedPathsOfToolCall,
   acpPermissionDisposition,
+  isAcpNoAccessPolicy,
   mergeAcpChangedPaths,
   type AcpPermissionDisposition,
   makeAcpClientPolicyGrants,
@@ -9121,11 +9122,13 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             yield* targetRuntime.handleReadTextFile((request) =>
               clientPolicyContext.pipe(
                 Effect.flatMap(({ policy }) =>
-                  clientFileSystem.readTextFile(
-                    request,
-                    policy.cwd,
-                    policy.workspace?.extraRoots ?? [],
-                  ),
+                  isAcpNoAccessPolicy(policy)
+                    ? denyClientRequest("fs/read_text_file", "deny")
+                    : clientFileSystem.readTextFile(
+                        request,
+                        policy.cwd,
+                        policy.workspace?.extraRoots ?? [],
+                      ),
                 ),
               ),
             );
@@ -9133,7 +9136,11 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             if (writeTextFile !== undefined) {
               yield* targetRuntime.handleWriteTextFile((request) =>
                 clientPolicyContext.pipe(
-                  Effect.flatMap(({ policy }) => writeTextFile(request, policy.cwd)),
+                  Effect.flatMap(({ policy }) =>
+                    isAcpNoAccessPolicy(policy)
+                      ? denyClientRequest("fs/write_text_file", "deny")
+                      : writeTextFile(request, policy.cwd),
+                  ),
                 ),
               );
             }

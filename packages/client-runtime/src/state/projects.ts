@@ -1,4 +1,10 @@
 import {
+  deriveThreadCapabilities,
+  type ProjectKind,
+  resolveProjectKind,
+  type ThreadCapabilities,
+} from "@t3tools/contracts";
+import {
   isExplicitRelativePath,
   isUncPath,
   isWindowsAbsolutePath,
@@ -151,6 +157,13 @@ export function findProjectByPath<T extends { workspaceRoot?: string; cwd?: stri
     const cwd = project.workspaceRoot ?? project.cwd;
     return cwd ? normalizeProjectPathForComparison(cwd) === normalizedCandidate : false;
   });
+}
+
+export function resolveEffectiveThreadCapabilities(
+  thread: { readonly capabilities?: ThreadCapabilities | undefined } | null | undefined,
+  project: { readonly kind?: ProjectKind | undefined } | null | undefined,
+): ThreadCapabilities {
+  return thread?.capabilities ?? deriveThreadCapabilities(resolveProjectKind(project?.kind));
 }
 
 export function isScratchProject(

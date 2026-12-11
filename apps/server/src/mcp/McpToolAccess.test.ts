@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import {
+  deriveThreadCapabilities,
   EnvironmentId,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
@@ -540,4 +541,58 @@ it.effect("refuses to build a thread-bound tool that outside clients would be of
       "reads_as_caller acts as its calling thread",
     );
   }),
+);
+
+it.effect(
+  "denies capability-gated MCP tools for personal threads and allows repository threads",
+  () =>
+    Effect.gen(function* () {
+      const CapabilityToolkit = Toolkit.make(Tool.make("worktree_guarded", probe));
+      const capabilityLayer = McpToolAccess.HandlersLayer.layer(
+        McpToolAccess.toLayer(CapabilityToolkit, {
+          worktree_guarded: McpToolAccess.writesWithCapability(() => ran, {
+            requiredThreadCapability: "worktrees",
+          }),
+        }),
+      );
+      const personalThreadId = ThreadId.make("thread:mcp:personal");
+      const repoThreadId = ThreadId.make("thread:mcp:repo");
+      const threadMap = new Map([
+        [
+          personalThreadId,
+          liveThreadShell(personalThreadId, {
+            capabilities: deriveThreadCapabilities("personal"),
+          }),
+        ],
+        [
+          repoThreadId,
+          liveThreadShell(repoThreadId, {
+            capabilities: deriveThreadCapabilities("repository"),
+          }),
+        ],
+      ]);
+      const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
+        getThreadShell: (threadId) => Effect.succeed(threadMap.get(threadId) ?? null),
+      });
+
+      const callAs = (threadId: ThreadId) =>
+        Effect.gen(function* () {
+          const built = yield* CapabilityToolkit;
+          return yield* built
+            .handle("worktree_guarded", {})
+            .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption));
+        }).pipe(
+          Effect.provide(capabilityLayer),
+          Effect.provideService(McpInvocationContext.McpInvocationContext, threadCaller(threadId)),
+          Effect.provide(threads),
+        );
+
+      const personalOutcome = yield* callAs(personalThreadId);
+      expect(personalOutcome.isFailure).toBe(true);
+      expect(personalOutcome.result).toMatchObject({ code: "capability_denied" });
+
+      const repoOutcome = yield* callAs(repoThreadId);
+      expect(repoOutcome.isFailure).toBe(false);
+      expect(repoOutcome.result).toEqual({ ran: "ran" });
+    }),
 );

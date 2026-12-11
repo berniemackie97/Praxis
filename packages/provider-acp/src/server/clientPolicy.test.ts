@@ -11,6 +11,7 @@ import {
   acpClientExecuteDisposition,
   acpMcpToolApprovalElicitationDisposition,
   acpPermissionDisposition,
+  isAcpNoAccessPolicy,
   makeAcpClientPolicyGrants,
   type AcpRuntimePolicy,
 } from "./clientPolicy.ts";
@@ -413,10 +414,11 @@ describe("client terminal disposition", () => {
     assert.equal(acpClientExecuteDisposition({ runtimeMode: "full-access", cwd }), "allow");
   });
 
-  it("denies terminals under explicit read-only and workspace-write sandboxes", () => {
+  it("denies terminals under explicit read-only, workspace-write, and noAccess sandboxes", () => {
     for (const sandboxPolicy of [
       { type: "readOnly" },
       { type: "workspaceWrite", writableRoots: [], networkAccess: false },
+      { type: "noAccess" },
     ]) {
       assert.equal(
         acpClientExecuteDisposition({
@@ -428,6 +430,29 @@ describe("client terminal disposition", () => {
         "deny",
       );
     }
+  });
+
+  it("denies all filesystem, terminal, and tool permissions except think under noAccess", () => {
+    const noAccessPolicy: AcpRuntimePolicy = {
+      runtimeMode: "full-access",
+      cwd,
+      approvalPolicy: "never",
+      sandboxPolicy: { type: "noAccess" },
+    };
+    assert.isTrue(isAcpNoAccessPolicy(noAccessPolicy));
+    for (const kind of [
+      "read",
+      "edit",
+      "delete",
+      "move",
+      "search",
+      "execute",
+      "fetch",
+      "other",
+    ] as const) {
+      assert.equal(acpPermissionDisposition(noAccessPolicy, permissionRequest(kind)), "deny");
+    }
+    assert.equal(acpPermissionDisposition(noAccessPolicy, permissionRequest("think")), "allow");
   });
 });
 
