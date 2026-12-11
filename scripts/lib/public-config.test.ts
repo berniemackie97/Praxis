@@ -51,6 +51,21 @@ describe("loadRepoEnv", () => {
       VITE_T3CODE_RELAY_URL: "https://ci.example.test",
     });
   });
+
+  it("strips upstream t3.codes values from .env when PRAXIS_DEV_ISOLATED=1", () => {
+    const repoRoot = makeTemporaryDirectory();
+    NodeFS.writeFileSync(
+      NodePath.join(repoRoot, ".env"),
+      "T3CODE_CLERK_PUBLISHABLE_KEY=pk_live_Y2xlcmsudDMuY29kZXMk\nT3CODE_CLERK_JWT_TEMPLATE=t3-relay\nT3CODE_CLERK_CLI_OAUTH_CLIENT_ID=hzxSgY2cH10sDU2r\nT3CODE_RELAY_URL=https://relay.t3.codes\n",
+    );
+
+    const env = loadRepoEnv({ baseEnv: { PRAXIS_DEV_ISOLATED: "1" }, repoRoot });
+    expect(env.T3CODE_RELAY_URL).toBeUndefined();
+    expect(env.VITE_T3CODE_RELAY_URL).toBeUndefined();
+    expect(env.T3CODE_CLERK_PUBLISHABLE_KEY).toBeUndefined();
+    expect(env.VITE_CLERK_PUBLISHABLE_KEY).toBeUndefined();
+    expect(env.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID).toBeUndefined();
+  });
 });
 
 function makeTemporaryDirectory() {

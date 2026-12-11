@@ -184,4 +184,30 @@ describe("DesktopAppIdentity", () => {
       );
     },
   );
+
+  it.effect("uses runtimeNameOverride for isolated development Keychain/runtime namespace", () => {
+    const calls: ElectronAppCalls = {
+      setAboutPanelOptions: [],
+      setDockIcon: [],
+      setName: [],
+    };
+
+    return withIdentity(
+      Effect.gen(function* () {
+        const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
+        yield* identity.configure;
+
+        assert.equal(calls.setName[0], "Praxis Techne Dev");
+      }),
+      {
+        calls,
+        environment: {
+          env: {
+            VITE_DEV_SERVER_URL: "http://127.0.0.1:5733",
+            T3CODE_DESKTOP_RUNTIME_NAME: "Praxis Techne Dev",
+          },
+        },
+      },
+    );
+  });
 });

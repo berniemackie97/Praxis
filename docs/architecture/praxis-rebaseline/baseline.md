@@ -1,20 +1,21 @@
 # Slice 0 baseline verification
 
+Status: **Partial engineering baseline** (not full runtime or product acceptance).
+
 Date: 2026-12-11. Machine: Apple M4 MacBook Air, 10 cores, 16 GB unified memory, macOS 27.2.1 (build 26B131).
 
-Scope: bounded, reproducible baseline for Techne. This is **not** a full-suite or product acceptance run. Every number below was produced by the commands listed.
+Scope: bounded, reproducible partial engineering baseline for Techne. This establishes initial contract/server/web/persistence build and unit baselines only; full runtime, desktop, mobile, voice, remote-access, real-provider, and packaging acceptance remain open and are tracked in §11 below. Every number below was produced by the commands listed.
 
 ## 1. Source and toolchain
 
-| Item            | Value                                                                                             |
-| --------------- | ------------------------------------------------------------------------------------------------- |
-| Baseline source | `main` at `4a68c84103da3859d8b363a009216590b1b795ed` (T3 Code v0.1.15)                            |
-| Working branch  | `docs/praxis-rebaseline` at `8c9b15c203`                                                          |
-| Node            | v26.12.1 (declared engine: `26.14.0`; **mismatch warning**, exact pin matters for SEA CLI builds) |
-| pnpm            | 12.26.0 (declared `packageManager`: matches)                                                      |
-| vp              | CLI 1.10.0; local `vite-plus` 1.9.0                                                               |
-| Rust            | cargo/rustc 1.100.0                                                                               |
-| OS architecture | darwin arm64                                                                                      |
+| Item            | Value                                                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Baseline source | `main` at `4a68c84103da3859d8b363a009216590b1b795ed` (T3 Code v0.1.15); rebaseline merged at `97dd495b`                      |
+| Node            | Repository-local `mise.toml` pins `26.14.0` (exact match to `package.json` `engines.node`; global host `v26.12.1` untouched) |
+| pnpm            | 12.26.0 (declared `packageManager`: matches)                                                                                 |
+| vp              | CLI 1.10.0; local `vite-plus` 1.9.0                                                                                          |
+| Rust            | cargo/rustc 1.100.0                                                                                                          |
+| OS architecture | darwin arm64                                                                                                                 |
 
 ## 2. Isolation and preservation
 
@@ -107,14 +108,20 @@ vp run --filter @t3tools/web build
 
 Server measurement used `T3CODE_HOME=<isolated dir> node apps/server/src/bin.ts --no-browser --port 47999 --base-dir <isolated dir>`, capturing the PID at spawn and stopping that exact PID.
 
-## 11. Outstanding baseline work
+## 11. Remaining acceptance requirements
 
-- Full test suite, typecheck and lint (heavy; coordinate with other workstreams/CI).
-- Desktop launch, startup time, renderer memory and idle CPU.
-- Mobile clients on device/simulator.
-- Remote connectivity and voice.
-- Real-provider smoke with the cheapest available model.
-- Rust resource-monitor build/test.
-- Packaging and updater smoke test.
+These items are **not** satisfied by the partial engineering baseline above and remain explicitly tracked:
 
-The Node engine mismatch should be resolved (install 26.14.0) before packaging or CLI archive work.
+| Requirement                              | Current status  | Tracking / Gate                                                        |
+| ---------------------------------------- | --------------- | ---------------------------------------------------------------------- |
+| Repo-local Node `26.14.0` pin            | **Done**        | `mise.toml` (global host toolchain unchanged)                          |
+| Dev runtime & upstream service isolation | **In progress** | [#5](https://github.com/berniemackie97/Techne/issues/5)                |
+| Typecheck, lint & regression suite       | **Pending**     | Bounded concurrency runs per PR; full suite coordinated in CI          |
+| Isolated desktop launch & renderer RAM   | **Pending**     | Required before merging behavior-changing workspace PRs (#6)           |
+| Deterministic fixture provider flows     | **Pending**     | Required before merging behavior-changing workspace PRs (#6)           |
+| Rust resource-monitor build & test       | **Pending**     | Required before Slice 12 performance budgets                           |
+| Mobile clients (device / simulator)      | **Unverified**  | Do not claim mobile acceptance without device or simulator evidence    |
+| Voice input / output                     | **Unverified**  | Tracked separately; requires audio hardware/fixture verification       |
+| Remote access (Tailscale / SSH / relay)  | **Unverified**  | Tracked separately; no upstream T3 Connect relay in dev                |
+| Real-provider smoke                      | **Unverified**  | Requires explicit authorization (no paid/real credentials in fixtures) |
+| Packaging & updater smoke test           | **Unverified**  | Deferred until G4 distribution approval                                |

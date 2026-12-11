@@ -4,6 +4,7 @@ import {
   type ProviderDriverKind,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -214,6 +215,15 @@ export const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const serviceScope = yield* Effect.scope;
 
+  const disableRemoteManifest = yield* Config.all({
+    disableRemote: Config.Boolean("T3CODE_DISABLE_REMOTE_MODEL_MANIFEST").pipe(
+      Config.withDefault(false),
+    ),
+    praxisIsolated: Config.Boolean("PRAXIS_DEV_ISOLATED").pipe(Config.withDefault(false)),
+  }).pipe(
+    Effect.map(({ disableRemote, praxisIsolated }) => disableRemote || praxisIsolated),
+    Effect.orElseSucceed(() => false),
+  );
   const cachePath = path.join(config.stateDir, "model-manifest.json");
   let manifest = BUNDLED_MODEL_MANIFEST;
   let fetchedAtMs: number | null = null;
@@ -241,6 +251,7 @@ export const make = Effect.gen(function* () {
     ttlMs = MANIFEST_TTL_MS,
   ) {
     yield* ensureDiskCacheLoaded;
+    if (disableRemoteManifest) return manifest;
     const now = yield* Clock.currentTimeMillis;
     // Expire future timestamps after clock rollback; disk caches cross restarts, ruling out monotonic time.
     const isWithin = (sinceMs: number | null, windowMs: number) =>

@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import { clearStaleGpuCaches, resolveUserDataPath } from "./DesktopUserData.ts";
@@ -89,4 +90,21 @@ it.effect.each([{ profile: "written by Electron 44.10.0", marker: "44.10.0" }])(
         "44.10.1 shaders",
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("uses explicit userDataDirOverride without reading legacy profiles", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "praxis-userdata-" });
+    const overrideDir = path.join(directory, "isolated-electron-profile");
+    const resolved = yield* resolveUserDataPath({
+      appDataDirectory: directory,
+      isDevelopment: true,
+      platform: "darwin",
+      userDataDirOverride: Option.some(overrideDir),
+    });
+
+    assert.equal(resolved, path.resolve(overrideDir));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
