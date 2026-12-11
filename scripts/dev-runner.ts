@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 
 import * as NodeOS from "node:os";
+// @effect-diagnostics-next-line nodeBuiltinImport:off - Expands an ambient `~/` home before the Effect Path service is bound in dev().
+import * as NodePath from "node:path";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NetService from "@t3tools/shared/Net";
 import { resolveGitWorktreePath, resolveWorktreeT3Home } from "@t3tools/shared/devHome";
+import {
+  findUpstreamPathCollision,
+  resolveIsolationContext,
+} from "@t3tools/shared/praxisIsolation";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Config from "effect/Config";
@@ -349,13 +355,13 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   const path = yield* Path.Path;
   const repoRoot = yield* REPO_ROOT;
   const defaultPraxisDevHome = yield* DEFAULT_PRAXIS_DEV_HOME;
-  const liveT3Home = path.join(yield* HostProcess.HomeDirectory, ".t3");
-  // Never target the installed upstream ~/.t3 home from dev-runner; isolate to the repo-local Praxis dev root.
-  const isLiveHome =
-    configuredBaseDir === undefined ||
-    resolvedBaseDir === liveT3Home ||
-    resolvedBaseDir.startsWith(`${liveT3Home}${path.sep}`);
-  const effectiveDevHome = isLiveHome ? defaultPraxisDevHome : resolvedBaseDir;
+  const isolationContext = resolveIsolationContext(baseEnv, {
+    homeDirectory: yield* HostProcess.HomeDirectory,
+  });
+  // No selected home: use the isolated Praxis dev root. An explicitly selected home is
+  // judged canonically by applyPraxisDevIsolation below and rejected when it overlaps the
+  // installed upstream home (symlinks, aliases and case variants included), never redirected.
+  const effectiveDevHome = configuredBaseDir === undefined ? defaultPraxisDevHome : resolvedBaseDir;
   output.T3CODE_HOME = effectiveDevHome;
 
   // Managed T3 service shells leak launcher variables that make dev servers fail version checks.
@@ -366,6 +372,8 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   const isolated = applyPraxisDevIsolation(output, {
     devHome: effectiveDevHome,
     repoName: path.basename(repoRoot),
+    repoRoot,
+    context: isolationContext,
   });
   Object.keys(output).forEach((key) => {
     delete output[key];
@@ -825,13 +833,30 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
   // (gitignored) `.t3` — see @t3tools/shared/devHome for why this must
   // outrank an ambient T3CODE_HOME. `--home-dir` still wins.
   const worktreeHome = yield* resolveWorktreeT3Home(yield* HostProcess.WorkingDirectory);
-  // Trim before choosing: `--home-dir ""` is not a selection, and treating it
-  // as one would skip the worktree default and land on the shared home —
-  // exactly the outcome this precedence exists to prevent.
+  // `--home-dir ""` is no selection; treating it as one would land on the shared home.
+  // An ambient home leaking from a parent agent shell is dropped when it canonically overlaps
+  // the upstream home; explicit/worktree homes pass through and are rejected downstream on overlap.
+  const ambientHome = hostEnvironment.T3CODE_HOME?.trim() || undefined;
+  const ambientCollides =
+    ambientHome !== undefined &&
+    (() => {
+      try {
+        const context = resolveIsolationContext(hostEnvironment);
+        const expanded =
+          ambientHome === "~"
+            ? context.homeDirectory
+            : ambientHome.startsWith("~/") || ambientHome.startsWith("~\\")
+              ? NodePath.join(context.homeDirectory, ambientHome.slice(2))
+              : ambientHome;
+        return findUpstreamPathCollision(expanded, context) !== undefined;
+      } catch {
+        return true;
+      }
+    })();
   const resolvedT3Home =
     (input.t3Home?.trim() || undefined) ??
     worktreeHome ??
-    (hostEnvironment.T3CODE_HOME?.trim() || undefined);
+    (ambientCollides ? undefined : ambientHome);
   const env = yield* createDevRunnerEnv({
     mode: input.mode,
     baseEnv: hostEnvironment,

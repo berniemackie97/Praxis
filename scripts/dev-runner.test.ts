@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import * as NetService from "@t3tools/shared/Net";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { afterAll, assert, describe, it } from "@effect/vitest";
+import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -15,12 +16,7 @@ import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import { ChildProcessSpawner } from "effect/process";
 
-import {
-  DEFAULT_PRAXIS_DEV_HOME,
-  createDevRunnerEnv,
-  resolveModePortOffsets,
-  runDevRunnerWithInput,
-} from "./dev-runner.ts";
+import { createDevRunnerEnv, resolveModePortOffsets, runDevRunnerWithInput } from "./dev-runner.ts";
 
 const emptyConfigLayer = ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }));
 const netServiceLayer = Layer.succeed(NetService.NetService, {
@@ -112,12 +108,22 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           devUrl: undefined,
         } as const;
         const byDefault = yield* createDevRunnerEnv({ ...input, baseEnv: {} });
-        const optedIn = yield* createDevRunnerEnv({
+        const flagOnly = yield* createDevRunnerEnv({
           ...input,
           baseEnv: { T3CODE_TELEMETRY_ENABLED: "true" },
         });
+        const optedIn = yield* createDevRunnerEnv({
+          ...input,
+          baseEnv: {
+            T3CODE_TELEMETRY_ENABLED: "true",
+            T3CODE_TELEMETRY_HOST: "http://127.0.0.1:9000",
+            T3CODE_TELEMETRY_KEY: "local_key",
+          },
+        });
 
         assert.equal(byDefault.T3CODE_TELEMETRY_ENABLED, "false");
+        // The flag alone is not an opt-in: without a non-upstream endpoint and key it stays off.
+        assert.equal(flagOnly.T3CODE_TELEMETRY_ENABLED, "false");
         assert.equal(optedIn.T3CODE_TELEMETRY_ENABLED, "true");
       }),
     );
@@ -196,7 +202,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
     it.effect("expands a home-relative T3 home the way the server does", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
-        const homeFor = (t3Home: string) =>
+        const homeForEffect = (t3Home: string) =>
           createDevRunnerEnv({
             mode: "dev",
             baseEnv: {},
@@ -209,10 +215,9 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
             host: undefined,
             port: undefined,
             devUrl: undefined,
-          }).pipe(
-            Effect.provideService(HostProcess.HomeDirectory, "/home/dev"),
-            Effect.map((env) => env.T3CODE_HOME),
-          );
+          }).pipe(Effect.provideService(HostProcess.HomeDirectory, "/home/dev"));
+        const homeFor = (t3Home: string) =>
+          homeForEffect(t3Home).pipe(Effect.map((env) => env.T3CODE_HOME));
 
         assert.equal(yield* homeFor("~/t3-dev"), path.join("/home/dev", "t3-dev"));
         assert.equal(yield* homeFor("~"), "/home/dev");
@@ -221,11 +226,15 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         assert.equal(yield* homeFor("~someone/t3-dev"), path.resolve("~someone/t3-dev"));
         assert.equal(yield* homeFor("relative/t3-dev"), path.resolve("relative/t3-dev"));
         assert.equal(yield* homeFor("/tmp/t3-dev"), path.resolve("/tmp/t3-dev"));
-        const defaultPraxisHome = yield* DEFAULT_PRAXIS_DEV_HOME;
-        // Live ~/.t3 (or subdirectories inside it) must never be used for dev state; isolate to .praxis-dev.
-        assert.equal(yield* homeFor("~/.t3"), defaultPraxisHome);
-        assert.equal(yield* homeFor("/home/dev/.t3/"), defaultPraxisHome);
-        assert.equal(yield* homeFor("/home/dev/.t3/userdata"), defaultPraxisHome);
+        // Explicitly selecting the live ~/.t3 (or a directory inside it) is rejected
+        // canonically, never silently redirected or used for dev state.
+        for (const liveHome of ["~/.t3", "/home/dev/.t3/", "/home/dev/.t3/userdata"]) {
+          const exit = yield* Effect.exit(homeForEffect(liveHome));
+          assert.equal(exit._tag, "Failure");
+          if (exit._tag === "Failure") {
+            assert.include(Cause.pretty(exit.cause), "PraxisIsolationError");
+          }
+        }
       }),
     );
 
