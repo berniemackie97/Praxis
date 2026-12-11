@@ -483,6 +483,7 @@ const layerResourceCleanupTest = ResourceCleanupService.layer.pipe(
 
 const layerProjectDeletionTest = Layer.mergeAll(
   RuntimeLayer.layer.pipe(Layer.provide(RuntimeLayer.layerProjectService)),
+  ProjectStore.layer,
   RuntimeLayer.layerProjectService,
   RuntimeLayer.layerEventSink,
   EffectOutbox.layer,
@@ -537,6 +538,13 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
         const threadId = ThreadId.make(`automation-delete-thread:${deletion}`);
         const otherThreadId = ThreadId.make(`automation-surviving-thread:${deletion}`);
         const otherProjectId = ProjectId.make("automation-other-project");
+        yield* seedProject({
+          projectId: otherProjectId,
+          title: "automation-other-project",
+          workspaceRoot: "/tmp/automation-other-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* projects.create({
           commandId: CommandId.make(`automation-create-project:${deletion}`),
           projectId,
@@ -663,6 +671,13 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
         const projectId = ProjectId.make(`device-cleanup-project:${lifecycle}`);
         const threadId = ThreadId.make(`device-cleanup-thread:${lifecycle}`);
         const otherThreadId = ThreadId.make(`device-surviving-thread:${lifecycle}`);
+        yield* seedProject({
+          projectId: ProjectId.make("device-cleanup-other-project"),
+          title: "device-cleanup-other-project",
+          workspaceRoot: "/tmp/device-cleanup-other-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* projects.create({
           commandId: CommandId.make(`device-cleanup-create-project:${lifecycle}`),
           projectId,
@@ -732,6 +747,13 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
           path.join(config.attachmentsDir, `${file.id}.png`);
         yield* fileSystem.writeFileString(filePath(shared), "bytes");
         yield* fileSystem.writeFileString(filePath(dropped), "bytes");
+        yield* seedProject({
+          projectId: ProjectId.make("queued-edit-shared-file-project"),
+          title: "queued-edit-shared-file-project",
+          workspaceRoot: "/tmp/queued-edit-shared-file-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make(`${key}:create`),
@@ -1148,6 +1170,7 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
 
 const layerSharedApplicationDataPlaneTest = Layer.mergeAll(
   layerProjectionReplayTest,
+  ProjectStore.layer,
   RuntimeLayer.layer.pipe(Layer.provide(RuntimeLayer.layerProjectService)),
   RuntimeLayer.layerProjectService,
   RuntimeLayer.layerEventSink,
@@ -1192,12 +1215,89 @@ const layerSharedApplicationDataPlaneTest = Layer.mergeAll(
 );
 
 it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
+  it.effect("refuses thread creation for a missing or deleted project, and replays receipts", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projects = yield* ProjectStore.ProjectStoreV2;
+      const createFor = (projectId: string, suffix: string) => ({
+        type: "thread.create" as const,
+        createdBy: "user" as const,
+        creationSource: "web" as const,
+        commandId: CommandId.make(`${suffix}-create`),
+        threadId: ThreadId.make(`${suffix}-thread`),
+        projectId: ProjectId.make(projectId),
+        title: suffix,
+        modelSelection,
+        runtimeMode: "full-access" as const,
+        interactionMode: "default" as const,
+        branch: null,
+        worktreePath: null,
+      });
+      const refused = yield* orchestrator
+        .dispatch(createFor("missing-project", "missing-project"))
+        .pipe(Effect.flip);
+      assert.equal(refused._tag, "OrchestratorDispatchError");
+      assert.include(String(refused.cause), "was not found for thread creation");
+
+      // Deleted projects refuse new threads too (via a real project.delete event).
+      yield* seedProject({
+        projectId: ProjectId.make("deleted-project-fixture"),
+        title: "Deleted fixture",
+        workspaceRoot: "/tmp/deleted-project-fixture",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
+      yield* projects.apply({
+        sequence: 0,
+        eventId: EventId.make("delete:deleted-project-fixture"),
+        aggregateKind: "project",
+        aggregateId: ProjectId.make("deleted-project-fixture"),
+        occurredAt: "2026-01-02T00:00:00.000Z",
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.deleted",
+        payload: {
+          projectId: ProjectId.make("deleted-project-fixture"),
+          deletedAt: "2026-01-02T00:00:00.000Z",
+          updatedAt: "2026-01-02T00:00:00.000Z",
+        },
+      } as never);
+      const refusedDeleted = yield* orchestrator
+        .dispatch(createFor("deleted-project-fixture", "deleted-project"))
+        .pipe(Effect.flip);
+      assert.equal(refusedDeleted._tag, "OrchestratorDispatchError");
+
+      // Legitimate creation works, and the same command replays its receipt identically.
+      yield* seedProject({
+        projectId: ProjectId.make("legit-project-fixture"),
+        title: "Legit fixture",
+        workspaceRoot: "/tmp/legit-project-fixture",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
+      const command = createFor("legit-project-fixture", "legit-project");
+      const created = yield* orchestrator.dispatch(command);
+      const replayed = yield* orchestrator.dispatch(command);
+      assert.equal(replayed.sequence, created.sequence);
+      assert.deepEqual(replayed, { ...created, replayed: true });
+    }),
+  );
+
   const seedFailingRollbackThread = (name: string) =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const eventSink = yield* EventSink.EventSinkV2;
       const outbox = yield* EffectOutbox.EffectOutboxV2;
       const threadId = ThreadId.make(name);
+      yield* seedProject({
+        projectId: ProjectId.make(`${name}-project`),
+        title: `${name}-project`,
+        workspaceRoot: `/tmp/t3-${name}`,
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -1327,6 +1427,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime),
       );
       yield* Effect.addFinalizer(() => Effect.sync(() => sessionSpy.mockRestore()));
+      yield* seedProject({
+        projectId: ProjectId.make("non-git-project"),
+        title: "non-git-project",
+        workspaceRoot: "/tmp/non-git-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("non-git-create"),
@@ -1526,6 +1633,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       const eventSink = yield* EventSink.EventSinkV2;
       const outbox = yield* EffectOutbox.EffectOutboxV2;
       const threadId = ThreadId.make("runtime-rollback-readiness");
+      yield* seedProject({
+        projectId: ProjectId.make("runtime-rollback-readiness-project"),
+        title: "runtime-rollback-readiness-project",
+        workspaceRoot: "/tmp/runtime-rollback-readiness-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -1733,6 +1847,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       const outbox = yield* EffectOutbox.EffectOutboxV2;
       const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const threadId = ThreadId.make("runtime-delivery-intent");
+      yield* seedProject({
+        projectId: ProjectId.make("runtime-delivery-intent-project"),
+        title: "runtime-delivery-intent-project",
+        workspaceRoot: "/tmp/runtime-delivery-intent-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -1909,6 +2030,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
       const now = yield* DateTime.now;
       const startRun = Effect.fnUntraced(function* (threadId: ThreadId) {
+        yield* seedProject({
+          projectId: ProjectId.make("runtime-run-end-isolation-project"),
+          title: "runtime-run-end-isolation-project",
+          workspaceRoot: "/tmp/runtime-run-end-isolation-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           createdBy: "user",
@@ -2026,6 +2154,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       const eventSink = yield* EventSink.EventSinkV2;
       const outbox = yield* EffectOutbox.EffectOutboxV2;
       const threadId = ThreadId.make("runtime-capture-failure-queue");
+      yield* seedProject({
+        projectId: ProjectId.make("runtime-capture-failure-queue-project"),
+        title: "runtime-capture-failure-queue-project",
+        workspaceRoot: "/tmp/runtime-capture-failure-queue-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -2152,6 +2287,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
       const now = yield* DateTime.now;
       const delegate = Effect.fnUntraced(function* (parentThreadId: ThreadId) {
+        yield* seedProject({
+          projectId: ProjectId.make("runtime-question-wake-project"),
+          title: "runtime-question-wake-project",
+          workspaceRoot: "/tmp/runtime-question-wake-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           createdBy: "user",
@@ -2380,6 +2522,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         const eventSink = yield* EventSink.EventSinkV2;
         const now = yield* DateTime.now;
         const threadId = ThreadId.make(`runtime-recovered-question-${trigger}-${scope}`);
+        yield* seedProject({
+          projectId: ProjectId.make(`runtime-recovered-question-project-${trigger}-${scope}`),
+          title: "Async question",
+          workspaceRoot: process.cwd(),
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make(`runtime-recovered-question-create-${trigger}-${scope}`),
@@ -2555,6 +2704,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const eventSink = yield* EventSink.EventSinkV2;
       const threadId = ThreadId.make("runtime-async-question");
+      yield* seedProject({
+        projectId: ProjectId.make("runtime-async-question-project"),
+        title: "runtime-async-question-project",
+        workspaceRoot: "/tmp/runtime-async-question-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("runtime-async-question-create"),
@@ -2698,6 +2854,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const threadId = ThreadId.make("runtime-async-question-moving");
         const projectId = ProjectId.make("runtime-async-question-moving-project");
+        yield* seedProject({
+          projectId: ProjectId.make("runtime-async-question-moving-project"),
+          title: "runtime-async-question-moving-project",
+          workspaceRoot: "/tmp/runtime-async-question-moving-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make("async-question-moving-create"),
@@ -2749,6 +2912,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make("runtime-async-question-files");
+      yield* seedProject({
+        projectId: ProjectId.make("runtime-async-question-files-project"),
+        title: "runtime-async-question-files-project",
+        workspaceRoot: "/tmp/runtime-async-question-files-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("runtime-async-question-files-create"),
@@ -2797,6 +2967,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         const nodeId = NodeId.make(`${name}-node`);
         const itemId = TurnItemId.make(`${name}-item`);
         const now = yield* DateTime.now;
+        yield* seedProject({
+          projectId: ProjectId.make(`${name}-project`),
+          title: `${name}-project`,
+          workspaceRoot: process.cwd(),
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make(`${name}-create`),
@@ -3496,6 +3673,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const childId = ThreadId.make("runtime-delete-nested-child");
       const grandchildId = ThreadId.make("runtime-delete-nested-grandchild");
       const otherId = ThreadId.make("runtime-delete-nested-other");
+      yield* seedProject({
+        projectId: ProjectId.make("runtime-delete-nested-project"),
+        title: "runtime-delete-nested-project",
+        workspaceRoot: "/tmp/runtime-delete-nested-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("runtime-delete-nested-create"),
@@ -4035,6 +4219,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
       const threadId = ThreadId.make("runtime-issue-links");
       const projectId = ProjectId.make("issue-link-project");
+      yield* seedProject({
+        projectId: ProjectId.make("issue-link-project"),
+        title: "issue-link-project",
+        workspaceRoot: "/tmp/issue-link-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -4117,6 +4308,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const maintenance = yield* ProjectionReplay.ProjectionReplay;
       const threadId = ThreadId.make("runtime-pull-request-watch");
+      yield* seedProject({
+        projectId: ProjectId.make("pr-watch-project"),
+        title: "pr-watch-project",
+        workspaceRoot: "/tmp/pr-watch-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -4303,6 +4501,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const maintenance = yield* ProjectionReplay.ProjectionReplay;
       const threadId = ThreadId.make(`pr-watch-settle-${mode}`);
+      yield* seedProject({
+        projectId: ProjectId.make("pr-watch-settle-project"),
+        title: "pr-watch-settle-project",
+        workspaceRoot: "/tmp/pr-watch-settle-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -4408,6 +4613,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make(`${prefix}-auto-settle`);
+      yield* seedProject({
+        projectId: ProjectId.make(`${prefix}-project`),
+        title: `${prefix}-project`,
+        workspaceRoot: process.cwd(),
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -4520,6 +4732,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make("runtime-pull-request-watch-archive");
+      yield* seedProject({
+        projectId: ProjectId.make("pr-watch-archive-project"),
+        title: "pr-watch-archive-project",
+        workspaceRoot: "/tmp/pr-watch-archive-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -6366,6 +6585,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
   const createWatchedThread = Effect.fnUntraced(function* (name: string, reopened = false) {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const threadId = ThreadId.make(`pr-wake-${name}`);
+    yield* seedProject({
+      projectId: ProjectId.make(`${threadId}-project`),
+      title: `${threadId}-project`,
+      workspaceRoot: "/tmp/pr-wake-project",
+      defaultModelSelection: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    });
     yield* orchestrator.dispatch({
       type: "thread.create",
       createdBy: "user",
@@ -6738,6 +6964,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const eventSink = yield* EventSink.EventSinkV2;
         const threadId = ThreadId.make("runtime-layer-restart-continuation");
+        yield* seedProject({
+          projectId: ProjectId.make("restart-project"),
+          title: "restart-project",
+          workspaceRoot: "/tmp/restart-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           createdBy: "user",
@@ -6947,6 +7180,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make("runtime-layer-active-settle-thread");
 
+      yield* seedProject({
+        projectId: ProjectId.make("runtime-layer-active-settle-project"),
+        title: "runtime-layer-active-settle-project",
+        workspaceRoot: "/tmp/runtime-layer-active-settle-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -7015,6 +7255,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const threadManagement = yield* ThreadManagementService.ThreadManagementService;
       const projectId = ProjectId.make("runtime-layer-settle-after-run-project");
       const threadId = ThreadId.make("runtime-layer-settle-after-run-thread");
+      yield* seedProject({
+        projectId: ProjectId.make("runtime-layer-settle-after-run-project"),
+        title: "runtime-layer-settle-after-run-project",
+        workspaceRoot: "/tmp/runtime-layer-settle-after-run-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
 
       yield* orchestrator.dispatch({
         type: "thread.create",
@@ -7104,7 +7351,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const key = `runtime-layer-settle-then-${testCase.followUp}-${testCase.unsettledBefore}`;
       const projectId = ProjectId.make(`${key}-project`);
       const threadId = ThreadId.make(`${key}-thread`);
-
+      yield* seedProject({
+        projectId,
+        title: "Unsettle after settle",
+        workspaceRoot: `/tmp/${key}`,
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -7236,6 +7489,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const eventSink = yield* EventSink.EventSinkV2;
       const threadId = ThreadId.make(`runtime-layer-settle-background-${work}`);
 
+      yield* seedProject({
+        projectId: ProjectId.make(`${threadId}:project`),
+        title: `${threadId} project`,
+        workspaceRoot: "/tmp/runtime-layer-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -7365,6 +7625,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const eventSink = yield* EventSink.EventSinkV2;
       const threadId = ThreadId.make("runtime-layer-settle-automatic-queued");
 
+      yield* seedProject({
+        projectId: ProjectId.make("settle-automatic-project"),
+        title: "settle-automatic-project",
+        workspaceRoot: "/tmp/settle-automatic-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -7652,6 +7919,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const maintenance = yield* ProjectionReplay.ProjectionReplay;
       const threadId = ThreadId.make("runtime-layer-archive-preparing-thread");
+      yield* seedProject({
+        projectId: ProjectId.make("archive-preparing-project"),
+        title: "archive-preparing-project",
+        workspaceRoot: "/tmp/archive-preparing-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -7760,7 +8034,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const eventSink = yield* EventSink.EventSinkV2;
         const threadId = ThreadId.make(`runtime-layer-serialized-queue-thread-${automatic}`);
-
+        yield* seedProject({
+          projectId: ProjectId.make(`runtime-layer-serialized-queue-project-${automatic}`),
+          title: "Serialized queue",
+          workspaceRoot: process.cwd(),
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           createdBy: "user",
@@ -7962,6 +8242,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const eventSink = yield* EventSink.EventSinkV2;
         const threadId = ThreadId.make(`runtime-layer-failed-queue-${failureClass}`);
 
+        yield* seedProject({
+          projectId: ProjectId.make(`${threadId}:project`),
+          title: `${threadId} project`,
+          workspaceRoot: "/tmp/runtime-layer-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           createdBy: "user",
@@ -8096,6 +8383,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const eventSink = yield* EventSink.EventSinkV2;
+      yield* seedProject({
+        projectId: ProjectId.make(`${threadId}:project`),
+        title: `${threadId} project`,
+        workspaceRoot: "/tmp/runtime-layer-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -8370,6 +8664,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         model: "gpt-5.5",
         options: [{ id: "reasoningEffort", value: "high" }],
       };
+      yield* seedProject({
+        projectId: ProjectId.make(`${threadId}:project`),
+        title: `${threadId} project`,
+        workspaceRoot: "/tmp/runtime-layer-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make(`${threadId}:create`),
@@ -8532,6 +8833,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const eventSink = yield* EventSink.EventSinkV2;
         const threadId = ThreadId.make(`runtime-layer-queue-limit-switch-${release}`);
         const switchedSelection = { instanceId: alternateInstanceId, model: "gpt-5.5" };
+        yield* seedProject({
+          projectId: ProjectId.make(`${threadId}:project`),
+          title: `${threadId} project`,
+          workspaceRoot: "/tmp/runtime-layer-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make(`${threadId}:create`),
@@ -8670,6 +8978,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const threadId = ThreadId.make(
           `runtime-layer-queue-current-conversation-${creationSource}-${currentSelection.instanceId}`,
         );
+        yield* seedProject({
+          projectId: ProjectId.make(`${threadId}:project`),
+          title: `${threadId} project`,
+          workspaceRoot: "/tmp/runtime-layer-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make(`${threadId}:create`),
@@ -8784,6 +9099,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         );
         const taskId = NodeId.make(`${threadId}:task`);
         const completionMessageId = MessageId.make(`${threadId}:completion`);
+        yield* seedProject({
+          projectId: ProjectId.make(`${threadId}:project`),
+          title: `${threadId} project`,
+          workspaceRoot: "/tmp/runtime-layer-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make(`${threadId}:create`),
@@ -8888,6 +9210,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const eventSink = yield* EventSink.EventSinkV2;
         const threadId = ThreadId.make("runtime-layer-queued-agent-message-later-pick");
         const pickedSelection = { ...modelSelection, model: "gpt-5.5" };
+        yield* seedProject({
+          projectId: ProjectId.make(`${threadId}:project`),
+          title: `${threadId} project`,
+          workspaceRoot: "/tmp/runtime-layer-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make(`${threadId}:create`),
@@ -8965,6 +9294,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make(`antigravity-goal-control-${control}`);
+      yield* seedProject({
+        projectId: ProjectId.make(`${threadId}:project`),
+        title: `${threadId} project`,
+        workspaceRoot: "/tmp/runtime-layer-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make(`${threadId}:create`),
@@ -9011,6 +9347,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           `runtime-layer-queued-scheduled-selection-${newerSelection.instanceId}-${"options" in newerSelection}`,
         );
         const scheduledMessageId = MessageId.make(`${threadId}:scheduled`);
+        yield* seedProject({
+          projectId: ProjectId.make(`${threadId}:project`),
+          title: `${threadId} project`,
+          workspaceRoot: "/tmp/runtime-layer-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make(`${threadId}:create`),
@@ -9094,6 +9437,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make("runtime-layer-interrupted-queue");
+      yield* seedProject({
+        projectId: ProjectId.make(`${threadId}:project`),
+        title: `${threadId} project`,
+        workspaceRoot: "/tmp/runtime-layer-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -9148,6 +9498,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const eventSink = yield* EventSink.EventSinkV2;
       const threadId = ThreadId.make("runtime-layer-continuation-before-queue");
       const messageId = (key: string) => MessageId.make(`${threadId}:${key}`);
+      yield* seedProject({
+        projectId: ProjectId.make(`${threadId}:project`),
+        title: `${threadId} project`,
+        workspaceRoot: "/tmp/runtime-layer-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -9259,6 +9616,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
         const threadId = ThreadId.make(`runtime-layer-send-after-run-end-${worktreeFailed}`);
         const messageId = (key: string) => MessageId.make(`${threadId}:${key}`);
+        yield* seedProject({
+          projectId: ProjectId.make(`${threadId}:project`),
+          title: `${threadId} project`,
+          workspaceRoot: "/tmp/runtime-layer-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           createdBy: "user",
@@ -9391,6 +9755,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
         const threadId = ThreadId.make(`runtime-layer-continuation-start-retry-${stopped}`);
         const messageId = (key: string) => MessageId.make(`${threadId}:${key}`);
+        yield* seedProject({
+          projectId: ProjectId.make(`${threadId}:project`),
+          title: `${threadId} project`,
+          workspaceRoot: "/tmp/runtime-layer-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           createdBy: "user",
@@ -9576,6 +9947,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
         const threadId = ThreadId.make(`queue-hold-${trigger}-${started}`);
+        yield* seedProject({
+          projectId: ProjectId.make(`${threadId}:project`),
+          title: `${threadId} project`,
+          workspaceRoot: "/tmp/runtime-layer-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           createdBy: "user",
@@ -9763,6 +10141,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
         const outbox = yield* EffectOutbox.EffectOutboxV2;
         const parentThreadId = ThreadId.make(`delegate-resend-${trigger}`);
+        yield* seedProject({
+          projectId: ProjectId.make(`${parentThreadId}:project`),
+          title: "Delegating parent",
+          workspaceRoot: process.cwd(),
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           createdBy: "user",
@@ -9877,6 +10262,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const eventSink = yield* EventSink.EventSinkV2;
       const threadId = ThreadId.make("queue-hold-provider-wake-after-failure");
       const messageId = (key: string) => MessageId.make(`${threadId}:${key}`);
+      yield* seedProject({
+        projectId: ProjectId.make(`${threadId}:project`),
+        title: `${threadId} project`,
+        workspaceRoot: "/tmp/runtime-layer-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -10018,6 +10410,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const sink = yield* EventSink.EventSinkV2;
       const threadId = ThreadId.make("queued-edit-model");
       const claudeSelection = { instanceId: claudeInstanceId, model: "claude-test" };
+      yield* seedProject({
+        projectId: ProjectId.make(`${threadId}:project`),
+        title: `${threadId} project`,
+        workspaceRoot: "/tmp/runtime-layer-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -10123,6 +10522,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           effects.map((effect) => effect.request),
         );
 
+      yield* seedProject({
+        projectId: ProjectId.make("runtime-layer-queued-edit-project"),
+        title: "runtime-layer-queued-edit-project",
+        workspaceRoot: "/tmp/runtime-layer-queued-edit-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -10845,6 +11251,13 @@ it.layer(layerTest)("snooze queued runs", (it) => {
         const eventSink = yield* EventSink.EventSinkV2;
         const threadId = ThreadId.make(`snooze-queued:${kind}`);
         const snoozedUntil = "2099-07-25T09:00:00.000Z";
+        yield* seedProject({
+          projectId: ProjectId.make("snooze-queued-project"),
+          title: "snooze-queued-project",
+          workspaceRoot: "/tmp/snooze-queued-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make(`create:${threadId}`),
@@ -11040,6 +11453,13 @@ it.layer(layerTest)("snooze queued runs", (it) => {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const threadId = ThreadId.make(`snooze-wake:${kind}`);
         const snoozedUntil = "2099-07-25T09:00:00.000Z";
+        yield* seedProject({
+          projectId: ProjectId.make("snooze-wake-project"),
+          title: "snooze-wake-project",
+          workspaceRoot: "/tmp/snooze-wake-project",
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make(`create:${threadId}`),
@@ -11660,6 +12080,13 @@ it.layer(layerSharedApplicationDataPlaneTest)("visited projection", (it) => {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make("runtime-layer-mark-unread-compacted");
       const turnCompletedAt = DateTime.makeUnsafe("2026-07-24T10:00:00.000Z");
+      yield* seedProject({
+        projectId: ProjectId.make(`${threadId}:project`),
+        title: `${threadId} project`,
+        workspaceRoot: "/tmp/runtime-layer-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -11771,6 +12198,13 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
       const maintenance = yield* ProjectionReplay.ProjectionReplay;
       const sql = yield* SqlClient.SqlClient;
       const threadId = ThreadId.make("compact-pr-sync");
+      yield* seedProject({
+        projectId: ProjectId.make("compact-pr-project"),
+        title: "compact-pr-project",
+        workspaceRoot: "/tmp/compact-pr-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -12827,6 +13261,14 @@ const queueResumeDisabledInstanceProjectId = ProjectId.make(
   "project:queue-resume-disabled-instance",
 );
 
+const seedQueueResumeDisabledProject = seedProject({
+  projectId: queueResumeDisabledInstanceProjectId,
+  title: "queue-resume-disabled-instance",
+  workspaceRoot: "/tmp/queue-resume-disabled-instance",
+  defaultModelSelection: null,
+  createdAt: "2026-01-01T00:00:00.000Z",
+});
+
 const layerQueueResumeDisabledInstanceTest = Layer.mergeAll(
   RuntimeLayer.layer,
   RuntimeLayer.layerEventSink,
@@ -12873,6 +13315,7 @@ it.layer(layerQueueResumeDisabledInstanceTest)(
             model: "gpt-5.5",
           } satisfies ModelSelection;
 
+          yield* seedQueueResumeDisabledProject;
           yield* orchestrator.dispatch({
             type: "thread.create",
             createdBy: "user",
