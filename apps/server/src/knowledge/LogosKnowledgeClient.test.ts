@@ -74,6 +74,9 @@ interface FakeServerOptions {
   readonly searchStarted?: Deferred.Deferred<void>;
   readonly searchRevision?: string;
   readonly authorizationRevisionValue?: string;
+  readonly tokenGate?: Deferred.Deferred<void>;
+  readonly tokenStarted?: Deferred.Deferred<void>;
+  readonly tokenStatus?: number;
 }
 
 const makeFakeServer = (options: FakeServerOptions = {}): FakeServer => {
@@ -100,7 +103,7 @@ const makeFakeServer = (options: FakeServerOptions = {}): FakeServer => {
       const body = JSON.parse(request.bodyText ?? "{}") as { renewalSecret?: string };
       return body.renewalSecret === SECRET_1
         ? {
-            status: 200,
+            status: options.tokenStatus ?? 200,
             bodyText: JSON.stringify({
               accessToken: "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA",
               expiresAt: EXPIRES,
@@ -149,6 +152,12 @@ const makeFakeServer = (options: FakeServerOptions = {}): FakeServer => {
   const transport: LogosTransport = (request) =>
     Effect.gen(function* () {
       requests.push(request);
+      if (request.url.endsWith("/v1/token") && options.tokenGate !== undefined) {
+        if (options.tokenStarted !== undefined) {
+          yield* Deferred.succeed(options.tokenStarted, void 0).pipe(Effect.ignore);
+        }
+        yield* Deferred.await(options.tokenGate);
+      }
       if (request.url.endsWith("/v1/knowledge/search") && options.searchGate !== undefined) {
         if (options.searchStarted !== undefined) {
           yield* Deferred.succeed(options.searchStarted, void 0).pipe(Effect.ignore);
@@ -478,6 +487,65 @@ describe("LogosKnowledgeClient (synthetic transport)", () => {
       // The tracked revision is still the newer observation.
       const after = yield* client.authorization();
       expect(after.authorizationRevision).toBe(REVISION);
+    }),
+  );
+
+  it.effect("an obsolete renewal 401 cannot revoke a replacement pairing", () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const started = yield* Deferred.make<void>();
+      const server = makeFakeServer({
+        tokenGate: gate,
+        tokenStarted: started,
+        tokenStatus: 401,
+      });
+      const store = makeInMemoryLogosSecretStore(stored);
+      const client = makeClient(server, store);
+
+      const renewing = yield* Effect.forkScoped(
+        client.search({ query: "repeat", limit: 1 }).pipe(Effect.exit),
+      );
+      yield* Deferred.await(started);
+      // Replacement pairing completes while the old renewal is still in flight.
+      yield* client.pair({ contract: "knowledge/1", certificate: CERT, code: SECRET_1 });
+      yield* Deferred.succeed(gate, void 0);
+      const exit = yield* Fiber.await(renewing);
+      expect(exit._tag).toBe("Success");
+      if (exit._tag === "Success") {
+        expect(exit.value._tag).toBe("Failure");
+      }
+      // New pairing intact: not revoked, credential present, next search works is
+      // covered by state (token endpoint now needs SECRET_1 which pair stored).
+      expect(yield* client.state).toBe("ready");
+      expect(store.current()?.grantId).toBe(GRANT_ID);
+    }),
+  );
+
+  it.effect("failed pairing write invalidates previously cached credentials", () =>
+    Effect.gen(function* () {
+      const server = makeFakeServer();
+      const base = makeInMemoryLogosSecretStore(stored);
+      let writes = 0;
+      const store: LogosSecretStore = {
+        get: base.get,
+        set: (credential) => {
+          writes++;
+          return writes === 2
+            ? Effect.fail(new LogosSecretStoreError({ detail: "keychain unavailable" }))
+            : base.set(credential);
+        },
+        clear: base.clear,
+      };
+      const client = makeClient(server, store);
+      yield* client.search({ query: "repeat", limit: 1 });
+      const error = yield* client
+        .pair({ contract: "knowledge/1", certificate: CERT, code: SECRET_1 })
+        .pipe(Effect.flip);
+      expect(error.state).toBe("disabled");
+      // The cached token from before must not survive: a fresh search cannot silently
+      // reuse it (the invalidated store forces re-pairing, surfacing as not-paired).
+      const followUp = yield* client.search({ query: "repeat", limit: 1 }).pipe(Effect.flip);
+      expect(followUp.state).toBe("not-paired");
     }),
   );
 });

@@ -372,7 +372,7 @@ describe("LogosKnowledgeClient real TLS transport", () => {
       const oversized = yield* Effect.promise(() =>
         startHttps(GOOD_CERT, GOOD_KEY, (_request, response) => {
           response.writeHead(200, { "content-type": "application/json" });
-          response.end(JSON.stringify({ blob: "x".repeat(300_000) }));
+          response.end(JSON.stringify({ blob: "x".repeat(600_000) }));
         }),
       );
       const wrongType = yield* Effect.promise(() =>
@@ -387,13 +387,36 @@ describe("LogosKnowledgeClient real TLS transport", () => {
           response.end(Buffer.from([0xff, 0xfe, 0xfd]));
         }),
       );
+      const problemResponse = yield* Effect.promise(() =>
+        startHttps(GOOD_CERT, GOOD_KEY, (_request, response) => {
+          response.writeHead(404, { "content-type": "application/problem+json" });
+          response.end(
+            JSON.stringify({
+              type: "https://praxis.local/problems/not_found",
+              title: "Not found",
+              status: 404,
+              code: "not_found",
+              requestId: GRANT_ID,
+            }),
+          );
+        }),
+      );
       try {
         const transport = makePinnedLogosTransport();
         for (const server of [oversized, wrongType, badUtf8]) {
           const exit = yield* Effect.exit(transport(transportRequest(server.port, GOOD_CERT)));
           assert.isTrue(exit._tag === "Failure");
         }
+        // Problem responses are accepted at transport level for strict decoding above.
+        const problemExit = yield* Effect.exit(
+          transport(transportRequest(problemResponse.port, GOOD_CERT)),
+        );
+        assert.isTrue(problemExit._tag === "Success");
+        if (problemExit._tag === "Success") {
+          assert.equal(problemExit.value.status, 404);
+        }
       } finally {
+        yield* Effect.promise(() => problemResponse.close());
         yield* Effect.promise(() => oversized.close());
         yield* Effect.promise(() => wrongType.close());
         yield* Effect.promise(() => badUtf8.close());

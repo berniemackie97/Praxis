@@ -224,7 +224,9 @@ export const KNOWLEDGE_CONTRACT_HEADER = "knowledge/1.0" as const;
 export const KNOWLEDGE_UTF8_LIMITS = {
   excerpt: 4096,
   text: 65536,
+  // Wire bounds: requests 256 KiB, responses 512 KiB (escaped content included).
   requestBody: 262144,
+  responseBody: 524288,
 } as const;
 
 function utf8ByteLength(value: string): number {
