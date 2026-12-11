@@ -88,7 +88,7 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
   let validUntil: number | null = null;
 
   const snapshot = (): KnowledgeSurfaceSnapshot => {
-    if (validUntil !== null && deps.now() > validUntil && authorizationRevision !== null) {
+    if (validUntil !== null && deps.now() >= validUntil && authorizationRevision !== null) {
       clear("unavailable");
     }
     return {
@@ -165,6 +165,7 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
     const polledGeneration = generation;
     const polledSequence = requestSequence;
     pollInFlight = { generation: polledGeneration, sequence: polledSequence };
+    const observedAt = deps.now();
     try {
       const result = await deps.transport.authorization();
       if (polledGeneration !== generation || polledSequence !== requestSequence) return;
@@ -172,13 +173,17 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
         clear("unavailable");
         return;
       }
-      // Freshness extends from this observation's completion time (now), bounded by
-      // the deadline it sets — never from when older content arrived.
-      if (validUntil !== null && deps.now() > validUntil) {
+      if (validUntil !== null && deps.now() >= validUntil) {
         clear("unavailable");
         return;
       }
-      validUntil = deps.now() + freshnessMs;
+      // Conservative: freshness runs from when the observation was taken, so a slow
+      // response never gains unjustified extra seconds.
+      validUntil = observedAt + freshnessMs;
+      if (deps.now() >= validUntil) {
+        clear("unavailable");
+        return;
+      }
       startPolling();
     } catch (error) {
       if (polledGeneration !== generation || polledSequence !== requestSequence) return;
@@ -191,6 +196,14 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
         pollInFlight = null;
       }
     }
+  };
+
+  const expireIfNeeded = (): boolean => {
+    if (validUntil !== null && authorizationRevision !== null && deps.now() >= validUntil) {
+      clear("unavailable");
+      return true;
+    }
+    return false;
   };
 
   const acceptSearch = (result: {
@@ -221,6 +234,7 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
         }
         const result = await deps.transport.search({ query, limit });
         if (mySequence !== requestSequence || searchGeneration !== generation) return;
+        if (expireIfNeeded()) return;
         acceptSearch(result);
       } catch (error) {
         if (mySequence !== requestSequence || searchGeneration !== generation) return;
@@ -234,6 +248,17 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
       try {
         const result = await deps.transport.open(citation);
         if (mySequence !== requestSequence || openGeneration !== generation) return;
+        if (expireIfNeeded()) return;
+        if (
+          !hits.some(
+            (hit) =>
+              hit.citation === citation ||
+              JSON.stringify(hit.citation) === JSON.stringify(citation),
+          )
+        ) {
+          clear("unavailable");
+          return;
+        }
         if (
           authorizationRevision !== null &&
           result.authorizationRevision !== authorizationRevision

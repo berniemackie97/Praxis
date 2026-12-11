@@ -318,6 +318,61 @@ describe("knowledge surface transient content", () => {
     expect(harness.surface.snapshot().hits).toHaveLength(0);
   });
 
+  it("expires exactly at the deadline (>= validUntil)", async () => {
+    const harness = makeHarness();
+    await harness.surface.search("repeat", 5);
+    expect(harness.surface.snapshot().hits).toHaveLength(1);
+    harness.advance(10_000);
+    expect(harness.surface.snapshot().hits).toHaveLength(0);
+  });
+
+  it("a slow poll response does not gain unjustified freshness", async () => {
+    let resolveAuthorization!: (value: { authorizationRevision: string }) => void;
+    const transport: KnowledgeSurfaceTransport = {
+      search: async () => ({
+        authorizationRevision: "rev-1",
+        hits: [{ citation, title: "notes.txt", excerpt: "repeat me." }],
+      }),
+      open: async () => ({ authorizationRevision: "rev-1", title: "t", text: "x" }),
+      authorization: () =>
+        new Promise((resolve) => {
+          resolveAuthorization = resolve;
+        }),
+    };
+    let now = 0;
+    const timers: Array<{ callback: () => void; dueAt: number }> = [];
+    const surface = createKnowledgeSurface({
+      transport,
+      status: async () => "ready",
+      now: () => now,
+      setTimer: (callback, delayMs) => {
+        const timer = { callback, dueAt: now + delayMs };
+        timers.push(timer);
+        return timer;
+      },
+      clearTimer: (handle) => {
+        const index = timers.indexOf(handle as { callback: () => void; dueAt: number });
+        if (index >= 0) timers.splice(index, 1);
+      },
+    });
+    await surface.search("repeat", 5);
+    // Fire the 5s poll at t=5000; it observes at t=5000 but resolves at t=14000.
+    now = 5_000;
+    for (const timer of [...timers].filter((t) => t.dueAt <= now)) {
+      timers.splice(timers.indexOf(timer), 1);
+      timer.callback();
+    }
+    now = 14_000;
+    resolveAuthorization({ authorizationRevision: "rev-1" });
+    await Promise.resolve();
+    await Promise.resolve();
+    // The pre-existing deadline (t=10000 from the search) had already passed when the
+    // slow poll resolved at t=14000: it must clear, never extend from completion.
+    expect(surface.snapshot().hits).toHaveLength(0);
+    now = 15_000;
+    expect(surface.snapshot().hits).toHaveLength(0);
+  });
+
   it("clears on wake and on close, and on failed status checks", async () => {
     const harness = makeHarness();
     await harness.surface.search("repeat", 5);
