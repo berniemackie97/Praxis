@@ -107,6 +107,15 @@ import {
   AuthAccessStreamEvent,
   EnvironmentAuthorizationError,
 } from "./auth.ts";
+import {
+  KnowledgeAuthorizationResponse,
+  KnowledgeOpenRequest,
+  KnowledgeOpenResponse,
+  KnowledgeOperationError,
+  KnowledgePairingBundle,
+  KnowledgeSearchRequest,
+  KnowledgeSearchResponse,
+} from "./knowledge.ts";
 import { ClientActivityReportInput } from "./background.ts";
 import {
   FilesystemGetMetadataInput,
@@ -658,6 +667,11 @@ export const WS_METHODS = {
   serverUpdateSettings: "server.updateSettings",
   serverDiscoverSourceControl: "server.discoverSourceControl",
   serverCheckSecretSource: "server.checkSecretSource",
+  knowledgeStatus: "knowledge.status",
+  knowledgePair: "knowledge.pair",
+  knowledgeSearch: "knowledge.search",
+  knowledgeOpen: "knowledge.open",
+  knowledgeAuthorization: "knowledge.authorization",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
   serverPrepareAcpRegistryAgent: "server.prepareAcpRegistryAgent",
   serverUninstallAcpRegistryManagedBinary: "server.uninstallAcpRegistryManagedBinary",
@@ -1168,6 +1182,48 @@ const WsServerDiscoverSourceControlRpc = Rpc.make(WS_METHODS.serverDiscoverSourc
   payload: Schema.Struct({}),
   success: SourceControlDiscoveryResult,
   error: EnvironmentAuthorizationError,
+});
+
+export const KnowledgeStatusResult = Schema.Struct({
+  state: Schema.Literals([
+    "disabled",
+    "not-paired",
+    "unavailable",
+    "incompatible-version",
+    "access-revoked",
+    "ready",
+  ]),
+});
+export type KnowledgeStatusResult = typeof KnowledgeStatusResult.Type;
+
+const WsKnowledgeStatusRpc = Rpc.make(WS_METHODS.knowledgeStatus, {
+  payload: Schema.Struct({}),
+  success: KnowledgeStatusResult,
+  error: Schema.Union([EnvironmentAuthorizationError, KnowledgeOperationError]),
+});
+
+const WsKnowledgePairRpc = Rpc.make(WS_METHODS.knowledgePair, {
+  payload: KnowledgePairingBundle,
+  success: KnowledgeStatusResult,
+  error: Schema.Union([EnvironmentAuthorizationError, KnowledgeOperationError]),
+});
+
+const WsKnowledgeSearchRpc = Rpc.make(WS_METHODS.knowledgeSearch, {
+  payload: KnowledgeSearchRequest,
+  success: KnowledgeSearchResponse,
+  error: Schema.Union([EnvironmentAuthorizationError, KnowledgeOperationError]),
+});
+
+const WsKnowledgeOpenRpc = Rpc.make(WS_METHODS.knowledgeOpen, {
+  payload: KnowledgeOpenRequest,
+  success: KnowledgeOpenResponse,
+  error: Schema.Union([EnvironmentAuthorizationError, KnowledgeOperationError]),
+});
+
+const WsKnowledgeAuthorizationRpc = Rpc.make(WS_METHODS.knowledgeAuthorization, {
+  payload: Schema.Struct({}),
+  success: KnowledgeAuthorizationResponse,
+  error: Schema.Union([EnvironmentAuthorizationError, KnowledgeOperationError]),
 });
 
 const WsServerCheckSecretSourceRpc = Rpc.make(WS_METHODS.serverCheckSecretSource, {
@@ -2760,6 +2816,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsPeerLinksPairLinkRpc,
   WsServerDiscoverSourceControlRpc,
   WsServerCheckSecretSourceRpc,
+  WsKnowledgeStatusRpc,
+  WsKnowledgePairRpc,
+  WsKnowledgeSearchRpc,
+  WsKnowledgeOpenRpc,
+  WsKnowledgeAuthorizationRpc,
   WsServerSearchAcpRegistryRpc,
   WsServerPrepareAcpRegistryAgentRpc,
   WsServerUninstallAcpRegistryManagedBinaryRpc,

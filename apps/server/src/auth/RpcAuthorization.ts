@@ -24,6 +24,7 @@ import {
   AuthRelayReadScope,
   AuthRelayWriteScope,
   AuthTerminalOperateScope,
+  AuthKnowledgeReadScope,
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2Command,
   type OrchestrationV2ThreadLaunchInput,
@@ -400,3 +401,24 @@ export const requiredScopeForDeviceList = (input: DeviceListInput): AuthEnvironm
   input.retryHostId || input.updateTool
     ? AuthOrchestrationOperateScope
     : AuthOrchestrationReadScope;
+
+const DESKTOP_BOOTSTRAP_SUBJECT = "desktop-bootstrap";
+
+/** Knowledge is local-owner only: a browser-session-cookie is not provenance (pairing,
+ * Connect, MCP and CLI sessions mint cookies too), so require the desktop-bootstrap
+ * subject and no live remote exposure at request time. */
+export function isKnowledgeAuthorizedSession(input: {
+  readonly policy: string;
+  readonly subject: string;
+  readonly method: string;
+  readonly scopes: ReadonlyArray<string>;
+  readonly exposed: boolean;
+}): boolean {
+  return (
+    input.policy === "desktop-managed-local" &&
+    input.subject === DESKTOP_BOOTSTRAP_SUBJECT &&
+    input.method === "browser-session-cookie" &&
+    input.scopes.includes(AuthKnowledgeReadScope) &&
+    !input.exposed
+  );
+}

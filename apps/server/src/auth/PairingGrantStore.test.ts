@@ -1,7 +1,8 @@
-import { AuthStandardClientScopes } from "@t3tools/contracts";
+import { AuthKnowledgeReadScope, AuthStandardClientScopes } from "@t3tools/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -156,6 +157,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
       yield* TestClock.adjust(Duration.hours(12));
       const stillValid = yield* bootstrapCredentials.consume("desktop-bootstrap-token");
       expect(stillValid.method).toBe("desktop-bootstrap");
+      expect(stillValid.subject).toBe("desktop-bootstrap");
+      // The desktop bootstrap grant is the only one issued knowledge:read.
+      expect(stillValid.scopes).toContain(AuthKnowledgeReadScope);
 
       yield* TestClock.adjust(Duration.hours(13));
       const expired = yield* Effect.flip(bootstrapCredentials.consume("desktop-bootstrap-token"));
@@ -187,6 +191,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
         ),
       );
       expect(current.method).toBe("desktop-bootstrap");
+      expect(current.scopes).toContain(AuthKnowledgeReadScope);
 
       const staleToken = yield* currentDesktopBootstrapToken(
         "desktop-secret",
@@ -208,6 +213,22 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
         ),
       ),
     ),
+  );
+
+  it.effect("refuses to mint a pairing link carrying the desktop-bootstrap subject", () =>
+    Effect.gen(function* () {
+      const bootstrapCredentials = yield* PairingGrantStore.PairingGrantStore;
+      const exit = yield* bootstrapCredentials
+        .issueOneTimeToken({ subject: "desktop-bootstrap" })
+        .pipe(Effect.exit);
+
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        expect(Cause.pretty(exit.cause)).toContain("desktop-bootstrap subject");
+        expect(Cause.hasDies(exit.cause)).toBe(true);
+      }
+      expect(yield* bootstrapCredentials.listActive()).toEqual([]);
+    }).pipe(Effect.provide(layerPairingGrantStore())),
   );
 
   it.effect("keeps credentials out of pairing lists and change events", () =>
