@@ -1,5 +1,6 @@
 import {
   AuthAdministrativeClientScopes,
+  AuthKnowledgeReadScope,
   AuthStandardClientScopes,
   type AuthClientMetadata,
   type AuthConnectDevice,
@@ -415,7 +416,8 @@ const make = Effect.gen(function* () {
     const now = yield* DateTime.now;
     yield* seedGrant(config.desktopBootstrapToken, {
       method: "desktop-bootstrap",
-      scopes: AuthAdministrativeClientScopes,
+      // knowledge:read is issued only here, never to pairing links or Connect grants.
+      scopes: [...AuthAdministrativeClientScopes, AuthKnowledgeReadScope],
       subject: "desktop-bootstrap",
       expiresAt: DateTime.add(now, {
         milliseconds: Duration.toMillis(DESKTOP_BOOTSTRAP_TTL_HOURS),
@@ -485,6 +487,13 @@ const make = Effect.gen(function* () {
     const subject = mcpApproval
       ? `${AuthPairingLinks.MCP_APPROVAL_SUBJECT_PREFIX}${mcpApproval}`
       : (input?.subject ?? "one-time-token");
+    // The desktop-bootstrap subject is provenance for knowledge access; only the desktop
+    // bootstrap secret paths above may mint it, never a pairing link.
+    if (subject === "desktop-bootstrap") {
+      return yield* Effect.die(
+        new Error("Refusing to issue a pairing link with the desktop-bootstrap subject."),
+      );
+    }
     yield* pairingLinks
       .create({
         id,
@@ -536,7 +545,8 @@ const make = Effect.gen(function* () {
       if (yield* consumeRotatingDesktopToken(credential, now.epochMilliseconds)) {
         return {
           method: "desktop-bootstrap",
-          scopes: AuthAdministrativeClientScopes,
+          // knowledge:read is issued only here, never to pairing links or Connect grants.
+          scopes: [...AuthAdministrativeClientScopes, AuthKnowledgeReadScope],
           subject: "desktop-bootstrap",
           expiresAt: DateTime.add(now, {
             milliseconds: DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS,

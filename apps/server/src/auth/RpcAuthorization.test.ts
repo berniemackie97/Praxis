@@ -917,8 +917,10 @@ it.effect("requires provider management to send /logout through chat", () =>
 describe("knowledge session gate", () => {
   const allowed = {
     policy: "desktop-managed-local",
+    subject: "desktop-bootstrap",
     method: "browser-session-cookie",
     scopes: ["knowledge:read"],
+    exposed: false,
   };
   it("allows only the local desktop session with explicit knowledge:read", () => {
     expect(isKnowledgeAuthorizedSession(allowed)).toBe(true);
@@ -926,12 +928,36 @@ describe("knowledge session gate", () => {
     expect(isKnowledgeAuthorizedSession({ ...allowed, scopes: ["orchestration:operate"] })).toBe(
       false,
     );
-    for (const policy of ["loopback-browser", "remote-reachable"]) {
+    for (const policy of ["loopback-browser", "remote-reachable", "unsafe-no-auth"]) {
       expect(isKnowledgeAuthorizedSession({ ...allowed, policy })).toBe(false);
     }
     for (const method of ["bearer-access-token", "dpop-access-token"]) {
       expect(isKnowledgeAuthorizedSession({ ...allowed, method })).toBe(false);
     }
+  });
+
+  it("rejects browser-cookie sessions from any other bootstrap grant", () => {
+    // A cookie session minted from a pairing link, a T3 Connect device grant, an MCP
+    // approval, a peer link, or a CLI-issued administrative session is not the desktop
+    // owner session, even when it carries knowledge:read.
+    for (const subject of [
+      "one-time-token",
+      "cloud-connect",
+      "mcp-client",
+      "mcp-approval:auto",
+      "mcp-approval:peer-link:auto",
+      "administrative-bootstrap",
+      "cli-issued-session",
+      "reusable-dev-token",
+      "reusable-dev-token-child",
+      "",
+    ]) {
+      expect(isKnowledgeAuthorizedSession({ ...allowed, subject })).toBe(false);
+    }
+  });
+
+  it("rejects every remotely exposed server, tunnel or tailnet alike", () => {
+    expect(isKnowledgeAuthorizedSession({ ...allowed, exposed: true })).toBe(false);
   });
 
   it("registers every knowledge RPC behind knowledge:read", () => {

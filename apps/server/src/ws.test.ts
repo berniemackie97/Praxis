@@ -9,6 +9,7 @@ import { assert, it } from "@effect/vitest";
 import {
   AuthAccessReadScope,
   AuthEnvironmentScope,
+  AuthKnowledgeReadScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
@@ -214,6 +215,7 @@ import * as TextGenerators from "./textGeneration/TextGenerators.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as LogosKnowledge from "./knowledge/LogosKnowledgeClient.ts";
+import * as CloudLink from "./cloud/CloudLink.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as ServerConfigModule from "./config.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -3339,6 +3341,172 @@ it.effect(
         ),
       ),
     ),
+);
+
+it.effect("knowledge RPCs reach Logos only from the unexposed desktop-bootstrap session", () =>
+  Effect.gen(function* () {
+    const browser = yield* ServerBrowser.ServerBrowser;
+    const sentinelQuery = "SYNTHETIC-SECRET-QUERY-7f3a";
+    const sentinelCode = `${"A".repeat(42)}B`;
+    const requested = Effect.fnUntraced(function* (input: {
+      readonly subject: string;
+      readonly policy: "desktop-managed-local" | "remote-reachable";
+      readonly exposed: boolean;
+      readonly method: typeof WS_METHODS.knowledgeSearch | typeof WS_METHODS.knowledgePair;
+    }) {
+      const recorded: string[] = [];
+      const exits = yield* Queue.unbounded<Exit.Exit<unknown, unknown>>();
+      const services = Layer.mergeAll(
+        layerUnusedConfigRpcServices,
+        Layer.mock(LogosKnowledge.LogosKnowledgeClient)({
+          state: Effect.succeed("ready" as const),
+          pair: () =>
+            Effect.sync(() => {
+              recorded.push("pair");
+              return "ready" as const;
+            }),
+          search: () =>
+            Effect.sync(() => {
+              recorded.push("search");
+              return { authorizationRevision: `${"A".repeat(42)}A`, hits: [] };
+            }),
+          open: () =>
+            Effect.sync(() => {
+              recorded.push("open");
+              return {
+                authorizationRevision: `${"A".repeat(42)}A`,
+                title: "Synthetic",
+                textByteOffset: 0,
+                text: "synthetic",
+              };
+            }),
+          authorization: () =>
+            Effect.sync(() => {
+              recorded.push("authorization");
+              return {
+                authorizationRevision: `${"A".repeat(42)}A`,
+                grantExpiresAt: "2027-01-01T00:00:00Z",
+              };
+            }),
+        }),
+        Layer.mock(CloudLink.CloudLink)({
+          linkState: () =>
+            Effect.succeed({
+              linked: input.exposed,
+              cloudUserId: input.exposed ? "synthetic-user" : null,
+              relayUrl: input.exposed ? "https://relay.synthetic.invalid" : null,
+              relayIssuer: input.exposed ? "https://issuer.synthetic.invalid" : null,
+              managedTunnelActive: input.exposed,
+              publishAgentActivity: false,
+            }),
+        }),
+        Layer.mock(EnvironmentAuth.EnvironmentAuth)({
+          getDescriptor: () =>
+            Effect.succeed({
+              policy: input.policy,
+              bootstrapMethods: ["desktop-bootstrap"] as const,
+              sessionMethods: ["browser-session-cookie"] as const,
+              sessionCookieName: "knowledge-test-session",
+            }),
+        }),
+        Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({}),
+        Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+        Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+        Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+        Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+        Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+        Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+      );
+      const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
+        ...WS_RPC_SERVER_OPTIONS,
+        onFromServer: (response) =>
+          response._tag === "Exit" ? Queue.offer(exits, response.exit) : Effect.void,
+      }).pipe(
+        Effect.provide(
+          layerWsRpc(
+            {
+              sessionId: AuthSessionId.make("knowledge-test"),
+              subject: input.subject,
+              method: "browser-session-cookie",
+              scopes: [AuthKnowledgeReadScope],
+            },
+            {},
+            browser,
+            () => Effect.void,
+            { secretReferences: true },
+          ).pipe(
+            Layer.provide(services),
+            Layer.merge(RpcAuthorization.layer([AuthKnowledgeReadScope])),
+          ),
+        ),
+      );
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId("knowledge"),
+        tag: input.method,
+        payload:
+          input.method === WS_METHODS.knowledgePair
+            ? {
+                contract: "knowledge/1" as const,
+                certificate: "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----",
+                code: sentinelCode,
+              }
+            : { query: sentinelQuery, limit: 5 },
+        headers: Headers.empty,
+      });
+      const exit = yield* Queue.take(exits);
+      return {
+        outcome: exit._tag,
+        errorText: exit._tag === "Failure" ? Cause.pretty(exit.cause) : "",
+        recorded,
+      };
+    }, Effect.scoped);
+
+    // The scope layer passes in every case below; only the handler gate may deny.
+    const deniedCases = [
+      { subject: "one-time-token", policy: "desktop-managed-local", exposed: false },
+      { subject: "cloud-connect", policy: "desktop-managed-local", exposed: false },
+      { subject: "mcp-client", policy: "desktop-managed-local", exposed: false },
+      { subject: "desktop-bootstrap", policy: "remote-reachable", exposed: false },
+      { subject: "desktop-bootstrap", policy: "desktop-managed-local", exposed: true },
+    ] as const;
+    for (const denied of deniedCases) {
+      const result = yield* requested({ ...denied, method: WS_METHODS.knowledgeSearch });
+      assert.equal(result.outcome, "Failure", result.errorText);
+      assert.isTrue(result.errorText.includes("knowledge:read"), result.errorText);
+      assert.deepEqual(result.recorded, []);
+      assert.isFalse(result.errorText.includes(sentinelQuery));
+    }
+    const pairDenied = yield* requested({
+      subject: "one-time-token",
+      policy: "desktop-managed-local" as const,
+      exposed: false,
+      method: WS_METHODS.knowledgePair,
+    });
+    assert.equal(pairDenied.outcome, "Failure", pairDenied.errorText);
+    assert.isTrue(pairDenied.errorText.includes("knowledge:read"), pairDenied.errorText);
+    assert.deepEqual(pairDenied.recorded, []);
+    assert.isFalse(pairDenied.errorText.includes(sentinelCode));
+
+    const allowed = yield* requested({
+      subject: "desktop-bootstrap",
+      policy: "desktop-managed-local" as const,
+      exposed: false,
+      method: WS_METHODS.knowledgeSearch,
+    });
+    assert.equal(allowed.outcome, "Success", allowed.errorText);
+    assert.deepEqual(allowed.recorded, ["search"]);
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.fresh(layerConfigSources),
+        Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
+        Layer.mock(ServerBrowser.ServerBrowser)({}),
+      ),
+    ),
+  ),
 );
 
 it.effect("a git action that fails partway still refreshes the repository status", () =>

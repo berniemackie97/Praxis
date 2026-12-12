@@ -297,6 +297,7 @@ import {
   rpcAuthorizationError,
 } from "./auth/RpcAuthorization.ts";
 import * as LogosKnowledge from "./knowledge/LogosKnowledgeClient.ts";
+import * as CloudLink from "./cloud/CloudLink.ts";
 import { AuthKnowledgeReadScope, KnowledgeOperationError } from "@t3tools/contracts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import { RpcInstrumentation, rpcInstrumentationLayer } from "./observability/RpcInstrumentation.ts";
@@ -2185,19 +2186,32 @@ export const layerWsRpc = (
       const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
       const secretCheck = yield* SecretCheck.SecretCheck;
       const logosKnowledge = yield* LogosKnowledge.LogosKnowledgeClient;
-      // Knowledge operations are local-owner only: desktop-managed-local policy with an
-      // explicit knowledge:read scope. Remote, relay, tunnel, tailnet, guest, shared,
-      // agent/MCP and scheduled contexts never reach the client (server-side denial).
+      const cloudLink = yield* Effect.serviceOption(CloudLink.CloudLink);
+      // Knowledge operations are local-owner only: desktop-managed-local policy, a session
+      // minted from the desktop bootstrap secret (not any browser-cookie grant), an explicit
+      // knowledge:read scope, and no live remote exposure. Remote, relay, tunnel, tailnet,
+      // guest, shared, agent/MCP and scheduled contexts never reach the client.
       const authorizeKnowledge = {
         effect: Effect.fn("ws.knowledge.authorize")(function* <A, E, R>(
           effect: Effect.Effect<A, E, R>,
         ) {
           const descriptor = yield* serverAuth.getDescriptor();
+          const exposed =
+            config.tailscaleServeEnabled ||
+            (yield* Effect.gen(function* () {
+              if (Option.isNone(cloudLink)) return true;
+              const state = yield* cloudLink.value
+                .linkState()
+                .pipe(Effect.orElseSucceed(() => null));
+              return state === null || (state.linked && state.managedTunnelActive === true);
+            }));
           if (
             !isKnowledgeAuthorizedSession({
               policy: descriptor.policy,
+              subject: currentSession.subject,
               method: currentSession.method,
               scopes: currentSession.scopes,
+              exposed,
             })
           ) {
             return yield* rpcAuthorizationError(AuthKnowledgeReadScope);
