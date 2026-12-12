@@ -5,7 +5,7 @@ import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../test/render";
 
-const state = vi.hoisted(() => ({ connected: true, permitted: true }));
+const state = vi.hoisted(() => ({ connected: true, permitted: true, searchCalls: 0 }));
 
 vi.mock(import("../state/session"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -41,10 +41,16 @@ vi.mock(import("./knowledgeCommands"), () => {
   return {
     knowledgeStatusCommand: command({ state: "ready" }),
     knowledgePairCommand: command({ state: "ready" }),
-    knowledgeSearchCommand: command({
-      authorizationRevision: "rev-1",
-      hits: [{ citation, title: "Synthetic hit", excerpt: "Synthetic excerpt" }],
-    }),
+    knowledgeSearchCommand: {
+      label: "fake-knowledge-search",
+      run: () => {
+        state.searchCalls++;
+        return Effect.succeed({
+          authorizationRevision: "rev-1",
+          hits: [{ citation, title: "Synthetic hit", excerpt: "Synthetic excerpt" }],
+        } as never);
+      },
+    } as never,
     knowledgeOpenCommand: command({
       authorizationRevision: "rev-1",
       title: "Synthetic hit",
@@ -74,6 +80,29 @@ function Probe() {
     </div>
   );
 }
+
+it("starts no operation while disconnected or unauthorized", async () => {
+  state.connected = false;
+  state.permitted = true;
+  state.searchCalls = 0;
+  await using screen = await render(<Probe />);
+
+  await userEvent.click(screen.getByRole("button", { name: "Search" }));
+  expect(state.searchCalls).toBe(0);
+  expect(screen.getByLabelText("hit count").element().textContent).toBe("0");
+
+  state.connected = true;
+  state.permitted = false;
+  await screen.rerender(<Probe />);
+  await userEvent.click(screen.getByRole("button", { name: "Search" }));
+  expect(state.searchCalls).toBe(0);
+
+  state.permitted = true;
+  await screen.rerender(<Probe />);
+  await userEvent.click(screen.getByRole("button", { name: "Search" }));
+  expect(state.searchCalls).toBe(1);
+  expect(screen.getByLabelText("hit count").element().textContent).toBe("1");
+});
 
 it("clears content on connection loss and never resurrects it on reconnection", async () => {
   state.connected = true;

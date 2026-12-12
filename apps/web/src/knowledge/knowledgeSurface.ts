@@ -163,7 +163,16 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
   };
 
   const pollOnce = async () => {
-    if (pollInFlight !== null) return;
+    // A stale in-flight poll (superseded by a newer search/open) must not block the
+    // current generation from polling: its completion is dropped by the
+    // generation/sequence guards below, so a fresh poll may start alongside it.
+    if (
+      pollInFlight !== null &&
+      pollInFlight.generation === generation &&
+      pollInFlight.sequence === requestSequence
+    ) {
+      return;
+    }
     const polledGeneration = generation;
     const polledSequence = requestSequence;
     pollInFlight = { generation: polledGeneration, sequence: polledSequence };

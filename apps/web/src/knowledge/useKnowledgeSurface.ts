@@ -93,11 +93,39 @@ export function useKnowledgeSurface(environmentId: EnvironmentId): KnowledgeSurf
     };
   }, [surface]);
 
+  // Render-time gate: while disconnected or unauthorized, retained content is
+  // never visible and no new operation starts — synchronously, before the
+  // invalidation effect above gets to clear the surface.
+  const gated = !connected || !permitted;
+  const visibleSnapshot = snapshot ?? surface.snapshot();
+  const gatedSurface: KnowledgeSurface = {
+    snapshot: () => gatedSnapshot(surface.snapshot(), gated),
+    search: (query, limit) =>
+      connected && permitted ? surface.search(query, limit) : Promise.resolve(),
+    open: (citation) => (connected && permitted ? surface.open(citation) : Promise.resolve()),
+    close: () => surface.close(),
+    handleWake: () => surface.handleWake(),
+  };
+
   return {
-    surface,
-    snapshot: snapshot ?? surface.snapshot(),
+    surface: gatedSurface,
+    snapshot: gatedSnapshot(visibleSnapshot, gated),
     refreshStatus: state.refreshStatus,
-    pair: state.pair,
+    pair: (bundle) => (gated ? Promise.resolve("unavailable" as const) : state.pair(bundle)),
+  };
+}
+
+function gatedSnapshot(
+  snapshot: KnowledgeSurfaceSnapshot,
+  gated: boolean,
+): KnowledgeSurfaceSnapshot {
+  if (!gated) return snapshot;
+  return {
+    ...snapshot,
+    authorizationRevision: null,
+    hits: [],
+    opened: null,
+    status: snapshot.status === "ready" ? "unavailable" : snapshot.status,
   };
 }
 

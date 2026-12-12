@@ -408,6 +408,88 @@ describe("knowledge surface transient content", () => {
     expect(surface.snapshot().hits).toHaveLength(0);
   });
 
+  it("a late obsolete poll cannot block a fresh search from polling", async () => {
+    const resolvers: Array<
+      (value: Awaited<ReturnType<KnowledgeSurfaceTransport["authorization"]>>) => void
+    > = [];
+    let authorizationCalls = 0;
+    const transport: KnowledgeSurfaceTransport = {
+      search: async () => ({
+        authorizationRevision: "rev-1",
+        hits: [{ citation, title: "notes.txt", excerpt: "repeat me." }],
+      }),
+      open: async () => ({
+        authorizationRevision: "rev-1",
+        title: "t",
+        textByteOffset: 0,
+        text: "x",
+      }),
+      authorization: () => {
+        authorizationCalls++;
+        return new Promise((resolve) => {
+          resolvers.push(resolve);
+        });
+      },
+    };
+    let now = 0;
+    const timers: Array<{ callback: () => void; dueAt: number }> = [];
+    const surface = createKnowledgeSurface({
+      transport,
+      status: async () => "ready",
+      now: () => now,
+      setTimer: (callback, delayMs) => {
+        const timer = { callback, dueAt: now + delayMs };
+        timers.push(timer);
+        return timer;
+      },
+      clearTimer: (handle) => {
+        const index = timers.indexOf(handle as { callback: () => void; dueAt: number });
+        if (index >= 0) timers.splice(index, 1);
+      },
+    });
+    const fireDue = async () => {
+      for (const timer of [...timers].filter((t) => t.dueAt <= now)) {
+        timers.splice(timers.indexOf(timer), 1);
+        timer.callback();
+        await Promise.resolve();
+        await Promise.resolve();
+      }
+    };
+
+    await surface.search("first", 5);
+    // Fire the 5s poll; it stays in flight.
+    now = 5_000;
+    await fireDue();
+    expect(authorizationCalls).toBe(1);
+
+    // A fresh search supersedes the in-flight poll and schedules its own checks.
+    now = 6_000;
+    await surface.search("second", 5);
+    expect(surface.snapshot().hits).toHaveLength(1);
+
+    // The fresh generation's poll fires on cadence even though the obsolete poll
+    // has not completed yet.
+    now = 11_000;
+    await fireDue();
+    expect(authorizationCalls).toBe(2);
+
+    // The obsolete poll finally completes successfully: dropped, must not clear
+    // content or cancel the newer poll.
+    resolvers[0]?.({ authorizationRevision: "rev-1", grantExpiresAt: "2027-01-01T00:00:00Z" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(surface.snapshot().hits).toHaveLength(1);
+
+    // The newer poll completes: freshness extends from its observation (t=11000).
+    resolvers[1]?.({ authorizationRevision: "rev-1", grantExpiresAt: "2027-01-01T00:00:00Z" });
+    await Promise.resolve();
+    await Promise.resolve();
+    now = 20_000;
+    expect(surface.snapshot().hits).toHaveLength(1);
+    now = 21_001;
+    expect(surface.snapshot().hits).toHaveLength(0);
+  });
+
   it("clears on wake and on close, and on failed status checks", async () => {
     const harness = makeHarness();
     await harness.surface.search("repeat", 5);
