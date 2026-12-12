@@ -18,7 +18,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { T, useGT, Var } from "gt-react";
-import { ChevronDownIcon } from "lucide-react";
+import { BookOpenTextIcon, ChevronDownIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -68,6 +68,7 @@ interface ChatHeaderProps {
   onNewThreadInProject: () => void;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  onOpenKnowledge?: (() => void) | undefined;
 }
 
 function resolveRenameCommit(input: {
@@ -94,6 +95,7 @@ export const ChatHeader = memo(function ChatHeader({
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
+  onOpenKnowledge,
 }: ChatHeaderProps) {
   const gt = useGT();
   const projects = useProjects();
@@ -452,6 +454,21 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      {onOpenKnowledge !== undefined ? (
+        <SharedTooltipTrigger
+          render={
+            <button
+              type="button"
+              aria-label={gt`Knowledge search`}
+              onClick={onOpenKnowledge}
+              className="inline-flex shrink-0 cursor-pointer items-center rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-hidden"
+            />
+          }
+          label={gt`Knowledge search`}
+        >
+          <BookOpenTextIcon aria-hidden="true" className="size-4" />
+        </SharedTooltipTrigger>
+      ) : null}
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );
