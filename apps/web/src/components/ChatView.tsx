@@ -368,6 +368,7 @@ import {
 } from "./chat/PanelLayoutControls";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
+import { KnowledgeDialog } from "../knowledge/KnowledgeDialog";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
   offersWorkspaceModes,
@@ -829,6 +830,7 @@ export default function ChatView(props: ChatViewProps) {
     return accepted;
   });
   const [isWorkspaceFileDragActive, setIsWorkspaceFileDragActive] = useState(false);
+  const [knowledgeDialogOpen, setKnowledgeDialogOpen] = useState(false);
   const [optimisticBlobPreviews] = useState(createOptimisticBlobPreviews);
   const [heldOptimisticUserMessages, setHeldOptimisticUserMessages] = useState(() =>
     emptyOptimisticUserMessages(threadId),
@@ -3931,6 +3933,7 @@ export default function ChatView(props: ChatViewProps) {
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
+              onOpenKnowledge={() => setKnowledgeDialogOpen(true)}
             />
           </header>
         )}
@@ -4475,6 +4478,13 @@ export default function ChatView(props: ChatViewProps) {
                   canWriteSourceControl={canWriteSourceControl}
                   onConfirm={handleSwitchCheckoutToThreadStable}
                 />
+
+                {knowledgeDialogOpen ? (
+                  <KnowledgeDialog
+                    environmentId={activeThread.environmentId}
+                    onClose={() => setKnowledgeDialogOpen(false)}
+                  />
+                ) : null}
 
                 <ThreadDetailsPanel
                   anchor={threadPanelPopoverAnchorRef}
