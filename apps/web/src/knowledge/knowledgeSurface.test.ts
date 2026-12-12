@@ -11,7 +11,7 @@ const citation = {
   itemId: "b0000001-0000-4000-8000-000000000000",
   revisionId: 2,
   sourceDigest: "cdf872b8ea076f0db1e7f378a3b84b9323968ab9c8d39008a4ebf10c199b412c",
-  processorKey: "source-text-v1",
+  processorKey: "source-text-v1" as const,
   textDigest: "f7f64d63b592f70efc9b6738670f16ad43e3edde42b492ff0d99ef64273fc1be",
   locator: { byteOffset: 30, byteLength: 10 },
 };
@@ -51,12 +51,13 @@ const makeHarness = (): Harness => {
     open: async () => ({
       authorizationRevision: revision,
       title: "notes.txt",
+      textByteOffset: 0,
       text: "café launch notes. repeat me.",
     }),
     authorization: async () => {
       authorizationCalls++;
       if (authorizationError !== null) throw authorizationError;
-      return { authorizationRevision: revision };
+      return { authorizationRevision: revision, grantExpiresAt: "2027-01-01T00:00:00Z" };
     },
   };
 
@@ -158,15 +159,22 @@ describe("knowledge surface transient content", () => {
   });
 
   it("a late successful poll never resurrects content that already expired", async () => {
-    let resolveAuthorization!: (value: { authorizationRevision: string }) => void;
+    let resolveAuthorization!: (
+      value: Awaited<ReturnType<KnowledgeSurfaceTransport["authorization"]>>,
+    ) => void;
     const transport: KnowledgeSurfaceTransport = {
       search: async () => ({
         authorizationRevision: "rev-1",
         hits: [{ citation, title: "notes.txt", excerpt: "repeat me." }],
       }),
-      open: async () => ({ authorizationRevision: "rev-1", title: "t", text: "x" }),
+      open: async () => ({
+        authorizationRevision: "rev-1",
+        title: "t",
+        textByteOffset: 0,
+        text: "x",
+      }),
       authorization: () =>
-        new Promise((resolve) => {
+        new Promise<Awaited<ReturnType<KnowledgeSurfaceTransport["authorization"]>>>((resolve) => {
           resolveAuthorization = resolve;
         }),
     };
@@ -202,7 +210,10 @@ describe("knowledge surface transient content", () => {
     }
     expect(surface.snapshot().hits).toHaveLength(0);
     // The pending poll now resolves successfully — it must not resurrect content.
-    resolveAuthorization({ authorizationRevision: "rev-1" });
+    resolveAuthorization({
+      authorizationRevision: "rev-1",
+      grantExpiresAt: "2027-01-01T00:00:00Z",
+    });
     await Promise.resolve();
     await Promise.resolve();
     expect(surface.snapshot().hits).toHaveLength(0);
@@ -216,11 +227,17 @@ describe("knowledge surface transient content", () => {
         authorizationRevision: "rev-1",
         hits: [{ citation, title: "notes.txt", excerpt: "repeat me." }],
       }),
-      open: async () => ({ authorizationRevision: "rev-1", title: "t", text: "x" }),
+      open: async () => ({
+        authorizationRevision: "rev-1",
+        title: "t",
+        textByteOffset: 0,
+        text: "x",
+      }),
       authorization: () => {
         calls++;
         return new Promise((resolve) => {
-          release = () => resolve({ authorizationRevision: "rev-1" });
+          release = () =>
+            resolve({ authorizationRevision: "rev-1", grantExpiresAt: "2027-01-01T00:00:00Z" });
         });
       },
     };
@@ -263,8 +280,16 @@ describe("knowledge surface transient content", () => {
         new Promise<SearchResult>((resolve) => {
           resolvers.push(resolve);
         }),
-      open: async () => ({ authorizationRevision: "rev-1", title: "t", text: "x" }),
-      authorization: async () => ({ authorizationRevision: "rev-1" }),
+      open: async () => ({
+        authorizationRevision: "rev-1",
+        title: "t",
+        textByteOffset: 0,
+        text: "x",
+      }),
+      authorization: async () => ({
+        authorizationRevision: "rev-1",
+        grantExpiresAt: "2027-01-01T00:00:00Z",
+      }),
     };
     const surface = createKnowledgeSurface({
       transport,
@@ -327,15 +352,22 @@ describe("knowledge surface transient content", () => {
   });
 
   it("a slow poll response does not gain unjustified freshness", async () => {
-    let resolveAuthorization!: (value: { authorizationRevision: string }) => void;
+    let resolveAuthorization!: (
+      value: Awaited<ReturnType<KnowledgeSurfaceTransport["authorization"]>>,
+    ) => void;
     const transport: KnowledgeSurfaceTransport = {
       search: async () => ({
         authorizationRevision: "rev-1",
         hits: [{ citation, title: "notes.txt", excerpt: "repeat me." }],
       }),
-      open: async () => ({ authorizationRevision: "rev-1", title: "t", text: "x" }),
+      open: async () => ({
+        authorizationRevision: "rev-1",
+        title: "t",
+        textByteOffset: 0,
+        text: "x",
+      }),
       authorization: () =>
-        new Promise((resolve) => {
+        new Promise<Awaited<ReturnType<KnowledgeSurfaceTransport["authorization"]>>>((resolve) => {
           resolveAuthorization = resolve;
         }),
     };
@@ -363,7 +395,10 @@ describe("knowledge surface transient content", () => {
       timer.callback();
     }
     now = 14_000;
-    resolveAuthorization({ authorizationRevision: "rev-1" });
+    resolveAuthorization({
+      authorizationRevision: "rev-1",
+      grantExpiresAt: "2027-01-01T00:00:00Z",
+    });
     await Promise.resolve();
     await Promise.resolve();
     // The pre-existing deadline (t=10000 from the search) had already passed when the
@@ -392,6 +427,146 @@ describe("knowledge surface transient content", () => {
     expect(harness.surface.snapshot().hits).toHaveLength(0);
   });
 
+  it("rejects a search response that arrives after its observation window expired", async () => {
+    let resolveSearch!: (value: Awaited<ReturnType<KnowledgeSurfaceTransport["search"]>>) => void;
+    const transport: KnowledgeSurfaceTransport = {
+      search: () =>
+        new Promise((resolve) => {
+          resolveSearch = resolve;
+        }),
+      open: async () => ({
+        authorizationRevision: "rev-1",
+        title: "t",
+        textByteOffset: 0,
+        text: "x",
+      }),
+      authorization: async () => ({
+        authorizationRevision: "rev-1",
+        grantExpiresAt: "2027-01-01T00:00:00Z",
+      }),
+    };
+    let now = 0;
+    const surface = createKnowledgeSurface({
+      transport,
+      status: async () => "ready",
+      now: () => now,
+      setTimer: () => null,
+      clearTimer: () => undefined,
+    });
+    const pending = surface.search("repeat", 5);
+    await Promise.resolve();
+    await Promise.resolve();
+    // The response lands 10s after the request started: it must not be shown.
+    now = 10_001;
+    resolveSearch({
+      authorizationRevision: "rev-1",
+      hits: [{ citation, title: "notes.txt", excerpt: "repeat me." }],
+    });
+    await pending;
+    expect(surface.snapshot().hits).toHaveLength(0);
+    expect(surface.snapshot().status).toBe("unavailable");
+  });
+
+  it("a slow search response gains freshness only from its request start", async () => {
+    let resolveSearch!: (value: Awaited<ReturnType<KnowledgeSurfaceTransport["search"]>>) => void;
+    const transport: KnowledgeSurfaceTransport = {
+      search: () =>
+        new Promise((resolve) => {
+          resolveSearch = resolve;
+        }),
+      open: async () => ({
+        authorizationRevision: "rev-1",
+        title: "t",
+        textByteOffset: 0,
+        text: "x",
+      }),
+      authorization: async () => ({
+        authorizationRevision: "rev-1",
+        grantExpiresAt: "2027-01-01T00:00:00Z",
+      }),
+    };
+    let now = 0;
+    const surface = createKnowledgeSurface({
+      transport,
+      status: async () => "ready",
+      now: () => now,
+      setTimer: () => null,
+      clearTimer: () => undefined,
+    });
+    const pending = surface.search("repeat", 5);
+    await Promise.resolve();
+    await Promise.resolve();
+    now = 6_000;
+    resolveSearch({
+      authorizationRevision: "rev-1",
+      hits: [{ citation, title: "notes.txt", excerpt: "repeat me." }],
+    });
+    await pending;
+    expect(surface.snapshot().hits).toHaveLength(1);
+    // Deadline is request-start (t=0) + 10s, not completion (t=6000) + 10s.
+    now = 9_999;
+    expect(surface.snapshot().hits).toHaveLength(1);
+    now = 10_001;
+    expect(surface.snapshot().hits).toHaveLength(0);
+  });
+
+  it("a slow open response gains freshness only from its request start", async () => {
+    let resolveOpen!: (value: Awaited<ReturnType<KnowledgeSurfaceTransport["open"]>>) => void;
+    const transport: KnowledgeSurfaceTransport = {
+      search: async () => ({
+        authorizationRevision: "rev-1",
+        hits: [{ citation, title: "notes.txt", excerpt: "repeat me." }],
+      }),
+      open: () =>
+        new Promise((resolve) => {
+          resolveOpen = resolve;
+        }),
+      authorization: async () => ({
+        authorizationRevision: "rev-1",
+        grantExpiresAt: "2027-01-01T00:00:00Z",
+      }),
+    };
+    let now = 0;
+    const surface = createKnowledgeSurface({
+      transport,
+      status: async () => "ready",
+      now: () => now,
+      setTimer: () => null,
+      clearTimer: () => undefined,
+    });
+    await surface.search("repeat", 5);
+    const pending = surface.open(citation);
+    await Promise.resolve();
+    await Promise.resolve();
+    now = 6_000;
+    resolveOpen({
+      authorizationRevision: "rev-1",
+      title: "notes.txt",
+      textByteOffset: 0,
+      text: "late body",
+    });
+    await pending;
+    // Accepted, but the deadline runs from the open request start (t=0), so the
+    // search deadline (also t=0 + 10s) governs: completion at t=6000 buys nothing.
+    expect(surface.snapshot().opened?.text).toBe("late body");
+    now = 9_999;
+    expect(surface.snapshot().opened?.text).toBe("late body");
+    now = 10_001;
+    expect(surface.snapshot().opened).toBeNull();
+  });
+
+  it("rejects an open response that arrives after its observation window expired", async () => {
+    const harness = makeHarness();
+    await harness.surface.search("repeat", 5);
+    expect(harness.surface.snapshot().hits).toHaveLength(1);
+    harness.advance(10_001);
+    // Any open completing now is past both deadlines; content must already be gone
+    // and a late open cannot resurrect it.
+    await harness.surface.open(citation);
+    expect(harness.surface.snapshot().opened).toBeNull();
+    expect(harness.surface.snapshot().hits).toHaveLength(0);
+  });
+
   it("shows the documented unavailable state without content when not paired", async () => {
     const surface = createKnowledgeSurface({
       transport: {
@@ -401,7 +576,10 @@ describe("knowledge surface transient content", () => {
         open: async () => {
           throw new Error("must not be called");
         },
-        authorization: async () => ({ authorizationRevision: "rev-1" }),
+        authorization: async () => ({
+          authorizationRevision: "rev-1",
+          grantExpiresAt: "2027-01-01T00:00:00Z",
+        }),
       },
       status: async () => "not-paired",
       now: () => 0,

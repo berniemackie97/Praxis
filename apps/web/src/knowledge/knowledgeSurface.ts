@@ -1,36 +1,27 @@
+import type {
+  KnowledgeAuthorizationResponse,
+  KnowledgeCitation,
+  KnowledgeHit,
+  KnowledgeOpenResponse,
+  KnowledgeSearchResponse,
+} from "@t3tools/contracts";
+
 /**
  * Transient knowledge surface state: Logos content lives in memory only, re-checked
  * every 5s and explicitly cleared at the 10s freshness deadline. Clear events advance
  * the generation first, so late responses from before a clear are always dropped.
  */
 
-export interface KnowledgeSurfaceCitation {
-  readonly sourceId: string;
-  readonly itemId: string;
-  readonly revisionId: number;
-  readonly sourceDigest: string;
-  readonly processorKey: string;
-  readonly textDigest: string;
-  readonly locator: { readonly byteOffset: number; readonly byteLength: number };
-}
-
-export interface KnowledgeSurfaceHit {
-  readonly citation: KnowledgeSurfaceCitation;
-  readonly title: string;
-  readonly excerpt: string;
-}
+export type KnowledgeSurfaceCitation = KnowledgeCitation;
+export type KnowledgeSurfaceHit = KnowledgeHit;
 
 export interface KnowledgeSurfaceTransport {
-  readonly search: (input: { readonly query: string; readonly limit: number }) => Promise<{
-    readonly authorizationRevision: string;
-    readonly hits: ReadonlyArray<KnowledgeSurfaceHit>;
-  }>;
-  readonly open: (citation: KnowledgeSurfaceCitation) => Promise<{
-    readonly authorizationRevision: string;
-    readonly title: string;
-    readonly text: string;
-  }>;
-  readonly authorization: () => Promise<{ readonly authorizationRevision: string }>;
+  readonly search: (input: {
+    readonly query: string;
+    readonly limit: number;
+  }) => Promise<KnowledgeSearchResponse>;
+  readonly open: (citation: KnowledgeSurfaceCitation) => Promise<KnowledgeOpenResponse>;
+  readonly authorization: () => Promise<KnowledgeAuthorizationResponse>;
 }
 
 export type KnowledgeSurfaceStatus =
@@ -217,15 +208,25 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
     return false;
   };
 
-  const acceptSearch = (result: {
-    readonly authorizationRevision: string;
-    readonly hits: ReadonlyArray<KnowledgeSurfaceHit>;
-  }) => {
+  // Freshness runs from when the request started, never from when its response
+  // landed: a response whose observation window has already expired is rejected
+  // and clears the surface instead of being shown.
+  const acceptSearch = (
+    result: {
+      readonly authorizationRevision: string;
+      readonly hits: ReadonlyArray<KnowledgeSurfaceHit>;
+    },
+    observedAt: number,
+  ) => {
+    if (deps.now() >= observedAt + freshnessMs) {
+      clear("unavailable");
+      return;
+    }
     hits = result.hits;
     opened = null;
     authorizationRevision = result.authorizationRevision;
     status = "ready";
-    validUntil = deps.now() + freshnessMs;
+    validUntil = observedAt + freshnessMs;
     startPolling();
     notify();
   };
@@ -236,6 +237,7 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
     search: async (query, limit = 20) => {
       const mySequence = ++requestSequence;
       const searchGeneration = generation;
+      const observedAt = deps.now();
       try {
         const currentStatus = await deps.status();
         if (mySequence !== requestSequence || searchGeneration !== generation) return;
@@ -246,7 +248,7 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
         const result = await deps.transport.search({ query, limit });
         if (mySequence !== requestSequence || searchGeneration !== generation) return;
         if (expireIfNeeded()) return;
-        acceptSearch(result);
+        acceptSearch(result, observedAt);
       } catch (error) {
         if (mySequence !== requestSequence || searchGeneration !== generation) return;
         clearForFailure(error);
@@ -256,6 +258,7 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
     open: async (citation) => {
       const mySequence = ++requestSequence;
       const openGeneration = generation;
+      const observedAt = deps.now();
       try {
         const result = await deps.transport.open(citation);
         if (mySequence !== requestSequence || openGeneration !== generation) return;
@@ -277,10 +280,14 @@ export function createKnowledgeSurface(deps: KnowledgeSurfaceDeps): KnowledgeSur
           clear("unavailable");
           return;
         }
+        if (deps.now() >= observedAt + freshnessMs) {
+          clear("unavailable");
+          return;
+        }
         opened = { title: result.title, text: result.text };
         authorizationRevision = result.authorizationRevision;
         status = "ready";
-        validUntil = deps.now() + freshnessMs;
+        validUntil = observedAt + freshnessMs;
         startPolling();
         notify();
       } catch (error) {

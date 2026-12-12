@@ -86,7 +86,12 @@ export function KnowledgeDialog(props: {
     setCode("");
     setPairing(true);
     void pair(bundle)
-      .then((status) => setServerStatus(status))
+      .then((status) => {
+        setServerStatus(status);
+        // A successful (re-)pair resets any revoked/failed surface state so the
+        // search box returns; a fresh search re-checks authorization server-side.
+        if (status === "ready") surface.close();
+      })
       .catch((error: unknown) => setServerStatus(operationState(error)))
       .finally(() => setPairing(false));
   };
@@ -99,7 +104,14 @@ export function KnowledgeDialog(props: {
   const banner =
     knowledgeStatusCopy(gt, snapshot.status) ??
     (snapshot.status === "idle" ? knowledgeStatusCopy(gt, serverStatus) : null);
-  const showPairing = permitted && serverStatus === "not-paired" && snapshot.status !== "ready";
+  // Re-pairing is also the recovery path after revocation or a lost pairing, which
+  // surface as snapshot statuses without the mount-time server status changing.
+  const showPairing =
+    permitted &&
+    snapshot.status !== "ready" &&
+    (serverStatus === "not-paired" ||
+      snapshot.status === "not-paired" ||
+      snapshot.status === "access-revoked");
   const opened = openedDismissed ? null : snapshot.opened;
 
   return (
@@ -200,6 +212,12 @@ export function KnowledgeDialog(props: {
                       >
                         <p className="text-sm font-medium">{hit.title}</p>
                         <p className="text-sm text-muted-foreground">{hit.excerpt}</p>
+                        <p className="font-mono text-xs text-muted-foreground">
+                          {gt`Revision ${{ revision: hit.citation.revisionId }} · ${{ processor: hit.citation.processorKey }} · bytes ${{ offset: hit.citation.locator.byteOffset }}–${{ end: hit.citation.locator.byteOffset + hit.citation.locator.byteLength }}`}
+                        </p>
+                        <p className="font-mono text-3xs break-all text-muted-foreground">
+                          {gt`Source ${{ source: hit.citation.sourceId }} · Item ${{ item: hit.citation.itemId }} · Source digest ${{ digest: hit.citation.sourceDigest }} · Text digest ${{ textDigest: hit.citation.textDigest }}`}
+                        </p>
                         <Button
                           type="button"
                           variant="outline"

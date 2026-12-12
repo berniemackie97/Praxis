@@ -4,8 +4,11 @@ import {
   squashAtomCommandFailure,
   type AtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, KnowledgeCitation } from "@t3tools/contracts";
-import { useContext, useEffect, useState } from "react";
+import { AuthKnowledgeReadScope, type EnvironmentId } from "@t3tools/contracts";
+import { useContext, useEffect, useRef, useState } from "react";
+
+import { useEnvironmentPresentation } from "../state/presentation";
+import { useEnvironmentScope } from "../state/session";
 
 import {
   createKnowledgeSurface,
@@ -55,6 +58,27 @@ export function useKnowledgeSurface(environmentId: EnvironmentId): KnowledgeSurf
   }
 
   const { surface } = state;
+  const { presentation } = useEnvironmentPresentation(environmentId);
+  const connected = presentation?.connection.phase === "connected";
+  const permitted = useEnvironmentScope(environmentId, AuthKnowledgeReadScope);
+  const wasConnectedRef = useRef(connected);
+  const wasPermittedRef = useRef(permitted);
+
+  // Connection loss and permission loss invalidate retained content immediately,
+  // through the authoritative presentation/session atoms. Reconnection or scope
+  // restoration never brings content back: the surface generation has advanced,
+  // so only a fresh search can show anything again.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the surface when the authoritative connection or permission atoms change
+  useEffect(() => {
+    const wasConnected = wasConnectedRef.current;
+    const wasPermitted = wasPermittedRef.current;
+    wasConnectedRef.current = connected;
+    wasPermittedRef.current = permitted;
+    if ((wasConnected && !connected) || (wasPermitted && !permitted)) {
+      surface.handleWake();
+    }
+  }, [connected, permitted, surface]);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps window wake listeners and the surface lifetime in step while mounted
   useEffect(() => {
     const wake = () => {
@@ -99,11 +123,7 @@ function makeKnowledgeSurface(
     ).state;
   const transport: KnowledgeSurfaceTransport = {
     search: (input) => execute(knowledgeSearchCommand, { environmentId, input }),
-    open: (citation) =>
-      execute(knowledgeOpenCommand, {
-        environmentId,
-        input: { citation: citation as KnowledgeCitation },
-      }),
+    open: (citation) => execute(knowledgeOpenCommand, { environmentId, input: { citation } }),
     authorization: () => execute(knowledgeAuthorizationCommand, { environmentId, input: {} }),
   };
   return {
