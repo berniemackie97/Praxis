@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   search: vi.fn(),
   open: vi.fn(),
   pair: vi.fn(),
+  close: vi.fn(),
 }));
 
 vi.mock(import("../state/session"), async (importOriginal) => ({
@@ -36,7 +37,7 @@ vi.mock(import("./useKnowledgeSurface"), async (importOriginal) => ({
       snapshot: () => state.snapshot,
       search: state.search,
       open: state.open,
-      close: vi.fn(),
+      close: state.close,
       handleWake: vi.fn(),
     },
     snapshot: state.snapshot,
@@ -87,6 +88,9 @@ function resetState() {
     return Promise.resolve();
   });
   state.pair.mockReset().mockResolvedValue("ready");
+  state.close.mockReset().mockImplementation(() => {
+    state.snapshot = { ...state.snapshot, status: "idle", hits: [], opened: null };
+  });
 }
 
 it("searches and opens citations only when the session is permitted", async () => {
@@ -137,4 +141,46 @@ it("pairs with Logos and clears the pairing code after submitting", async () => 
     code: "SYNTHETIC-CODE",
   });
   expect((codeInput.element() as HTMLInputElement).value).toBe("");
+});
+
+it("offers re-pairing after revocation even when the mount-time status was ready", async () => {
+  resetState();
+  // Mount-time status says ready, but the surface has since been revoked: the
+  // recovery path must come from the surface status, not the stale mount status.
+  state.status = "ready";
+  state.snapshot = { ...state.snapshot, status: "access-revoked" };
+  await using screen = await render(
+    <KnowledgeDialog environmentId={environmentId} onClose={() => undefined} />,
+  );
+
+  await userEvent.type(
+    screen.getByLabelText("Logos certificate"),
+    "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----",
+  );
+  await userEvent.type(screen.getByLabelText("Pairing code"), "REPLACEMENT-CODE");
+  await userEvent.click(screen.getByRole("button", { name: "Pair with Logos" }));
+
+  expect(state.pair).toHaveBeenCalledWith(expect.objectContaining({ code: "REPLACEMENT-CODE" }));
+  // A successful re-pair resets the revoked surface; rerender shows the search box.
+  expect(state.close).toHaveBeenCalledTimes(1);
+  await screen.rerender(
+    <KnowledgeDialog environmentId={environmentId} onClose={() => undefined} />,
+  );
+  expect(screen.getByLabelText("Search knowledge")).toBeTruthy();
+});
+
+it("shows inspectable citation provenance on each hit", async () => {
+  resetState();
+  state.snapshot = {
+    ...state.snapshot,
+    status: "ready",
+    hits: [{ citation, title: "Synthetic hit", excerpt: "Synthetic excerpt" }],
+  };
+  await using screen = await render(
+    <KnowledgeDialog environmentId={environmentId} onClose={() => undefined} />,
+  );
+
+  expect(screen.getByText(/Revision 1/)).toBeTruthy();
+  expect(screen.getByText(/source-text-v1/)).toBeTruthy();
+  expect(document.body.innerText).toContain("11111111-1111-4111-8111-111111111111");
 });

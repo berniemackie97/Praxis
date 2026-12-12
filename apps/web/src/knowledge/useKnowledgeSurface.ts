@@ -4,8 +4,11 @@ import {
   squashAtomCommandFailure,
   type AtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, KnowledgeCitation } from "@t3tools/contracts";
-import { useContext, useEffect, useState } from "react";
+import { AuthKnowledgeReadScope, type EnvironmentId } from "@t3tools/contracts";
+import { useContext, useEffect, useRef, useState } from "react";
+
+import { useEnvironmentPresentation } from "../state/presentation";
+import { useEnvironmentScope } from "../state/session";
 
 import {
   createKnowledgeSurface,
@@ -55,6 +58,27 @@ export function useKnowledgeSurface(environmentId: EnvironmentId): KnowledgeSurf
   }
 
   const { surface } = state;
+  const { presentation } = useEnvironmentPresentation(environmentId);
+  const connected = presentation?.connection.phase === "connected";
+  const permitted = useEnvironmentScope(environmentId, AuthKnowledgeReadScope);
+  const wasConnectedRef = useRef(connected);
+  const wasPermittedRef = useRef(permitted);
+
+  // Connection loss and permission loss invalidate retained content immediately,
+  // through the authoritative presentation/session atoms. Reconnection or scope
+  // restoration never brings content back: the surface generation has advanced,
+  // so only a fresh search can show anything again.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the surface when the authoritative connection or permission atoms change
+  useEffect(() => {
+    const wasConnected = wasConnectedRef.current;
+    const wasPermitted = wasPermittedRef.current;
+    wasConnectedRef.current = connected;
+    wasPermittedRef.current = permitted;
+    if ((wasConnected && !connected) || (wasPermitted && !permitted)) {
+      surface.handleWake();
+    }
+  }, [connected, permitted, surface]);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps window wake listeners and the surface lifetime in step while mounted
   useEffect(() => {
     const wake = () => {
@@ -69,11 +93,39 @@ export function useKnowledgeSurface(environmentId: EnvironmentId): KnowledgeSurf
     };
   }, [surface]);
 
+  // Render-time gate: while disconnected or unauthorized, retained content is
+  // never visible and no new operation starts — synchronously, before the
+  // invalidation effect above gets to clear the surface.
+  const gated = !connected || !permitted;
+  const visibleSnapshot = snapshot ?? surface.snapshot();
+  const gatedSurface: KnowledgeSurface = {
+    snapshot: () => gatedSnapshot(surface.snapshot(), gated),
+    search: (query, limit) =>
+      connected && permitted ? surface.search(query, limit) : Promise.resolve(),
+    open: (citation) => (connected && permitted ? surface.open(citation) : Promise.resolve()),
+    close: () => surface.close(),
+    handleWake: () => surface.handleWake(),
+  };
+
   return {
-    surface,
-    snapshot: snapshot ?? surface.snapshot(),
+    surface: gatedSurface,
+    snapshot: gatedSnapshot(visibleSnapshot, gated),
     refreshStatus: state.refreshStatus,
-    pair: state.pair,
+    pair: (bundle) => (gated ? Promise.resolve("unavailable" as const) : state.pair(bundle)),
+  };
+}
+
+function gatedSnapshot(
+  snapshot: KnowledgeSurfaceSnapshot,
+  gated: boolean,
+): KnowledgeSurfaceSnapshot {
+  if (!gated) return snapshot;
+  return {
+    ...snapshot,
+    authorizationRevision: null,
+    hits: [],
+    opened: null,
+    status: snapshot.status === "ready" ? "unavailable" : snapshot.status,
   };
 }
 
@@ -99,11 +151,7 @@ function makeKnowledgeSurface(
     ).state;
   const transport: KnowledgeSurfaceTransport = {
     search: (input) => execute(knowledgeSearchCommand, { environmentId, input }),
-    open: (citation) =>
-      execute(knowledgeOpenCommand, {
-        environmentId,
-        input: { citation: citation as KnowledgeCitation },
-      }),
+    open: (citation) => execute(knowledgeOpenCommand, { environmentId, input: { citation } }),
     authorization: () => execute(knowledgeAuthorizationCommand, { environmentId, input: {} }),
   };
   return {
