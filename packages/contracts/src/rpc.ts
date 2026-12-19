@@ -547,6 +547,16 @@ import {
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
+import {
+  AgentProfile,
+  AgentProfileRpcError,
+  AgentProfilesArchiveInput,
+  AgentProfilesCreateInput,
+  AgentProfilesGetInput,
+  AgentProfilesListInput,
+  AgentProfilesListResult,
+  AgentProfilesUpdateInput,
+} from "./agentProfile.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -694,6 +704,11 @@ export const WS_METHODS = {
   knowledgeSearch: "knowledge.search",
   knowledgeOpen: "knowledge.open",
   knowledgeAuthorization: "knowledge.authorization",
+  agentProfilesList: "agentProfiles.list",
+  agentProfilesGet: "agentProfiles.get",
+  agentProfilesCreate: "agentProfiles.create",
+  agentProfilesUpdate: "agentProfiles.update",
+  agentProfilesArchive: "agentProfiles.archive",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
   serverPrepareAcpRegistryAgent: "server.prepareAcpRegistryAgent",
   serverUninstallAcpRegistryManagedBinary: "server.uninstallAcpRegistryManagedBinary",
@@ -1264,6 +1279,41 @@ const WsKnowledgeAuthorizationRpc = Rpc.make(WS_METHODS.knowledgeAuthorization, 
   payload: Schema.Struct({}),
   success: KnowledgeAuthorizationResponse,
   error: Schema.Union([EnvironmentAuthorizationError, KnowledgeOperationError]),
+});
+
+const AgentProfileRpcErrorUnion = Schema.Union([
+  EnvironmentAuthorizationError,
+  AgentProfileRpcError,
+]);
+
+const WsAgentProfilesListRpc = Rpc.make(WS_METHODS.agentProfilesList, {
+  payload: AgentProfilesListInput,
+  success: AgentProfilesListResult,
+  error: AgentProfileRpcErrorUnion,
+});
+
+const WsAgentProfilesGetRpc = Rpc.make(WS_METHODS.agentProfilesGet, {
+  payload: AgentProfilesGetInput,
+  success: AgentProfile,
+  error: AgentProfileRpcErrorUnion,
+});
+
+const WsAgentProfilesCreateRpc = Rpc.make(WS_METHODS.agentProfilesCreate, {
+  payload: AgentProfilesCreateInput,
+  success: AgentProfile,
+  error: AgentProfileRpcErrorUnion,
+});
+
+const WsAgentProfilesUpdateRpc = Rpc.make(WS_METHODS.agentProfilesUpdate, {
+  payload: AgentProfilesUpdateInput,
+  success: AgentProfile,
+  error: AgentProfileRpcErrorUnion,
+});
+
+const WsAgentProfilesArchiveRpc = Rpc.make(WS_METHODS.agentProfilesArchive, {
+  payload: AgentProfilesArchiveInput,
+  success: AgentProfile,
+  error: AgentProfileRpcErrorUnion,
 });
 
 const WsServerCheckSecretSourceRpc = Rpc.make(WS_METHODS.serverCheckSecretSource, {
@@ -2905,6 +2955,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsKnowledgeSearchRpc,
   WsKnowledgeOpenRpc,
   WsKnowledgeAuthorizationRpc,
+  WsAgentProfilesListRpc,
+  WsAgentProfilesGetRpc,
+  WsAgentProfilesCreateRpc,
+  WsAgentProfilesUpdateRpc,
+  WsAgentProfilesArchiveRpc,
   WsServerSearchAcpRegistryRpc,
   WsServerPrepareAcpRegistryAgentRpc,
   WsServerUninstallAcpRegistryManagedBinaryRpc,

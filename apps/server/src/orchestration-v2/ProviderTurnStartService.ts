@@ -9,6 +9,7 @@ import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCi
 import {
   CommandId,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+  agentProfilePromptBlock,
   findProviderHandoffAtRewindBoundary,
   latestProviderTurnForAttempt,
   type CheckpointId,
@@ -2916,12 +2917,20 @@ export const layer: Layer.Layer<
             (hasFullSummary || isForkHistoryOfRewoundRun(handoff)) && !deliveredToTarget(handoff),
         );
       };
+      // Configuration, not the user's words: inline context keeps adapters from treating it as a
+      // request. Re-sent each turn so compaction cannot lose it; a pure resume turn keeps its
+      // native session and already has it in history.
+      const agentProfileContext =
+        manualResume || projection.thread.agentProfile === undefined
+          ? ""
+          : agentProfilePromptBlock(projection.thread.agentProfile);
       const carriesPendingContext =
         effectiveHandoffs.length > 0 ||
         retryHandoff.handoffs.length > 0 ||
         retryHandoff.attachments.length > 0 ||
         sideChatHandoffForThread(loadedProviderThread) !== undefined ||
         turnContext !== "" ||
+        agentProfileContext !== "" ||
         noteContinuation;
       // Pending context turns the resume into a prompted turn, which needs no native resume.
       if (
@@ -3219,7 +3228,12 @@ export const layer: Layer.Layer<
             ),
             ...(pendingSideChatHandoff === undefined ? [] : [pendingSideChatHandoff]),
           ];
-          const context = [delivery.context, sideChatContext, turnContext]
+          const context = [
+            turnInput.resume === true ? "" : agentProfileContext,
+            delivery.context,
+            sideChatContext,
+            turnContext,
+          ]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;

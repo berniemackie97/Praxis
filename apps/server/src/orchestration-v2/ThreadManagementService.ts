@@ -118,6 +118,7 @@ export function withCreationProvenance(
         initialMessage: _initialMessage,
         reviewPullRequest: _reviewPullRequest,
         workflowRun: _workflowRun,
+        agentProfile: _agentProfile,
         ...rest
       } = command;
       return { ...rest, ...provenance };
@@ -126,8 +127,12 @@ export function withCreationProvenance(
     case "runtime-request.respond":
     case "thread.fork":
     case "thread.merge_back":
-    case "delegated_task.request":
       return { ...command, ...provenance };
+    case "delegated_task.request": {
+      // A profile binding is the child's authority; only the server resolves it.
+      const { agentProfile: _agentProfile, ...rest } = command;
+      return { ...rest, ...provenance };
+    }
     default:
       return command;
   }

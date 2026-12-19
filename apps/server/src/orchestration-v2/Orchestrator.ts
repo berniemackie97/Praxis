@@ -81,6 +81,7 @@ import {
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   ProviderInteractionMode,
   isRuntimeModeAbove,
+  narrowAgentSpawnPolicy,
   resolveProviderInstanceEnabled,
   resolveProjectProviderInstanceEnabled,
   type ProviderSessionId,
@@ -4725,6 +4726,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       branch: command.branch,
       worktreePath: command.worktreePath,
       ...(command.toolOverrides === undefined ? {} : { toolOverrides: command.toolOverrides }),
+      ...(command.agentProfile === undefined ? {} : { agentProfile: command.agentProfile }),
       ...(group === undefined ? {} : { group }),
       activeProviderThreadId: null,
       pullRequests:
@@ -11344,6 +11346,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.title === undefined ? {} : { title: command.title }),
         ordinal: (yield* subagentCount(command.parentThreadId)) + 1,
       });
+      const inheritedAgentProfile = parentProjection.thread.agentProfile;
       const childThread: OrchestrationV2AppThread = {
         ...makeSubagentChildThread({
           parentThread: parentProjection.thread,
@@ -11359,6 +11362,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }),
         runtimeMode: command.runtimeMode,
         interactionMode: command.interactionMode,
+        // The command's binding is already resolved under the parent; a direct dispatch still
+        // inherits the parent one level less capable rather than copying it unchanged.
+        ...(command.agentProfile !== undefined
+          ? { agentProfile: command.agentProfile }
+          : inheritedAgentProfile === undefined
+            ? {}
+            : {
+                agentProfile: {
+                  ...inheritedAgentProfile,
+                  spawnPolicy: narrowAgentSpawnPolicy(
+                    inheritedAgentProfile.spawnPolicy,
+                    inheritedAgentProfile.spawnPolicy,
+                  ),
+                },
+              }),
         ...(command.workspaceStrategy === undefined ? {} : { branch: null, worktreePath: null }),
       };
       const task: OrchestrationV2Subagent = {

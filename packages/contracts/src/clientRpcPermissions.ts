@@ -25,6 +25,12 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.knowledgeSearch]: AuthKnowledgeReadScope,
   [WS_METHODS.knowledgeOpen]: AuthKnowledgeReadScope,
   [WS_METHODS.knowledgeAuthorization]: AuthKnowledgeReadScope,
+  [WS_METHODS.agentProfilesList]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentProfilesGet]: AuthOrchestrationReadScope,
+  // Profiles shape what an agent may do, so changing them needs the operate scope.
+  [WS_METHODS.agentProfilesCreate]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentProfilesUpdate]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentProfilesArchive]: AuthOrchestrationOperateScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,

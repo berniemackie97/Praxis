@@ -11,6 +11,11 @@ import {
   ThreadCapabilityDeniedError,
   TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
   WORKTREE_SETUP_STAGE_ORDER,
+  AGENT_AUTHORITY_OWNER,
+  narrowAgentSpawnPolicy,
+  type AgentAuthority,
+  type AgentProfileBinding,
+  type AgentProfileId,
   type ChatAttachment,
   type MessageId,
   type ModelSelection,
@@ -61,6 +66,7 @@ import {
 } from "@t3tools/shared/git";
 
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
+import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { parseGitCloneProgressLine } from "../project/gitCloneProgress.ts";
@@ -148,6 +154,15 @@ export interface ThreadLaunchInput {
   readonly delegatedFrom?: OrchestrationV2DelegatedFrom;
   /** The workflow run this thread is an agent step of. */
   readonly workflowRun?: OrchestrationV2WorkflowOrigin;
+  /** An Argos profile to launch as. The launch resolves and narrows it; clients only name it. */
+  readonly agentProfileId?: AgentProfileId;
+  /**
+   * Internal: the authority this launch is narrowed under. MCP launches pass their caller's;
+   * a person's launch is the owner's. Never accepted from a client.
+   */
+  readonly agentAuthority?: AgentAuthority;
+  /** Internal: the caller's binding, inherited (narrowed) when no profile is requested. */
+  readonly agentInheritedProfile?: AgentProfileBinding;
 }
 
 type PreparationInput = Pick<
@@ -184,6 +199,7 @@ export class ThreadLaunchError extends Schema.TaggedError<ThreadLaunchError>()(
     operation: Schema.Literals([
       "resolve-project",
       "read-receipt",
+      "resolve-agent-profile",
       "generate-metadata",
       "provision-worktree",
       "run-setup-script",
@@ -1611,6 +1627,50 @@ const make = Effect.gen(function* () {
         commandId: input.commandId,
         instanceId: input.modelSelection.instanceId,
       });
+      // An accepted launch replays its committed thread; resolving the profile again could
+      // refuse a retry whose profile was archived after it started.
+      const launchAuthority = input.agentAuthority ?? AGENT_AUTHORITY_OWNER;
+      const wantsProfile =
+        input.agentProfileId !== undefined || input.agentInheritedProfile !== undefined;
+      let agentProfileBinding: AgentProfileBinding | undefined;
+      if (
+        wantsProfile &&
+        !(Option.isSome(launchReceipt) && launchReceipt.value.status === "accepted")
+      ) {
+        const agentProfiles = yield* Effect.serviceOption(AgentProfileService.AgentProfileService);
+        if (Option.isNone(agentProfiles)) {
+          return yield* mapError(
+            input,
+            "resolve-agent-profile",
+          )("Agent profiles are not available in this runtime.");
+        }
+        const resolved = yield* agentProfiles.value
+          .resolve({ parent: launchAuthority, profileId: input.agentProfileId })
+          .pipe(
+            Effect.mapError((cause) =>
+              cause._tag === "AgentProfileStoreError"
+                ? mapError(input, "resolve-agent-profile")(cause)
+                : new ThreadLaunchError({
+                    operation: "resolve-agent-profile",
+                    commandId: input.commandId,
+                    projectId: input.projectId,
+                    cause,
+                  }),
+            ),
+          );
+        agentProfileBinding =
+          resolved.binding ??
+          (input.agentInheritedProfile === undefined
+            ? undefined
+            : {
+                ...input.agentInheritedProfile,
+                // A captured child is always one level less capable than its parent.
+                spawnPolicy: narrowAgentSpawnPolicy(
+                  launchAuthority.spawnPolicy,
+                  input.agentInheritedProfile.spawnPolicy,
+                ),
+              });
+      }
       // Recover ids from accepted launch receipts before allocating; retries have no client id and new ids collide with receipts.
       const reusableLaunchReceipt =
         input.threadId === undefined &&
@@ -1724,6 +1784,7 @@ const make = Effect.gen(function* () {
               ...(input.linkOrigin === undefined ? {} : { linkOrigin: input.linkOrigin }),
               ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
               ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
+              ...(agentProfileBinding === undefined ? {} : { agentProfile: agentProfileBinding }),
               createdBy: input.createdBy,
               creationSource: input.creationSource,
               ...(initialMessage === undefined

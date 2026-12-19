@@ -22,6 +22,8 @@ import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
+import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
+import * as AgentProfileStore from "../argos/agentProfiles/AgentProfileStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -170,6 +172,7 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
       ),
     ),
     layerSeedProject,
+    AgentProfileService.layer.pipe(Layer.provide(AgentProfileStore.layer)),
   ).pipe(Layer.provideMerge(base));
   const layerLaunch = Layer.fresh(ThreadLaunch.layer).pipe(Layer.provideMerge(overrides));
   return {
@@ -418,6 +421,66 @@ it.live("an agent's launch never starts work above the modes it asks for", () =>
       const projection = yield* threads.getThreadProjection(created.threadId);
       assert.equal(projection.runs.length, 0);
       assert.equal(projection.messages.length, 0);
+    }).pipe(Effect.provide(fixture.layer));
+  }),
+);
+
+it.live("a launch binds the resolved profile, narrowed, and later edits leave it alone", () =>
+  withGitRepo("launch-agent-profile-", ({ repo }) => {
+    const fixture = makeLaunchFixture({ workspaceRoot: repo });
+    return Effect.gen(function* () {
+      const profiles = yield* AgentProfileService.AgentProfileService;
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const profile = yield* profiles.create({
+        name: "Reviewer",
+        instructions: "Review carefully.",
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 3 },
+        createdBy: { kind: "owner" },
+      });
+      const created = yield* launches.launch({
+        ...launchInput({ command: "command:launch:profile", thread: "thread:profile" }),
+        agentProfileId: profile.id,
+      });
+      // The owner authority has 4 levels; the profiled thread is one level below it.
+      assert.deepEqual(created.projection.thread.agentProfile, {
+        profileId: profile.id,
+        name: "Reviewer",
+        instructions: "Review carefully.",
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 3 },
+      });
+
+      yield* profiles.update({ profileId: profile.id, instructions: "Edited later." });
+      yield* profiles.archive(profile.id);
+      const live = yield* threads.getThreadProjection(created.threadId);
+      assert.equal(live.thread.agentProfile?.instructions, "Review carefully.");
+    }).pipe(Effect.provide(fixture.layer));
+  }),
+);
+
+it.live("a launch naming an archived profile is refused before a thread exists", () =>
+  withGitRepo("launch-agent-profile-archived-", ({ repo }) => {
+    const fixture = makeLaunchFixture({ workspaceRoot: repo });
+    return Effect.gen(function* () {
+      const profiles = yield* AgentProfileService.AgentProfileService;
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const profile = yield* profiles.create({
+        name: "Retired",
+        instructions: "x",
+        spawnPolicy: { canCreateAgents: false, maxChildDepth: 1, maxChildren: 1 },
+        createdBy: { kind: "owner" },
+      });
+      yield* profiles.archive(profile.id);
+      const refused = yield* launches
+        .launch({
+          ...launchInput({ command: "command:launch:profile-archived", thread: "thread:retired" }),
+          agentProfileId: profile.id,
+        })
+        .pipe(Effect.flip);
+      assert.equal(refused._tag, "ThreadLaunchError");
+      if (refused._tag === "ThreadLaunchError") {
+        assert.equal(refused.operation, "resolve-agent-profile");
+      }
     }).pipe(Effect.provide(fixture.layer));
   }),
 );

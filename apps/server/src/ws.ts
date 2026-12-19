@@ -308,6 +308,7 @@ import {
   rpcAuthorizationError,
 } from "./auth/RpcAuthorization.ts";
 import * as LogosKnowledge from "./knowledge/LogosKnowledgeClient.ts";
+import * as AgentProfileService from "./argos/agentProfiles/AgentProfileService.ts";
 import * as CloudLink from "./cloud/CloudLink.ts";
 import { AuthKnowledgeReadScope, KnowledgeOperationError } from "@t3tools/contracts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
@@ -3524,6 +3525,7 @@ const layerWsRpc = (
         const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
         const secretCheck = yield* SecretCheck.SecretCheck;
         const logosKnowledge = yield* LogosKnowledge.LogosKnowledgeClient;
+        const agentProfiles = yield* AgentProfileService.AgentProfileService;
         const cloudLink = yield* Effect.serviceOption(CloudLink.CloudLink);
         // Knowledge operations are local-owner only: desktop-managed-local policy, a session
         // minted from the desktop bootstrap secret (not any browser-cookie grant), an explicit
@@ -3905,6 +3907,9 @@ const layerWsRpc = (
                         interactionMode: input.interactionMode,
                         workspaceStrategy,
                         ...(input.group === undefined ? {} : { group: input.group }),
+                        ...(input.agentProfileId === undefined
+                          ? {}
+                          : { agentProfileId: input.agentProfileId }),
                         ...(input.initialMessage === undefined
                           ? {}
                           : {
@@ -4499,6 +4504,17 @@ const layerWsRpc = (
             authorizeKnowledge.effect(
               logosKnowledge.authorization().pipe(Effect.mapError(toKnowledgeOperationError)),
             ),
+          [WS_METHODS.agentProfilesList]: (input) =>
+            agentProfiles
+              .list({ includeArchived: input.includeArchived ?? false })
+              .pipe(Effect.map((profiles) => ({ profiles }))),
+          [WS_METHODS.agentProfilesGet]: ({ profileId }) => agentProfiles.get(profileId),
+          // Only a person's authenticated session creates profiles in A1; agents get tool-spawned
+          // children, not profile authoring (A2).
+          [WS_METHODS.agentProfilesCreate]: (input) =>
+            agentProfiles.create({ ...input, createdBy: { kind: "owner" } }),
+          [WS_METHODS.agentProfilesUpdate]: (input) => agentProfiles.update(input),
+          [WS_METHODS.agentProfilesArchive]: ({ profileId }) => agentProfiles.archive(profileId),
           [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
             TraceDiagnostics.readTraceDiagnostics({
               traceFilePath: config.serverTracePath,

@@ -14,6 +14,8 @@ import {
   type RunId,
   type ServerProvider,
   T3_PROJECT_FILE_NAME,
+  OWNER_AGENT_SPAWN_POLICY,
+  agentSpawnRefusal,
 } from "@t3tools/contracts";
 import type { Tool } from "effect/ai";
 import * as Effect from "effect/Effect";
@@ -326,6 +328,17 @@ const launchesThread = McpToolAccess.startsThreads(
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const context = yield* readCaller();
       const { caller } = context;
+      // A profiled caller's thread carries its narrowed budget; a person's launch is the owner's.
+      const callerSpawnPolicy = caller?.agentProfile?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY;
+      if (caller !== undefined) {
+        const refusal = agentSpawnRefusal(callerSpawnPolicy);
+        if (refusal !== null) {
+          return yield* new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message: `Agent ${caller.id}: ${refusal}`,
+          });
+        }
+      }
       if (input.reviewPullRequest !== undefined && !scope.capabilities.has("pull-requests")) {
         return yield* new OrchestratorMcpFailure({
           code: "capability_denied",
@@ -673,6 +686,18 @@ const launchesThread = McpToolAccess.startsThreads(
         ...(linkOrigin === undefined || input.workflowRun === undefined
           ? {}
           : { workflowRun: input.workflowRun }),
+        ...(input.agentProfileId === undefined ? {} : { agentProfileId: input.agentProfileId }),
+        ...(caller === undefined
+          ? {}
+          : {
+              agentAuthority: {
+                runtimeMode: caller.runtimeMode,
+                spawnPolicy: callerSpawnPolicy,
+              },
+              ...(caller.agentProfile === undefined
+                ? {}
+                : { agentInheritedProfile: caller.agentProfile }),
+            }),
       }).pipe(
         Effect.mapError((error) => {
           if (error._tag === "AttachmentClaimError") {

@@ -514,6 +514,23 @@ describe("PiAdapter", () => {
   );
 
   piTest(
+    "keeps an agent profile block ahead of the user's words in the prompt it sends",
+    Effect.gen(function* () {
+      const { fake, thread } = yield* openPi();
+      const block =
+        "<agent_profile_configuration>\nYou are the Reviewer profile.\n<agent_profile_instructions>\nReview carefully.\n</agent_profile_instructions>\n</agent_profile_configuration>";
+      const text = `${block}\n\nUser message:\nReview this change.`;
+      const turn = yield* thread.startTurn(text, {
+        inlineContextLength: text.length - "Review this change.".length,
+      });
+      // The block is configuration the provider receives verbatim; no adapter drops or reorders it.
+      assert.equal((yield* fake.takeRequest("prompt"))["message"], text);
+      yield* fake.emitAll(pi.promptAck(), pi.agentStart, pi.settled());
+      assert.equal((yield* turn.awaitTerminal()).status, "completed");
+    }),
+  );
+
+  piTest(
     "adopts a wake during same-file registration without a prompt",
     Effect.gen(function* () {
       const { fake, harness, thread, offers } = yield* openPi({ withOffers: true });

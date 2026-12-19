@@ -1,0 +1,66 @@
+import type {
+  AgentProfile,
+  AgentProfilesCreateInput,
+  AgentProfilesUpdateInput,
+  AgentSpawnPolicy,
+} from "@t3tools/contracts";
+
+/** What the settings form holds while creating or editing one profile. */
+export interface AgentProfileDraft {
+  readonly profileId?: AgentProfile["id"];
+  name: string;
+  description: string;
+  instructions: string;
+  spawnPolicy: AgentSpawnPolicy;
+}
+
+export const emptyAgentProfileDraft = (): AgentProfileDraft => ({
+  name: "",
+  description: "",
+  instructions: "",
+  spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+});
+
+export const agentProfileDraftOf = (profile: AgentProfile): AgentProfileDraft => ({
+  profileId: profile.id,
+  name: profile.name,
+  description: profile.description ?? "",
+  instructions: profile.instructions,
+  spawnPolicy: profile.spawnPolicy,
+});
+
+export type AgentProfileSave =
+  | { readonly kind: "create"; readonly input: AgentProfilesCreateInput }
+  | { readonly kind: "update"; readonly input: AgentProfilesUpdateInput }
+  | { readonly kind: "invalid"; readonly reason: "name-required" };
+
+/**
+ * The RPC the form would send. An empty description on create is omitted; on update it is an
+ * explicit null, because omitting it would keep the old one.
+ */
+export function agentProfileDraftSave(draft: AgentProfileDraft): AgentProfileSave {
+  const name = draft.name.trim();
+  if (name === "") return { kind: "invalid", reason: "name-required" };
+  const description = draft.description.trim();
+  if (draft.profileId === undefined) {
+    return {
+      kind: "create",
+      input: {
+        name,
+        instructions: draft.instructions,
+        spawnPolicy: draft.spawnPolicy,
+        ...(description === "" ? {} : { description }),
+      },
+    };
+  }
+  return {
+    kind: "update",
+    input: {
+      profileId: draft.profileId,
+      name,
+      description: description === "" ? null : description,
+      instructions: draft.instructions,
+      spawnPolicy: draft.spawnPolicy,
+    },
+  };
+}
