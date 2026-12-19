@@ -29,11 +29,28 @@ describe("fork migration ledger", () => {
       const again = yield* sql`SELECT migration_id FROM praxis_sql_migrations`;
       assert.lengthOf(again, praxisMigrationManifest.length);
 
-      // The fork column exists on a fresh database.
+      // The fork columns exist on a fresh database.
       const columns = yield* sql<{ readonly name: string }>`
         PRAGMA table_info(projection_projects)
       `;
       assert.isTrue(columns.some((column) => column.name === "kind"));
+      const profileColumns = yield* sql<{ readonly name: string }>`
+        PRAGMA table_info(agent_profiles)
+      `;
+      for (const column of [
+        "parent_profile_id",
+        "depth",
+        "created_by_thread_id",
+        "live_child_count",
+      ]) {
+        assert.isTrue(profileColumns.some((candidate) => candidate.name === column));
+      }
+      const tables = yield* sql<{ readonly name: string }>`
+        SELECT name FROM sqlite_master WHERE type = 'table'
+      `;
+      for (const table of ["agent_profile_spawn_receipts", "agent_profile_audit_events"]) {
+        assert.isTrue(tables.some((candidate) => candidate.name === table));
+      }
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 });

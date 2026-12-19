@@ -1,10 +1,17 @@
 import {
   AgentProfile,
+  AgentProfileArchivedError,
+  AgentProfileAuditEvent,
   AgentProfileId,
   AgentProfileNameConflictError,
+  AgentProfileNotFoundError,
   type AgentProfileOperation,
+  AgentProfileSpawnConflictError,
+  AgentProfileSpawnDeniedError,
+  type AgentProfileSpawnError,
   AgentProfileStoreError,
   agentProfileNameKey,
+  type ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -20,11 +27,47 @@ const encodeProfileJson = Schema.encodeSync(AgentProfileJson);
 const decodeProfileJson = Schema.decodeUnknownSync(AgentProfileJson);
 const encodeProfile = (profile: AgentProfile): string => JSON.stringify(encodeProfileJson(profile));
 const decodeProfile = (payload: string): AgentProfile => decodeProfileJson(JSON.parse(payload));
+
+const AuditEventJson = Schema.toCodecJson(AgentProfileAuditEvent);
+const encodeAuditEventJson = Schema.encodeSync(AuditEventJson);
+const decodeAuditEventJson = Schema.decodeUnknownSync(AuditEventJson);
+const encodeAuditEvent = (event: AgentProfileAuditEvent): string =>
+  JSON.stringify(encodeAuditEventJson(event));
+const decodeAuditEvent = (payload: string): AgentProfileAuditEvent =>
+  decodeAuditEventJson(JSON.parse(payload));
+
 const encodeTimestamp = DateTime.formatIso;
 const decodeTimestamp = DateTime.makeUnsafe;
 
 interface ProfileRow {
   readonly payload_json: string;
+}
+
+interface ReceiptRow {
+  readonly idempotency_key: string;
+  readonly parent_profile_id: string;
+  readonly child_profile_id: string;
+  readonly request_fingerprint: string;
+}
+
+interface AuditRow {
+  readonly payload_json: string;
+}
+
+/** What a spawn decision sees, read inside the same transaction that records it. */
+export interface AgentProfileSpawnSnapshot {
+  readonly parent: AgentProfile;
+  /** The parent's own ancestors, nearest first. An archived one blocks the whole subtree. */
+  readonly ancestors: ReadonlyArray<AgentProfile>;
+  readonly liveChildren: number;
+}
+
+/** A decided spawn: the child, its audit row, and the request the receipt replays. */
+export interface AgentProfileSpawnRecord {
+  readonly child: AgentProfile;
+  readonly auditEvent: AgentProfileAuditEvent;
+  readonly idempotencyKey: string;
+  readonly requestFingerprint: string;
 }
 
 const failed = (operation: AgentProfileOperation, cause: unknown) =>
@@ -49,7 +92,8 @@ const archivedAtColumn = (profile: AgentProfile): string | null =>
 
 /**
  * SQLite persistence for Argos agent profiles. The contract payload is stored whole, so a new
- * profile field needs no migration; `name_key` is the case-folded unique name.
+ * profile field needs no migration; the columns mirror the fields that are queried or counted
+ * (name uniqueness, lineage, archive state, and the live-child counter).
  */
 export class AgentProfileStore extends Context.Service<
   AgentProfileStore,
@@ -71,6 +115,27 @@ export class AgentProfileStore extends Context.Service<
       profileId: AgentProfileId,
       archivedAt: string,
     ) => Effect.Effect<Option.Option<AgentProfile>, AgentProfileStoreError>;
+    /**
+     * One transaction reads the parent and its ancestors, checks the live-child count, lets
+     * `build` decide the child, increments the counter conditionally, and records the child,
+     * its receipt, and its audit row. Concurrent creates cannot exceed a limit.
+     */
+    readonly createChild: (input: {
+      readonly parentProfileId: AgentProfileId;
+      readonly callerThreadId: ThreadId;
+      readonly idempotencyKey: string;
+      readonly requestFingerprint: string;
+      readonly build: (
+        snapshot: AgentProfileSpawnSnapshot,
+      ) => Effect.Effect<AgentProfileSpawnRecord, AgentProfileSpawnError>;
+    }) => Effect.Effect<AgentProfileSpawnRecord, AgentProfileSpawnError>;
+    readonly listChildren: (input: {
+      readonly parentProfileId: AgentProfileId;
+      readonly includeArchived: boolean;
+    }) => Effect.Effect<ReadonlyArray<AgentProfile>, AgentProfileStoreError>;
+    readonly auditEvents: (
+      profileId: AgentProfileId,
+    ) => Effect.Effect<ReadonlyArray<AgentProfileAuditEvent>, AgentProfileStoreError>;
   }
 >()("t3/argos/agentProfiles/AgentProfileStore") {}
 
@@ -81,6 +146,70 @@ const make = Effect.gen(function* () {
     sql<ProfileRow>`
       SELECT payload_json FROM agent_profiles WHERE profile_id = ${profileId}
     `.pipe(at("get"));
+
+  const insertProfile = (profile: AgentProfile, operation: AgentProfileOperation) =>
+    sql`
+      INSERT INTO agent_profiles (
+        profile_id, name_key, archived_at, created_at, updated_at,
+        parent_profile_id, depth, created_by_thread_id, live_child_count, payload_json
+      ) VALUES (
+        ${profile.id},
+        ${agentProfileNameKey(profile.name)},
+        ${archivedAtColumn(profile)},
+        ${encodeTimestamp(profile.createdAt)},
+        ${encodeTimestamp(profile.updatedAt)},
+        ${profile.parentProfileId ?? null},
+        ${profile.depth},
+        ${profile.createdByThreadId ?? null},
+        0,
+        ${encodeProfile(profile)}
+      )
+    `.pipe(Effect.mapError((cause) => toWriteError(operation, profile, cause)));
+
+  const insertAuditEvent = (event: AgentProfileAuditEvent) =>
+    sql`
+      INSERT INTO agent_profile_audit_events (
+        event_id, event_type, profile_id, parent_profile_id, actor_profile_id,
+        thread_id, payload_json, created_at
+      ) VALUES (
+        ${event.id},
+        ${event.type},
+        ${event.profileId},
+        ${event.parentProfileId ?? null},
+        ${event.actorProfileId ?? null},
+        ${event.threadId ?? null},
+        ${encodeAuditEvent(event)},
+        ${encodeTimestamp(event.createdAt)}
+      )
+    `.pipe(at("audit"));
+
+  const readAuditEvents = (profileId: AgentProfileId) =>
+    sql<AuditRow>`
+      SELECT payload_json FROM agent_profile_audit_events
+      WHERE profile_id = ${profileId}
+      ORDER BY created_at, event_id
+    `.pipe(
+      at("audit"),
+      Effect.map((rows) => rows.map((row) => decodeAuditEvent(row.payload_json))),
+    );
+
+  const ancestorChain = Effect.fn("AgentProfileStore.ancestorChain")(function* (
+    parent: AgentProfile,
+  ) {
+    const ancestors: Array<AgentProfile> = [];
+    const seen = new Set<string>([parent.id]);
+    let next = parent.parentProfileId;
+    while (next !== undefined && ancestors.length < 8) {
+      if (seen.has(next)) break;
+      seen.add(next);
+      const rows = yield* readOne(next);
+      const found = Option.map(Option.fromIterable(rows), (row) => decodeProfile(row.payload_json));
+      if (Option.isNone(found)) break;
+      ancestors.push(found.value);
+      next = found.value.parentProfileId;
+    }
+    return ancestors;
+  });
 
   return AgentProfileStore.of({
     list: Effect.fn("AgentProfileStore.list")(function* ({ includeArchived }) {
@@ -102,18 +231,7 @@ const make = Effect.gen(function* () {
     }),
 
     insert: Effect.fn("AgentProfileStore.insert")(function* (profile) {
-      yield* sql`
-        INSERT INTO agent_profiles (
-          profile_id, name_key, archived_at, created_at, updated_at, payload_json
-        ) VALUES (
-          ${profile.id},
-          ${agentProfileNameKey(profile.name)},
-          ${archivedAtColumn(profile)},
-          ${encodeTimestamp(profile.createdAt)},
-          ${encodeTimestamp(profile.updatedAt)},
-          ${encodeProfile(profile)}
-        )
-      `.pipe(Effect.mapError((cause) => toWriteError("create", profile, cause)));
+      yield* insertProfile(profile, "create");
     }),
 
     update: Effect.fn("AgentProfileStore.update")(function* (profile) {
@@ -122,30 +240,179 @@ const make = Effect.gen(function* () {
           name_key = ${agentProfileNameKey(profile.name)},
           archived_at = ${archivedAtColumn(profile)},
           updated_at = ${encodeTimestamp(profile.updatedAt)},
+          parent_profile_id = ${profile.parentProfileId ?? null},
+          depth = ${profile.depth},
+          created_by_thread_id = ${profile.createdByThreadId ?? null},
           payload_json = ${encodeProfile(profile)}
         WHERE profile_id = ${profile.id}
       `.pipe(Effect.mapError((cause) => toWriteError("update", profile, cause)));
     }),
 
     archive: Effect.fn("AgentProfileStore.archive")(function* (profileId, archivedAt) {
-      const rows = yield* readOne(profileId);
-      const row = Option.fromIterable(rows);
-      if (Option.isNone(row)) return Option.none();
-      const profile = decodeProfile(row.value.payload_json);
-      if (profile.archivedAt != null) return Option.some(profile);
-      const archived = {
-        ...profile,
-        archivedAt: decodeTimestamp(archivedAt),
-        updatedAt: decodeTimestamp(archivedAt),
-      };
-      yield* sql`
-        UPDATE agent_profiles SET
-          archived_at = ${archivedAt},
-          updated_at = ${archivedAt},
-          payload_json = ${encodeProfile(archived)}
-        WHERE profile_id = ${profileId}
-      `.pipe(at("archive"));
-      return Option.some(archived);
+      const archived = yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const rows = yield* readOne(profileId);
+            const row = Option.fromIterable(rows);
+            if (Option.isNone(row)) return Option.none<AgentProfile>();
+            const profile = decodeProfile(row.value.payload_json);
+            if (profile.archivedAt != null) return Option.some(profile);
+            const archived: AgentProfile = {
+              ...profile,
+              archivedAt: decodeTimestamp(archivedAt),
+              updatedAt: decodeTimestamp(archivedAt),
+            };
+            yield* sql`
+              UPDATE agent_profiles SET
+                archived_at = ${archivedAt},
+                updated_at = ${archivedAt},
+                payload_json = ${encodeProfile(archived)}
+              WHERE profile_id = ${profileId}
+            `;
+            // A retired child frees its slot; its parent's remaining budget only grows.
+            if (profile.parentProfileId !== undefined) {
+              yield* sql`
+                UPDATE agent_profiles
+                SET live_child_count = MAX(0, live_child_count - 1)
+                WHERE profile_id = ${profile.parentProfileId}
+              `;
+            }
+            yield* insertAuditEvent({
+              id: `agent-profile-event:${profileId}:archived`,
+              type: "profile.archived",
+              profileId,
+              ...(profile.parentProfileId === undefined
+                ? {}
+                : { parentProfileId: profile.parentProfileId }),
+              depth: profile.depth,
+              spawnPolicy: profile.spawnPolicy,
+              runtimeModeCeiling: profile.runtimeModeCeiling,
+              ...(profile.toolAccess === undefined ? {} : { toolAccess: profile.toolAccess }),
+              createdAt: decodeTimestamp(archivedAt),
+            });
+            return Option.some(archived);
+          }),
+        )
+        .pipe(
+          Effect.mapError((cause) =>
+            SqlError.isSqlError(cause) ? failed("archive", cause) : cause,
+          ),
+        );
+      return archived;
+    }),
+
+    createChild: Effect.fn("AgentProfileStore.createChild")(function* (input) {
+      return yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const [receipt] = yield* sql<ReceiptRow>`
+              SELECT idempotency_key, parent_profile_id, child_profile_id, request_fingerprint
+              FROM agent_profile_spawn_receipts
+              WHERE idempotency_key = ${input.idempotencyKey}
+            `;
+            if (receipt !== undefined) {
+              if (receipt.request_fingerprint !== input.requestFingerprint) {
+                return yield* new AgentProfileSpawnConflictError({
+                  parentProfileId: input.parentProfileId,
+                  idempotencyKey: input.idempotencyKey,
+                });
+              }
+              const childProfileId = AgentProfileId.make(receipt.child_profile_id);
+              const rows = yield* readOne(childProfileId);
+              const child = Option.map(Option.fromIterable(rows), (row) =>
+                decodeProfile(row.payload_json),
+              );
+              if (Option.isNone(child)) {
+                return yield* failed("spawn", "Spawn receipt names a missing child.");
+              }
+              const [audit] = yield* readAuditEvents(childProfileId);
+              if (audit === undefined) {
+                return yield* failed("spawn", "Spawn receipt has no audit event.");
+              }
+              return {
+                child: child.value,
+                auditEvent: audit,
+                idempotencyKey: input.idempotencyKey,
+                requestFingerprint: input.requestFingerprint,
+              } satisfies AgentProfileSpawnRecord;
+            }
+
+            const parentRows = yield* readOne(input.parentProfileId);
+            const parent = Option.map(Option.fromIterable(parentRows), (row) =>
+              decodeProfile(row.payload_json),
+            );
+            if (Option.isNone(parent)) {
+              return yield* new AgentProfileNotFoundError({ profileId: input.parentProfileId });
+            }
+            if (parent.value.archivedAt != null) {
+              return yield* new AgentProfileArchivedError({ profileId: input.parentProfileId });
+            }
+            const ancestors = yield* ancestorChain(parent.value);
+            const [counter] = yield* sql<{ readonly live_child_count: number }>`
+              SELECT live_child_count FROM agent_profiles WHERE profile_id = ${input.parentProfileId}
+            `;
+            const record = yield* input.build({
+              parent: parent.value,
+              ancestors,
+              liveChildren: counter?.live_child_count ?? 0,
+            });
+
+            // The conditional increment is the concurrency guard: even two transactions that
+            // both read the same count cannot both pass it.
+            const claimed = yield* sql<{ readonly profile_id: string }>`
+              UPDATE agent_profiles SET live_child_count = live_child_count + 1
+              WHERE profile_id = ${input.parentProfileId}
+                AND archived_at IS NULL
+                AND live_child_count < ${parent.value.spawnPolicy.maxChildren}
+              RETURNING profile_id
+            `;
+            if (claimed.length === 0) {
+              return yield* new AgentProfileSpawnDeniedError({
+                parentProfileId: input.parentProfileId,
+                reason: "child-limit",
+                detail: `Agent profile ${input.parentProfileId} has no child slots left.`,
+              });
+            }
+            yield* insertProfile(record.child, "spawn");
+            yield* sql`
+              INSERT INTO agent_profile_spawn_receipts (
+                idempotency_key, parent_profile_id, child_profile_id, request_fingerprint, created_at
+              ) VALUES (
+                ${input.idempotencyKey},
+                ${input.parentProfileId},
+                ${record.child.id},
+                ${input.requestFingerprint},
+                ${encodeTimestamp(record.child.createdAt)}
+              )
+            `.pipe(at("spawn"));
+            yield* insertAuditEvent(record.auditEvent);
+            return record;
+          }),
+        )
+        .pipe(
+          Effect.mapError((cause) => (SqlError.isSqlError(cause) ? failed("spawn", cause) : cause)),
+        );
+    }),
+
+    listChildren: Effect.fn("AgentProfileStore.listChildren")(function* (input) {
+      const rows = yield* (
+        input.includeArchived
+          ? sql<ProfileRow>`
+              SELECT payload_json FROM agent_profiles
+              WHERE parent_profile_id = ${input.parentProfileId}
+              ORDER BY created_at, profile_id
+            `
+          : sql<ProfileRow>`
+              SELECT payload_json FROM agent_profiles
+              WHERE parent_profile_id = ${input.parentProfileId} AND archived_at IS NULL
+              ORDER BY created_at, profile_id
+            `
+      ).pipe(at("children"));
+      return rows.map((row) => decodeProfile(row.payload_json));
+    }),
+
+    auditEvents: Effect.fn("AgentProfileStore.auditEvents")(function* (profileId) {
+      return yield* readAuditEvents(profileId);
     }),
   });
 });

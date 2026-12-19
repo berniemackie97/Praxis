@@ -13,6 +13,7 @@ import {
   WORKTREE_SETUP_STAGE_ORDER,
   AGENT_AUTHORITY_OWNER,
   narrowAgentSpawnPolicy,
+  narrowRuntimeMode,
   type AgentAuthority,
   type AgentProfileBinding,
   type AgentProfileId,
@@ -1671,6 +1672,11 @@ const make = Effect.gen(function* () {
                 ),
               });
       }
+      // The profile's ceiling is the thread's own cap, below the caller's and the managed one.
+      const launchRuntimeMode =
+        agentProfileBinding === undefined
+          ? input.runtimeMode
+          : narrowRuntimeMode(input.runtimeMode, agentProfileBinding.runtimeModeCeiling);
       // Recover ids from accepted launch receipts before allocating; retries have no client id and new ids collide with receipts.
       const reusableLaunchReceipt =
         input.threadId === undefined &&
@@ -1769,7 +1775,7 @@ const make = Effect.gen(function* () {
               title: input.title,
               ...(input.titleRenamed === true ? { titleRenamed: true } : {}),
               modelSelection: input.modelSelection,
-              runtimeMode: input.runtimeMode,
+              runtimeMode: launchRuntimeMode,
               interactionMode: input.interactionMode,
               branch: initialBranch,
               worktreePath: initialWorktreePath,
@@ -1838,7 +1844,7 @@ const make = Effect.gen(function* () {
               // launch into their own drafts, whatever modes those hold.
               input.createdBy === "agent"
                 ? Effect.provideService(DispatchModeLimit, {
-                    runtimeMode: input.runtimeMode,
+                    runtimeMode: launchRuntimeMode,
                     interactionMode: input.interactionMode,
                   })
                 : (effect) => effect,

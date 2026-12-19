@@ -14,6 +14,8 @@ const binding = (overrides: Partial<AgentProfileBinding> = {}): AgentProfileBind
   name: "Reviewer",
   instructions: "Review changes carefully.",
   spawnPolicy: { canCreateAgents: true, maxChildDepth: 3, maxChildren: 4 },
+  depth: 0,
+  runtimeModeCeiling: "full-access",
   ...overrides,
 });
 

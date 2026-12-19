@@ -448,12 +448,40 @@ it.live("a launch binds the resolved profile, narrowed, and later edits leave it
         name: "Reviewer",
         instructions: "Review carefully.",
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 3 },
+        depth: 0,
+        runtimeModeCeiling: "full-access",
       });
 
       yield* profiles.update({ profileId: profile.id, instructions: "Edited later." });
       yield* profiles.archive(profile.id);
       const live = yield* threads.getThreadProjection(created.threadId);
       assert.equal(live.thread.agentProfile?.instructions, "Review carefully.");
+    }).pipe(Effect.provide(fixture.layer));
+  }),
+);
+
+it.live("a launch never exceeds the bound profile's runtime-mode ceiling", () =>
+  withGitRepo("launch-agent-profile-ceiling-", ({ repo }) => {
+    const fixture = makeLaunchFixture({ workspaceRoot: repo });
+    return Effect.gen(function* () {
+      const profiles = yield* AgentProfileService.AgentProfileService;
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const profile = yield* profiles.create({
+        name: "Supervised",
+        instructions: "Stay supervised.",
+        spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+        runtimeModeCeiling: "approval-required",
+        createdBy: { kind: "owner" },
+      });
+      const created = yield* launches.launch({
+        ...launchInput({ command: "command:launch:profile-ceiling", thread: "thread:ceiling" }),
+        agentProfileId: profile.id,
+        runtimeMode: "full-access",
+      });
+      assert.equal(created.projection.thread.runtimeMode, "approval-required");
+      const live = yield* threads.getThreadProjection(created.threadId);
+      assert.equal(live.thread.runtimeMode, "approval-required");
     }).pipe(Effect.provide(fixture.layer));
   }),
 );

@@ -9,6 +9,12 @@ import {
   OrchestratorMcpEnvironmentUnlinkResult,
   OrchestratorMcpThreadHandoffInput,
   OrchestratorMcpThreadHandoffResult,
+  OrchestratorMcpBotCreateInput,
+  OrchestratorMcpBotCreateResult,
+  OrchestratorMcpBotGetInput,
+  OrchestratorMcpBotGetResult,
+  OrchestratorMcpBotListInput,
+  OrchestratorMcpBotListResult,
   OrchestratorMcpCreateThreadsInput,
   OrchestratorMcpCreateThreadsResult,
   OrchestratorMcpDelegateTaskInput,
@@ -242,6 +248,47 @@ const CreateThreadsTool = Tool.make("create_threads", {
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const BotCreateTool = Tool.make("bot_create", {
+  description:
+    "Create a child bot under yours. It inherits your limits and can only narrow them: tools, skills, model, runtime-mode ceiling and spawn budget. A bot never exceeds its creator. Keep `clientRequestId` to retry safely.",
+  parameters: OrchestratorMcpBotCreateInput,
+  success: OrchestratorMcpBotCreateResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Create a child bot")
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const BotListTool = Tool.make("bot_list", {
+  description:
+    "List the bots you created, oldest first. `includeArchived` also shows retired ones; a retired bot keeps working but cannot create more.",
+  parameters: OrchestratorMcpBotListInput,
+  success: OrchestratorMcpBotListResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "List your child bots")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const BotGetTool = Tool.make("bot_get", {
+  description:
+    "Read one bot in your lineage by `profileId`, or your own profile. Returns its lineage, children and audit events.",
+  parameters: OrchestratorMcpBotGetInput,
+  success: OrchestratorMcpBotGetResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Read a bot")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 const ThreadListTool = Tool.make("t3_thread_list", {
   description:
     "Newest first by project or `allProjects`. Page with `cursor`. `clientRequestId` finds your active launch (a miss may be in flight).",
@@ -408,6 +455,9 @@ export const OrchestratorToolkit = Toolkit.make(
   DeleteScheduledTaskTool,
   RequestSecretTool,
   CreateThreadsTool,
+  BotCreateTool,
+  BotListTool,
+  BotGetTool,
   ThreadListTool,
   ThreadReadTool,
   ThreadUpdateTool,

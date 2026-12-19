@@ -26,6 +26,7 @@ import {
   emptyAgentProfileDraft,
   type AgentProfileDraft,
 } from "./agentProfileDraft";
+import { agentProfileLineage } from "./agentProfileLineage";
 import { useAgentProfiles } from "./useAgentProfiles";
 
 export function AgentProfilesSettings() {
@@ -83,45 +84,56 @@ export function AgentProfilesSettings() {
             description={<T>Create one to give a thread a named role and spawn budget.</T>}
           />
         ) : (
-          profiles.map((profile) => (
-            <SettingsRow
-              key={profile.id}
-              title={
-                <span className="flex items-center gap-2">
-                  {profile.name}
-                  {profile.archivedAt != null ? <T>· archived</T> : null}
-                </span>
-              }
-              description={
-                <span className="flex flex-col gap-0.5">
-                  <span>
-                    {profile.description ??
-                      (profile.spawnPolicy.canCreateAgents
-                        ? gt`Can create agents: ${{ number: profile.spawnPolicy.maxChildren }} children, ${{ number: profile.spawnPolicy.maxChildDepth }} levels deep.`
-                        : gt`Cannot create agents.`)}
-                  </span>
-                  <span className="text-2xs text-muted-foreground">{profile.id}</span>
-                </span>
-              }
-              control={
-                profile.archivedAt != null ? null : (
+          profiles.map((profile) => {
+            const lineage = agentProfileLineage(profile, profiles);
+            return (
+              <SettingsRow
+                key={profile.id}
+                title={
                   <span className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setDraft(agentProfileDraftOf(profile))}
-                    >
-                      <T>Edit</T>
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => void archive(profile.id)}>
-                      <Trash2Icon />
-                      <T>Archive</T>
-                    </Button>
+                    {profile.name}
+                    {profile.archivedAt != null ? <T>· archived</T> : null}
                   </span>
-                )
-              }
-            />
-          ))
+                }
+                description={
+                  <span className="flex flex-col gap-0.5">
+                    <span>
+                      {profile.description ??
+                        (profile.spawnPolicy.canCreateAgents
+                          ? gt`Can create agents: ${{ number: profile.spawnPolicy.maxChildren }} children, ${{ number: profile.spawnPolicy.maxChildDepth }} levels deep.`
+                          : gt`Cannot create agents.`)}
+                    </span>
+                    <span className="text-2xs text-muted-foreground">
+                      {lineage.parentName === undefined
+                        ? gt`Root bot · depth ${{ number: profile.depth }}`
+                        : gt`Child of ${{ name: lineage.parentName }} · depth ${{ number: profile.depth }}`}
+                      {lineage.children.length === 0
+                        ? null
+                        : gt` · children: ${{ names: lineage.children.map((child) => child.name).join(", ") }}`}
+                    </span>
+                    <span className="text-2xs text-muted-foreground">{profile.id}</span>
+                  </span>
+                }
+                control={
+                  profile.archivedAt != null ? null : (
+                    <span className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setDraft(agentProfileDraftOf(profile))}
+                      >
+                        <T>Edit</T>
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => void archive(profile.id)}>
+                        <Trash2Icon />
+                        <T>Archive</T>
+                      </Button>
+                    </span>
+                  )
+                }
+              />
+            );
+          })
         )}
       </SettingsSection>
 

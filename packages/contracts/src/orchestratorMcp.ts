@@ -3,7 +3,13 @@ import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { AuthMcpClientAccess } from "./auth.ts";
-import { AgentProfileId } from "./agentProfile.ts";
+import {
+  AgentProfile,
+  AgentProfileAuditEvent,
+  AgentProfileChildCreateInput,
+  AgentProfileId,
+  AgentProfileSummary,
+} from "./agentProfile.ts";
 import {
   ContextTransferId,
   EnvironmentId,
@@ -381,6 +387,44 @@ export const OrchestratorMcpCreateThreadsResult = Schema.Struct({
   threads: Schema.Array(OrchestratorMcpCreatedThread),
 });
 export type OrchestratorMcpCreateThreadsResult = typeof OrchestratorMcpCreateThreadsResult.Type;
+
+// Bots creating bots. Only a thread running a profile may call these, and bot_create needs a
+// profile whose spawn policy still allows children; everything is narrowed under the caller.
+export const OrchestratorMcpBotCreateInput = Schema.Struct({
+  ...AgentProfileChildCreateInput.fields,
+  clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
+});
+export type OrchestratorMcpBotCreateInput = typeof OrchestratorMcpBotCreateInput.Type;
+
+export const OrchestratorMcpBotCreateResult = Schema.Struct({
+  profile: AgentProfile,
+  auditEvent: AgentProfileAuditEvent,
+});
+export type OrchestratorMcpBotCreateResult = typeof OrchestratorMcpBotCreateResult.Type;
+
+export const OrchestratorMcpBotListInput = Schema.Struct({
+  includeArchived: Schema.optional(Schema.Boolean),
+});
+export type OrchestratorMcpBotListInput = typeof OrchestratorMcpBotListInput.Type;
+
+export const OrchestratorMcpBotListResult = Schema.Struct({
+  profiles: Schema.Array(AgentProfileSummary),
+});
+export type OrchestratorMcpBotListResult = typeof OrchestratorMcpBotListResult.Type;
+
+export const OrchestratorMcpBotGetInput = Schema.Struct({
+  /** Defaults to the calling thread's own profile. */
+  profileId: Schema.optional(AgentProfileId),
+});
+export type OrchestratorMcpBotGetInput = typeof OrchestratorMcpBotGetInput.Type;
+
+export const OrchestratorMcpBotGetResult = Schema.Struct({
+  profile: AgentProfile,
+  parent: Schema.NullOr(AgentProfileSummary),
+  children: Schema.Array(AgentProfileSummary),
+  auditEvents: Schema.Array(AgentProfileAuditEvent),
+});
+export type OrchestratorMcpBotGetResult = typeof OrchestratorMcpBotGetResult.Type;
 
 export const OrchestratorMcpThreadStatus = Schema.Union([
   Schema.Literal("idle"),

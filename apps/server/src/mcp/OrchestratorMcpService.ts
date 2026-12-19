@@ -22,6 +22,12 @@ import {
   type OrchestratorMcpCapabilitiesInput,
   type OrchestratorMcpCapabilitiesResult,
   type OrchestratorMcpModelOption,
+  type OrchestratorMcpBotCreateInput,
+  type OrchestratorMcpBotCreateResult,
+  type OrchestratorMcpBotGetInput,
+  type OrchestratorMcpBotGetResult,
+  type OrchestratorMcpBotListInput,
+  type OrchestratorMcpBotListResult,
   type OrchestratorMcpCreateThreadsInput,
   type OrchestratorMcpCreateThreadsResult,
   type OrchestratorMcpCreatedThread,
@@ -64,7 +70,9 @@ import {
   type AgentProfileBinding,
   type AgentProfileId,
   OWNER_AGENT_SPAWN_POLICY,
+  agentProfileSummaryOf,
   agentSpawnRefusal,
+  narrowRuntimeMode,
   resolveChildAgentProfile,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
@@ -243,6 +251,18 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpCreateThreadsInput,
   ) => Effect.Effect<OrchestratorMcpCreateThreadsResult, OrchestratorMcpFailure>;
+  readonly botCreate: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpBotCreateInput,
+  ) => Effect.Effect<OrchestratorMcpBotCreateResult, OrchestratorMcpFailure>;
+  readonly botList: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpBotListInput,
+  ) => Effect.Effect<OrchestratorMcpBotListResult, OrchestratorMcpFailure>;
+  readonly botGet: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpBotGetInput,
+  ) => Effect.Effect<OrchestratorMcpBotGetResult, OrchestratorMcpFailure>;
   readonly scheduleTask: (
     scope: McpInvocationScope,
     input: OrchestratorMcpScheduleTaskInput,
@@ -1732,6 +1752,24 @@ const make = Effect.gen(function* () {
     if (refusal !== null) {
       return yield* failure("capability_denied", `Agent ${parent.thread.id}: ${refusal}`);
     }
+    // An archived bot's subtree stays usable but may not spawn more agents.
+    if (parentProfile !== undefined) {
+      const archived = yield* agentProfiles
+        .archivedInLineage(parentProfile.profileId)
+        .pipe(
+          Effect.mapError((error) =>
+            error._tag === "AgentProfileStoreError"
+              ? failure("orchestration_error", error.message)
+              : failure("capability_denied", error.message),
+          ),
+        );
+      if (archived !== null) {
+        return yield* failure(
+          "capability_denied",
+          `Agent profile ${archived.id} is archived, so agent ${parent.thread.id} may not spawn more agents.`,
+        );
+      }
+    }
     const requested =
       requestedProfileId === undefined
         ? undefined
@@ -1750,6 +1788,12 @@ const make = Effect.gen(function* () {
         runtimeMode: parent.thread.runtimeMode,
         ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
         spawnPolicy: parentPolicy,
+        ...(parentProfile?.modelPreference === undefined
+          ? {}
+          : { modelPreference: parentProfile.modelPreference }),
+        ...(parentProfile?.toolAccess === undefined
+          ? {}
+          : { toolAccess: parentProfile.toolAccess }),
       },
       ...(parentProfile === undefined ? {} : { parentBinding: parentProfile }),
       ...(requested === undefined ? {} : { requested }),
@@ -1767,6 +1811,32 @@ const make = Effect.gen(function* () {
     return yield* failure(
       "capability_denied",
       `Agent profile ${requestedProfileId} was not found.`,
+    );
+  });
+
+  /** Whether `targetProfileId` is the caller, an ancestor, or a descendant: one bot family. */
+  const profileInLineage = Effect.fn("OrchestratorMcpService.profileInLineage")(function* (
+    callerProfileId: AgentProfileId,
+    targetProfileId: AgentProfileId,
+  ) {
+    if (callerProfileId === targetProfileId) return true;
+    const holdsAncestor = Effect.fn("OrchestratorMcpService.profileInLineage.holdsAncestor")(
+      function* (from: AgentProfileId, wanted: AgentProfileId) {
+        let current = yield* agentProfiles.get(from);
+        const seen = new Set<string>([current.id]);
+        while (current.parentProfileId !== undefined) {
+          const next = current.parentProfileId;
+          if (next === wanted) return true;
+          if (seen.has(next)) return false;
+          seen.add(next);
+          current = yield* agentProfiles.get(next);
+        }
+        return false;
+      },
+    );
+    return (
+      (yield* holdsAncestor(callerProfileId, targetProfileId)) ||
+      (yield* holdsAncestor(targetProfileId, callerProfileId))
     );
   });
 
@@ -3463,10 +3533,9 @@ const make = Effect.gen(function* () {
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
       });
-      const runtimeMode = yield* resolveRuntimeMode(
-        parent.thread.runtimeMode,
-        input.runtimeMode,
-        target,
+      const runtimeMode = narrowRuntimeMode(
+        yield* resolveRuntimeMode(parent.thread.runtimeMode, input.runtimeMode, target),
+        childAgentProfile?.runtimeModeCeiling,
       );
       const interactionMode = yield* resolveInteractionMode(
         parent.thread.interactionMode,
@@ -3851,6 +3920,95 @@ const make = Effect.gen(function* () {
         status: "cancel_requested",
       };
     }),
+    botCreate: Effect.fn("OrchestratorMcpService.botCreate")(function* (callerScope, input) {
+      const { scope, parent } = yield* loadThreadCaller(callerScope, "bot_create");
+      const binding = parent.thread.agentProfile;
+      if (binding === undefined) {
+        return yield* failure(
+          "capability_denied",
+          "bot_create runs only in a thread started with an agent profile.",
+        );
+      }
+      const key = yield* requestKey(input.clientRequestId);
+      const { clientRequestId: _clientRequestId, ...request } = input;
+      const record = yield* agentProfiles
+        .createChild(binding.profileId, scope.thread.threadId, request, key)
+        .pipe(
+          Effect.mapError((error) =>
+            error._tag === "AgentProfileStoreError"
+              ? failure("orchestration_error", error.message)
+              : failure("capability_denied", error.message),
+          ),
+        );
+      return {
+        profile: record.child,
+        auditEvent: record.auditEvent,
+      } satisfies OrchestratorMcpBotCreateResult;
+    }),
+    botList: Effect.fn("OrchestratorMcpService.botList")(function* (callerScope, input) {
+      const { parent } = yield* loadThreadCaller(callerScope, "bot_list");
+      const binding = parent.thread.agentProfile;
+      if (binding === undefined) {
+        return yield* failure(
+          "capability_denied",
+          "bot_list runs only in a thread started with an agent profile.",
+        );
+      }
+      const profiles = yield* agentProfiles
+        .listChildren({
+          parentProfileId: binding.profileId,
+          includeArchived: input.includeArchived ?? false,
+        })
+        .pipe(
+          Effect.mapError((error) =>
+            error._tag === "AgentProfileStoreError"
+              ? failure("orchestration_error", error.message)
+              : failure("capability_denied", error.message),
+          ),
+        );
+      return {
+        profiles: profiles.map(agentProfileSummaryOf),
+      } satisfies OrchestratorMcpBotListResult;
+    }),
+    botGet: Effect.fn("OrchestratorMcpService.botGet")(function* (callerScope, input) {
+      const { parent } = yield* loadThreadCaller(callerScope, "bot_get");
+      const binding = parent.thread.agentProfile;
+      if (binding === undefined) {
+        return yield* failure(
+          "capability_denied",
+          "bot_get runs only in a thread started with an agent profile.",
+        );
+      }
+      const targetProfileId = input.profileId ?? binding.profileId;
+      const inLineage = yield* profileInLineage(binding.profileId, targetProfileId).pipe(
+        Effect.mapError((error) =>
+          error._tag === "AgentProfileStoreError"
+            ? failure("orchestration_error", error.message)
+            : failure("capability_denied", error.message),
+        ),
+      );
+      if (!inLineage) {
+        return yield* failure(
+          "capability_denied",
+          `Agent profile ${targetProfileId} is not in this bot's lineage.`,
+        );
+      }
+      const lineage = yield* agentProfiles
+        .lineage(targetProfileId)
+        .pipe(
+          Effect.mapError((error) =>
+            error._tag === "AgentProfileStoreError"
+              ? failure("orchestration_error", error.message)
+              : failure("capability_denied", error.message),
+          ),
+        );
+      return {
+        profile: lineage.profile,
+        parent: lineage.parent === null ? null : agentProfileSummaryOf(lineage.parent),
+        children: lineage.children.map(agentProfileSummaryOf),
+        auditEvents: lineage.auditEvents,
+      } satisfies OrchestratorMcpBotGetResult;
+    }),
     createThreads: Effect.fn("OrchestratorMcpService.createThreads")(
       function* (callerScope, input) {
         const { scope, parent } = yield* loadThreadCaller(callerScope, "create_threads");
@@ -3904,21 +4062,20 @@ const make = Effect.gen(function* () {
                 skipProjectEnablementFilter: isRetryOfAcceptedCreation,
                 skipAgentModeRefusal: isRetryOfAcceptedCreation,
               });
-              const runtimeMode = yield* resolveRuntimeMode(
-                parent.thread.runtimeMode,
-                request.runtimeMode,
-                target,
-              );
-              const interactionMode = yield* resolveInteractionMode(
-                parent.thread.interactionMode,
-                request.interactionMode,
-              );
               // A replayed creation already committed its binding; do not refuse it because
               // the profile was archived since.
               const childAgentProfile =
                 isRetryOfAcceptedCreation && committedThread !== null
                   ? committedThread.agentProfile
                   : yield* childProfileForSpawn(parent, request.agentProfileId);
+              const runtimeMode = narrowRuntimeMode(
+                yield* resolveRuntimeMode(parent.thread.runtimeMode, request.runtimeMode, target),
+                childAgentProfile?.runtimeModeCeiling,
+              );
+              const interactionMode = yield* resolveInteractionMode(
+                parent.thread.interactionMode,
+                request.interactionMode,
+              );
               yield* assertTargetEnabledForProject(parent, commandId, target);
               const title = threadTitle({
                 parentTitle: parent.thread.title,
