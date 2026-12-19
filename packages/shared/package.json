@@ -514,6 +514,10 @@
       "types": "./src/praxisIsolation.ts",
       "import": "./src/praxisIsolation.ts"
     },
+    "./brand": {
+      "types": "./src/brand.ts",
+      "import": "./src/brand.ts"
+    },
     "./devHome": {
       "types": "./src/devHome.ts",
       "import": "./src/devHome.ts"
