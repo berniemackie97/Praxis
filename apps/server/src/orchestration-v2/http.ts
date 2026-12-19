@@ -1,4 +1,3 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   AuthOrchestrationReadScope,
   deriveThreadCapabilities,
@@ -15,7 +14,6 @@ import {
 import { dedupeHistoryPageBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -242,7 +240,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "shellSnapshot",
         Effect.fn("environment.orchestration.shellSnapshot")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           return yield* answerShellSnapshot(args.query).pipe(
             traceLocalHandlerWork,
@@ -255,7 +253,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "threadSnapshot",
         Effect.fn("environment.orchestration.threadSnapshot")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           const body = yield* loadThreadSnapshot(
             args.params.threadId,
@@ -280,7 +278,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "threadTranscript",
         Effect.fn("environment.orchestration.threadTranscript")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           return yield* threadManagement.getThreadTranscript(args.params.threadId).pipe(
             Effect.provideService(ServerEnvironment.ServerEnvironmentIdentity, environment),
@@ -305,7 +303,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "threadBoundedSnapshot",
         Effect.fn("environment.orchestration.threadBoundedSnapshot")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           const deferWork = args.query.deferWork === "1";
           const compactTurnItems = args.query.compactTurnItems === "1";
@@ -362,7 +360,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "threadHistoryPage",
         Effect.fn("environment.orchestration.threadHistoryPage")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           const decoded = Result.try(() => decodeThreadHistoryCursor(args.query.cursor));
           if (Result.isFailure(decoded)) {
@@ -417,4 +415,4 @@ export const layer = HttpApiBuilder.group(
         }),
       );
   }),
-).pipe(Layer.provide(NodeCrypto.layerDigest));
+);

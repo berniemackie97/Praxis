@@ -144,7 +144,10 @@ import Migration0130 from "./Migrations/130_CleanMessageSearchIndex.ts";
 import Migration0131 from "./Migrations/131_WorkflowRunResultPreviews.ts";
 import Migration0132 from "./Migrations/132_DropCommandReceiptSequenceIndex.ts";
 import Migration0133 from "./Migrations/133_StripStoredToolOutputImageBytes.ts";
-import Migration0134 from "./Migrations/134_ProjectionProjectsKind.ts";
+import Migration0134 from "./Migrations/134_RefreshLinkLabelSearchText.ts";
+import Migration0135 from "./Migrations/135_ScheduledTaskGateScript.ts";
+// Fork-owned migrations live outside the upstream sequence. See `praxisMigrationEntries`.
+import PraxisMigration0001 from "./PraxisMigrations/001_ProjectionProjectsKind.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -281,7 +284,8 @@ const migrationEntries = [
   [131, "WorkflowRunResultPreviews", Migration0131],
   [132, "DropCommandReceiptSequenceIndex", Migration0132],
   [133, "StripStoredToolOutputImageBytes", Migration0133],
-  [134, "ProjectionProjectsKind", Migration0134],
+  [134, "RefreshLinkLabelSearchText", Migration0134],
+  [135, "ScheduledTaskGateScript", Migration0135],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -342,6 +346,64 @@ const assertV2MigrationsCanRun = Effect.fn("assertV2MigrationsCanRun")(function*
 
 const latestMigrationId = Math.max(...migrationEntries.map(([id]) => id));
 
+// Fork migrations are recorded in their own ledger, `praxis_sql_migrations`, so upstream's
+// numbered sequence in `effect_sql_migrations` can advance without collisions. Never add a
+// fork migration to `migrationEntries`: sharing an id makes the Migrator skip every upstream
+// migration up to the highest recorded id, and the next upstream release reuses the number.
+const PRAXIS_MIGRATIONS_TABLE = "praxis_sql_migrations";
+
+const praxisMigrationEntries = [
+  [1, "ProjectionProjectsKind", PraxisMigration0001],
+] as const;
+
+export const praxisMigrationManifest = praxisMigrationEntries.map(
+  ([id, name]) => [id, name] as const,
+);
+
+const latestPraxisMigrationId = Math.max(...praxisMigrationEntries.map(([id]) => id));
+
+const runPraxisMigrations = Effect.fn("runPraxisMigrations")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`
+    CREATE TABLE IF NOT EXISTS praxis_sql_migrations (
+      migration_id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `;
+  const recorded = yield* sql<{ readonly migration_id: number; readonly name: string }>`
+    SELECT migration_id, name FROM praxis_sql_migrations
+  `;
+  const recordedNames = new Map(recorded.map((row) => [row.migration_id, row.name]));
+  const divergent = praxisMigrationManifest.flatMap(([id, name]) => {
+    const recordedName = recordedNames.get(id);
+    return recordedName === undefined || recordedName === name
+      ? []
+      : [`${id}_${name} (recorded: ${recordedName})`];
+  });
+  if (divergent.length > 0) {
+    return yield* new Migrator.MigrationError({
+      kind: "BadState",
+      message: `This database's Praxis migration history diverges from this build: ${divergent.join(", ")}. Report this migration history so an upgrade path can be added.`,
+    });
+  }
+  const latestRecordedId = Math.max(0, ...recorded.map((row) => row.migration_id));
+  const executed: Array<readonly [id: number, name: string]> = [];
+  for (const [id, name, migration] of praxisMigrationEntries) {
+    if (id <= latestRecordedId) continue;
+    yield* sql.withTransaction(
+      Effect.gen(function* () {
+        yield* migration;
+        yield* sql`
+          INSERT INTO praxis_sql_migrations (migration_id, name) VALUES (${id}, ${name})
+        `;
+      }),
+    );
+    executed.push([id, name]);
+  }
+  return executed;
+});
+
 // Mirrors the Migrator, which runs only ids above the highest recorded, plus the V2-preview reconciliation.
 export const hasPendingMigrations = Effect.fn("hasPendingMigrations")(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -356,7 +418,20 @@ export const hasPendingMigrations = Effect.fn("hasPendingMigrations")(function* 
     FROM effect_sql_migrations
   `;
   const row = rows[0];
-  return (row?.latestId ?? 0) < latestMigrationId || (row?.previewRows ?? 0) > 0;
+  const praxisTables = yield* sql`
+    SELECT name FROM sqlite_master WHERE type = 'table' AND name = ${PRAXIS_MIGRATIONS_TABLE}
+  `;
+  const [praxisRow] =
+    praxisTables.length === 0
+      ? []
+      : yield* sql<{ readonly latestId: number | null }>`
+          SELECT MAX(migration_id) AS latestId FROM praxis_sql_migrations
+        `;
+  return (
+    (row?.latestId ?? 0) < latestMigrationId ||
+    (row?.previewRows ?? 0) > 0 ||
+    (praxisRow?.latestId ?? 0) < latestPraxisMigrationId
+  );
 });
 
 const run = Migrator.make({});
@@ -417,7 +492,11 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   }).pipe(
     Effect.ensuring(Option.isSome(progress) ? Ref.set(progress.value.current, null) : Effect.void),
   );
-  const migrations = executedMigrations.map(([id, name]) => `${id}_${name}`);
+  // The fork ledger runs after upstream's, so a fork migration can rely on upstream schema.
+  const executedPraxisMigrations = includesV2 ? yield* runPraxisMigrations() : [];
+  const migrations = [...executedMigrations, ...executedPraxisMigrations].map(
+    ([id, name]) => `${id}_${name}`,
+  );
   yield* migrations.length === 0
     ? Effect.logDebug("Database schema is current")
     : Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE).pipe(Effect.annotateLogs({ migrations }));
