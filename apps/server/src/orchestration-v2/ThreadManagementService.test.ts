@@ -36,6 +36,7 @@ import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as EventSink from "./EventSink.ts";
 import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
@@ -43,6 +44,32 @@ import * as ThreadManagementService from "./ThreadManagementService.ts";
 const driver = ProviderDriverKind.make("codex");
 const codexInstanceId = ProviderInstanceId.make("codex");
 const modelSelection = { instanceId: codexInstanceId, model: "gpt-5.4" };
+
+// thread.create requires its project row.
+const seedProject = (projectId: ProjectId) =>
+  Effect.flatMap(ProjectStore.ProjectStoreV2, (projects) =>
+    projects.apply({
+      sequence: 0,
+      eventId: EventId.make(`seed:`),
+      aggregateKind: "project",
+      aggregateId: projectId,
+      occurredAt: "2026-01-01T00:00:00.000Z",
+      commandId: null,
+      causationEventId: null,
+      correlationId: null,
+      metadata: {},
+      type: "project.created",
+      payload: {
+        projectId,
+        title: "Project",
+        workspaceRoot: process.cwd(),
+        defaultModelSelection: null,
+        scripts: [],
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    }),
+  );
 
 const makeStubAdapter = (
   instanceId: ProviderInstanceId,
@@ -166,6 +193,7 @@ it.effect(
       const receipts = yield* CommandReceiptStore.CommandReceiptStoreV2;
       const threads = yield* ThreadManagementService.ThreadManagementService;
 
+      yield* seedProject(projectId);
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("command:chokepoint:create"),
@@ -255,6 +283,7 @@ it.effect.each([
     const eventSink = yield* EventSink.EventSinkV2;
     const threads = yield* ThreadManagementService.ThreadManagementService;
 
+    yield* seedProject(projectId);
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make(`${threadId}:create`),
@@ -356,6 +385,7 @@ it.effect(
       const threads = yield* ThreadManagementService.ThreadManagementService;
       const now = yield* DateTime.now;
 
+      yield* seedProject(projectId);
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("wait:parent:create"),
@@ -498,6 +528,7 @@ it.effect("forceStopThread refuses once a newer run has started without killing 
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const now = yield* DateTime.now;
 
+    yield* seedProject(projectId);
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("force-stop:create"),
@@ -567,6 +598,7 @@ it.effect("item, timeline and transcript reads carry a running command's live ou
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const now = yield* DateTime.now;
 
+    yield* seedProject(projectId);
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make(`${threadId}:create`),

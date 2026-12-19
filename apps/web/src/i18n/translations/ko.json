@@ -3023,6 +3023,7 @@
   "16fdda75ed209332": "환경에 세션이 없습니다.",
   "73697a9ce78c8797": "원본 환경이 연결되어 있지 않습니다.",
   "a4737907fab5726a": "프로젝트가 없는 스레드용 폴더가 아직 이 기기에 도착하지 않았습니다. 다시 시도하세요.",
+  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "6a34c0d17c259cc9": "프로젝트 없음",
   "c4b7304c1507325a": [
     [
@@ -6195,6 +6196,7 @@
       }
     ]
   ],
+  "e4d852f08ab6f221": "Workspace tools are unavailable in this conversation",
   "e45dcf348dd8213e": "이 연결로는 스레드를 변경할 수 없습니다.",
   "4cf9f622f256004d": "작업 폴더를 찾을 수 없음",
   "4a57287a5c4bd4c6": "머신 준비 중",
@@ -6244,6 +6246,7 @@
   "5480cdeb9795f7a1": "프로젝트를 추가할 수 있는 연결된 환경이 없습니다",
   "abd95723403df0ca": [["project"], "에서 새 스레드"],
   "7ad1ff3a368cfe88": "다음에서 새 스레드...",
+  "22a552a185ea4ea0": "New personal conversation",
   "571ffaa4bc0b1432": "프로젝트 없이 새 스레드",
   "9a9813c9ac981d18": "이슈 분류",
   "e11e974339bb75ad": "에이전트가 T3 Code 문제를 조사하고 이슈 작성을 돕습니다",
@@ -7492,6 +7495,7 @@
   "b655b62eded46c1a": "이전 스레드를 불러올 수 없습니다. 다시 시도",
   "08ff4b5e32bc46b8": "일치하는 프로젝트가 없습니다.",
   "6392f9e0f61ae70c": "아직 프로젝트가 없습니다",
+  "c06184b56cf07624": "New personal conversation",
   "19df05d390e2c3ae": "모든 프로젝트 표시",
   "84fa7d3765db7e84": "아직 스레드가 없습니다",
   "5a1318ba39deca58": [
@@ -7838,7 +7842,15 @@
       "plural",
       {
         "other": [
-          ["term", "select", { "cr": "변경 요청", "mr": "병합 요청", "other": "풀 리퀘스트" }],
+          [
+            "term",
+            "select",
+            {
+              "cr": "변경 요청",
+              "mr": "병합 요청",
+              "other": "풀 리퀘스트"
+            }
+          ],
           " ",
           ["count"],
           "개"
@@ -8305,6 +8317,7 @@
   "9415847bb6dca558": [["error"], " 프로젝트는 ", ["path"], "에 있습니다."],
   "6d9a543832f6486a": [["error"], " 이 클라이언트가 동기화되면 사이드바에 표시됩니다."],
   "d2c9a067a5175e4c": "T3 Code에서 프로젝트를 추가할 수 없습니다.",
+  "c45c039fded458e3": "Could not start a personal conversation",
   "fb68ae7ea4686b5e": "선택한 환경에 연결한 후 다시 시도하세요.",
   "12c17fc60b42a941": [["environment"], "을(를) 연결한 후 다시 시도하세요."],
   "03a98c96b3759e56": ["현재 환경의 ", ["title"]],
@@ -8368,6 +8381,11 @@
   "f61766fb193b1c87": "고정 해제를 실행 취소하지 못했습니다",
   "94a54b6af4ff09a7": "정리를 실행 취소하지 못했습니다",
   "d87195520fdeccd9": "\"이 스레드\"를 삭제할까요?",
+  "0eb1f730951b7147": "Knowledge search",
+  "10119115220a2cc1": "Knowledge search is only available from the desktop app's local session.",
+  "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
+  "688bb6c85761867f": "Certificate",
+  "051efcb8f0bbd411": "Logos certificate",
   "73ea724d46b688d0": "사이드바 표시됨",
   "1ed74c01ee24f8c4": "사이드바 숨겨짐",
   "6df8a4887307f8cb": "너무 커서 복사할 수 없습니다.",
@@ -8919,6 +8937,8 @@
   "5ccdfad88d67abce": "스레드 탐색 경로",
   "e250dd3ecc9f364a": ["상위 스레드 열기: ", ["title"]],
   "8db02b98d4297404": [["title"], " 스레드 작업"],
+  "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
+  "ce06666d9510bde4": "Conversation only",
   "6776c8c65bce6d94": [
     {
       "i": 1,
@@ -10357,6 +10377,12 @@
   "f6d3932712b66fe8": [["label"], ", 도구 호출 실패"],
   "e294915783acc627": "도구 호출 실패",
   "8ecb601325fea12b": [["title"], " 열기"],
+  "7b0aa21dde485b57": "Open",
+  "e8906e944a22f1e7": "Knowledge is unavailable. Logos may be stopped, or this session is not authorized for local knowledge access.",
+  "f53a212e91402c76": "Access to knowledge was revoked. Pair with Logos again to search.",
+  "c4392a9d5e673d5b": "The Logos knowledge contract version is incompatible with this app.",
+  "d463035806d9fd80": "Knowledge search is disabled on this server.",
+  "ed1d000cb844bd1a": "Pair Techne with Logos to search your knowledge.",
   "bbe34284050132a0": "생성된 스레드 열기",
   "8fb2556815ae2a75": "서브에이전트 스레드 열기",
   "d75cf9ecf4f0be12": [
@@ -12891,9 +12917,15 @@
   "3e42814d5a07cf27": "연결",
   "2fa87a620c5db1e0": "풀 리퀘스트 연결",
   "d623762e04508b76": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " 님이 ",
-    { "i": 2, "v": "v" },
+    {
+      "i": 2,
+      "v": "v"
+    },
     "(으)로 병합하려고 합니다"
   ],
   "0c29d9cc83d6b7a4": "관리자 액세스를 저장할 수 없습니다",
@@ -14442,7 +14474,14 @@
   "90084d8fffa782d8": "내가 연결함",
   "d7ed527e069220cf": "이 스레드에서 생성됨",
   "8f6d43742110dd63": "에이전트가 연결함",
-  "a3d03da7c8b9912e": [{ "i": 1, "v": "v" }, " ", "연결됨"],
+  "a3d03da7c8b9912e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "연결됨"
+  ],
   "3b86a20ad2f01d95": "스택에서 발견됨",
   "edd5611a96a67013": "무시됨",
   "3d6039f3e56f6448": "호스트 상태 대기 중",
@@ -14474,8 +14513,24 @@
   "4b45e056cfaefaf6": "스레드에서 제외",
   "5f029a6440de2840": "연결된 항목을 사용할 수 없음",
   "f4c3f09d10b451b3": "스레드의 환경을 사용할 수 없습니다.",
-  "d2645d42c8609ac7": [["count", "plural", { "other": [["count"], "개 연결됨"] }]],
-  "5b244ccb8a5d771e": [["count", "plural", { "other": [["count"], "개 열림"] }]],
+  "d2645d42c8609ac7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개 연결됨"]
+      }
+    ]
+  ],
+  "5b244ccb8a5d771e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개 열림"]
+      }
+    ]
+  ],
   "106c1bf3308a8c33": "지켜보는 중: 검사가 끝나거나, 누군가 댓글을 달거나, 브랜치가 충돌하면 에이전트가 깨어납니다",
   "15a560968264b0ed": "열기",
   "a4e0e1e0bad3dcd8": "연결된 풀 리퀘스트 없음",
@@ -15039,6 +15094,9 @@
   "dbe183a9dbab32db": "링크 표시",
   "ed2bb78baf496744": "호스팅된 앱 페어링 링크",
   "1beaf4a85c14844b": "페어링 코드",
+  "3b7afd976c20c3b0": "Pair with Logos",
+  "b6d0bd7f2e3d326e": "Search knowledge",
+  "2870769c4144764d": "Search your knowledge",
   "e4492a691453dc80": "여기서는 클립보드에 복사할 수 없습니다. 연결하려는 기기에서 이 호스팅된 앱 링크를 열거나 직접 복사하세요.",
   "433cae14fadad2c9": "여기서는 클립보드에 복사할 수 없습니다. 연결하려는 기기에서 이 전체 페어링 URL을 열거나 직접 복사하세요.",
   "d9f4dc4452ea2a59": "여기서는 클립보드에 복사할 수 없습니다. 이 코드를 다른 클라이언트에 직접 복사하세요.",
@@ -15122,7 +15180,15 @@
   "e05df18a60c4310e": "공유 정책",
   "1a242d5421628927": "구독한 간격이 도래한 후 백그라운드 작업 실행 여부를 제어합니다.",
   "77fdf9a4e5c0285d": "백그라운드에서 원격 브랜치 상태를 새로 고칩니다.",
-  "f611fca39aa67e8f": [["count", "plural", { "other": "초" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": "초"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "제공자 상태 확인 간격",
   "bae66b38e31db722": "제공자 사용 가능 여부, 버전, 인증 상태를 새로 고칩니다. 모델 카탈로그 업데이트는 제공자 업데이트 확인을 따릅니다.",
   "4105164e21ea3baf": "호스트 전원 모니터",
@@ -18508,6 +18574,28 @@
   "a8c2b705bbb43a80": "일치하는 항목이 없습니다.",
   "9918143fb25b59c9": "설정 섹션",
   "37f93cf8a394f529": "검색",
+  "4fb11347574d4583": "Back to results",
+  "3a850760ba5ca0fb": "No results.",
+  "e04bba03e3dfc895": [
+    "Revision ",
+    ["revision"],
+    " · ",
+    ["processor"],
+    " · bytes ",
+    ["offset"],
+    "–",
+    ["end"]
+  ],
+  "3e1de452dde3bebf": [
+    "Source ",
+    ["source"],
+    " · Item ",
+    ["item"],
+    " · Source digest ",
+    ["digest"],
+    " · Text digest ",
+    ["textDigest"]
+  ],
   "776b57ff6b80a04d": "설정 검색",
   "9576ed9e37ba8a78": "설정 검색어 지우기",
   "df39fd80b3b9e7e7": "설정 검색 결과",
@@ -22381,8 +22469,24 @@
   "f98a3eced4876b0c": "취미와 생활",
   "99787fcc8906b220": "이모지",
   "9f218771174cc38d": "모노그램",
-  "d181b3bad4079daa": [["count", "plural", { "other": ["T3 피드백 ", ["count"], "건을 작성함"] }]],
-  "e7c9da1231bedb7a": [["count", "plural", { "other": ["T3 피드백 ", ["count"], "건 작성 시도"] }]],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 피드백 ", ["count"], "건을 작성함"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 피드백 ", ["count"], "건 작성 시도"]
+      }
+    ]
+  ],
   "99d5c1ebf7b55fa5": [
     [
       "status",
@@ -22397,8 +22501,24 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [["count", "plural", { "other": ["T3 도구 ", ["count"], "회 검색함"] }]],
-  "8da6d26f2524bdc3": [["count", "plural", { "other": ["T3 도구 검색 ", ["count"], "회 시도"] }]],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 도구 ", ["count"], "회 검색함"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 도구 검색 ", ["count"], "회 시도"]
+      }
+    ]
+  ],
   "0bbbf11cb77ddc50": [
     [
       "status",
@@ -22472,8 +22592,21 @@
   "a0a40e4f3b7652dd": [["label"], " 항목"],
   "6bfbb7478e35f0f6": "사전",
   "08af79b31299d04c": [
-    { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, "을(를) 통한 "] },
-    { "i": 1, "v": "v" }
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        {
+          "i": 3,
+          "v": "v"
+        },
+        "을(를) 통한 "
+      ]
+    },
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1d39176684bf17b3": "스킬 지침을 삽입하지 못했습니다. 완전하고 읽을 수 있는 로컬 스킬 파일을 선택하세요.",
   "c626556267b04869": "받아쓰기 내용이 전송되지 않았습니다. 원래 초안에서 키를 안전하게 저장하거나 삭제한 후 다시 보내세요.",
@@ -22496,11 +22629,21 @@
     " 소유자 설정을 따릅니다."
   ],
   "a21254b9f28477f8": [["repository"], "에 대한 ", ["label"], " 계정"],
-  "ee6b90e6f14ca6b5": ["기본값(", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "기본값(",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "기본값",
   "9074ac3bf0bf490a": [
     "이 로그인이 더 이상 로그인되어 있지 않아 ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     "은(는) 기본 계정을 사용합니다."
   ],
   "4e1b110c75783939": "재정의 해제",

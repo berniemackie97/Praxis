@@ -3115,6 +3115,7 @@
   "16fdda75ed209332": "環境にセッションがありません。",
   "73697a9ce78c8797": "ソース環境が接続されていません。",
   "a4737907fab5726a": "プロジェクトのないスレッド用のフォルダーがまだこのデバイスに届いていません。もう一度お試しください。",
+  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "6a34c0d17c259cc9": "プロジェクトなし",
   "c4b7304c1507325a": [
     [
@@ -6305,6 +6306,7 @@
       }
     ]
   ],
+  "e4d852f08ab6f221": "Workspace tools are unavailable in this conversation",
   "e45dcf348dd8213e": "この接続ではスレッドを変更できません。",
   "4cf9f622f256004d": "作業フォルダーが見つかりません",
   "4a57287a5c4bd4c6": "マシンを準備しています",
@@ -6354,6 +6356,7 @@
   "5480cdeb9795f7a1": "プロジェクトを追加できる接続済みの環境がありません",
   "abd95723403df0ca": [["project"], " で新しいスレッド"],
   "7ad1ff3a368cfe88": "新しいスレッドの作成先...",
+  "22a552a185ea4ea0": "New personal conversation",
   "571ffaa4bc0b1432": "プロジェクトなしで新しいスレッド",
   "9a9813c9ac981d18": "問題をトリアージ",
   "e11e974339bb75ad": "エージェントが T3 Code の問題を調査し、Issue の作成を手伝います",
@@ -7598,6 +7601,7 @@
   "b655b62eded46c1a": "以前のスレッドを読み込めませんでした。再試行",
   "08ff4b5e32bc46b8": "一致するプロジェクトはありません。",
   "6392f9e0f61ae70c": "プロジェクトはまだありません",
+  "c06184b56cf07624": "New personal conversation",
   "19df05d390e2c3ae": "すべてのプロジェクトを表示",
   "84fa7d3765db7e84": "スレッドはまだありません",
   "5a1318ba39deca58": [
@@ -8410,6 +8414,7 @@
   "9415847bb6dca558": [["error"], " プロジェクトは ", ["path"], " にあります。"],
   "6d9a543832f6486a": [["error"], " このクライアントが同期されると、サイドバーに表示されます。"],
   "d2c9a067a5175e4c": "T3 Code はプロジェクトを追加できませんでした。",
+  "c45c039fded458e3": "Could not start a personal conversation",
   "fb68ae7ea4686b5e": "選択した環境に接続して、もう一度お試しください。",
   "12c17fc60b42a941": [["environment"], " を接続して、もう一度お試しください。"],
   "03a98c96b3759e56": ["現在の環境の ", ["title"]],
@@ -8473,6 +8478,11 @@
   "f61766fb193b1c87": "ピン留め解除を元に戻せませんでした",
   "94a54b6af4ff09a7": "対応済みを元に戻せませんでした",
   "d87195520fdeccd9": "スレッド「このスレッド」を削除しますか？",
+  "0eb1f730951b7147": "Knowledge search",
+  "10119115220a2cc1": "Knowledge search is only available from the desktop app's local session.",
+  "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
+  "688bb6c85761867f": "Certificate",
+  "051efcb8f0bbd411": "Logos certificate",
   "73ea724d46b688d0": "サイドバーを表示しました",
   "1ed74c01ee24f8c4": "サイドバーを非表示にしました",
   "6df8a4887307f8cb": "大きすぎてコピーできません。",
@@ -9030,6 +9040,8 @@
   "5ccdfad88d67abce": "スレッドのパンくずリスト",
   "e250dd3ecc9f364a": ["親スレッドを開く: ", ["title"]],
   "8db02b98d4297404": [["title"], " のスレッド操作"],
+  "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
+  "ce06666d9510bde4": "Conversation only",
   "6776c8c65bce6d94": [
     {
       "i": 1,
@@ -10504,6 +10516,12 @@
   "f6d3932712b66fe8": [["label"], "、ツール呼び出しに失敗しました"],
   "e294915783acc627": "ツール呼び出しに失敗しました",
   "8ecb601325fea12b": [["title"], " を開く"],
+  "7b0aa21dde485b57": "Open",
+  "e8906e944a22f1e7": "Knowledge is unavailable. Logos may be stopped, or this session is not authorized for local knowledge access.",
+  "f53a212e91402c76": "Access to knowledge was revoked. Pair with Logos again to search.",
+  "c4392a9d5e673d5b": "The Logos knowledge contract version is incompatible with this app.",
+  "d463035806d9fd80": "Knowledge search is disabled on this server.",
+  "ed1d000cb844bd1a": "Pair Techne with Logos to search your knowledge.",
   "bbe34284050132a0": "作成したスレッドを開く",
   "8fb2556815ae2a75": "サブエージェントのスレッドを開く",
   "d75cf9ecf4f0be12": [
@@ -13060,9 +13078,15 @@
   "3e42814d5a07cf27": "リンク",
   "2fa87a620c5db1e0": "プルリクエストをリンク",
   "d623762e04508b76": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " が ",
-    { "i": 2, "v": "v" },
+    {
+      "i": 2,
+      "v": "v"
+    },
     " へのマージを希望しています"
   ],
   "0c29d9cc83d6b7a4": "メンテナーのアクセス設定を保存できませんでした",
@@ -14523,7 +14547,14 @@
   "90084d8fffa782d8": "あなたがリンク",
   "d7ed527e069220cf": "このスレッドから作成",
   "8f6d43742110dd63": "エージェントがリンク",
-  "a3d03da7c8b9912e": [{ "i": 1, "v": "v" }, " ", "にリンク"],
+  "a3d03da7c8b9912e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "にリンク"
+  ],
   "3b86a20ad2f01d95": "スタックで検出",
   "edd5611a96a67013": "除外済み",
   "3d6039f3e56f6448": "ホストの状態を待っています",
@@ -14555,8 +14586,24 @@
   "4b45e056cfaefaf6": "スレッドから除外",
   "5f029a6440de2840": "リンクされた項目を利用できません",
   "f4c3f09d10b451b3": "スレッドの環境を利用できません。",
-  "d2645d42c8609ac7": [["count", "plural", { "other": [["count"], " 件リンク済み"] }]],
-  "5b244ccb8a5d771e": [["count", "plural", { "other": [["count"], " 件オープン"] }]],
+  "d2645d42c8609ac7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件リンク済み"]
+      }
+    ]
+  ],
+  "5b244ccb8a5d771e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件オープン"]
+      }
+    ]
+  ],
   "106c1bf3308a8c33": "監視中: チェックの完了、コメントの追加、ブランチの競合が発生するとエージェントが起動します",
   "15a560968264b0ed": "開く",
   "a4e0e1e0bad3dcd8": "リンクされたプルリクエストはありません",
@@ -15127,6 +15174,9 @@
   "dbe183a9dbab32db": "リンクを表示",
   "ed2bb78baf496744": "ホスト版アプリのペアリングリンク",
   "1beaf4a85c14844b": "ペアリングコード",
+  "3b7afd976c20c3b0": "Pair with Logos",
+  "b6d0bd7f2e3d326e": "Search knowledge",
+  "2870769c4144764d": "Search your knowledge",
   "e4492a691453dc80": "ここではクリップボードにコピーできません。接続したいデバイスで、このホスト版アプリのリンクを開くか手動でコピーしてください。",
   "433cae14fadad2c9": "ここではクリップボードにコピーできません。接続したいデバイスで、この完全なペアリング URL を開くか手動でコピーしてください。",
   "d9f4dc4452ea2a59": "ここではクリップボードにコピーできません。このコードを手動で別のクライアントにコピーしてください。",
@@ -15210,7 +15260,15 @@
   "e05df18a60c4310e": "共有ポリシー",
   "1a242d5421628927": "購読した間隔が経過した後に、バックグラウンド作業を実行してよいかを制御します。",
   "77fdf9a4e5c0285d": "リモートブランチの状態をバックグラウンドで更新します。",
-  "f611fca39aa67e8f": [["count", "plural", { "other": "秒" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": "秒"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "プロバイダーの状態確認の間隔",
   "bae66b38e31db722": "プロバイダーの利用可否、バージョン、認証状態を更新します。モデルカタログの更新はプロバイダーの更新確認に従います。",
   "4105164e21ea3baf": "ホストの電源モニター",
@@ -18631,6 +18689,28 @@
   "a8c2b705bbb43a80": "一致するものはありません。",
   "9918143fb25b59c9": "設定のセクション",
   "37f93cf8a394f529": "検索",
+  "4fb11347574d4583": "Back to results",
+  "3a850760ba5ca0fb": "No results.",
+  "e04bba03e3dfc895": [
+    "Revision ",
+    ["revision"],
+    " · ",
+    ["processor"],
+    " · bytes ",
+    ["offset"],
+    "–",
+    ["end"]
+  ],
+  "3e1de452dde3bebf": [
+    "Source ",
+    ["source"],
+    " · Item ",
+    ["item"],
+    " · Source digest ",
+    ["digest"],
+    " · Text digest ",
+    ["textDigest"]
+  ],
   "776b57ff6b80a04d": "設定を検索",
   "9576ed9e37ba8a78": "設定の検索をクリア",
   "df39fd80b3b9e7e7": "設定の検索結果",
@@ -22555,10 +22635,22 @@
   "99787fcc8906b220": "絵文字",
   "9f218771174cc38d": "モノグラム",
   "d181b3bad4079daa": [
-    ["count", "plural", { "other": [["count"], " 件の T3 フィードバックを作成しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の T3 フィードバックを作成しました"]
+      }
+    ]
   ],
   "e7c9da1231bedb7a": [
-    ["count", "plural", { "other": [["count"], " 件の T3 フィードバックの作成を試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の T3 フィードバックの作成を試みました"]
+      }
+    ]
   ],
   "99d5c1ebf7b55fa5": [
     [
@@ -22575,10 +22667,22 @@
     ]
   ],
   "7691b8f075264bbf": [
-    ["count", "plural", { "other": ["T3 ツールを ", ["count"], " 回検索しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 ツールを ", ["count"], " 回検索しました"]
+      }
+    ]
   ],
   "8da6d26f2524bdc3": [
-    ["count", "plural", { "other": ["T3 ツールの検索を ", ["count"], " 回試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 ツールの検索を ", ["count"], " 回試みました"]
+      }
+    ]
   ],
   "0bbbf11cb77ddc50": [
     [
@@ -22653,8 +22757,22 @@
   "a0a40e4f3b7652dd": [["label"], "の項目"],
   "6bfbb7478e35f0f6": "辞書",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" (", { "i": 3, "v": "v" }, " 経由)"] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " (",
+        {
+          "i": 3,
+          "v": "v"
+        },
+        " 経由)"
+      ]
+    }
   ],
   "1d39176684bf17b3": "スキルの指示を挿入できませんでした。読み取り可能な完全なローカルスキルファイルを選択してください。",
   "c626556267b04869": "音声入力は送信されませんでした。元の下書きのキーを安全に保存するか削除してから、もう一度送信してください。",
@@ -22677,11 +22795,21 @@
     " オーナーの設定に従います。"
   ],
   "a21254b9f28477f8": [["repository"], " の ", ["label"], " アカウント"],
-  "ee6b90e6f14ca6b5": ["デフォルト（", { "t": "RedactedLogin", "i": 1 }, "）"],
+  "ee6b90e6f14ca6b5": [
+    "デフォルト（",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    "）"
+  ],
   "affaa9baf4210546": "デフォルト",
   "9074ac3bf0bf490a": [
     "このログインはサインインしていないため、",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " はデフォルトのアカウントを使用します。"
   ],
   "4e1b110c75783939": "上書きを解除",

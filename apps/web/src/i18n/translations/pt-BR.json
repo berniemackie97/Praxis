@@ -3397,6 +3397,7 @@
   "16fdda75ed209332": "O ambiente não tem sessão.",
   "73697a9ce78c8797": "O ambiente de origem não está conectado.",
   "a4737907fab5726a": "A pasta das threads sem projeto ainda não chegou a este dispositivo. Tente novamente.",
+  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "6a34c0d17c259cc9": "Nenhum projeto",
   "c4b7304c1507325a": [
     [
@@ -6661,6 +6662,7 @@
       }
     ]
   ],
+  "e4d852f08ab6f221": "Workspace tools are unavailable in this conversation",
   "e45dcf348dd8213e": "Esta conexão não pode alterar threads.",
   "4cf9f622f256004d": "Pasta de trabalho ausente",
   "4a57287a5c4bd4c6": "Preparando a máquina",
@@ -6710,6 +6712,7 @@
   "5480cdeb9795f7a1": "Nenhum ambiente conectado pode adicionar um projeto",
   "abd95723403df0ca": ["Nova thread em ", ["project"]],
   "7ad1ff3a368cfe88": "Nova thread em...",
+  "22a552a185ea4ea0": "New personal conversation",
   "571ffaa4bc0b1432": "Nova thread sem projeto",
   "9a9813c9ac981d18": "Fazer a triagem de um problema",
   "e11e974339bb75ad": "Um agente investiga um problema do T3 Code e ajuda a abrir uma issue",
@@ -7980,6 +7983,7 @@
   "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
   "08ff4b5e32bc46b8": "Nenhum projeto correspondente.",
   "6392f9e0f61ae70c": "Nenhum projeto ainda",
+  "c06184b56cf07624": "New personal conversation",
   "19df05d390e2c3ae": "Mostrar todos os projetos",
   "84fa7d3765db7e84": "Nenhuma thread ainda",
   "5a1318ba39deca58": [
@@ -8434,7 +8438,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitação de alteração", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "solicitação de alteração",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8443,7 +8451,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitações de alteração", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "solicitações de alteração",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -8928,6 +8940,7 @@
     " Ele vai aparecer na barra lateral quando este cliente se atualizar."
   ],
   "d2c9a067a5175e4c": "O T3 Code não conseguiu adicionar o projeto.",
+  "c45c039fded458e3": "Could not start a personal conversation",
   "fb68ae7ea4686b5e": "Conecte o ambiente selecionado e tente novamente.",
   "12c17fc60b42a941": ["Conecte ", ["environment"], " e tente novamente."],
   "03a98c96b3759e56": [["title"], " no ambiente atual"],
@@ -8995,6 +9008,11 @@
   "f61766fb193b1c87": "Falha ao desfazer a desafixação",
   "94a54b6af4ff09a7": "Falha ao desfazer a conclusão",
   "d87195520fdeccd9": "Excluir a thread \"esta thread\"?",
+  "0eb1f730951b7147": "Knowledge search",
+  "10119115220a2cc1": "Knowledge search is only available from the desktop app's local session.",
+  "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
+  "688bb6c85761867f": "Certificate",
+  "051efcb8f0bbd411": "Logos certificate",
   "73ea724d46b688d0": "Barra lateral exibida",
   "1ed74c01ee24f8c4": "Barra lateral oculta",
   "6df8a4887307f8cb": "Grande demais para copiar.",
@@ -9561,6 +9579,8 @@
   "5ccdfad88d67abce": "Trilha da thread",
   "e250dd3ecc9f364a": ["Abrir a thread principal: ", ["title"]],
   "8db02b98d4297404": ["Ações da thread ", ["title"]],
+  "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
+  "ce06666d9510bde4": "Conversation only",
   "6776c8c65bce6d94": [
     "Nova thread em ",
     {
@@ -11044,6 +11064,12 @@
   "f6d3932712b66fe8": [["label"], ", falha na chamada de ferramenta"],
   "e294915783acc627": "Falha na chamada de ferramenta",
   "8ecb601325fea12b": ["Abrir ", ["title"]],
+  "7b0aa21dde485b57": "Open",
+  "e8906e944a22f1e7": "Knowledge is unavailable. Logos may be stopped, or this session is not authorized for local knowledge access.",
+  "f53a212e91402c76": "Access to knowledge was revoked. Pair with Logos again to search.",
+  "c4392a9d5e673d5b": "The Logos knowledge contract version is incompatible with this app.",
+  "d463035806d9fd80": "Knowledge search is disabled on this server.",
+  "ed1d000cb844bd1a": "Pair Techne with Logos to search your knowledge.",
   "bbe34284050132a0": "Abrir a thread criada",
   "8fb2556815ae2a75": "Abrir a thread do subagente",
   "d75cf9ecf4f0be12": [
@@ -13667,7 +13693,17 @@
   "ec4bf0bce12d6b9c": "Vinculando...",
   "3e42814d5a07cf27": "Vincular",
   "2fa87a620c5db1e0": "Vincular pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " quer mesclar em ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quer mesclar em ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Não foi possível salvar o acesso dos mantenedores",
   "0132728080519974": [
     "Falha ao copiar o link ",
@@ -15326,7 +15362,14 @@
   "90084d8fffa782d8": "Vinculado por você",
   "d7ed527e069220cf": "Criado a partir desta thread",
   "8f6d43742110dd63": "Vinculado pelo agente",
-  "a3d03da7c8b9912e": ["vinculado", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "vinculado",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Encontrado na pilha",
   "edd5611a96a67013": "Dispensado",
   "3d6039f3e56f6448": "Aguardando o estado do host",
@@ -15359,10 +15402,24 @@
   "5f029a6440de2840": "Itens vinculados indisponíveis",
   "f4c3f09d10b451b3": "O ambiente da thread não está disponível.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " vinculado"], "other": [["count"], " vinculados"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " vinculado"],
+        "other": [["count"], " vinculados"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " aberto"], "other": [["count"], " abertos"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aberto"],
+        "other": [["count"], " abertos"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Acompanhando: o agente é ativado quando as verificações terminam, alguém comenta ou o branch entra em conflito",
   "15a560968264b0ed": "Abrir",
@@ -15972,6 +16029,9 @@
   "dbe183a9dbab32db": "Mostrar link",
   "ed2bb78baf496744": "Link de pareamento do app hospedado",
   "1beaf4a85c14844b": "Código de pareamento",
+  "3b7afd976c20c3b0": "Pair with Logos",
+  "b6d0bd7f2e3d326e": "Search knowledge",
+  "2870769c4144764d": "Search your knowledge",
   "e4492a691453dc80": "Não é possível copiar para a área de transferência aqui. Abra ou copie manualmente este link do app hospedado no dispositivo que você quer conectar.",
   "433cae14fadad2c9": "Não é possível copiar para a área de transferência aqui. Abra ou copie manualmente esta URL de pareamento completa no dispositivo que você quer conectar.",
   "d9f4dc4452ea2a59": "Não é possível copiar para a área de transferência aqui. Copie manualmente este código em outro cliente.",
@@ -16055,7 +16115,16 @@
   "e05df18a60c4310e": "Política compartilhada",
   "1a242d5421628927": "Controla se o trabalho em segundo plano pode rodar depois que um intervalo inscrito dispara.",
   "77fdf9a4e5c0285d": "Atualiza o status dos branches remotos em segundo plano.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "segundo", "other": "segundos" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "segundo",
+        "other": "segundos"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalo de saúde dos provedores",
   "bae66b38e31db722": "Atualiza a disponibilidade, as versões e o estado de autenticação dos provedores. As atualizações do catálogo de modelos seguem as verificações de atualização dos provedores.",
   "4105164e21ea3baf": "Monitor de energia do host",
@@ -19545,6 +19614,28 @@
   "a8c2b705bbb43a80": "Nenhum resultado encontrado.",
   "9918143fb25b59c9": "Seções de configurações",
   "37f93cf8a394f529": "Pesquisar",
+  "4fb11347574d4583": "Back to results",
+  "3a850760ba5ca0fb": "No results.",
+  "e04bba03e3dfc895": [
+    "Revision ",
+    ["revision"],
+    " · ",
+    ["processor"],
+    " · bytes ",
+    ["offset"],
+    "–",
+    ["end"]
+  ],
+  "3e1de452dde3bebf": [
+    "Source ",
+    ["source"],
+    " · Item ",
+    ["item"],
+    " · Source digest ",
+    ["digest"],
+    " · Text digest ",
+    ["textDigest"]
+  ],
   "776b57ff6b80a04d": "Buscar configurações",
   "9576ed9e37ba8a78": "Limpar pesquisa de configurações",
   "df39fd80b3b9e7e7": "Resultados da pesquisa de configurações",
@@ -23736,8 +23827,21 @@
   "a0a40e4f3b7652dd": ["Entradas do ", ["label"]],
   "6bfbb7478e35f0f6": "dicionário",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "c626556267b04869": "O ditado não foi enviado. Proteja ou remova as chaves do rascunho original e envie novamente.",
@@ -23761,11 +23865,21 @@
     " nas configurações de Controle de versão."
   ],
   "a21254b9f28477f8": ["Conta do ", ["label"], " para ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Padrão (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Padrão (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Padrão",
   "9074ac3bf0bf490a": [
     "Este login não está mais conectado, então ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " usa a conta padrão."
   ],
   "4e1b110c75783939": "Remover substituição",

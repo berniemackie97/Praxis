@@ -102,6 +102,7 @@ import {
   type ProjectFileFailure,
   type ProjectFileOperation,
   type ProjectMutation,
+  ProjectId,
   ProjectListEntriesError,
   ProjectReadFileError,
   ProjectSearchContentsError,
@@ -3259,6 +3260,38 @@ export const layerOrchestrationDispatchWsRpc = (options: {
     }),
   );
 
+// Each RPC layer builds the checks it uses; the services come from the final merged layer.
+const threadCapabilitiesForWs = Effect.fn("ws.threadCapabilities")(function* () {
+  const projects = yield* ProjectStore.ProjectStoreV2;
+  const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+  return ThreadCapabilitiesService.makeThreadCapabilitiesService({
+    projects,
+    getThreadShell: (threadId) => threadManagement.getThreadShell(threadId),
+    path: yield* Path.Path,
+  });
+});
+
+const requireThreadCapability = (threadId: ThreadId | string, capability: string) =>
+  Effect.flatMap(threadCapabilitiesForWs(), (threadCapabilities) =>
+    threadCapabilities
+      .assertThreadCapability(ThreadId.make(threadId), capability)
+      .pipe(Effect.mapError(ThreadCapabilitiesService.toRpcCapabilityError)),
+  );
+
+const requireWorkspaceCapability = (cwd: string, capability: string) =>
+  Effect.flatMap(threadCapabilitiesForWs(), (threadCapabilities) =>
+    threadCapabilities
+      .assertWorkspaceCapability(cwd, capability)
+      .pipe(Effect.mapError(ThreadCapabilitiesService.toRpcCapabilityError)),
+  );
+
+const requireProjectCapability = (projectId: ProjectId | string, capability: string) =>
+  Effect.flatMap(threadCapabilitiesForWs(), (threadCapabilities) =>
+    threadCapabilities
+      .assertProjectCapability(ProjectId.make(projectId), capability)
+      .pipe(Effect.mapError(ThreadCapabilitiesService.toRpcCapabilityError)),
+  );
+
 export const layerVcsStatusAndWorkspaceWsRpc = VcsStatusAndWorkspaceWsRpcGroup.toLayer(
   Effect.gen(function* () {
     const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
@@ -3297,9 +3330,8 @@ export const layerTerminalWsRpc = TerminalWsRpcGroup.toLayer(
     const prepareTerminalLaunch = yield* makePrepareTerminalLaunch(threadManagement.getThreadShell);
     return TerminalWsRpcGroup.of({
       [WS_METHODS.terminalOpen]: (input) =>
-        requireThreadCapability(input.threadId, "terminal")
-          .pipe(Effect.andThen(prepareTerminalLaunch(input)))
-          .pipe(
+        requireThreadCapability(input.threadId, "terminal").pipe(
+          Effect.andThen(prepareTerminalLaunch(input)),
           Effect.flatMap((launch) =>
             terminalManager
               .open(launch.input)
@@ -3308,9 +3340,8 @@ export const layerTerminalWsRpc = TerminalWsRpcGroup.toLayer(
         ),
       [WS_METHODS.terminalAttach]: (input, metadata) =>
         Stream.unwrap(
-          requireThreadCapability(input.threadId, "terminal")
-            .pipe(Effect.andThen(prepareTerminalLaunch(input)))
-            .pipe(
+          requireThreadCapability(input.threadId, "terminal").pipe(
+            Effect.andThen(prepareTerminalLaunch(input)),
             Effect.map((launch) =>
               terminalManager
                 .attachOutputStream(launch.input, terminalViewerId(metadata))
@@ -3399,23 +3430,6 @@ const layerWsRpc = (
         const projectStore = yield* ProjectStore.ProjectStoreV2;
         const projectService = yield* ProjectService.ProjectService;
         const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
-        const threadCapabilities = ThreadCapabilitiesService.makeThreadCapabilitiesService({
-          projects: projectStore,
-          getThreadShell: (threadId) => threadManagement.getThreadShell(threadId),
-          path: yield* Path.Path,
-        });
-        const requireThreadCapability = (threadId: ThreadId | string, capability: string) =>
-          threadCapabilities
-            .assertThreadCapability(ThreadId.make(threadId), capability)
-            .pipe(Effect.mapError(ThreadCapabilitiesService.toRpcCapabilityError));
-        const requireWorkspaceCapability = (cwd: string, capability: string) =>
-          threadCapabilities
-            .assertWorkspaceCapability(cwd, capability)
-            .pipe(Effect.mapError(ThreadCapabilitiesService.toRpcCapabilityError));
-        const requireProjectCapability = (projectId: ProjectId | string, capability: string) =>
-          threadCapabilities
-            .assertProjectCapability(ProjectId.make(projectId), capability)
-            .pipe(Effect.mapError(ThreadCapabilitiesService.toRpcCapabilityError));
         const threadWorkspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
         const threadSearch = yield* ThreadSearch.ThreadSearch;
 
@@ -4699,8 +4713,7 @@ const layerWsRpc = (
           [WS_METHODS.projectsEnsurePersonal]: () =>
             managedFolders.ensurePersonalProject.pipe(
               Effect.mapError(
-                (cause) =>
-                  new OrchestrationDispatchCommandError({ message: cause.message, cause }),
+                (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
               ),
             ),
           [WS_METHODS.projectsCreateNew]: (input) =>

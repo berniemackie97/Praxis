@@ -729,7 +729,11 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
     toMigrationInclusive === undefined || toMigrationInclusive >= FIRST_V2_MIGRATION_ID;
   const praxisPending = includesV2 && (yield* hasPendingPraxisMigrations());
   // The desktop waits past its readiness budget until the finished line follows this one.
-  if (preview || praxisPending || latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)) {
+  if (
+    preview ||
+    praxisPending ||
+    latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)
+  ) {
     yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   }
   const previewMigrations = preview ? yield* reconcileV2PreviewMigration() : [];

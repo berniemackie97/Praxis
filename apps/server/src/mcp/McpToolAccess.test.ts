@@ -728,17 +728,18 @@ it.effect(
       const threadMap = new Map([
         [
           personalThreadId,
-          liveThreadShell(personalThreadId, {
+          McpToolAccessTestkit.liveThreadShell(personalThreadId, {
             capabilities: deriveThreadCapabilities("personal"),
           }),
         ],
         [
           repoThreadId,
-          liveThreadShell(repoThreadId, {
+          McpToolAccessTestkit.liveThreadShell(repoThreadId, {
             capabilities: deriveThreadCapabilities("repository"),
           }),
         ],
       ]);
+      // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- The subject is McpToolAccess's capability check; a real ThreadManagement would add a database to every case.
       const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
         getThreadShell: (threadId) => Effect.succeed(threadMap.get(threadId) ?? null),
       });

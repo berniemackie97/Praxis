@@ -2705,7 +2705,7 @@ const subagentInstructions =
     });
 
 export function claudeDisallowedToolsForCapabilities(
-  capabilities: ProviderAdapter.ProviderAdapterV2RuntimePolicy["capabilities"],
+  capabilities: ProviderAdapter.ProviderAdapterRuntimePolicy["capabilities"],
 ): ReadonlyArray<string> | undefined {
   if (capabilities === undefined) return undefined;
   const disallowed: Array<string> = [];

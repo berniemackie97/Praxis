@@ -1894,6 +1894,7 @@ it.effect("an answered question reads only the parent's queued runs", () => {
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const reactor = yield* DelegatedTaskQuestionReactor.DelegatedTaskQuestionReactor;
     const eventSink = yield* EventSink.EventSinkV2;
+    yield* seedProject(ProjectId.make("project:answered-question"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-answered-question-parent"),
@@ -3123,6 +3124,7 @@ it.effect("queues a send behind a run whose instance was removed", () =>
     const providerThreadId = ProviderThreadId.make("provider-thread:removed-instance");
     const removed = ProviderInstanceId.make("removedSeat");
     const now = yield* DateTime.now;
+    yield* seedProject(ProjectId.make("project:removed-instance"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-removed-instance"),
@@ -3570,6 +3572,7 @@ it.effect("starts an agent pull request watch without reading runs Stop cannot h
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const sql = yield* SqlClient.SqlClient;
     const threadId = ThreadId.make("thread:agent-watch-history");
+    yield* seedProject(ProjectId.make("project:agent-watch-history"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-agent-watch-history"),

@@ -9,11 +9,10 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { AtomRegistry } from "effect/reactivity";
-import { msg } from "gt-react";
+import { msg, useMessages, type M } from "gt-react";
 import { useContext } from "react";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 import {
   type EnvironmentPresentation,
   useEnvironments,
@@ -22,7 +21,7 @@ import {
 import { projectEnvironment } from "~/state/projects";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
 
-function reportPersonalFailure(title: string, error: unknown) {
+function reportPersonalFailure(m: M, title: string, error: unknown) {
   toastManager.add(
     stackedThreadToast({
       type: "error",
@@ -41,6 +40,7 @@ function createPersonalProjectActions(input: {
   readonly primaryEnvironmentId: () => EnvironmentId | null;
   readonly registry: AtomRegistry.AtomRegistry;
   readonly handleNewThread: NewThreadHandler;
+  readonly m: M;
 }) {
   const isConnected = (environmentId: EnvironmentId | null): boolean => {
     if (environmentId === null) return false;
@@ -64,7 +64,7 @@ function createPersonalProjectActions(input: {
 
   const openPersonalProject = async (
     environmentId: EnvironmentId,
-    failureTitle = m(msg("Could not start a personal conversation")),
+    failureTitle = input.m(msg("Could not start a personal conversation")),
   ): Promise<EnvironmentProject | null> => {
     const command = projectEnvironment.openPersonal;
     const result = await runAtomCommand(
@@ -75,7 +75,7 @@ function createPersonalProjectActions(input: {
     );
     if (result._tag === "Success") return result.value;
     if (!isAtomCommandInterrupted(result)) {
-      reportPersonalFailure(failureTitle, squashAtomCommandFailure(result));
+      reportPersonalFailure(input.m, failureTitle, squashAtomCommandFailure(result));
     }
     return null;
   };
@@ -86,7 +86,11 @@ function createPersonalProjectActions(input: {
       await input
         .handleNewThread(scopeProjectRef(project.environmentId, project.id))
         .catch((error: unknown) =>
-          reportPersonalFailure(m(msg("Could not start a personal conversation")), error),
+          reportPersonalFailure(
+            input.m,
+            input.m(msg("Could not start a personal conversation")),
+            error,
+          ),
         );
     }
   };
@@ -99,10 +103,12 @@ export function usePersonalProject() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const registry = useContext(RegistryContext);
   const handleNewThread = useNewThreadHandler();
+  const m = useMessages();
   return createPersonalProjectActions({
     environments: () => environments,
     primaryEnvironmentId: () => primaryEnvironmentId,
     registry,
     handleNewThread,
+    m,
   });
 }

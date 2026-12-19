@@ -1,5 +1,6 @@
-import type {
-  ModelSelection,
+import {
+  deriveThreadCapabilities,
+  type ModelSelection,
   OrchestrationV2ThreadShell,
   ProjectId,
   RuntimeMode,
@@ -50,6 +51,7 @@ export function v2PullRequestThread(thread: PullRequestTestThread): Orchestratio
     branch: thread.branch,
     worktreePath: thread.worktreePath,
     pullRequests: thread.pullRequests,
+    capabilities: deriveThreadCapabilities("repository"),
     linkedPullRequest: thread.linkedPullRequest,
     branchPullRequest: thread.branchPullRequest,
     createdBy: "user",

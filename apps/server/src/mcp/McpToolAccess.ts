@@ -255,7 +255,7 @@ export const actsAsCaller = <P, A, E, R>(
     (params: P) =>
       requireThreadCaller.pipe(
         Effect.andThen(writingCaller),
-        Effect.andThen(
+        Effect.tap(() =>
           options === undefined
             ? Effect.void
             : assertCallerThreadCapability(options.requiredThreadCapability),

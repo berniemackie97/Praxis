@@ -4045,6 +4045,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           label: "Voice",
         };
 
+        yield* seedProject({
+          projectId: ProjectId.make(`runtime-layer-voice-title-${name}-project`),
+          title: `runtime-layer-voice-title-${name}-project`,
+          workspaceRoot: `/tmp/runtime-layer-voice-title-${name}-project`,
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           createdBy: "user",
@@ -5082,6 +5089,7 @@ const SCRATCH_ROOT = "/tmp/runtime-layer-promotion-scratch";
 const SCRATCH_PROJECT_ID = ProjectId.make("runtime-layer-promotion-scratch");
 const layerScratchPromotionTest = ThreadWorkspaceService.layer.pipe(
   Layer.provide(
+    // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- This case promotes a scratch thread; a real ManagedProjectFolders would touch the filesystem outside the test's scratch root.
     Layer.succeed(ManagedProjectFolders.ManagedProjectFolders, {
       scratchRoot: Effect.succeedSome(SCRATCH_ROOT),
       settledScratchRoot: Effect.succeedSome(SCRATCH_ROOT),
@@ -5536,6 +5544,13 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make("restore-pr-link");
       const key = { host: "github.com", repository: "pingdotgg/t3code", number: 7 };
+      yield* seedProject({
+        projectId: ProjectId.make("restore-pr-project"),
+        title: "restore-pr-project",
+        workspaceRoot: "/tmp/restore-pr-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -5584,6 +5599,13 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make("stop-pr-watch");
       const key = { host: "github.com", repository: "pingdotgg/t3code" };
+      yield* seedProject({
+        projectId: ProjectId.make("stop-pr-project"),
+        title: "stop-pr-project",
+        workspaceRoot: "/tmp/stop-pr-project",
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",

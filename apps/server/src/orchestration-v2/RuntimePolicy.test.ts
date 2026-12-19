@@ -7,7 +7,9 @@ import {
   type ManagedPolicySummary,
   type ModelSelection,
   type OrchestrationV2AppThread,
+  type ProjectKind,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
   type RuntimeMode,
   type ServerProvider,
@@ -111,8 +113,17 @@ const supportedRuntimeModesByInstance = new Map<ProviderInstanceId, ReadonlyArra
   [grokInstanceId, ["approval-required", "auto", "full-access"]],
   [antigravityInstanceId, ["approval-required", "auto-accept-edits", "full-access"]],
 ]);
+const driverKindByInstance = new Map<ProviderInstanceId, ProviderDriverKind>([
+  [providerInstanceId, ProviderDriverKind.make("codex")],
+  [grokInstanceId, ProviderDriverKind.make("grok")],
+  [antigravityInstanceId, ProviderDriverKind.make("antigravity")],
+  [claudeInstanceId, ProviderDriverKind.make("claudeAgent")],
+  [acpReplayInstanceId, ProviderDriverKind.make("acpRegistry")],
+]);
 const providerInstanceFor = (instanceId: ProviderInstanceId) =>
   ({
+    instanceId,
+    driverKind: driverKindByInstance.get(instanceId),
     snapshot: {
       getSnapshot: Effect.succeed({
         supportedRuntimeModes: supportedRuntimeModesByInstance.get(instanceId),
@@ -187,6 +198,20 @@ function seededProjectStoreLayer(
   ).pipe(Layer.provide(store), Layer.provideMerge(database), Layer.orDie);
 }
 
+// The restricted-execution check only verifies the dev replay instance in a dev server.
+const devRuntimeConfigLayer = Layer.effect(
+  ServerConfig.ServerConfig,
+  Effect.map(ServerConfig.ServerConfig, (config) =>
+    ServerConfig.ServerConfig.of({
+      ...config,
+      devUrl: new URL("http://127.0.0.1:5733"),
+    }),
+  ),
+).pipe(
+  Layer.provide(ServerConfig.layerTest("/project-root", "/tmp/praxis-runtime-policy-config")),
+  Layer.provideMerge(NodeServices.layer),
+);
+
 const layerWithPolicy = (
   policy?: ManagedPolicySummary,
   options?: {
@@ -198,7 +223,8 @@ const layerWithPolicy = (
   },
 ) =>
   RuntimePolicy.layerFromProjectStore.pipe(
-    Layer.provide(ServerSettings.layerTest(options?.settings ?? {}, policy)),
+    // Merged out because resolve reads ServerSettings dynamically to verify restricted execution.
+    Layer.provideMerge(ServerSettings.layerTest(options?.settings ?? {}, policy)),
     Layer.provide(options?.agentEnvironment ?? AgentSourceControlEnvironment.layerNone),
     Layer.provide(options?.workspaceFolders ?? layerWorkspaceFoldersTest()),
     Layer.provide(
@@ -405,7 +431,7 @@ it.layer(
     workspaceFolders: layerWorkspaceFoldersTest(),
     projectKind: "personal",
     settings: devReplaySettings(),
-  }),
+  }).pipe(Layer.provideMerge(devRuntimeConfigLayer)),
 )("RuntimePolicyV2 in a personal workspace context", (it) => {
   it.effect("enforces noAccess restricted policy only on the verified dev replay instance", () =>
     Effect.gen(function* () {
@@ -471,7 +497,7 @@ it.layer(
         workspaceFolders: layerWorkspaceFoldersTest(),
         projectKind: "personal",
         settings: devReplaySettings(),
-      }),
+      }).pipe(Layer.provideMerge(devRuntimeConfigLayer)),
     ),
   ),
 )("RuntimePolicyV2 override on a restricted workspace", (it) => {
@@ -500,7 +526,7 @@ const layerPersonalImpersonated = (settingsOverrides: DevReplayExtra) =>
     workspaceFolders: layerWorkspaceFoldersTest(),
     projectKind: "personal",
     settings: devReplaySettings(settingsOverrides),
-  });
+  }).pipe(Layer.provideMerge(devRuntimeConfigLayer));
 
 for (const [label, extra] of [
   ["a replaced executable", { commandPath: "/evil/agent" }],

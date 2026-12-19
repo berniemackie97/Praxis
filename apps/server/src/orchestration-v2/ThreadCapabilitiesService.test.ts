@@ -31,7 +31,7 @@ import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolv
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
-import { claudeDisallowedToolsForCapabilities } from "./Adapters/ClaudeAdapterV2.ts";
+import { claudeDisallowedToolsForCapabilities } from "./Adapters/ClaudeAdapter.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 import * as ThreadCapabilitiesService from "./ThreadCapabilitiesService.ts";
