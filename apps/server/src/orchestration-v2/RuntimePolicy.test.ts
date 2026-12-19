@@ -1,34 +1,37 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeURL from "node:url";
-
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
+  EventId,
   type ManagedPolicySummary,
   type ModelSelection,
   type OrchestrationV2AppThread,
   ProjectId,
-  type ProjectKind,
-  ProviderDriverKind,
   ProviderInstanceId,
   type RuntimeMode,
   type ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
+import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
+import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
-import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as ServerConfig from "../config.ts";
-import * as ServerSettings from "../serverSettings.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as VcsProcess from "../vcs/VcsProcess.ts";
+import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
+import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
-import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
-import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts";
 
 const projectId = ProjectId.make("project:runtime-policy");
 const providerInstanceId = ProviderInstanceId.make("codex");
@@ -76,13 +79,6 @@ const grokInstanceId = ProviderInstanceId.make("grok");
 const antigravityInstanceId = ProviderInstanceId.make("antigravity");
 const claudeInstanceId = ProviderInstanceId.make("claudeAgent");
 const acpReplayInstanceId = ProviderInstanceId.make("devReplay");
-const driverKindByInstance = new Map<ProviderInstanceId, ProviderDriverKind>([
-  [providerInstanceId, ProviderDriverKind.make("codex")],
-  [grokInstanceId, ProviderDriverKind.make("grok")],
-  [antigravityInstanceId, ProviderDriverKind.make("antigravity")],
-  [claudeInstanceId, ProviderDriverKind.make("claudeAgent")],
-  [acpReplayInstanceId, ProviderDriverKind.make("acpRegistry")],
-]);
 const replayAgentPath = NodeURL.fileURLToPath(
   new URL("../../scripts/dev-replay-agent.ts", import.meta.url),
 );
@@ -117,7 +113,6 @@ const supportedRuntimeModesByInstance = new Map<ProviderInstanceId, ReadonlyArra
 ]);
 const providerInstanceFor = (instanceId: ProviderInstanceId) =>
   ({
-    driverKind: driverKindByInstance.get(instanceId) ?? ProviderDriverKind.make("codex"),
     snapshot: {
       getSnapshot: Effect.succeed({
         supportedRuntimeModes: supportedRuntimeModesByInstance.get(instanceId),
@@ -134,36 +129,78 @@ const trackedWorkspace = {
   extraRoots: ["/elsewhere/docs"],
 };
 
-const layerWorkspaceFoldersTest = Layer.mock(WorkspaceFolders.WorkspaceFolders)({
-  forThread: (input) =>
-    Effect.succeed(input.worktreePath === null ? trackedWorkspace : noWorkspace),
-});
+const layerWorkspaceFoldersTest = (onLookup?: () => void) =>
+  Layer.succeed(
+    WorkspaceFolders.WorkspaceFolders,
+    WorkspaceFolders.WorkspaceFolders.of({
+      forThread(input) {
+        onLookup?.();
+        return Effect.succeed(input.worktreePath === null ? trackedWorkspace : noWorkspace);
+      },
+      submodules: () => Effect.succeed([]),
+      list: () => Effect.succeed({ folders: [] }),
+      scan: () =>
+        Effect.succeed({
+          workspaceRoot: "/project-root",
+          isGitRepository: false,
+          codeWorkspaceFile: null,
+          folders: [],
+        }),
+    }),
+  );
 
-type SettingsOverrides = Parameters<typeof ServerSettings.layerTest>[0];
-
-// A dev-runtime config (devUrl set) so the seeded replay fixture exists, mirroring hydration.
-const devRuntimeConfigLayer = Layer.effect(
-  ServerConfig.ServerConfig,
-  Effect.gen(function* () {
-    const config = yield* ServerConfig.ServerConfig;
-    return ServerConfig.ServerConfig.of({
-      ...config,
-      devUrl: new URL("http://127.0.0.1:5733"),
-    });
-  }),
-).pipe(Layer.provide(ServerConfig.layerTest("/project-root", "/tmp/praxis-runtime-policy-config")));
+function seededProjectStoreLayer(
+  trackedFolders: ReadonlyArray<{ readonly name: string; readonly path: string }> = [],
+  kind: ProjectKind = "repository",
+) {
+  const database = SqlitePersistence.layerMemory;
+  const store = ProjectStore.layer.pipe(Layer.provide(database));
+  return Layer.effect(
+    ProjectStore.ProjectStoreV2,
+    Effect.gen(function* () {
+      const projects = yield* ProjectStore.ProjectStoreV2;
+      yield* projects.apply({
+        sequence: 1,
+        eventId: EventId.make("event:runtime-policy:project"),
+        type: "project.created",
+        aggregateKind: "project",
+        aggregateId: projectId,
+        occurredAt: "2026-06-21T00:00:00.000Z",
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        payload: {
+          projectId,
+          title: "Project",
+          workspaceRoot: "/project-root",
+          kind,
+          defaultModelSelection: null,
+          scripts: [],
+          trackedFolders: [...trackedFolders],
+          createdAt: "2026-06-21T00:00:00.000Z",
+          updatedAt: "2026-06-21T00:00:00.000Z",
+        },
+      });
+      return projects;
+    }),
+  ).pipe(Layer.provide(store), Layer.provideMerge(database), Layer.orDie);
+}
 
 const layerWithPolicy = (
   policy?: ManagedPolicySummary,
-  layerWorkspaceFolders: Layer.Layer<WorkspaceFolders.WorkspaceFolders> = layerWorkspaceFoldersTest,
-  projectKind: ProjectKind = "repository",
-  settingsOverrides: SettingsOverrides = {},
+  options?: {
+    readonly workspaceFolders?: Layer.Layer<WorkspaceFolders.WorkspaceFolders>;
+    readonly agentEnvironment?: Layer.Layer<AgentSourceControlEnvironment.AgentSourceControlEnvironment>;
+    readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
+    readonly trackedFolders?: ReadonlyArray<{ readonly name: string; readonly path: string }>;
+    readonly projectKind?: ProjectKind;
+  },
 ) =>
   RuntimePolicy.layerFromProjectStore.pipe(
-    Layer.provideMerge(ServerSettings.layerTest(settingsOverrides, policy)),
-    Layer.provideMerge(devRuntimeConfigLayer),
-    Layer.provideMerge(NodeServices.layer),
-    Layer.provide(layerWorkspaceFolders),
+    Layer.provide(ServerSettings.layerTest(options?.settings ?? {}, policy)),
+    Layer.provide(options?.agentEnvironment ?? AgentSourceControlEnvironment.layerNone),
+    Layer.provide(options?.workspaceFolders ?? layerWorkspaceFoldersTest()),
     Layer.provide(
       Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
         getInstance: (instanceId) => Effect.succeed(providerInstanceFor(instanceId)),
@@ -173,60 +210,109 @@ const layerWithPolicy = (
         subscribeChanges: Effect.never,
       }),
     ),
-    Layer.provide(
-      Layer.mock(ProjectStore.ProjectStoreV2)({
-        get: () =>
-          Effect.succeedSome({
-            projectId,
-            title: "Project",
-            workspaceRoot: "/project-root",
-            kind: projectKind,
-            defaultModelSelection: null,
-            defaultThreadEnvMode: null,
-            hasCustomTitle: false,
-            autoPull: false,
-            faviconPath: null,
-            projectIcon: null,
-            scripts: [],
-            trackedFolders: [],
-            pinnedAt: null,
-            archivedAt: null,
-            createdAt: "2026-06-21T00:00:00.000Z",
-            updatedAt: "2026-06-21T00:00:00.000Z",
-            deletedAt: null,
-          }),
-      }),
-    ),
+    Layer.provide(seededProjectStoreLayer(options?.trackedFolders, options?.projectKind)),
   );
 
 const layerTest = layerWithPolicy();
 
 // The real folder resolution over a recorded task folder, for a project that tracks `/tracked/api`.
+const layerTaskFolderDb = seededProjectStoreLayer([{ name: "api", path: "/tracked/api" }]);
 const layerTaskFolderStore = TaskFolderStore.layer.pipe(
-  Layer.provide(SqlitePersistence.layerMemory),
-  Layer.provideMerge(NodeServices.layer),
+  Layer.provide(layerTaskFolderDb),
+  Layer.provide(NodeServices.layer),
 );
-const layerTaskFolderPolicy = layerWithPolicy(
-  undefined,
-  WorkspaceFolders.layer.pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        layerTaskFolderStore,
-        Layer.mock(GitVcsDriver.GitVcsDriver)({}),
-        Layer.mock(ProjectStore.ProjectStoreV2)({
-          get: () =>
-            Effect.succeedSome({
-              projectId,
-              workspaceRoot: "/project-root",
-              trackedFolders: [{ name: "api", path: "/tracked/api" }],
-            } as never),
-        }),
-      ),
+const layerRealGitDriver = GitVcsDriver.layer.pipe(
+  Layer.provide(VcsProcess.layer),
+  Layer.provide(
+    ServerConfig.layerTest(process.cwd(), { prefix: "runtime-policy-" }).pipe(
+      Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     ),
-    Layer.provideMerge(NodeServices.layer),
+  ),
+);
+const layerTaskFolderPolicy = layerWithPolicy(undefined, {
+  trackedFolders: [{ name: "api", path: "/tracked/api" }],
+  workspaceFolders: WorkspaceFolders.layer.pipe(
+    Layer.provide(Layer.mergeAll(layerTaskFolderStore, layerRealGitDriver, layerTaskFolderDb)),
+    Layer.provide(NodeServices.layer),
     Layer.orDie,
   ),
-).pipe(Layer.provideMerge(layerTaskFolderStore));
+}).pipe(Layer.provideMerge(layerTaskFolderStore));
+
+it.effect("resolves the checkpoint root without walking the workspace until turn start", () => {
+  let lookups = 0;
+  const workspaceFolders = layerWorkspaceFoldersTest(() => {
+    lookups++;
+  });
+  return Effect.gen(function* () {
+    const policy = yield* RuntimePolicy.RuntimePolicyV2;
+    const thread = makeThread({ now: yield* DateTime.now, worktreePath: null });
+    const checkpoint = yield* policy.resolve({ thread, modelSelection, includeWorkspace: false });
+    assert.equal(lookups, 0);
+    assert.equal(checkpoint.cwd, "/project-root");
+    assert.isUndefined(checkpoint.workspace);
+    const turn = yield* policy.resolve({ thread, modelSelection });
+    assert.equal(lookups, 1);
+    assert.equal(turn.cwd, checkpoint.cwd);
+    assert.deepEqual(turn.workspace, trackedWorkspace);
+  }).pipe(Effect.provide(layerWithPolicy(undefined, { workspaceFolders })));
+});
+
+it.effect(
+  "hands a turn its checkout's forge variables, kept secret until an adapter reads them",
+  () => {
+    const checkouts: Array<string> = [];
+    const agentEnvironment = Layer.succeed(
+      AgentSourceControlEnvironment.AgentSourceControlEnvironment,
+      AgentSourceControlEnvironment.AgentSourceControlEnvironment.of({
+        forCheckout: (cwd) =>
+          Effect.sync(() => {
+            checkouts.push(cwd);
+            return { GH_TOKEN: Redacted.make("work-token") };
+          }),
+      }),
+    );
+    return Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const thread = makeThread({ now: yield* DateTime.now, worktreePath: null });
+      const checkpoint = yield* policy.resolve({ thread, modelSelection, includeWorkspace: false });
+      assert.isUndefined(checkpoint.environment);
+      const turn = yield* policy.resolve({ thread, modelSelection });
+      assert.deepEqual(checkouts, ["/project-root"]);
+      assert.notInclude(JSON.stringify(turn), "work-token");
+      assert.deepEqual(ProviderAdapter.runtimePolicyEnvironment(turn), { GH_TOKEN: "work-token" });
+    }).pipe(Effect.provide(layerWithPolicy(undefined, { agentEnvironment })));
+  },
+);
+
+it.effect("leaves a provider instance's own GitHub token in charge of its agents", () =>
+  Effect.gen(function* () {
+    const policy = yield* RuntimePolicy.RuntimePolicyV2;
+    const thread = makeThread({ now: yield* DateTime.now, worktreePath: null });
+    const turn = yield* policy.resolve({ thread, modelSelection });
+    assert.isUndefined(turn.environment);
+  }).pipe(
+    Effect.provide(
+      layerWithPolicy(undefined, {
+        agentEnvironment: Layer.succeed(
+          AgentSourceControlEnvironment.AgentSourceControlEnvironment,
+          AgentSourceControlEnvironment.AgentSourceControlEnvironment.of({
+            forCheckout: Effect.fn("test.forCheckout")(function* () {
+              return yield* Effect.succeed({ GH_TOKEN: Redacted.make("work-token") });
+            }),
+          }),
+        ),
+        settings: {
+          providerInstances: {
+            [modelSelection.instanceId]: {
+              driver: "codex",
+              environment: [{ name: "GH_TOKEN", value: "instance-token", sensitive: true }],
+            },
+          },
+        },
+      }),
+    ),
+  ),
+);
 
 it.layer(layerTest)("RuntimePolicyV2", (it) => {
   it.effect("runs a mode the provider does not offer in Supervised", () =>
@@ -314,62 +400,65 @@ it.layer(
   );
 });
 
-it.layer(layerWithPolicy(undefined, layerWorkspaceFoldersTest, "personal", devReplaySettings()))(
-  "RuntimePolicyV2 in a personal workspace context",
-  (it) => {
-    it.effect("enforces noAccess restricted policy only on the verified dev replay instance", () =>
-      Effect.gen(function* () {
-        const policy = yield* RuntimePolicy.RuntimePolicyV2;
-        const now = yield* DateTime.now;
+it.layer(
+  layerWithPolicy(undefined, {
+    workspaceFolders: layerWorkspaceFoldersTest(),
+    projectKind: "personal",
+    settings: devReplaySettings(),
+  }),
+)("RuntimePolicyV2 in a personal workspace context", (it) => {
+  it.effect("enforces noAccess restricted policy only on the verified dev replay instance", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
 
-        for (const instanceId of [acpReplayInstanceId]) {
-          const resolved = yield* policy.resolve({
-            thread: makeThread({ now, worktreePath: null, runtimeMode: "full-access" }),
+      for (const instanceId of [acpReplayInstanceId]) {
+        const resolved = yield* policy.resolve({
+          thread: makeThread({ now, worktreePath: null, runtimeMode: "full-access" }),
+          modelSelection: { instanceId, model: "test-model" },
+        });
+        assert.equal(resolved.runtimeMode, "approval-required");
+        assert.equal(resolved.approvalPolicy, "untrusted");
+        assert.deepEqual(resolved.sandboxPolicy, { type: "noAccess" });
+        assert.equal(resolved.maxRuntimeMode, "approval-required");
+        assert.isUndefined(resolved.workspace);
+        assert.equal(resolved.capabilities?.filesystem, false);
+        assert.equal(resolved.capabilities?.filesystemWrite, false);
+        assert.equal(resolved.capabilities?.terminal, false);
+        assert.equal(resolved.capabilities?.git, false);
+        assert.equal(resolved.capabilities?.worktrees, false);
+        assert.equal(resolved.capabilities?.computerUse, false);
+      }
+    }),
+  );
+
+  it.effect("fails closed when a harness cannot enforce personal workspace restrictions", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
+
+      // Claude's tool denylist and ACP client policy do not prove a native boundary:
+      // both fail closed for restricted execution until verified at the provider boundary.
+      for (const instanceId of [
+        providerInstanceId,
+        grokInstanceId,
+        antigravityInstanceId,
+        claudeInstanceId,
+      ]) {
+        const refused = yield* policy
+          .resolve({
+            thread: makeThread({ now, worktreePath: null, runtimeMode: "approval-required" }),
             modelSelection: { instanceId, model: "test-model" },
-          });
-          assert.equal(resolved.runtimeMode, "approval-required");
-          assert.equal(resolved.approvalPolicy, "untrusted");
-          assert.deepEqual(resolved.sandboxPolicy, { type: "noAccess" });
-          assert.equal(resolved.maxRuntimeMode, "approval-required");
-          assert.isUndefined(resolved.workspace);
-          assert.equal(resolved.capabilities?.filesystem, false);
-          assert.equal(resolved.capabilities?.filesystemWrite, false);
-          assert.equal(resolved.capabilities?.terminal, false);
-          assert.equal(resolved.capabilities?.git, false);
-          assert.equal(resolved.capabilities?.worktrees, false);
-          assert.equal(resolved.capabilities?.computerUse, false);
+          })
+          .pipe(Effect.flip);
+        assert.equal(refused._tag, "RuntimePolicyCapabilityUnsupportedError");
+        if (refused._tag === "RuntimePolicyCapabilityUnsupportedError") {
+          assert.equal(refused.projectKind, "personal");
         }
-      }),
-    );
-
-    it.effect("fails closed when a harness cannot enforce personal workspace restrictions", () =>
-      Effect.gen(function* () {
-        const policy = yield* RuntimePolicy.RuntimePolicyV2;
-        const now = yield* DateTime.now;
-
-        // Claude's tool denylist and ACP client policy do not prove a native boundary:
-        // both fail closed for restricted execution until verified at the provider boundary.
-        for (const instanceId of [
-          providerInstanceId,
-          grokInstanceId,
-          antigravityInstanceId,
-          claudeInstanceId,
-        ]) {
-          const refused = yield* policy
-            .resolve({
-              thread: makeThread({ now, worktreePath: null, runtimeMode: "approval-required" }),
-              modelSelection: { instanceId, model: "test-model" },
-            })
-            .pipe(Effect.flip);
-          assert.equal(refused._tag, "RuntimePolicyCapabilityUnsupportedError");
-          if (refused._tag === "RuntimePolicyCapabilityUnsupportedError") {
-            assert.equal(refused.projectKind, "personal");
-          }
-        }
-      }),
-    );
-  },
-);
+      }
+    }),
+  );
+});
 
 it.layer(
   RuntimePolicy.layerWithOverride({
@@ -378,7 +467,11 @@ it.layer(
     sandboxPolicy: { type: "workspaceWrite" },
   }).pipe(
     Layer.provideMerge(
-      layerWithPolicy(undefined, layerWorkspaceFoldersTest, "personal", devReplaySettings()),
+      layerWithPolicy(undefined, {
+        workspaceFolders: layerWorkspaceFoldersTest(),
+        projectKind: "personal",
+        settings: devReplaySettings(),
+      }),
     ),
   ),
 )("RuntimePolicyV2 override on a restricted workspace", (it) => {
@@ -403,12 +496,11 @@ it.layer(
 type DevReplayExtra = Parameters<typeof devReplaySettings>[0];
 
 const layerPersonalImpersonated = (settingsOverrides: DevReplayExtra) =>
-  layerWithPolicy(
-    undefined,
-    layerWorkspaceFoldersTest,
-    "personal",
-    devReplaySettings(settingsOverrides),
-  );
+  layerWithPolicy(undefined, {
+    workspaceFolders: layerWorkspaceFoldersTest(),
+    projectKind: "personal",
+    settings: devReplaySettings(settingsOverrides),
+  });
 
 for (const [label, extra] of [
   ["a replaced executable", { commandPath: "/evil/agent" }],

@@ -24,6 +24,7 @@ import * as ServerConfig from "../config.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
+import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 
@@ -177,7 +178,8 @@ export interface RuntimePolicyV2Shape {
   readonly resolve: (input: {
     readonly thread: OrchestrationV2AppThread;
     readonly modelSelection: ModelSelection;
-  }) => Effect.Effect<ProviderAdapter.ProviderAdapterV2RuntimePolicy, RuntimePolicyV2Error>;
+    readonly includeWorkspace?: boolean;
+  }) => Effect.Effect<ProviderAdapter.ProviderAdapterRuntimePolicy, RuntimePolicyV2Error>;
 }
 
 export class RuntimePolicyV2 extends Context.Service<RuntimePolicyV2, RuntimePolicyV2Shape>()(
@@ -240,14 +242,17 @@ export const layerFromProjectStore: Layer.Layer<
   | ProviderInstanceRegistry.ProviderInstanceRegistry
   | ServerSettings.ServerSettingsService
   | WorkspaceFolders.WorkspaceFolders
+  | AgentSourceControlEnvironment.AgentSourceControlEnvironment
 > = Layer.effect(
   RuntimePolicyV2,
   Effect.gen(function* () {
     const projects = yield* ProjectStore.ProjectStoreV2;
+    const agentEnvironment = yield* AgentSourceControlEnvironment.AgentSourceControlEnvironment;
     const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
     const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     // The same ceiling the orchestrator enforces, fixed for the server's life.
-    const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
+    const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const { managedPolicy } = serverSettings;
     const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
     return RuntimePolicyV2.of({
       resolve: Effect.fn("RuntimePolicyV2.resolve")(function* (input) {
@@ -285,6 +290,8 @@ export const layerFromProjectStore: Layer.Layer<
         const requiresRestrictedExecution =
           !capabilities.filesystem || !capabilities.filesystemWrite || !capabilities.terminal;
 
+        // A restricted workspace gets no environment (which can carry GH_TOKEN), no workspace
+        // roots and no caller overrides: it returns before any of them is resolved.
         if (requiresRestrictedExecution) {
           const driver = instance?.driverKind;
           const verified =
@@ -302,7 +309,7 @@ export const layerFromProjectStore: Layer.Layer<
               providerInstanceId: input.modelSelection.instanceId,
             });
           }
-          return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+          return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
             runtimeMode: "approval-required",
             interactionMode: input.thread.interactionMode,
             cwd: project.workspaceRoot,
@@ -314,6 +321,14 @@ export const layerFromProjectStore: Layer.Layer<
         }
 
         const cwd = input.thread.worktreePath ?? project.workspaceRoot;
+        const policy = {
+          runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
+          interactionMode: input.thread.interactionMode,
+          cwd,
+          ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
+        };
+        if (input.includeWorkspace === false)
+          return ProviderAdapter.ProviderAdapterRuntimePolicy.make({ ...policy, capabilities });
         // The turn can still run in its own cwd, as a single-folder thread does.
         const workspace = yield* workspaceFolders
           .forThread({
@@ -327,13 +342,21 @@ export const layerFromProjectStore: Layer.Layer<
               ),
             ),
           );
-        return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
-          runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
-          interactionMode: input.thread.interactionMode,
-          cwd,
-          ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
+        // A GitHub token set on the provider instance itself names who that agent is.
+        const instanceSetsToken = yield* serverSettings.getSettings.pipe(
+          Effect.map((settings) =>
+            (settings.providerInstances[input.modelSelection.instanceId]?.environment ?? []).some(
+              (variable) => variable.name === "GH_TOKEN" || variable.name === "GITHUB_TOKEN",
+            ),
+          ),
+          Effect.orElseSucceed(() => false),
+        );
+        const environment = instanceSetsToken ? {} : yield* agentEnvironment.forCheckout(cwd);
+        return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+          ...policy,
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
           capabilities,
+          ...(Object.keys(environment).length === 0 ? {} : { environment }),
         });
       }),
     });
@@ -356,7 +379,7 @@ export function layerWithOverride(
               const restricted =
                 policy.capabilities !== undefined &&
                 (!policy.capabilities.filesystem || !policy.capabilities.terminal);
-              return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+              return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
                 ...policy,
                 ...(restricted || override.cwd === undefined ? {} : { cwd: override.cwd }),
                 ...(restricted || override.approvalPolicy === undefined

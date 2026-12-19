@@ -92,7 +92,7 @@ it.effect.each([{ profile: "written by Electron 44.10.0", marker: "44.10.0" }])(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("uses explicit userDataDirOverride without reading legacy profiles", () =>
+it.effect("uses explicit userDataDirectoryOverride without reading legacy profiles", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -102,7 +102,7 @@ it.effect("uses explicit userDataDirOverride without reading legacy profiles", (
       appDataDirectory: directory,
       isDevelopment: true,
       platform: "darwin",
-      userDataDirOverride: Option.some(overrideDir),
+      userDataDirectoryOverride: overrideDir,
     });
 
     assert.equal(resolved, path.resolve(overrideDir));

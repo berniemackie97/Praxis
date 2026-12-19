@@ -21,7 +21,8 @@ const APP_BUNDLE_ID = isDevelopment
 const SKIP_PROTOCOL_REGISTRATION = process.env.T3CODE_SKIP_PROTOCOL_REGISTRATION === "1";
 const APP_PROTOCOL_SCHEMES =
   isDevelopment && SKIP_PROTOCOL_REGISTRATION ? [] : isDevelopment ? ["t3code-dev"] : ["t3code"];
-const LAUNCHER_VERSION = 20;
+// Upstream's 22 plus one for the fork's bundle-id override and protocol skip in the output.
+const LAUNCHER_VERSION = 23;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
   "assets",
