@@ -230,6 +230,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
     readonly idleCompaction?: import("@t3tools/contracts").OrchestrationV2IdleCompaction;
   };
   readonly modelSelection?: ModelSelection;
+  /** Argos profile for a thread this send creates; ignored when it continues one. */
+  readonly agentProfileId?: import("@t3tools/contracts").AgentProfileId;
   readonly titleSeed?: string;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
@@ -945,6 +947,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       interactionMode: input.interactionMode,
       workspaceStrategy,
       ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
+      ...(input.agentProfileId === undefined ? {} : { agentProfileId: input.agentProfileId }),
       initialMessage: {
         messageId: input.message.messageId,
         text: input.message.text,

@@ -4,6 +4,7 @@ import {
   IsoDateTime,
   type MessageId,
   type ModelSelection,
+  type AgentProfileBinding,
   type OrchestrationV2Command,
   type OrchestrationV2LinkedSender,
   type OrchestrationV2Notification,
@@ -160,6 +161,7 @@ export const Thread = {
       readonly interactionMode?: ProviderInteractionMode;
       readonly branch?: string;
       readonly worktreePath?: string;
+      readonly agentProfile?: AgentProfileBinding;
     } = {},
   ): CommandBuilder => ({
     _tag: "CommandBuilder",
@@ -177,6 +179,7 @@ export const Thread = {
         interactionMode: options.interactionMode ?? "default",
         branch: options.branch ?? null,
         worktreePath: options.worktreePath ?? null,
+        ...(options.agentProfile === undefined ? {} : { agentProfile: options.agentProfile }),
         createdBy: "user",
         creationSource: "web",
       }),
@@ -489,6 +492,7 @@ export const Thread = {
     options: {
       readonly as?: ThreadId;
       readonly completionWake?: "always" | "settled_only";
+      readonly agentProfile?: AgentProfileBinding;
     } = {},
   ): CommandBuilder => {
     const alias = options.as;
@@ -513,6 +517,7 @@ export const Thread = {
           modelSelection: ctx.defaultModel,
           runtimeMode: "full-access" as const,
           interactionMode: "default" as const,
+          ...(options.agentProfile === undefined ? {} : { agentProfile: options.agentProfile }),
           completionWake: options.completionWake ?? "always",
           createdBy: "agent" as const,
           creationSource: "mcp" as const,

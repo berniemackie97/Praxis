@@ -61,6 +61,11 @@ import {
   type ProviderOptionSelection,
   ProviderRequestKind,
   type RuntimeMode,
+  type AgentProfileBinding,
+  type AgentProfileId,
+  OWNER_AGENT_SPAWN_POLICY,
+  agentSpawnRefusal,
+  resolveChildAgentProfile,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
   scheduledTaskEffectiveSendMode,
@@ -129,6 +134,7 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import { placeholderThreadTitle } from "../orchestration-v2/placeholderThreadTitle.ts";
 import { firstLineTitle } from "./firstLineTitle.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
@@ -1606,6 +1612,7 @@ const make = Effect.gen(function* () {
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
+  const agentProfiles = yield* AgentProfileService.AgentProfileService;
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -1708,6 +1715,59 @@ const make = Effect.gen(function* () {
     const threadScope = yield* requireThreadScope(scope, operation);
     const parent = yield* loadCallerRecords(threadScope.thread.threadId, ["runs"]);
     return { scope: threadScope, parent } as const;
+  });
+
+  /**
+   * The profile a child of `parent` may run as. Every spawn goes through here, so a restricted
+   * parent cannot delegate a less-restricted child: the parent's spawn policy gates the spawn,
+   * a requested profile is narrowed under it, and an omitted profile inherits it one level down.
+   */
+  const childProfileForSpawn = Effect.fn("OrchestratorMcpService.childProfileForSpawn")(function* (
+    parent: Pick<OrchestrationV2ThreadProjection, "thread">,
+    requestedProfileId: AgentProfileId | undefined,
+  ): Effect.fn.Return<AgentProfileBinding | undefined, OrchestratorMcpFailure> {
+    const parentProfile = parent.thread.agentProfile;
+    const parentPolicy = parentProfile?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY;
+    const refusal = agentSpawnRefusal(parentPolicy);
+    if (refusal !== null) {
+      return yield* failure("capability_denied", `Agent ${parent.thread.id}: ${refusal}`);
+    }
+    const requested =
+      requestedProfileId === undefined
+        ? undefined
+        : yield* agentProfiles
+            .get(requestedProfileId)
+            .pipe(
+              Effect.mapError((error) =>
+                error._tag === "AgentProfileStoreError"
+                  ? failure("orchestration_error", error.message)
+                  : failure("capability_denied", error.message),
+              ),
+            );
+    const maxRuntimeMode = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
+    const resolved = resolveChildAgentProfile({
+      parent: {
+        runtimeMode: parent.thread.runtimeMode,
+        ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
+        spawnPolicy: parentPolicy,
+      },
+      ...(parentProfile === undefined ? {} : { parentBinding: parentProfile }),
+      ...(requested === undefined ? {} : { requested }),
+    });
+    if (resolved.ok) return resolved.binding ?? undefined;
+    if (resolved.reason === "archived") {
+      return yield* failure(
+        "capability_denied",
+        `Agent profile ${requestedProfileId} is archived and cannot be used.`,
+      );
+    }
+    if (resolved.reason === "spawn-denied") {
+      return yield* failure("capability_denied", `Agent ${parent.thread.id}: ${refusal}`);
+    }
+    return yield* failure(
+      "capability_denied",
+      `Agent profile ${requestedProfileId} was not found.`,
+    );
   });
 
   const resolveProjectTarget = (
@@ -3334,6 +3394,12 @@ const make = Effect.gen(function* () {
           ? undefined
           : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
       if (input.target !== undefined && environmentId !== undefined) {
+        if (input.agentProfileId !== undefined) {
+          return yield* failure(
+            "invalid_request",
+            "Agent profiles are local to an environment. Omit agentProfileId for a task in a linked environment.",
+          );
+        }
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
         // The task's child runs as an ordinary thread there; this thread keeps the task.
@@ -3347,6 +3413,7 @@ const make = Effect.gen(function* () {
           : readTask(scope, taskId, false, true);
       }
       const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
+      const childAgentProfile = yield* childProfileForSpawn(parent, input.agentProfileId);
       if (
         input.target?.projectId !== undefined &&
         input.target.projectId !== parent.thread.projectId
@@ -3379,7 +3446,18 @@ const make = Effect.gen(function* () {
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
       const target = yield* resolveTargetRechecking({
         parent,
-        target: input.target,
+        // A profile's model preference fills an omitted target; an explicit one always wins.
+        target:
+          input.target ??
+          (childAgentProfile?.modelPreference === undefined
+            ? undefined
+            : {
+                providerInstanceId: childAgentProfile.modelPreference.instanceId,
+                model: childAgentProfile.modelPreference.model,
+                ...(childAgentProfile.modelPreference.options === undefined
+                  ? {}
+                  : { options: childAgentProfile.modelPreference.options }),
+              }),
         providers,
         cwd: yield* parentWorkspaceCwd(parent),
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
@@ -3499,6 +3577,7 @@ const make = Effect.gen(function* () {
               runtimeMode,
               interactionMode,
               ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
+              ...(childAgentProfile === undefined ? {} : { agentProfile: childAgentProfile }),
               // Async delegations wake the parent on every child terminal; wait
               // delegations deliver through the blocking tool call until `awaitTask`
               // gives up the wait (timeout, cancelled call) and upgrades the wake.
@@ -3834,6 +3913,12 @@ const make = Effect.gen(function* () {
                 parent.thread.interactionMode,
                 request.interactionMode,
               );
+              // A replayed creation already committed its binding; do not refuse it because
+              // the profile was archived since.
+              const childAgentProfile =
+                isRetryOfAcceptedCreation && committedThread !== null
+                  ? committedThread.agentProfile
+                  : yield* childProfileForSpawn(parent, request.agentProfileId);
               yield* assertTargetEnabledForProject(parent, commandId, target);
               const title = threadTitle({
                 parentTitle: parent.thread.title,
@@ -3875,6 +3960,7 @@ const make = Effect.gen(function* () {
                   ...(parent.thread.linkOrigin === undefined
                     ? {}
                     : { linkOrigin: parent.thread.linkOrigin }),
+                  ...(childAgentProfile === undefined ? {} : { agentProfile: childAgentProfile }),
                   ...(initialMessage === undefined ? {} : { initialMessage }),
                 })
                 .pipe(
@@ -4528,5 +4614,6 @@ export const layer: Layer.Layer<
   | ProjectService.ProjectService
   | SecretRequests.SecretRequests
   | ServerSettings.ServerSettingsService
+  | AgentProfileService.AgentProfileService
   | RemoteDelegation.RemoteDelegation
 > = Layer.effect(OrchestratorMcpService, make);

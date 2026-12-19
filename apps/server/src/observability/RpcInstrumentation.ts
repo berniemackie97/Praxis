@@ -299,6 +299,11 @@ const RPC_AGGREGATES = {
   [WS_METHODS.knowledgeSearch]: "knowledge",
   [WS_METHODS.knowledgeOpen]: "knowledge",
   [WS_METHODS.knowledgeAuthorization]: "knowledge",
+  [WS_METHODS.agentProfilesList]: "agentProfiles",
+  [WS_METHODS.agentProfilesGet]: "agentProfiles",
+  [WS_METHODS.agentProfilesCreate]: "agentProfiles",
+  [WS_METHODS.agentProfilesUpdate]: "agentProfiles",
+  [WS_METHODS.agentProfilesArchive]: "agentProfiles",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";
