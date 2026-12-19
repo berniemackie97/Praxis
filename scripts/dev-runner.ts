@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Expands an ambient `~/` home before the Effect Path service is bound in dev().
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Expands an ambient `~/` home before the Effect Path service is bound in dev().
 import * as NodePath from "node:path";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";

@@ -1,5 +1,5 @@
-// @effect-diagnostics globalJsonInEffect:off - Request bodies are schema-validated plain objects; stringify cannot fail on them.
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Derives the per-data-root Keychain account name synchronously.
+// oxlint-disable effecttsgo/global-json-in-effect -- Request bodies are schema-validated plain objects; stringify cannot fail on them.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Derives the per-data-root Keychain account name synchronously.
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
 import * as NodeTls from "node:tls";
@@ -1038,7 +1038,7 @@ export const layer = Layer.effect(
     // with an owner-data listener. Discovery is refused unless the explicit synthetic
     // opt-in is set, and records under protected upstream locations are ignored.
     // Reading the flag synchronously keeps the gate ahead of any effectful config.
-    // @effect-diagnostics-next-line processEnvInEffect:off - Synchronous startup gate before services bind.
+    // oxlint-disable-next-line effecttsgo/process-env-in-effect -- Synchronous startup gate before services bind.
     const syntheticOptIn = process.env.PRAXIS_LOGOS_SYNTHETIC === "1";
     const syntheticEnv = process.env;
     // Fixture-only discovery: Logos writes <fixture-root>/integration/logos.json.
@@ -1074,7 +1074,7 @@ export const layer = Layer.effect(
       transport: makePinnedLogosTransport(),
       readDiscovery,
       isLocalOwnerContext: () => config.mode === "desktop" && !isRemoteReachableHost(config.host),
-      // @effect-diagnostics-next-line globalDate:off - Client deps take a plain clock function; token expiry compares epoch millis only.
+      // oxlint-disable-next-line effecttsgo/global-date -- Client deps take a plain clock function; token expiry compares epoch millis only.
       now: () => Date.now(),
     });
   }),

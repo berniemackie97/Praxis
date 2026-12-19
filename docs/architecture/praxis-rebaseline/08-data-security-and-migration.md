@@ -25,6 +25,14 @@ Rule: one canonical store per kind of data. Techne caches remote state only as a
 - **Wire contracts:** `packages/contracts` is the typed boundary; clients and servers version independently and negotiate capabilities (`apps/web/src/versionSkew.ts`, `docs/internals/05_remote.md`). New fields must be optional for older peers.
 - **Event log:** only a bounded replay window is retained; projections cannot be rebuilt from scratch (`docs/internals/01_architecture.md`). Retained events must remain decodable across upgrades.
 - **Migrations:** 150 migration entries in `apps/server/src/persistence/Migrations`; startup migrates stored history, not just live traffic. A forward migration must be tested against an old snapshot (the release smoke fixture intentionally uses an old SQLite snapshot).
+- **Fork migrations:** Fork-owned migrations live in `apps/server/src/persistence/PraxisMigrations` and are recorded in their own ledger, `praxis_sql_migrations`, by `Migrations.ts`. Upstream's `effect_sql_migrations` ledger stays exactly as upstream ships it, so upstream release numbers (134, 135, ...) never collide with fork ones and no fork migration is renumbered at a sync.
+
+### Existing databases after the first upstream sync
+
+A dev database written by a pre-sync fork build records `134 ProjectionProjectsKind` in `effect_sql_migrations`, where upstream now records `134 RefreshLinkLabelSearchText`. The migrator refuses a history whose recorded name differs from this build's manifest (`skippedV2Migrations`), so such a database needs a **fresh database**. The archived `.praxis-dev` data is kept as-is and is never repaired in place.
+
+If that old data is ever needed, repair only a copy: delete the row `(134, 'ProjectionProjectsKind')` from `effect_sql_migrations` on the copy, start the new build so upstream's 134 onward run, and let the fork ledger run `001_ProjectionProjectsKind` (it checks for the `kind` column first, so it is safe to run again). Never run this against the archive.
+
 - **Workspace kind (proposal):** optional with a `repository` default, so old clients/servers and existing rows decode unchanged.
 - **Remote authorities:** Logos and Agora contracts need explicit version negotiation; Techne must fail closed with a compatibility notice, never fall back to direct data access.
 

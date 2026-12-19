@@ -41,6 +41,7 @@ import * as EffectWorker from "../EffectWorker.ts";
 import type * as EventSink from "../EventSink.ts";
 import * as Orchestrator from "../Orchestrator.ts";
 import * as ProjectionStore from "../ProjectionStore.ts";
+import * as ProjectStore from "../ProjectStore.ts";
 import type * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import * as ProviderRuntimeRecoveryService from "../ProviderRuntimeRecoveryService.ts";
 import type * as ProviderSessionManager from "../ProviderSessionManager.ts";
@@ -376,6 +377,8 @@ export function layerWithRegistry<Error>(
     RuntimeLayer.layerCore,
     RuntimeLayer.layerEventSink,
     EffectOutbox.layer,
+    // The fork's thread.create needs the project row; tests seed it through this layer.
+    ProjectStore.layer,
     // The same memoized instances the orchestrator and run execution service use.
     PreviewAgentActivity.layer,
     ThreadCommandExecutor.layer,

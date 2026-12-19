@@ -19,6 +19,7 @@ import {
   CommandId,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  EventId,
   GitCommandError,
   MessageId,
   ProjectId,
@@ -164,6 +165,34 @@ interface HarnessOptions {
 
 function makeHarness(options: HarnessOptions = {}) {
   const layerDatabase = options.databaseLayer ?? SqlitePersistence.layerMemory;
+  // The fork's thread.create requires its project row; every harness test launches into this one.
+  const layerSeedProject = Layer.effectDiscard(
+    Effect.flatMap(ProjectStore.ProjectStoreV2, (projects) =>
+      Effect.forEach([project, otherProject], (seed) =>
+        projects.apply({
+          sequence: 0,
+          eventId: EventId.make(`seed:${seed.id}`),
+          aggregateKind: "project",
+          aggregateId: seed.id,
+          occurredAt: seed.createdAt,
+          commandId: null,
+          causationEventId: null,
+          correlationId: null,
+          metadata: {},
+          type: "project.created",
+          payload: {
+            projectId: seed.id,
+            title: seed.title,
+            workspaceRoot: seed.workspaceRoot,
+            defaultModelSelection: seed.defaultModelSelection,
+            scripts: seed.scripts,
+            createdAt: seed.createdAt,
+            updatedAt: seed.updatedAt,
+          },
+        }),
+      ),
+    ),
+  );
   const layerRegistry = ProviderAdapterRegistry.layerFromAdapters(options.adapters ?? [adapter]);
   const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
     { name: "thread-launch" },
@@ -349,6 +378,7 @@ function makeHarness(options: HarnessOptions = {}) {
       layerOutbox,
       layerDatabase,
       layerExternalServices,
+      layerSeedProject.pipe(Layer.provide(layerOrchestrator)),
     ).pipe(Layer.provideMerge(NodeCrypto.layer)),
     createWorktree,
     removeWorktree,

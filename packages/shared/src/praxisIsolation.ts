@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Isolation guards run synchronously before any Effect runtime exists.
+// oxlint-disable effecttsgo/node-builtin-import -- Isolation guards run synchronously before any Effect runtime exists.
 /**
  * Guards that keep a Praxis development run out of the installed upstream T3 Code application's
  * data, credential and runtime namespaces. Every check compares canonical paths (symlinks
@@ -34,7 +34,7 @@ export interface IsolationViolation {
   readonly detail: string;
 }
 
-// @effect-diagnostics-next-line extendsNativeError:off - Isolation guards run before any Effect runtime exists; this is a synchronous throw sentinel.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- Isolation guards run before any Effect runtime exists; this is a synchronous throw sentinel.
 export class PraxisIsolationError extends Error {
   readonly _tag = "PraxisIsolationError";
   readonly violations: ReadonlyArray<IsolationViolation>;

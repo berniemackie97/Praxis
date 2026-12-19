@@ -261,6 +261,9 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
         }
         // A store failure is unverifiable context: fail closed, never treat it as "no project".
         const allProjects = yield* projects.list({ includeDeleted: true }).pipe(
+          Effect.tapError((cause) =>
+            Effect.logWarning("Workspace context could not be verified.", { cause }),
+          ),
           Effect.mapError(
             () =>
               new ThreadCapabilityDeniedError({

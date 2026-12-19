@@ -1,4 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalTimersInEffect:off - PTY child-process boundary with its own kill timer.
+// oxlint-disable effecttsgo/node-builtin-import -- PTY child-process boundary with its own kill timer.
+// oxlint-disable effecttsgo/global-timers-in-effect -- PTY child-process boundary with its own kill timer.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

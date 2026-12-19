@@ -3058,6 +3058,7 @@ it.effect("keeps a live question's answer after the provider reports it resolved
     const nodeId = NodeId.make("node:live-answer-kept");
     const itemId = TurnItemId.make("item:live-answer-kept");
     const now = yield* DateTime.now;
+    yield* seedProject(ProjectId.make("project:live-answer-kept"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-live-answer-kept"),
@@ -3229,6 +3230,7 @@ it.effect("deletes a thread without reading its finished runs' history", () =>
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sql = yield* SqlClient.SqlClient;
     const threadId = ThreadId.make("thread:delete-long-history");
+    yield* seedProject(ProjectId.make("project:delete-long-history"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-delete-long-history"),
@@ -3296,6 +3298,7 @@ it.effect(
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const eventSink = yield* EventSink.EventSinkV2;
       const now = yield* DateTime.now;
+      yield* seedProject(ProjectId.make("project:no-projection"));
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("create-no-projection-marker"),

@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EnvironmentId,
+  EventId,
   OrchestratorMcpFailure,
   ProjectId,
   ProviderDriverKind,
@@ -21,6 +22,7 @@ import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexA
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -154,11 +156,35 @@ const renameRacingTheUser = (threadId: ThreadId, userRaises: boolean) =>
 const createSupervisedThread = (threadId: ThreadId) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projects = yield* ProjectStore.ProjectStoreV2;
+    const projectId = ProjectId.make("project:mcp-race");
+    // thread.create requires its project row.
+    yield* projects.apply({
+      sequence: 0,
+      eventId: EventId.make(`seed:${projectId}`),
+      aggregateKind: "project",
+      aggregateId: projectId,
+      occurredAt: "2026-01-01T00:00:00.000Z",
+      commandId: null,
+      causationEventId: null,
+      correlationId: null,
+      metadata: {},
+      type: "project.created",
+      payload: {
+        projectId,
+        title: "MCP race",
+        workspaceRoot: process.cwd(),
+        defaultModelSelection: null,
+        scripts: [],
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    });
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make(`create:${threadId}`),
       threadId,
-      projectId: ProjectId.make("project:mcp-race"),
+      projectId,
       title: "Before",
       modelSelection: { instanceId, model: "gpt-5" },
       runtimeMode: "approval-required",

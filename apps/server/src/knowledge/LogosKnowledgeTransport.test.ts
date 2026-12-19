@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Real loopback TLS servers for transport security tests.
+// oxlint-disable effecttsgo/node-builtin-import -- Real loopback TLS servers for transport security tests.
 import * as NodeHttp from "node:http";
 import * as NodeHttps from "node:https";
 

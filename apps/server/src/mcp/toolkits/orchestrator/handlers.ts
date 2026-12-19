@@ -309,6 +309,8 @@ const handlers = {
         return yield* service.interruptThread(scope, input);
       }),
   ),
+  // Killing a run's agent process takes the same process control as a terminal; a restricted
+  // or personal thread holds neither and must not reach it.
   t3_thread_force_stop: McpToolAccess.writesThreads(
     (input) => [input.threadId],
     (input) =>
@@ -317,6 +319,7 @@ const handlers = {
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         return yield* service.forceStopThread(scope, input);
       }),
+    { requiredThreadCapability: "terminal" },
   ),
 } satisfies McpToolAccess.Handlers<typeof OrchestratorToolkit.tools>;
 

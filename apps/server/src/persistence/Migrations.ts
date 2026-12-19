@@ -352,9 +352,7 @@ const latestMigrationId = Math.max(...migrationEntries.map(([id]) => id));
 // migration up to the highest recorded id, and the next upstream release reuses the number.
 const PRAXIS_MIGRATIONS_TABLE = "praxis_sql_migrations";
 
-const praxisMigrationEntries = [
-  [1, "ProjectionProjectsKind", PraxisMigration0001],
-] as const;
+const praxisMigrationEntries = [[1, "ProjectionProjectsKind", PraxisMigration0001]] as const;
 
 export const praxisMigrationManifest = praxisMigrationEntries.map(
   ([id, name]) => [id, name] as const,

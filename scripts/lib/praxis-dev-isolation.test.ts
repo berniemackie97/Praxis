@@ -88,6 +88,9 @@ describe("praxis-dev-isolation", () => {
     expect(isolated.T3CODE_DESKTOP_USER_DATA_DIR).toBe("/tmp/praxis-dev/electron-user-data");
     expect(isolated.T3CODE_DESKTOP_APP_USER_MODEL_ID).toBe("dev.praxis.techne.techne");
     expect(isolated.T3CODE_DESKTOP_RUNTIME_NAME).toBe("Praxis Techne Dev");
+    expect(isolated.T3CODE_DEV_MANAGED_POLICY_PATH).toBe(
+      "/work/Techne/scripts/praxis-dev-managed-policy.json",
+    );
   });
 
   it("preserves explicit non-upstream self-hosted overrides", () => {

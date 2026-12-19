@@ -1,7 +1,7 @@
 // Durable knowledge/1 fixture parity. Opt-in via PRAXIS_KNOWLEDGE_FIXTURES so the
 // suite stays hermetic without a sibling checkout. Last full run: 24 valid accepted,
 // 111 invalid rejected (Praxis main at PR #12 review).
-// @effect-diagnostics nodeBuiltinImport:off - Sync fixture reads in a plain vitest case.
+// oxlint-disable effecttsgo/node-builtin-import -- Sync fixture reads in a plain vitest case.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

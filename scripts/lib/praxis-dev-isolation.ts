@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Dev/build isolation runs synchronously before an Effect runtime exists.
+// oxlint-disable effecttsgo/node-builtin-import -- Dev/build isolation runs synchronously before an Effect runtime exists.
 import * as NodePath from "node:path";
 
 import {
@@ -187,6 +187,13 @@ export function applyPraxisDevIsolation(
   output.T3CODE_DISABLE_AUTO_UPDATE = "1";
   output.T3CODE_DISABLE_REMOTE_MODEL_MANIFEST = "1";
   output.T3CODE_SKIP_PROTOCOL_REGISTRATION = "1";
+  // Upstream enables linked environments unless a managed policy denies them. The dev runtime
+  // keeps Praxis's off default through this policy; an explicit developer path still wins.
+  output.T3CODE_DEV_MANAGED_POLICY_PATH ??= NodePath.join(
+    input.repoRoot,
+    "scripts",
+    "praxis-dev-managed-policy.json",
+  );
   output.T3CODE_DESKTOP_USER_DATA_DIR = userDataDir;
   output.T3CODE_DESKTOP_APP_USER_MODEL_ID = appUserModelId;
   output.T3CODE_DESKTOP_RUNTIME_NAME = runtimeName;

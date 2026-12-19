@@ -25,11 +25,13 @@ const state = vi.hoisted(() => ({
   close: vi.fn(),
 }));
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Knowledge browser tests replace the session/presentation modules; there is no server to run.
 vi.mock(import("../state/session"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentScope: () => state.allowed,
 }));
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Knowledge browser tests replace the session/presentation modules; there is no server to run.
 vi.mock(import("./useKnowledgeSurface"), async (importOriginal) => ({
   ...(await importOriginal()),
   useKnowledgeSurface: () => ({

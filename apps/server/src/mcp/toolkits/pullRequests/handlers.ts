@@ -433,8 +433,7 @@ const pushHooksQuestion = (
 /** Pull request writes need the calling thread's `pullRequests` capability; reads do not. */
 const writesWithPullRequestsCapability = <P, A, E, R>(
   handle: (params: P) => Effect.Effect<A, E, R>,
-) =>
-  writesWithPullRequestsCapability(handle, { requiredThreadCapability: "pullRequests" });
+) => McpToolAccess.writesWithCapability(handle, { requiredThreadCapability: "pullRequests" });
 
 const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;

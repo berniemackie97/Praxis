@@ -7,11 +7,13 @@ import { render } from "../../test/render";
 
 const state = vi.hoisted(() => ({ connected: true, permitted: true, searchCalls: 0 }));
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Knowledge browser tests replace the session/presentation modules; there is no server to run.
 vi.mock(import("../state/session"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentScope: () => state.permitted,
 }));
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Knowledge browser tests replace the session/presentation modules; there is no server to run.
 vi.mock(import("../state/presentation"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentPresentation: () =>
@@ -23,6 +25,7 @@ vi.mock(import("../state/presentation"), async (importOriginal) => ({
     }) as never,
 }));
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Knowledge browser tests replace the session/presentation modules; there is no server to run.
 vi.mock(import("./knowledgeCommands"), () => {
   const citation = {
     sourceId: "11111111-1111-4111-8111-111111111111",

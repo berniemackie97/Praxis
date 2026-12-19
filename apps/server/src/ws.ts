@@ -2223,12 +2223,16 @@ export const layerWsRpc = (
           const descriptor = yield* serverAuth.getDescriptor();
           const exposed =
             config.tailscaleServeEnabled ||
-            (yield* Effect.gen(function* () {
-              if (Option.isNone(cloudLink)) return true;
-              const state = yield* cloudLink.value
-                .linkState()
-                .pipe(Effect.orElseSucceed(() => null));
-              return state === null || (state.linked && state.managedTunnelActive === true);
+            (yield* Option.match(cloudLink, {
+              onNone: () => Effect.succeed(true),
+              onSome: (link) =>
+                link.linkState().pipe(
+                  Effect.orElseSucceed(() => null),
+                  Effect.map(
+                    (state) =>
+                      state === null || (state.linked && state.managedTunnelActive === true),
+                  ),
+                ),
             }));
           if (
             !isKnowledgeAuthorizedSession({

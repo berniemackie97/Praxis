@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Builds a real symlink layout the Effect FileSystem cannot create.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Builds a real symlink layout the Effect FileSystem cannot create.
 import * as NodeFS from "node:fs";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -74,7 +74,9 @@ const makeLayer = (workspaceRoot: string) => {
   const managedFolders = ManagedProjectFolders.layer.pipe(
     Layer.provide(config),
     Layer.provide(projectServiceLayer),
+    // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- This boundary test replaces Git; its subject is workspace capability resolution, not Git.
     Layer.provide(Layer.mock(GitWorkflow.GitWorkflowService)({})),
+    // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- This boundary test replaces Git; its subject is workspace capability resolution, not Git.
     Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
     Layer.provide(NodeServices.layer),
     Layer.provide(NodeCrypto.layerSecureRandom),
@@ -82,6 +84,8 @@ const makeLayer = (workspaceRoot: string) => {
 
   return Layer.mergeAll(config, projects, projectServiceLayer, managedFolders).pipe(
     Layer.provideMerge(NodeServices.layer),
+    // The merged project service needs a secure random source, as the server runtime gives it.
+    Layer.provideMerge(NodeCrypto.layerSecureRandom),
   );
 };
 
