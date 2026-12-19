@@ -5,19 +5,25 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   AGENT_AUTHORITY_OWNER,
   AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH,
+  AGENT_PROFILE_MAX_ACCESS_ENTRIES,
   AgentAuthority,
   AgentProfile,
   AgentProfileBinding,
+  AgentProfileDescription,
   AgentProfileId,
   AgentProfileInstructions,
   AgentProfileName,
+  AgentProfileToolAccess,
   AgentSpawnPolicy,
   agentProfileNameKey,
   agentProfilePromptBlock,
   agentSpawnRefusal,
+  isAgentToolAccessSubset,
   narrowAgentSpawnPolicy,
+  narrowAgentToolAccess,
   resolveAgentProfile,
   resolveChildAgentProfile,
+  sameModelSelection,
 } from "./agentProfile.ts";
 
 const profileId = AgentProfileId.make("profile:reviewer");
@@ -29,6 +35,8 @@ const profile = (overrides: Partial<AgentProfile> = {}): AgentProfile => ({
   name: "Reviewer",
   instructions: "Review changes carefully.",
   spawnPolicy: { canCreateAgents: true, maxChildDepth: 4, maxChildren: 8 },
+  depth: 0,
+  runtimeModeCeiling: "full-access",
   createdBy: { kind: "owner" },
   createdAt: now,
   updatedAt: now,
@@ -39,6 +47,8 @@ const decodeProfile = Schema.decodeUnknownOption(AgentProfile);
 const decodeSpawnPolicy = Schema.decodeUnknownOption(AgentSpawnPolicy);
 const decodeInstructions = Schema.decodeUnknownOption(AgentProfileInstructions);
 const decodeName = Schema.decodeUnknownOption(AgentProfileName);
+const decodeDescription = Schema.decodeUnknownOption(AgentProfileDescription);
+const decodeToolAccess = Schema.decodeUnknownOption(AgentProfileToolAccess);
 const decodeAuthority = Schema.decodeUnknownOption(AgentAuthority);
 const decodeBinding = Schema.decodeUnknownOption(AgentProfileBinding);
 
@@ -77,9 +87,90 @@ describe("AgentProfile contract", () => {
     ).toBe("None");
   });
 
+  it("bounds the description and tool access", () => {
+    expect(decodeDescription("a".repeat(500))._tag).toBe("Some");
+    expect(decodeDescription("a".repeat(501))._tag).toBe("None");
+    const fullAccess = {
+      tools: Array.from({ length: AGENT_PROFILE_MAX_ACCESS_ENTRIES }, (_, i) => `tool-${i}`),
+      skills: [],
+    };
+    expect(decodeToolAccess(fullAccess)._tag).toBe("Some");
+    expect(
+      decodeToolAccess({ ...fullAccess, tools: [...fullAccess.tools, "one-too-many"] })._tag,
+    ).toBe("None");
+    expect(decodeToolAccess({ tools: ["a"], skills: [""] })._tag).toBe("None");
+  });
+
+  it("keeps lineage fields, and decodes a profile written before them", () => {
+    const parentProfileId = AgentProfileId.make("profile:parent");
+    const decoded = decodeProfile(
+      profile({
+        parentProfileId,
+        depth: 3,
+        createdByThreadId: "thread:1" as never,
+        runtimeModeCeiling: "auto",
+        toolAccess: { tools: ["delegate_task"], skills: ["research"] },
+      }),
+    );
+    expect(decoded._tag).toBe("Some");
+    expect(decoded._tag === "Some" && decoded.value).toMatchObject({
+      parentProfileId,
+      depth: 3,
+      runtimeModeCeiling: "auto",
+    });
+    // The A1 payload has neither field; decoding fills the root defaults.
+    const legacy = decodeProfile({
+      id: profileId,
+      name: "Reviewer",
+      instructions: "Review changes carefully.",
+      spawnPolicy: { canCreateAgents: true, maxChildDepth: 4, maxChildren: 8 },
+      createdBy: { kind: "owner" },
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(legacy._tag === "Some" && legacy.value).toMatchObject({
+      depth: 0,
+      runtimeModeCeiling: "full-access",
+    });
+  });
+
   it("names are unique after trimming and case folding", () => {
     expect(agentProfileNameKey("  Reviewer ")).toBe(agentProfileNameKey("reviewer"));
     expect(agentProfileNameKey("Reviewer")).not.toBe(agentProfileNameKey("Reviewers"));
+  });
+});
+
+describe("tool access attenuation table", () => {
+  const access = (tools: ReadonlyArray<string>, skills: ReadonlyArray<string> = []) => ({
+    tools,
+    skills,
+  });
+
+  it("an unconstrained parent accepts any child access", () => {
+    expect(isAgentToolAccessSubset(access(["delegate_task"]), undefined)).toBe(true);
+    expect(isAgentToolAccessSubset(undefined, undefined)).toBe(true);
+  });
+
+  it("a constrained parent refuses an absent or wider child", () => {
+    const parent = access(["delegate_task", "t3_thread_read"], ["research"]);
+    expect(isAgentToolAccessSubset(undefined, parent)).toBe(false);
+    expect(isAgentToolAccessSubset(parent, parent)).toBe(true);
+    expect(isAgentToolAccessSubset(access(["delegate_task"]), parent)).toBe(true);
+    // One added tool or skill is a widening.
+    expect(isAgentToolAccessSubset(access(["delegate_task", "bot_create"]), parent)).toBe(false);
+    expect(isAgentToolAccessSubset(access(["delegate_task"], ["research", "deploy"]), parent)).toBe(
+      false,
+    );
+  });
+
+  it("narrowing intersects, and inherits the parent when the child says nothing", () => {
+    const parent = access(["a", "b"], ["x"]);
+    expect(narrowAgentToolAccess(parent, access(["b", "c"], ["x", "y"]))).toEqual({
+      tools: ["b"],
+      skills: ["x"],
+    });
+    expect(narrowAgentToolAccess(parent, undefined)).toEqual(parent);
+    expect(narrowAgentToolAccess(undefined, access(["c"]))).toEqual(access(["c"]));
   });
 });
 
@@ -117,6 +208,52 @@ describe("resolveAgentProfile narrowing table", () => {
       requested: profile(),
     });
     expect(result).toMatchObject({ ok: true, runtimeMode: "auto" });
+  });
+
+  it("never raises the mode above the requested profile's own ceiling", () => {
+    const result = resolveAgentProfile({
+      parent: AGENT_AUTHORITY_OWNER,
+      requested: profile({ runtimeModeCeiling: "approval-required" }),
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      runtimeMode: "approval-required",
+      binding: { runtimeModeCeiling: "approval-required" },
+    });
+  });
+
+  it("a parent's model pin wins over a child's different one", () => {
+    const pinned = { instanceId: "codex" as never, model: "gpt-5" };
+    const other = { instanceId: "claudeAgent" as never, model: "opus" };
+    expect(
+      resolveAgentProfile({
+        parent: { ...AGENT_AUTHORITY_OWNER, modelPreference: pinned },
+        requested: profile({ modelPreference: other }),
+      }),
+    ).toMatchObject({ ok: true, binding: { modelPreference: pinned } });
+    expect(
+      resolveAgentProfile({
+        parent: AGENT_AUTHORITY_OWNER,
+        requested: profile({ modelPreference: other }),
+      }),
+    ).toMatchObject({ ok: true, binding: { modelPreference: other } });
+  });
+
+  it("model selections compare by value, not option order", () => {
+    const first = {
+      instanceId: "codex" as never,
+      model: "gpt-5",
+      options: [
+        { id: "reasoning", value: "high" },
+        { id: "verbosity", value: "low" },
+      ],
+    };
+    const second = {
+      ...first,
+      options: [...first.options].reverse(),
+    };
+    expect(sameModelSelection(first, second)).toBe(true);
+    expect(sameModelSelection(first, { ...first, model: "other" })).toBe(false);
   });
 
   it("cannot grant spawn rights the parent lacks", () => {
@@ -226,6 +363,9 @@ describe("resolveAgentProfile narrowing table", () => {
       name: "Reviewer",
       instructions: "Review changes carefully.",
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 3, maxChildren: 4 },
+      depth: 1,
+      runtimeModeCeiling: "auto" as const,
+      toolAccess: { tools: ["delegate_task", "t3_thread_read"], skills: ["research"] },
     };
     const parent = {
       ...AGENT_AUTHORITY_OWNER,
@@ -236,6 +376,10 @@ describe("resolveAgentProfile narrowing table", () => {
       profileId,
       name: "Reviewer",
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+      // Lineage is kept, and the ceiling never rises above the parent's current mode.
+      depth: 1,
+      runtimeModeCeiling: "auto",
+      toolAccess: parentBinding.toolAccess,
     });
   });
 
@@ -245,6 +389,8 @@ describe("resolveAgentProfile narrowing table", () => {
       name: "Reviewer",
       instructions: "Review changes carefully.",
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 3, maxChildren: 4 },
+      depth: 1,
+      runtimeModeCeiling: "full-access" as const,
     };
     const resolved = resolveChildAgentProfile({
       parent: { ...AGENT_AUTHORITY_OWNER, spawnPolicy: parentBinding.spawnPolicy },
@@ -276,6 +422,8 @@ describe("agentProfilePromptBlock", () => {
     name: "Reviewer",
     instructions: "Line one.\nLine two.",
     spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+    depth: 0,
+    runtimeModeCeiling: "full-access" as const,
   };
 
   it("is clearly delimited configuration, not a user request", () => {

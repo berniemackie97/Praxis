@@ -1,8 +1,9 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ModelSelection } from "./modelSelection.ts";
-import { RuntimeMode, isRuntimeModeAbove } from "./providerPolicy.ts";
+import { RuntimeMode, narrowRuntimeMode } from "./providerPolicy.ts";
 
 /**
  * Argos agent identity: a named profile an agent runs as. A profile is local Techne-owned
@@ -20,6 +21,7 @@ export const AGENT_PROFILE_DESCRIPTION_MAX_LENGTH = 500;
 export const AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH = 8 * 1024;
 export const AGENT_PROFILE_MAX_CHILD_DEPTH = 8;
 export const AGENT_PROFILE_MAX_CHILDREN = 32;
+export const AGENT_PROFILE_MAX_ACCESS_ENTRIES = 64;
 
 export const AgentProfileName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(AGENT_PROFILE_NAME_MAX_LENGTH),
@@ -35,6 +37,21 @@ export const AgentProfileInstructions = Schema.String.check(
   Schema.isMaxLength(AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH),
 );
 export type AgentProfileInstructions = typeof AgentProfileInstructions.Type;
+
+/**
+ * Allow-lists of MCP tools and skills a profile may use. Absent on a profile means
+ * unconstrained (the parent's access, or the environment's ordinary access at the root);
+ * a present list is the complete set, so `[]` allows none.
+ */
+export const AgentProfileToolAccess = Schema.Struct({
+  tools: Schema.Array(TrimmedNonEmptyString).check(
+    Schema.isMaxLength(AGENT_PROFILE_MAX_ACCESS_ENTRIES),
+  ),
+  skills: Schema.Array(TrimmedNonEmptyString).check(
+    Schema.isMaxLength(AGENT_PROFILE_MAX_ACCESS_ENTRIES),
+  ),
+});
+export type AgentProfileToolAccess = typeof AgentProfileToolAccess.Type;
 
 /**
  * What an agent may start. `maxChildDepth` counts levels below this agent (1 = children but no
@@ -75,6 +92,20 @@ export const AgentProfile = Schema.Struct({
   instructions: AgentProfileInstructions,
   modelPreference: Schema.optional(ModelSelection),
   spawnPolicy: AgentSpawnPolicy,
+  /**
+   * Lineage. `depth` is 0 for a profile a person made and one more for each bot-made child;
+   * the parent is null at a root. Decoding defaults keep profiles written before A2 readable.
+   */
+  parentProfileId: Schema.optional(AgentProfileId),
+  depth: Schema.Int.check(
+    Schema.isBetween({ minimum: 0, maximum: AGENT_PROFILE_MAX_CHILD_DEPTH }),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed(0))),
+  createdByThreadId: Schema.optional(ThreadId),
+  /** This profile's threads never run above this mode, whatever a caller asks for. */
+  runtimeModeCeiling: RuntimeMode.pipe(
+    Schema.withDecodingDefault(Effect.succeed("full-access" as const)),
+  ),
+  toolAccess: Schema.optional(AgentProfileToolAccess),
   createdBy: AgentProfileCreator,
   createdAt: Schema.DateTimeUtc,
   updatedAt: Schema.DateTimeUtc,
@@ -92,6 +123,14 @@ export const AgentProfileBinding = Schema.Struct({
   instructions: AgentProfileInstructions,
   spawnPolicy: AgentSpawnPolicy,
   modelPreference: Schema.optional(ModelSelection),
+  parentProfileId: Schema.optional(AgentProfileId),
+  depth: Schema.Int.check(
+    Schema.isBetween({ minimum: 0, maximum: AGENT_PROFILE_MAX_CHILD_DEPTH }),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed(0))),
+  runtimeModeCeiling: RuntimeMode.pipe(
+    Schema.withDecodingDefault(Effect.succeed("full-access" as const)),
+  ),
+  toolAccess: Schema.optional(AgentProfileToolAccess),
 });
 export type AgentProfileBinding = typeof AgentProfileBinding.Type;
 
@@ -101,6 +140,10 @@ export const AgentAuthority = Schema.Struct({
   /** An administrator ceiling, such as the managed policy's `maxRuntimeMode`. */
   maxRuntimeMode: Schema.optional(RuntimeMode),
   spawnPolicy: AgentSpawnPolicy,
+  /** The parent's own model pin, if any: a child may not pick a different one. */
+  modelPreference: Schema.optional(ModelSelection),
+  /** The parent's own tool/skill allow-list, if any: a child may not widen it. */
+  toolAccess: Schema.optional(AgentProfileToolAccess),
 });
 export type AgentAuthority = typeof AgentAuthority.Type;
 
@@ -144,6 +187,40 @@ export function narrowAgentSpawnPolicy(
   };
 }
 
+/**
+ * The policy a child inherits: its parent's, one level less deep and no more child slots than
+ * the parent has left. Both only shrink, so a chain of inheritances always terminates.
+ */
+export function inheritedChildSpawnPolicy(
+  parent: AgentSpawnPolicy,
+  liveChildren: number,
+): AgentSpawnPolicy {
+  const narrowed = narrowAgentSpawnPolicy(parent, parent);
+  return {
+    ...narrowed,
+    maxChildren: Math.min(narrowed.maxChildren, Math.max(0, parent.maxChildren - liveChildren)),
+  };
+}
+
+/**
+ * The requested child policy if it stays within `parent` and its remaining slots, or null when
+ * it asks for more depth, more children, or spawn rights the parent no longer has.
+ */
+export function childSpawnPolicyWithin(
+  parent: AgentSpawnPolicy,
+  requested: AgentSpawnPolicy,
+  liveChildren: number,
+): AgentSpawnPolicy | null {
+  const remainingChildren = Math.max(0, parent.maxChildren - liveChildren);
+  if (requested.maxChildDepth > parent.maxChildDepth - 1) return null;
+  if (requested.maxChildren > remainingChildren) return null;
+  return {
+    canCreateAgents: requested.canCreateAgents && requested.maxChildDepth > 0,
+    maxChildDepth: requested.maxChildDepth,
+    maxChildren: requested.maxChildren,
+  };
+}
+
 /** Why an agent holding `policy` may not create a child, or null when it may. */
 export function agentSpawnRefusal(policy: AgentSpawnPolicy): string | null {
   if (!policy.canCreateAgents) {
@@ -158,6 +235,56 @@ export function agentSpawnRefusal(policy: AgentSpawnPolicy): string | null {
   return null;
 }
 
+/** Whether `child` access stays inside `parent`; an absent parent is unconstrained. */
+export function isAgentToolAccessSubset(
+  child: AgentProfileToolAccess | undefined,
+  parent: AgentProfileToolAccess | undefined,
+): boolean {
+  if (parent === undefined) return true;
+  if (child === undefined) return false;
+  return (
+    child.tools.every((tool) => parent.tools.includes(tool)) &&
+    child.skills.every((skill) => parent.skills.includes(skill))
+  );
+}
+
+/** The intersection: a child never holds a tool or skill its parent lacks. */
+export function narrowAgentToolAccess(
+  parent: AgentProfileToolAccess | undefined,
+  requested: AgentProfileToolAccess | undefined,
+): AgentProfileToolAccess | undefined {
+  if (parent === undefined) return requested;
+  if (requested === undefined) return parent;
+  return {
+    tools: requested.tools.filter((tool) => parent.tools.includes(tool)),
+    skills: requested.skills.filter((skill) => parent.skills.includes(skill)),
+  };
+}
+
+/** Options in a stable order, so equal selections compare equal whatever their array order. */
+const modelSelectionKey = (selection: ModelSelection): string =>
+  JSON.stringify([
+    selection.instanceId,
+    selection.model,
+    [...(selection.options ?? [])]
+      .map((option) => [option.id, option.value] as const)
+      .sort(([left], [right]) => left.localeCompare(right)),
+  ]);
+
+export const sameModelSelection = (left: ModelSelection, right: ModelSelection): boolean =>
+  modelSelectionKey(left) === modelSelectionKey(right);
+
+/**
+ * The model a child may run: a parent's pin wins, so a child never picks a model outside it;
+ * with no parent pin the requested one stands.
+ */
+function narrowModelPreference(
+  parent: ModelSelection | undefined,
+  requested: ModelSelection | undefined,
+): ModelSelection | undefined {
+  return parent ?? requested;
+}
+
 /**
  * The profile a launch may run as, narrowed under its parent. Pure: the store lookup and the
  * archived check happen before it (see `AgentProfileService`). It never adds a tool, never
@@ -169,17 +296,16 @@ export function resolveAgentProfile(input: {
   readonly requested: AgentProfile | null | undefined;
 }): AgentProfileResolution {
   const { parent, requested } = input;
-  // A profile cannot raise the mode: it has no mode field, and the managed ceiling still wins.
-  const runtimeMode =
-    parent.maxRuntimeMode !== undefined &&
-    isRuntimeModeAbove(parent.runtimeMode, parent.maxRuntimeMode)
-      ? parent.maxRuntimeMode
-      : parent.runtimeMode;
+  // A profile cannot raise the mode: it carries only a ceiling, and the managed ceiling still wins.
+  const parentMode = narrowRuntimeMode(parent.runtimeMode, parent.maxRuntimeMode);
   if (requested == null) {
-    return { ok: true, runtimeMode, spawnPolicy: parent.spawnPolicy, binding: null };
+    return { ok: true, runtimeMode: parentMode, spawnPolicy: parent.spawnPolicy, binding: null };
   }
   if (requested.archivedAt != null) return { ok: false, reason: "archived" };
+  const runtimeMode = narrowRuntimeMode(parentMode, requested.runtimeModeCeiling);
   const spawnPolicy = narrowAgentSpawnPolicy(parent.spawnPolicy, requested.spawnPolicy);
+  const modelPreference = narrowModelPreference(parent.modelPreference, requested.modelPreference);
+  const toolAccess = narrowAgentToolAccess(parent.toolAccess, requested.toolAccess);
   return {
     ok: true,
     runtimeMode,
@@ -189,9 +315,14 @@ export function resolveAgentProfile(input: {
       name: requested.name,
       instructions: requested.instructions,
       spawnPolicy,
-      ...(requested.modelPreference === undefined
+      ...(requested.parentProfileId === undefined
         ? {}
-        : { modelPreference: requested.modelPreference }),
+        : { parentProfileId: requested.parentProfileId }),
+      depth: requested.depth,
+      // The effective ceiling, already narrowed by the parent's mode and the managed cap.
+      runtimeModeCeiling: runtimeMode,
+      ...(modelPreference === undefined ? {} : { modelPreference }),
+      ...(toolAccess === undefined ? {} : { toolAccess }),
     },
   };
 }
@@ -214,6 +345,7 @@ export function resolveChildAgentProfile(input: {
   if (!resolved.ok || resolved.binding !== null || input.parentBinding === undefined) {
     return resolved;
   }
+  const toolAccess = narrowAgentToolAccess(input.parent.toolAccess, input.parentBinding.toolAccess);
   return {
     ...resolved,
     binding: {
@@ -222,6 +354,12 @@ export function resolveChildAgentProfile(input: {
         input.parent.spawnPolicy,
         input.parentBinding.spawnPolicy,
       ),
+      // A child never runs above the mode its parent is in now.
+      runtimeModeCeiling: narrowRuntimeMode(
+        input.parentBinding.runtimeModeCeiling,
+        input.parent.runtimeMode,
+      ),
+      ...(toolAccess === undefined ? {} : { toolAccess }),
     },
   };
 }
@@ -252,7 +390,73 @@ export function agentProfilePromptBlock(binding: AgentProfileBinding): string {
   ].join("\n");
 }
 
-// RPC payloads. Profiles are managed from an authenticated client; no MCP write tool exists in A1.
+/**
+ * A bot creating a child bot. Every authority field is optional: omitted means inherit the
+ * parent's, already narrowed one level, and a provided one must stay within the parent's.
+ */
+export const AgentProfileChildCreateInput = Schema.Struct({
+  name: AgentProfileName,
+  description: Schema.optional(AgentProfileDescription),
+  instructions: AgentProfileInstructions,
+  spawnPolicy: Schema.optional(AgentSpawnPolicy),
+  runtimeModeCeiling: Schema.optional(RuntimeMode),
+  modelPreference: Schema.optional(ModelSelection),
+  toolAccess: Schema.optional(AgentProfileToolAccess),
+});
+export type AgentProfileChildCreateInput = typeof AgentProfileChildCreateInput.Type;
+
+/** A profile as a list row: identity and lineage, without instructions or the prompt block. */
+export const AgentProfileSummary = Schema.Struct({
+  id: AgentProfileId,
+  name: AgentProfileName,
+  description: Schema.optional(AgentProfileDescription),
+  depth: Schema.Int,
+  parentProfileId: Schema.optional(AgentProfileId),
+  spawnPolicy: AgentSpawnPolicy,
+  runtimeModeCeiling: RuntimeMode,
+  archivedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
+  createdAt: Schema.DateTimeUtc,
+  updatedAt: Schema.DateTimeUtc,
+});
+export type AgentProfileSummary = typeof AgentProfileSummary.Type;
+
+export const agentProfileSummaryOf = (profile: AgentProfile): AgentProfileSummary => ({
+  id: profile.id,
+  name: profile.name,
+  ...(profile.description === undefined ? {} : { description: profile.description }),
+  depth: profile.depth,
+  ...(profile.parentProfileId === undefined ? {} : { parentProfileId: profile.parentProfileId }),
+  spawnPolicy: profile.spawnPolicy,
+  runtimeModeCeiling: profile.runtimeModeCeiling,
+  ...(profile.archivedAt === undefined ? {} : { archivedAt: profile.archivedAt }),
+  createdAt: profile.createdAt,
+  updatedAt: profile.updatedAt,
+});
+
+/** The audit types A2 writes; one row per profile lifecycle change. */
+export const AgentProfileAuditEventType = Schema.Literals(["profile.spawned", "profile.archived"]);
+export type AgentProfileAuditEventType = typeof AgentProfileAuditEventType.Type;
+
+/**
+ * An audit row, written in the same transaction as the change it records. It keeps what was
+ * granted, so a later edit to a profile cannot rewrite the history of a spawn.
+ */
+export const AgentProfileAuditEvent = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  type: AgentProfileAuditEventType,
+  profileId: AgentProfileId,
+  parentProfileId: Schema.optional(AgentProfileId),
+  actorProfileId: Schema.optional(AgentProfileId),
+  threadId: Schema.optional(ThreadId),
+  depth: Schema.Int,
+  spawnPolicy: AgentSpawnPolicy,
+  runtimeModeCeiling: RuntimeMode,
+  toolAccess: Schema.optional(AgentProfileToolAccess),
+  createdAt: Schema.DateTimeUtc,
+});
+export type AgentProfileAuditEvent = typeof AgentProfileAuditEvent.Type;
+
+// RPC payloads. Profiles are managed from an authenticated client; bot spawning is MCP-only.
 
 export const AgentProfilesListInput = Schema.Struct({
   includeArchived: Schema.optional(Schema.Boolean),
@@ -273,6 +477,8 @@ export const AgentProfilesCreateInput = Schema.Struct({
   instructions: AgentProfileInstructions,
   modelPreference: Schema.optional(ModelSelection),
   spawnPolicy: AgentSpawnPolicy,
+  runtimeModeCeiling: Schema.optional(RuntimeMode),
+  toolAccess: Schema.optional(AgentProfileToolAccess),
 });
 export type AgentProfilesCreateInput = typeof AgentProfilesCreateInput.Type;
 
@@ -318,11 +524,24 @@ export class AgentProfileNameConflictError extends Schema.TaggedError<AgentProfi
   }
 }
 
+export const AgentProfileSpawnDenialReason = Schema.Literals([
+  "spawn-disabled",
+  "depth-limit",
+  "child-limit",
+  "ancestor-archived",
+  "spawn-policy",
+  "model-not-allowed",
+  "tool-access",
+  "runtime-mode",
+]);
+export type AgentProfileSpawnDenialReason = typeof AgentProfileSpawnDenialReason.Type;
+
 export class AgentProfileSpawnDeniedError extends Schema.TaggedError<AgentProfileSpawnDeniedError>()(
   "AgentProfileSpawnDeniedError",
   {
     parentProfileId: Schema.NullOr(AgentProfileId),
     requestedProfileId: Schema.optional(AgentProfileId),
+    reason: Schema.optional(AgentProfileSpawnDenialReason),
     detail: Schema.String,
   },
 ) {
@@ -337,6 +556,9 @@ export const AgentProfileOperation = Schema.Literals([
   "create",
   "update",
   "archive",
+  "spawn",
+  "children",
+  "audit",
 ]);
 export type AgentProfileOperation = typeof AgentProfileOperation.Type;
 
@@ -369,6 +591,26 @@ export const AgentProfileRpcError = Schema.Union([
   AgentProfileStoreError,
 ]);
 export type AgentProfileRpcError = typeof AgentProfileRpcError.Type;
+
+export class AgentProfileSpawnConflictError extends Schema.TaggedError<AgentProfileSpawnConflictError>()(
+  "AgentProfileSpawnConflictError",
+  { parentProfileId: AgentProfileId, idempotencyKey: TrimmedNonEmptyString },
+) {
+  override get message(): string {
+    return `A different bot was already created under ${this.parentProfileId} for request ${this.idempotencyKey}.`;
+  }
+}
+
+/** What a bot spawn may fail with, shared by the service and the MCP tool. */
+export const AgentProfileSpawnError = Schema.Union([
+  AgentProfileNotFoundError,
+  AgentProfileArchivedError,
+  AgentProfileSpawnDeniedError,
+  AgentProfileSpawnConflictError,
+  AgentProfileNameConflictError,
+  AgentProfileStoreError,
+]);
+export type AgentProfileSpawnError = typeof AgentProfileSpawnError.Type;
 
 /**
  * The key the store's unique index compares: trimmed and case-folded, so "Reviewer" and

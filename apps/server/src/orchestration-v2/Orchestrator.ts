@@ -82,6 +82,7 @@ import {
   ProviderInteractionMode,
   isRuntimeModeAbove,
   narrowAgentSpawnPolicy,
+  narrowRuntimeMode,
   resolveProviderInstanceEnabled,
   resolveProjectProviderInstanceEnabled,
   type ProviderSessionId,
@@ -11347,6 +11348,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ordinal: (yield* subagentCount(command.parentThreadId)) + 1,
       });
       const inheritedAgentProfile = parentProjection.thread.agentProfile;
+      // The command's binding is already resolved under the parent; a direct dispatch still
+      // inherits the parent one level less capable rather than copying it unchanged.
+      const childAgentProfile =
+        command.agentProfile !== undefined
+          ? command.agentProfile
+          : inheritedAgentProfile === undefined
+            ? undefined
+            : {
+                ...inheritedAgentProfile,
+                spawnPolicy: narrowAgentSpawnPolicy(
+                  inheritedAgentProfile.spawnPolicy,
+                  inheritedAgentProfile.spawnPolicy,
+                ),
+                runtimeModeCeiling: narrowRuntimeMode(
+                  inheritedAgentProfile.runtimeModeCeiling,
+                  command.runtimeMode,
+                ),
+              };
       const childThread: OrchestrationV2AppThread = {
         ...makeSubagentChildThread({
           parentThread: parentProjection.thread,
@@ -11360,23 +11379,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           createdBy: command.createdBy,
           creationSource: command.creationSource,
         }),
-        runtimeMode: command.runtimeMode,
+        // A profile's ceiling is the child's own cap, even when the command asked for more.
+        runtimeMode:
+          childAgentProfile === undefined
+            ? command.runtimeMode
+            : narrowRuntimeMode(command.runtimeMode, childAgentProfile.runtimeModeCeiling),
         interactionMode: command.interactionMode,
-        // The command's binding is already resolved under the parent; a direct dispatch still
-        // inherits the parent one level less capable rather than copying it unchanged.
-        ...(command.agentProfile !== undefined
-          ? { agentProfile: command.agentProfile }
-          : inheritedAgentProfile === undefined
-            ? {}
-            : {
-                agentProfile: {
-                  ...inheritedAgentProfile,
-                  spawnPolicy: narrowAgentSpawnPolicy(
-                    inheritedAgentProfile.spawnPolicy,
-                    inheritedAgentProfile.spawnPolicy,
-                  ),
-                },
-              }),
+        ...(childAgentProfile === undefined ? {} : { agentProfile: childAgentProfile }),
         ...(command.workspaceStrategy === undefined ? {} : { branch: null, worktreePath: null }),
       };
       const task: OrchestrationV2Subagent = {

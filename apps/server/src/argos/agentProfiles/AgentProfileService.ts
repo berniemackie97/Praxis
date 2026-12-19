@@ -1,16 +1,28 @@
 import {
+  AGENT_PROFILE_MAX_CHILD_DEPTH,
   type AgentAuthority,
   AgentProfile,
   AgentProfileArchivedError,
+  AgentProfileAuditEvent,
+  AgentProfileChildCreateInput,
   type AgentProfileCreator,
   AgentProfileId,
   AgentProfileNameConflictError,
   AgentProfileNotFoundError,
   type AgentProfileResolution,
+  AgentProfileSpawnDeniedError,
+  type AgentProfileSpawnError,
+  AgentProfileStoreError,
   AgentProfilesCreateInput,
   AgentProfilesUpdateInput,
-  AgentProfileStoreError,
+  agentSpawnRefusal,
+  childSpawnPolicyWithin,
+  inheritedChildSpawnPolicy,
+  isAgentToolAccessSubset,
+  isRuntimeModeAbove,
   resolveAgentProfile,
+  sameModelSelection,
+  type ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -20,13 +32,62 @@ import * as Option from "effect/Option";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import * as AgentProfileStore from "./AgentProfileStore.ts";
+import type { AgentProfileSpawnRecord } from "./AgentProfileStore.ts";
 
 /** The successful half of the narrowing table, with a binding only when a profile applied. */
 export type ResolvedAgentProfile = Extract<AgentProfileResolution, { readonly ok: true }>;
 
+/** A profile with the rows a lineage view needs, read under one id. */
+export interface AgentProfileLineage {
+  readonly profile: AgentProfile;
+  readonly parent: AgentProfile | null;
+  readonly children: ReadonlyArray<AgentProfile>;
+  readonly auditEvents: ReadonlyArray<AgentProfileAuditEvent>;
+}
+
+const canonicalModel = (selection: AgentProfileChildCreateInput["modelPreference"]) =>
+  selection === undefined
+    ? null
+    : [
+        selection.instanceId,
+        selection.model,
+        (selection.options ?? [])
+          .map((option) => [option.id, option.value] as const)
+          .toSorted(([left], [right]) => left.localeCompare(right)),
+      ];
+
+const canonicalAccess = (access: AgentProfileChildCreateInput["toolAccess"]) =>
+  access === undefined
+    ? null
+    : { tools: [...access.tools].sort(), skills: [...access.skills].sort() };
+
+/**
+ * The request a spawn receipt replays: every field that decides the child, in a fixed order, so
+ * an unchanged retry matches and a changed one conflicts. The parent and caller are included so
+ * one key cannot replay across threads.
+ */
+const agentProfileSpawnFingerprint = (input: {
+  readonly parentProfileId: AgentProfileId;
+  readonly callerThreadId: ThreadId;
+  readonly request: AgentProfileChildCreateInput;
+}): string =>
+  JSON.stringify([
+    input.parentProfileId,
+    input.callerThreadId,
+    input.request.name,
+    input.request.description ?? null,
+    input.request.instructions,
+    input.request.spawnPolicy ?? null,
+    input.request.runtimeModeCeiling ?? null,
+    canonicalModel(input.request.modelPreference),
+    canonicalAccess(input.request.toolAccess),
+  ]);
+
 /**
  * Argos agent profile management and resolution. Resolution refuses an unknown or archived
- * profile with a typed error; narrowing itself is the pure contract function.
+ * profile with a typed error; narrowing itself is the pure contract function. Bot spawning is
+ * the one write that reads another profile's authority, so its limits are decided and recorded
+ * in one store transaction.
  */
 export class AgentProfileService extends Context.Service<
   AgentProfileService,
@@ -63,6 +124,34 @@ export class AgentProfileService extends Context.Service<
       ResolvedAgentProfile,
       AgentProfileNotFoundError | AgentProfileArchivedError | AgentProfileStoreError
     >;
+    /**
+     * A bot creating a child bot under `parentProfileId`, acting from `callerThreadId`. Every
+     * dimension only narrows, the parent's depth and child slots are enforced in one
+     * transaction, and a replay of the same request returns the original child.
+     */
+    readonly createChild: (
+      parentProfileId: AgentProfileId,
+      callerThreadId: ThreadId,
+      input: AgentProfileChildCreateInput,
+      idempotencyKey: string,
+    ) => Effect.Effect<AgentProfileSpawnRecord, AgentProfileSpawnError>;
+    readonly listChildren: (input: {
+      readonly parentProfileId: AgentProfileId;
+      readonly includeArchived: boolean;
+    }) => Effect.Effect<
+      ReadonlyArray<AgentProfile>,
+      AgentProfileNotFoundError | AgentProfileStoreError
+    >;
+    readonly lineage: (
+      profileId: AgentProfileId,
+    ) => Effect.Effect<AgentProfileLineage, AgentProfileNotFoundError | AgentProfileStoreError>;
+    /**
+     * The archived profile that blocks spawning under `profileId`: itself or an ancestor.
+     * Children of an archived bot stay usable, but the subtree cannot create more agents.
+     */
+    readonly archivedInLineage: (
+      profileId: AgentProfileId,
+    ) => Effect.Effect<AgentProfile | null, AgentProfileNotFoundError | AgentProfileStoreError>;
   }
 >()("t3/argos/agentProfiles/AgentProfileService") {}
 
@@ -77,6 +166,12 @@ const make = Effect.gen(function* () {
     }
     return profile.value;
   });
+
+  const denied = (
+    parentProfileId: AgentProfileId,
+    reason: AgentProfileSpawnDeniedError["reason"],
+    detail: string,
+  ) => new AgentProfileSpawnDeniedError({ parentProfileId, reason, detail });
 
   return AgentProfileService.of({
     list: Effect.fn("AgentProfileService.list")(function* (input) {
@@ -96,6 +191,9 @@ const make = Effect.gen(function* () {
         instructions: input.instructions,
         ...(input.modelPreference === undefined ? {} : { modelPreference: input.modelPreference }),
         spawnPolicy: input.spawnPolicy,
+        depth: 0,
+        runtimeModeCeiling: input.runtimeModeCeiling ?? "full-access",
+        ...(input.toolAccess === undefined ? {} : { toolAccess: input.toolAccess }),
         createdBy: input.createdBy,
         createdAt: now,
         updatedAt: now,
@@ -151,6 +249,169 @@ const make = Effect.gen(function* () {
         });
       }
       return resolution;
+    }),
+
+    createChild: Effect.fn("AgentProfileService.createChild")(
+      function* (parentProfileId, callerThreadId, input, idempotencyKey) {
+        const requestFingerprint = agentProfileSpawnFingerprint({
+          parentProfileId,
+          callerThreadId,
+          request: input,
+        });
+        const now = yield* DateTime.now;
+        const childId = AgentProfileId.make(`profile:${yield* random.uuidV4()}`);
+        const eventId = `agent-profile-event:${yield* random.uuidV4()}`;
+        return yield* store.createChild({
+          parentProfileId,
+          callerThreadId,
+          idempotencyKey,
+          requestFingerprint,
+          build: Effect.fn("AgentProfileService.createChild.build")(function* ({
+            parent,
+            ancestors,
+            liveChildren,
+          }) {
+            const refusal = agentSpawnRefusal(parent.spawnPolicy);
+            if (refusal !== null) {
+              const reason =
+                parent.spawnPolicy.maxChildDepth < 1
+                  ? "depth-limit"
+                  : !parent.spawnPolicy.canCreateAgents
+                    ? "spawn-disabled"
+                    : "child-limit";
+              return yield* denied(parentProfileId, reason, refusal);
+            }
+            const archivedAncestor = ancestors.find((ancestor) => ancestor.archivedAt != null);
+            if (archivedAncestor !== undefined) {
+              return yield* denied(
+                parentProfileId,
+                "ancestor-archived",
+                `Agent profile ${archivedAncestor.id} above ${parentProfileId} is archived, so this bot may not create more bots.`,
+              );
+            }
+            if (parent.depth >= AGENT_PROFILE_MAX_CHILD_DEPTH) {
+              return yield* denied(
+                parentProfileId,
+                "depth-limit",
+                `Agent profile ${parentProfileId} is already the deepest allowed bot.`,
+              );
+            }
+            if (liveChildren >= parent.spawnPolicy.maxChildren) {
+              return yield* denied(
+                parentProfileId,
+                "child-limit",
+                `Agent profile ${parentProfileId} has ${liveChildren} live children, its maximum.`,
+              );
+            }
+            const spawnPolicy =
+              input.spawnPolicy === undefined
+                ? inheritedChildSpawnPolicy(parent.spawnPolicy, liveChildren)
+                : childSpawnPolicyWithin(parent.spawnPolicy, input.spawnPolicy, liveChildren);
+            if (spawnPolicy === null) {
+              return yield* denied(
+                parentProfileId,
+                "spawn-policy",
+                `The requested spawn policy is broader than ${parentProfileId}'s: depth must decrease and children must fit what it has left.`,
+              );
+            }
+            const runtimeModeCeiling = input.runtimeModeCeiling ?? parent.runtimeModeCeiling;
+            if (isRuntimeModeAbove(runtimeModeCeiling, parent.runtimeModeCeiling)) {
+              return yield* denied(
+                parentProfileId,
+                "runtime-mode",
+                `The requested runtime-mode ceiling ${runtimeModeCeiling} is above ${parentProfileId}'s ${parent.runtimeModeCeiling}.`,
+              );
+            }
+            if (
+              parent.modelPreference !== undefined &&
+              input.modelPreference !== undefined &&
+              !sameModelSelection(input.modelPreference, parent.modelPreference)
+            ) {
+              return yield* denied(
+                parentProfileId,
+                "model-not-allowed",
+                `Agent profile ${parentProfileId} is pinned to ${parent.modelPreference.model}; a child may inherit it but not pick another.`,
+              );
+            }
+            if (
+              input.toolAccess !== undefined &&
+              !isAgentToolAccessSubset(input.toolAccess, parent.toolAccess)
+            ) {
+              return yield* denied(
+                parentProfileId,
+                "tool-access",
+                `The requested tool or skill access is not a subset of ${parentProfileId}'s.`,
+              );
+            }
+            const modelPreference = input.modelPreference ?? parent.modelPreference;
+            const toolAccess = input.toolAccess ?? parent.toolAccess;
+            const child: AgentProfile = {
+              id: childId,
+              name: input.name,
+              ...(input.description === undefined ? {} : { description: input.description }),
+              instructions: input.instructions,
+              ...(modelPreference === undefined ? {} : { modelPreference }),
+              spawnPolicy,
+              parentProfileId: parent.id,
+              depth: parent.depth + 1,
+              createdByThreadId: callerThreadId,
+              runtimeModeCeiling,
+              ...(toolAccess === undefined ? {} : { toolAccess }),
+              createdBy: { kind: "agent", profileId: parent.id, threadId: callerThreadId },
+              createdAt: now,
+              updatedAt: now,
+              archivedAt: null,
+            };
+            const auditEvent: AgentProfileAuditEvent = {
+              id: eventId,
+              type: "profile.spawned",
+              profileId: child.id,
+              parentProfileId: parent.id,
+              actorProfileId: parent.id,
+              threadId: callerThreadId,
+              depth: child.depth,
+              spawnPolicy,
+              runtimeModeCeiling,
+              ...(toolAccess === undefined ? {} : { toolAccess }),
+              createdAt: now,
+            };
+            return { child, auditEvent, idempotencyKey, requestFingerprint };
+          }),
+        });
+      },
+    ),
+
+    listChildren: Effect.fn("AgentProfileService.listChildren")(function* (input) {
+      yield* mustGet(input.parentProfileId);
+      return yield* store.listChildren(input);
+    }),
+
+    lineage: Effect.fn("AgentProfileService.lineage")(function* (profileId) {
+      const profile = yield* mustGet(profileId);
+      const parent =
+        profile.parentProfileId === undefined
+          ? null
+          : Option.getOrNull(yield* store.get(profile.parentProfileId));
+      const [children, auditEvents] = yield* Effect.all(
+        [
+          store.listChildren({ parentProfileId: profileId, includeArchived: true }),
+          store.auditEvents(profileId),
+        ],
+        { concurrency: 1 },
+      );
+      return { profile, parent, children, auditEvents };
+    }),
+
+    archivedInLineage: Effect.fn("AgentProfileService.archivedInLineage")(function* (profileId) {
+      let current = yield* mustGet(profileId);
+      const seen = new Set<string>([current.id]);
+      for (;;) {
+        if (current.archivedAt != null) return current;
+        const next = current.parentProfileId;
+        if (next === undefined || seen.has(next)) return null;
+        seen.add(next);
+        current = yield* mustGet(next);
+      }
     }),
   });
 });

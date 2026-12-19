@@ -47,6 +47,8 @@ describe("agent profile settings draft", () => {
       description: "old",
       instructions: "x",
       spawnPolicy,
+      depth: 0,
+      runtimeModeCeiling: "full-access",
       createdBy: { kind: "owner" },
       createdAt: DateTime.makeUnsafe("2026-12-19T10:00:00.000Z"),
       updatedAt: DateTime.makeUnsafe("2026-12-19T10:00:00.000Z"),

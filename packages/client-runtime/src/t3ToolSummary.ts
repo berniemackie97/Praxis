@@ -2693,6 +2693,18 @@ export function summarizeT3ToolCalls(
       }
       break;
     }
+    case "bot-create": {
+      label = done ? "Created a child bot" : "Creating a child bot";
+      break;
+    }
+    case "bot-list": {
+      label = done ? "Listed child bots" : "Listing child bots";
+      break;
+    }
+    case "bot-get": {
+      label = done ? "Read a bot" : "Reading a bot";
+      break;
+    }
     case "review-pr": {
       const count = selected.length;
       label = done

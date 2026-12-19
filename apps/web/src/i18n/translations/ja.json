@@ -22855,5 +22855,8 @@
   "0eca67867baff532": "Server error",
   "30ad9c4576fd957b": "New agent profile",
   "5f297611e85e112e": "Edit agent profile",
-  "6baed3f72fae8556": "Agent profiles"
+  "6baed3f72fae8556": "Agent profiles",
+  "14314076c320215c": ["ルートボット・深さ ", ["number"]],
+  "b17016af35d91d2a": [["name"], " の子 · 深さ ", ["number"]],
+  "20a7382c69cbb085": [" · 子: ", ["names"]]
 }

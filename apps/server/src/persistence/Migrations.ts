@@ -566,6 +566,7 @@ const PRAXIS_MIGRATIONS_TABLE = "praxis_sql_migrations";
 const praxisMigrationEntries = [
   [1, "ProjectionProjectsKind", () => import("./PraxisMigrations/001_ProjectionProjectsKind.ts")],
   [2, "AgentProfiles", () => import("./PraxisMigrations/002_AgentProfiles.ts")],
+  [3, "AgentProfileLineage", () => import("./PraxisMigrations/003_AgentProfileLineage.ts")],
 ] as const;
 
 export const praxisMigrationManifest = praxisMigrationEntries.map(

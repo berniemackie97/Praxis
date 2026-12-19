@@ -8,6 +8,9 @@ export interface T3McpToolPresentation {
 export type T3McpToolSummaryAction =
   | "capabilities"
   | "delegate"
+  | "bot-create"
+  | "bot-list"
+  | "bot-get"
   | "task-status"
   | "task-cancel"
   | "schedule-run"
@@ -231,6 +234,9 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "capabilities",
   ),
   delegate_task: tool(["Delegate", "Delegating", "Delegated", "a child task"], "delegate"),
+  bot_create: tool(["Create", "Creating", "Created", "a child bot"], "bot-create"),
+  bot_list: tool(["List", "Listing", "Listed", "child bots"], "bot-list"),
+  bot_get: tool(["Read", "Reading", "Read", "a bot"], "bot-get"),
   task_status: tool(["Get", "Getting", "Got", "delegated task status"], "task-status"),
   task_cancel: tool(
     ["Cancel", "Canceling", "Requested cancellation of", "a delegated task"],

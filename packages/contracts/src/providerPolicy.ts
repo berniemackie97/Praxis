@@ -42,6 +42,12 @@ const RUNTIME_MODE_RANK: Record<RuntimeMode, number> = {
 export const isRuntimeModeAbove = (mode: RuntimeMode, ceiling: RuntimeMode | undefined): boolean =>
   ceiling !== undefined && RUNTIME_MODE_RANK[mode] > RUNTIME_MODE_RANK[ceiling];
 
+/** The narrower of two modes: never above `ceiling`, and `mode` itself when there is none. */
+export const narrowRuntimeMode = (
+  mode: RuntimeMode,
+  ceiling: RuntimeMode | undefined,
+): RuntimeMode => (isRuntimeModeAbove(mode, ceiling) ? ceiling! : mode);
+
 export const ProviderInteractionMode = Schema.Literals(["default", "plan"]);
 export type ProviderInteractionMode = typeof ProviderInteractionMode.Type;
 export const DEFAULT_PROVIDER_INTERACTION_MODE: ProviderInteractionMode = "default";
