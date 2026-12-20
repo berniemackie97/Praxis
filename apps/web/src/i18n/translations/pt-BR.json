@@ -2669,6 +2669,9 @@
   "b069ded57ef01684": "Revisar os textos de boas-vindas",
   "01f591cca48d38b4": "Atualizar o editor para a nova API",
   "10205cfa484b5416": "Descobrir por que a barra lateral pula ao redimensionar a janela na tela dividida",
+  "d6064ab3de2ceb9b": "Esquecer esta tentativa de envio?",
+  "95f6e6eb39eb739a": "A entrega não foi confirmada. A mensagem original ainda pode chegar.",
+  "5862b59a59f2ffb3": "Seu rascunho ficará aqui. Se você esquecer esta tentativa, o próximo envio iniciará outro chat lateral.",
   "df4fdf30955a7955": "Compactando antes de o cache expirar…",
   "01072a167f10eb08": "Compactando…",
   "cd7b04b6cf312a8e": "Compactado automaticamente antes de o cache expirar",
@@ -3397,7 +3400,6 @@
   "16fdda75ed209332": "O ambiente não tem sessão.",
   "73697a9ce78c8797": "O ambiente de origem não está conectado.",
   "a4737907fab5726a": "A pasta das threads sem projeto ainda não chegou a este dispositivo. Tente novamente.",
-  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "6a34c0d17c259cc9": "Nenhum projeto",
   "c4b7304c1507325a": [
     [
@@ -5934,6 +5936,7 @@
   "68a6002c522ab033": ["Leu um arquivo e mais ", ["count"]],
   "27b24e3e8eaada60": ["Leu ", ["path"], " e mais ", ["count"]],
   "1eda8f0046341481": ["Leu ", ["path"]],
+  "9934be8a15d616f3": [["amount"], " (parcial)"],
   "730cbd27813906fc": [
     [
       "count",
@@ -6662,7 +6665,6 @@
       }
     ]
   ],
-  "e4d852f08ab6f221": "Workspace tools are unavailable in this conversation",
   "e45dcf348dd8213e": "Esta conexão não pode alterar threads.",
   "4cf9f622f256004d": "Pasta de trabalho ausente",
   "4a57287a5c4bd4c6": "Preparando a máquina",
@@ -6712,8 +6714,6 @@
   "5480cdeb9795f7a1": "Nenhum ambiente conectado pode adicionar um projeto",
   "abd95723403df0ca": ["Nova thread em ", ["project"]],
   "7ad1ff3a368cfe88": "Nova thread em...",
-  "8d7f717587d4fea0": "Abrir bot",
-  "22a552a185ea4ea0": "New personal conversation",
   "571ffaa4bc0b1432": "Nova thread sem projeto",
   "9a9813c9ac981d18": "Fazer a triagem de um problema",
   "e11e974339bb75ad": "Um agente investiga um problema do T3 Code e ajuda a abrir uma issue",
@@ -7360,6 +7360,7 @@
   "f1f3d81d2a97f0ed": "Inicializando...",
   "463a465f7da99e88": "Inicializar Git",
   "f138b297bd462725": "Opções de ações do Git",
+  "2f138fe15b316411": "Carregando totais",
   "52a49c91029053f0": "Pasta",
   "49ab62abc64e7594": "Branch padrão",
   "105f99a4e5b6c362": "Arquivos",
@@ -7984,8 +7985,8 @@
   "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
   "08ff4b5e32bc46b8": "Nenhum projeto correspondente.",
   "6392f9e0f61ae70c": "Nenhum projeto ainda",
-  "c06184b56cf07624": "New personal conversation",
   "19df05d390e2c3ae": "Mostrar todos os projetos",
+  "2c9a9539e606d4fd": "Nenhuma thread nos ambientes selecionados",
   "84fa7d3765db7e84": "Nenhuma thread ainda",
   "5a1318ba39deca58": [
     {
@@ -8941,7 +8942,6 @@
     " Ele vai aparecer na barra lateral quando este cliente se atualizar."
   ],
   "d2c9a067a5175e4c": "O T3 Code não conseguiu adicionar o projeto.",
-  "c45c039fded458e3": "Could not start a personal conversation",
   "fb68ae7ea4686b5e": "Conecte o ambiente selecionado e tente novamente.",
   "12c17fc60b42a941": ["Conecte ", ["environment"], " e tente novamente."],
   "03a98c96b3759e56": [["title"], " no ambiente atual"],
@@ -8994,6 +8994,17 @@
   "3b890173a6021412": "Atualize o servidor deste ambiente para reordenar as threads ativas.",
   "54604e3f4e62f601": ["Desafixar o grupo \"", ["name"], "\"?"],
   "a7c968e6e1d16e87": "As threads do grupo sairão da seção de fixadas.",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Desafixar ", ["count"], " thread?"],
+        "other": ["Desafixar ", ["count"], " threads?"]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "Essas threads sairão da seção de fixadas.",
   "d1b05dce314d9c1e": "Desafixar a thread \"esta thread\"?",
   "d76787f796274a3c": ["Desafixar a thread \"", ["title"], "\"?"],
   "6695b76e97426e7a": "A thread sairá da seção de fixadas.",
@@ -9009,11 +9020,6 @@
   "f61766fb193b1c87": "Falha ao desfazer a desafixação",
   "94a54b6af4ff09a7": "Falha ao desfazer a conclusão",
   "d87195520fdeccd9": "Excluir a thread \"esta thread\"?",
-  "0eb1f730951b7147": "Knowledge search",
-  "10119115220a2cc1": "Knowledge search is only available from the desktop app's local session.",
-  "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
-  "688bb6c85761867f": "Certificate",
-  "051efcb8f0bbd411": "Logos certificate",
   "73ea724d46b688d0": "Barra lateral exibida",
   "1ed74c01ee24f8c4": "Barra lateral oculta",
   "6df8a4887307f8cb": "Grande demais para copiar.",
@@ -9442,6 +9448,11 @@
   "984c25ffcae69300": "Adicionar backend",
   "08570ee0982df89d": "Pareando...",
   "3bbae7c96b6cbfc3": "Abrir app",
+  "b2df1f5aabfaddb7": "Adicionar à mensagem",
+  "27418c5d14b935cf": "Use letras, dígitos e sublinhados, começando com uma letra ou sublinhado.",
+  "706af922fb7e59d9": "Esta mensagem já tem uma chave com esse nome.",
+  "cabc718fa1a5c436": "Valor",
+  "34aabf4a37fed1e5": "Adicionar um segredo",
   "4ece402ab42212cd": [["seconds"], "s"],
   "8e4c1631604e90ae": [["minutes"], "min ", ["seconds"], "s"],
   "bd43ef78050fc7b2": [["hours"], "h ", ["minutes"], "min"],
@@ -9579,21 +9590,7 @@
   "5c0eb4217bb673bd": "Usando o plano do ChatGPT",
   "5ccdfad88d67abce": "Trilha da thread",
   "e250dd3ecc9f364a": ["Abrir a thread principal: ", ["title"]],
-  "a32c924fba1128c9": ["Nível ", ["number"]],
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " filho"],
-        "many": [["count"], " filhos"],
-        "other": [["count"], " filhos"]
-      }
-    ]
-  ],
   "8db02b98d4297404": ["Ações da thread ", ["title"]],
-  "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
-  "ce06666d9510bde4": "Conversation only",
   "6776c8c65bce6d94": [
     "Nova thread em ",
     {
@@ -9679,11 +9676,13 @@
   ],
   "a13e3bbafd7c8946": "Anexar arquivos",
   "0ebf9046d78c81e0": "Anexar arquivos ou uma pasta",
+  "6b9a9acebe42c1e4": "Anexar",
+  "e5c66582b2bd9e12": "Anexar arquivos ou um segredo",
   "3e04fb123bbf31b4": "Não foi possível salvar o anexo do rascunho localmente, e ele pode se perder ao navegar.",
   "81709882b9996586": "Anexar arquivos",
-  "4b560e8031503fc3": "Anexar arquivos ou uma pasta",
   "5f1018e6ac1d0b37": "Arquivos…",
   "5170ee5a3814cc69": "Pasta…",
+  "faa1b39d65f7cb62": "Segredo…",
   "7f8baa751c911108": "Detalhes do aviso",
   "40a8b4e2270637a2": ["Mostrar título completo: ", ["title"]],
   "2deeb2e7526036bb": "Mostrar detalhes do título",
@@ -10212,28 +10211,9 @@
   "af6bc7ae73374c91": "Carregando o histórico de trabalho",
   "015a485547489ae6": "Nenhuma mensagem ainda",
   "70267e0b78c1df51": "Envie uma mensagem para iniciar a conversa.",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " tokens"
-  ],
-  "1ef62b9636671aea": [
-    "Contexto compactado de ",
+  "34cd7ecdba15034c": "Contexto compactado",
+  "6e66ea25a61c51a4": [
+    "(",
     {
       "i": 1,
       "v": "v"
@@ -10246,7 +10226,7 @@
       "i": 3,
       "v": "v"
     },
-    " tokens"
+    " tokens)"
   ],
   "5e304d3afa0b58f1": "Interrompido por um redirecionamento",
   "a060187e70ab99ff": "Novo modelo",
@@ -11077,12 +11057,6 @@
   "f6d3932712b66fe8": [["label"], ", falha na chamada de ferramenta"],
   "e294915783acc627": "Falha na chamada de ferramenta",
   "8ecb601325fea12b": ["Abrir ", ["title"]],
-  "7b0aa21dde485b57": "Open",
-  "e8906e944a22f1e7": "Knowledge is unavailable. Logos may be stopped, or this session is not authorized for local knowledge access.",
-  "f53a212e91402c76": "Access to knowledge was revoked. Pair with Logos again to search.",
-  "c4392a9d5e673d5b": "The Logos knowledge contract version is incompatible with this app.",
-  "d463035806d9fd80": "Knowledge search is disabled on this server.",
-  "ed1d000cb844bd1a": "Pair Techne with Logos to search your knowledge.",
   "bbe34284050132a0": "Abrir a thread criada",
   "8fb2556815ae2a75": "Abrir a thread do subagente",
   "d75cf9ecf4f0be12": [
@@ -11232,6 +11206,7 @@
       }
     }
   ],
+  "08e4f118ba567126": "Aguardando nova tentativa",
   "46119b67f9a0235a": ["Retoma ", ["time"]],
   "d476966d0432c477": ["Renovado ", ["time"]],
   "48ccf4190b671dc7": ["Renova ", ["time"]],
@@ -11573,6 +11548,7 @@
   "0eb20c05c6f7254f": "O limite de anexos foi atingido.",
   "ee0fa654072fd5eb": "O rascunho rejeitou este anexo (duplicado ou limite de anexos atingido).",
   "9b9e4718603d7ee4": "Trocar o modelo de resposta desta thread",
+  "d081e3732b61a373": "Adicionar uma chave ou senha, mantida fora do chat",
   "7622fc5f36567f48": "Fazer uma pergunta paralela em um novo chat paralelo",
   "fc03ea4f0b8998b7": "Igual a /side",
   "18617c48ad63b6fb": "Criar fork a partir da última resposta",
@@ -11621,8 +11597,6 @@
   "6a9c2e98a1163321": "Tente novamente ou remova os uploads com falha antes de enviar.",
   "95954cda3130bded": "Envie o feedback da aprovação sem anexos nem contexto adicional.",
   "71ee8b6390cd3633": "Envie novamente quando estiver pronto.",
-  "58a4aaffd3f46326": "Dê um nome ao bot antes de enviar.",
-  "239722377c94380d": "Não foi possível criar o bot.",
   "a5437760533707ed": "Não foi possível abrir um novo editor de mensagens",
   "27b3fb9f9f6222c1": "Iniciado em segundo plano",
   "8165e9cbb12d15bc": "Abrir",
@@ -12817,6 +12791,7 @@
   "6040bfe66c32b5d2": "Falha na consulta ao workspace.",
   "ba30c99f384b47e2": ["'", ["path"], "' não existe."],
   "889dc706634b035f": "Não foi possível carregar a pasta.",
+  "fd0322cdd77dacec": "Preparando o download do arquivo…",
   "5b1c5de444b1e917": "Não foi possível baixar o arquivo",
   "d498e8e9a32fe62b": "Não foi possível acessar o servidor.",
   "0f6d03b1323bca27": "Algo deu errado. Tente novamente.",
@@ -13941,6 +13916,7 @@
       }
     ]
   ],
+  "ddadb39f4b251309": [["count"], "+ arquivos"],
   "f192df1431dc553d": ["vistos no ", ["app"]],
   "b220feac2662ad6e": "vistos",
   "5ed25b84783d8069": "Estas marcações ficam aqui, não no host",
@@ -16044,9 +16020,6 @@
   "dbe183a9dbab32db": "Mostrar link",
   "ed2bb78baf496744": "Link de pareamento do app hospedado",
   "1beaf4a85c14844b": "Código de pareamento",
-  "3b7afd976c20c3b0": "Pair with Logos",
-  "b6d0bd7f2e3d326e": "Search knowledge",
-  "2870769c4144764d": "Search your knowledge",
   "e4492a691453dc80": "Não é possível copiar para a área de transferência aqui. Abra ou copie manualmente este link do app hospedado no dispositivo que você quer conectar.",
   "433cae14fadad2c9": "Não é possível copiar para a área de transferência aqui. Abra ou copie manualmente esta URL de pareamento completa no dispositivo que você quer conectar.",
   "d9f4dc4452ea2a59": "Não é possível copiar para a área de transferência aqui. Copie manualmente este código em outro cliente.",
@@ -17669,6 +17642,7 @@
   "7654e172ff3b2511": "Não foi possível remover o atalho de teclado",
   "f8c163a469780599": "O atalho de teclado não foi removido.",
   "0d1271defa812dae": "Abrir keybindings.json",
+  "7baeba88b961ec4c": "Configuração do ambiente inteiro. Selecione Todos os projetos para alterá-la.",
   "ba861fd9cbf4595e": "Conecte um ambiente para alterar os atalhos de teclado.",
   "d2579ef5c9a5da83": "Esta conexão pode ver os atalhos de teclado, mas não alterá-los.",
   "64b7e0256ef5677d": "O T3 Code ainda não reconhece esta condição. Ela pode ser salva, mas talvez não corresponda a menos que o runtime a forneça.",
@@ -19099,7 +19073,7 @@
     " para gerenciar os provedores de segredos dele."
   ],
   "13d4f258e93f1dc1": "Conecte um ambiente para gerenciar os provedores de segredos de onde as variáveis de provedor dele leem.",
-  "88466f5a03be2419": "Configuração do ambiente inteiro. Selecione um ambiente para alterá-la.",
+  "613ad09677b05c45": "Configuração do ambiente inteiro. Selecione Todos os projetos para alterá-la.",
   "086f5a6d6476d383": [
     "Remover ",
     {
@@ -19629,28 +19603,6 @@
   "a8c2b705bbb43a80": "Nenhum resultado encontrado.",
   "9918143fb25b59c9": "Seções de configurações",
   "37f93cf8a394f529": "Pesquisar",
-  "4fb11347574d4583": "Back to results",
-  "3a850760ba5ca0fb": "No results.",
-  "e04bba03e3dfc895": [
-    "Revision ",
-    ["revision"],
-    " · ",
-    ["processor"],
-    " · bytes ",
-    ["offset"],
-    "–",
-    ["end"]
-  ],
-  "3e1de452dde3bebf": [
-    "Source ",
-    ["source"],
-    " · Item ",
-    ["item"],
-    " · Source digest ",
-    ["digest"],
-    " · Text digest ",
-    ["textDigest"]
-  ],
   "776b57ff6b80a04d": "Buscar configurações",
   "9576ed9e37ba8a78": "Limpar pesquisa de configurações",
   "df39fd80b3b9e7e7": "Resultados da pesquisa de configurações",
@@ -21308,7 +21260,6 @@
   "e84e6c201ab89df1": "Redefinir para o valor herdado",
   "ee3a7b625ec7399d": "Esta conexão não tem permissão para alterar configurações no ambiente principal.",
   "68449937bfdab97c": "Reconecte o ambiente selecionado para alterar esta configuração.",
-  "2e31de228d8d4aa6": "Configuração do ambiente inteiro. Selecione um ambiente para alterá-la.",
   "ef28651b439c7ef2": "Salvo neste dispositivo. Selecione Todos os projetos para alterar.",
   "4bec371d2bc40155": "Misto entre os ambientes selecionados",
   "3e5dfaef8d5cc08a": "Substituído neste projeto",
@@ -21683,9 +21634,6 @@
   "67f766e89d72d0c8": "Desagrupar threads",
   "fff4e0dabbb7668d": "Nova thread no grupo",
   "3054a3b9fe618eeb": ["No grupo ", ["name"]],
-  "70c4276eea57cad1": "Nome do bot",
-  "c10f1299dc010e34": "Dê um nome ao seu bot",
-  "ce2be74cbde1dcd0": "A primeira mensagem vira a função dele.",
   "689aaab6a2ebc383": ["Nova thread (", ["shortcut"], ")"],
   "ec7b0cdfbad3781b": "Pesquisas recentes",
   "864ca44018ff0359": "Limpar histórico de pesquisa",
@@ -23913,6 +23861,70 @@
   "4b0d04596075e4c8": "Todos os repositórios usam a conta padrão. Adicione uma substituição para usar outro login em um proprietário ou repositório.",
   "1c62629150f90c20": "Todos os repositórios deste proprietário",
   "d474542c17ada902": "Adicionar substituição",
+  "8077d6efcae6cf94": "Carregando issues",
+  "cd87cdd348f8dc82": "Não foi possível carregar as issues",
+  "8d152cc8a5489b5d": "Valor",
+  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
+  "e4d852f08ab6f221": "Workspace tools are unavailable in this conversation",
+  "8d7f717587d4fea0": "Abrir bot",
+  "22a552a185ea4ea0": "New personal conversation",
+  "c06184b56cf07624": "New personal conversation",
+  "c45c039fded458e3": "Could not start a personal conversation",
+  "0eb1f730951b7147": "Knowledge search",
+  "10119115220a2cc1": "Knowledge search is only available from the desktop app's local session.",
+  "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
+  "688bb6c85761867f": "Certificate",
+  "051efcb8f0bbd411": "Logos certificate",
+  "a32c924fba1128c9": ["Nível ", ["number"]],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " filho"],
+        "many": [["count"], " filhos"],
+        "other": [["count"], " filhos"]
+      }
+    ]
+  ],
+  "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
+  "ce06666d9510bde4": "Conversation only",
+  "7b0aa21dde485b57": "Open",
+  "e8906e944a22f1e7": "Knowledge is unavailable. Logos may be stopped, or this session is not authorized for local knowledge access.",
+  "f53a212e91402c76": "Access to knowledge was revoked. Pair with Logos again to search.",
+  "c4392a9d5e673d5b": "The Logos knowledge contract version is incompatible with this app.",
+  "d463035806d9fd80": "Knowledge search is disabled on this server.",
+  "ed1d000cb844bd1a": "Pair Techne with Logos to search your knowledge.",
+  "58a4aaffd3f46326": "Dê um nome ao bot antes de enviar.",
+  "239722377c94380d": "Não foi possível criar o bot.",
+  "3b7afd976c20c3b0": "Pair with Logos",
+  "b6d0bd7f2e3d326e": "Search knowledge",
+  "2870769c4144764d": "Search your knowledge",
+  "4fb11347574d4583": "Back to results",
+  "3a850760ba5ca0fb": "No results.",
+  "e04bba03e3dfc895": [
+    "Revision ",
+    ["revision"],
+    " · ",
+    ["processor"],
+    " · bytes ",
+    ["offset"],
+    "–",
+    ["end"]
+  ],
+  "3e1de452dde3bebf": [
+    "Source ",
+    ["source"],
+    " · Item ",
+    ["item"],
+    " · Source digest ",
+    ["digest"],
+    " · Text digest ",
+    ["textDigest"]
+  ],
+  "70c4276eea57cad1": "Nome do bot",
+  "c10f1299dc010e34": "Dê um nome ao seu bot",
+  "ce2be74cbde1dcd0": "A primeira mensagem vira a função dele.",
   "2c19a7bf61a8be5e": [
     "Pode criar agentes: ",
     ["number"],

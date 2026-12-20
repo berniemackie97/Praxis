@@ -2639,6 +2639,9 @@
   "b069ded57ef01684": "Review the onboarding copy",
   "01f591cca48d38b4": "Upgrade the editor to the new API",
   "10205cfa484b5416": "Find out why the sidebar jumps when the window is resized in split view",
+  "d6064ab3de2ceb9b": "Forget this send attempt?",
+  "95f6e6eb39eb739a": "Delivery is unconfirmed. The original message may still arrive.",
+  "5862b59a59f2ffb3": "Your draft will stay here. If you forget this attempt, sending again starts a separate side chat.",
   "df4fdf30955a7955": "Compacting before the cache expires…",
   "01072a167f10eb08": "Compacting…",
   "cd7b04b6cf312a8e": "Auto-compacted before cache expiry",
@@ -3322,7 +3325,6 @@
   "16fdda75ed209332": "The environment has no session.",
   "73697a9ce78c8797": "The source environment is not connected.",
   "a4737907fab5726a": "The folder for threads without a project has not reached this device yet. Try again.",
-  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "6a34c0d17c259cc9": "No project",
   "c4b7304c1507325a": [
     [
@@ -5826,6 +5828,7 @@
   "68a6002c522ab033": ["Read file +", ["count"], " more"],
   "27b24e3e8eaada60": ["Read ", ["path"], " +", ["count"], " more"],
   "1eda8f0046341481": ["Read ", ["path"]],
+  "9934be8a15d616f3": [["amount"], " (partial)"],
   "730cbd27813906fc": [
     [
       "count",
@@ -6526,7 +6529,6 @@
       }
     ]
   ],
-  "e4d852f08ab6f221": "Workspace tools are unavailable in this conversation",
   "e45dcf348dd8213e": "This connection cannot change threads.",
   "4cf9f622f256004d": "Workspace folder missing",
   "4a57287a5c4bd4c6": "Preparing machine",
@@ -6576,8 +6578,6 @@
   "5480cdeb9795f7a1": "No connected environment can add a project",
   "abd95723403df0ca": ["New thread in ", ["project"]],
   "7ad1ff3a368cfe88": "New thread in...",
-  "8d7f717587d4fea0": "Open bot",
-  "22a552a185ea4ea0": "New personal conversation",
   "571ffaa4bc0b1432": "New thread without a project",
   "9a9813c9ac981d18": "Triage an issue",
   "e11e974339bb75ad": "An agent investigates a T3 Code problem and helps file an issue",
@@ -7226,6 +7226,7 @@
   "f1f3d81d2a97f0ed": "Initializing...",
   "463a465f7da99e88": "Initialize Git",
   "f138b297bd462725": "Git action options",
+  "2f138fe15b316411": "Loading totals",
   "52a49c91029053f0": "Folder",
   "49ab62abc64e7594": "Default branch",
   "105f99a4e5b6c362": "Files",
@@ -7845,8 +7846,8 @@
   "b655b62eded46c1a": "Could not load older threads. Retry",
   "08ff4b5e32bc46b8": "No matching projects.",
   "6392f9e0f61ae70c": "No projects yet",
-  "c06184b56cf07624": "New personal conversation",
   "19df05d390e2c3ae": "Show all projects",
+  "2c9a9539e606d4fd": "No threads in the selected environments",
   "84fa7d3765db7e84": "No threads yet",
   "5a1318ba39deca58": [
     {
@@ -8758,7 +8759,6 @@
   "9415847bb6dca558": [["error"], " The project is in ", ["path"], "."],
   "6d9a543832f6486a": [["error"], " It will appear in the sidebar once this client catches up."],
   "d2c9a067a5175e4c": "T3 Code could not add the project.",
-  "c45c039fded458e3": "Could not start a personal conversation",
   "fb68ae7ea4686b5e": "Connect the selected environment and try again.",
   "12c17fc60b42a941": ["Connect ", ["environment"], " and try again."],
   "03a98c96b3759e56": [["title"], " on the current environment"],
@@ -8811,6 +8811,17 @@
   "3b890173a6021412": "Update this environment's server to reorder active threads.",
   "54604e3f4e62f601": ["Unpin group \"", ["name"], "\"?"],
   "a7c968e6e1d16e87": "This will move the group's threads out of your pinned section.",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Unpin ", ["count"], " thread?"],
+        "other": ["Unpin ", ["count"], " threads?"]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "This will move these threads out of your pinned section.",
   "d1b05dce314d9c1e": "Unpin thread \"this thread\"?",
   "d76787f796274a3c": ["Unpin thread \"", ["title"], "\"?"],
   "6695b76e97426e7a": "This will move the thread out of your pinned section.",
@@ -8826,11 +8837,6 @@
   "f61766fb193b1c87": "Failed to undo unpin",
   "94a54b6af4ff09a7": "Failed to undo settle",
   "d87195520fdeccd9": "Delete thread \"this thread\"?",
-  "0eb1f730951b7147": "Knowledge search",
-  "10119115220a2cc1": "Knowledge search is only available from the desktop app's local session.",
-  "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
-  "688bb6c85761867f": "Certificate",
-  "051efcb8f0bbd411": "Logos certificate",
   "73ea724d46b688d0": "Sidebar shown",
   "1ed74c01ee24f8c4": "Sidebar hidden",
   "6df8a4887307f8cb": "Too large to copy.",
@@ -9259,6 +9265,11 @@
   "984c25ffcae69300": "Add backend",
   "08570ee0982df89d": "Pairing...",
   "3bbae7c96b6cbfc3": "Open app",
+  "b2df1f5aabfaddb7": "Add to message",
+  "27418c5d14b935cf": "Use letters, digits and underscores, starting with a letter or underscore.",
+  "706af922fb7e59d9": "This message already has a key with that name.",
+  "cabc718fa1a5c436": "Value",
+  "34aabf4a37fed1e5": "Add a secret",
   "4ece402ab42212cd": [["seconds"], "s"],
   "8e4c1631604e90ae": [["minutes"], "m ", ["seconds"], "s"],
   "bd43ef78050fc7b2": [["hours"], "h ", ["minutes"], "m"],
@@ -9396,20 +9407,7 @@
   "5c0eb4217bb673bd": "Using ChatGPT plan",
   "5ccdfad88d67abce": "Thread breadcrumb",
   "e250dd3ecc9f364a": ["Open parent thread: ", ["title"]],
-  "a32c924fba1128c9": ["Depth ", ["number"]],
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " child"],
-        "other": [["count"], " children"]
-      }
-    ]
-  ],
   "8db02b98d4297404": ["Thread actions for ", ["title"]],
-  "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
-  "ce06666d9510bde4": "Conversation only",
   "6776c8c65bce6d94": [
     "New thread in ",
     {
@@ -9495,11 +9493,13 @@
   ],
   "a13e3bbafd7c8946": "Attach files",
   "0ebf9046d78c81e0": "Attach files or a folder",
+  "6b9a9acebe42c1e4": "Attach",
+  "e5c66582b2bd9e12": "Attach files or a secret",
   "3e04fb123bbf31b4": "Draft attachment could not be saved locally and may be lost on navigation.",
   "81709882b9996586": "Attach files",
-  "4b560e8031503fc3": "Attach files or a folder",
   "5f1018e6ac1d0b37": "Files…",
   "5170ee5a3814cc69": "Folder…",
+  "faa1b39d65f7cb62": "Secret…",
   "7f8baa751c911108": "Notice details",
   "40a8b4e2270637a2": ["Show full title: ", ["title"]],
   "2deeb2e7526036bb": "Show title details",
@@ -10017,28 +10017,9 @@
   "af6bc7ae73374c91": "Loading work history",
   "015a485547489ae6": "No messages yet",
   "70267e0b78c1df51": "Send a message to start the conversation.",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " tokens"
-  ],
-  "1ef62b9636671aea": [
-    "Context compacted ",
+  "34cd7ecdba15034c": "Context compacted",
+  "6e66ea25a61c51a4": [
+    "(",
     {
       "i": 1,
       "v": "v"
@@ -10051,7 +10032,7 @@
       "i": 3,
       "v": "v"
     },
-    " tokens"
+    " tokens)"
   ],
   "5e304d3afa0b58f1": "Cut off by a steer",
   "a060187e70ab99ff": "New model",
@@ -10875,12 +10856,6 @@
   "f6d3932712b66fe8": [["label"], ", tool call failed"],
   "e294915783acc627": "Tool call failed",
   "8ecb601325fea12b": ["Open ", ["title"]],
-  "7b0aa21dde485b57": "Open",
-  "e8906e944a22f1e7": "Knowledge is unavailable. Logos may be stopped, or this session is not authorized for local knowledge access.",
-  "f53a212e91402c76": "Access to knowledge was revoked. Pair with Logos again to search.",
-  "c4392a9d5e673d5b": "The Logos knowledge contract version is incompatible with this app.",
-  "d463035806d9fd80": "Knowledge search is disabled on this server.",
-  "ed1d000cb844bd1a": "Pair Techne with Logos to search your knowledge.",
   "bbe34284050132a0": "Open created thread",
   "8fb2556815ae2a75": "Open subagent thread",
   "d75cf9ecf4f0be12": [
@@ -11030,6 +11005,7 @@
       }
     }
   ],
+  "08e4f118ba567126": "Waiting to retry",
   "46119b67f9a0235a": ["Resumes ", ["time"]],
   "d476966d0432c477": ["Reset ", ["time"]],
   "48ccf4190b671dc7": ["Resets ", ["time"]],
@@ -11365,6 +11341,7 @@
   "0eb20c05c6f7254f": "The attachment limit has been reached.",
   "ee0fa654072fd5eb": "The draft rejected this attachment (duplicate or attachment limit reached).",
   "9b9e4718603d7ee4": "Switch response model for this thread",
+  "d081e3732b61a373": "Add a key or password, kept out of chat",
   "7622fc5f36567f48": "Ask a side question in a new side chat",
   "fc03ea4f0b8998b7": "Same as /side",
   "18617c48ad63b6fb": "Fork from the last response",
@@ -11413,8 +11390,6 @@
   "6a9c2e98a1163321": "Retry or remove failed uploads before sending.",
   "95954cda3130bded": "Send approval feedback without attachments or added context.",
   "71ee8b6390cd3633": "Send again when it's ready.",
-  "58a4aaffd3f46326": "Name the bot before sending.",
-  "239722377c94380d": "Could not create the bot.",
   "a5437760533707ed": "Could not open a fresh composer",
   "27b3fb9f9f6222c1": "Started in background",
   "8165e9cbb12d15bc": "Open",
@@ -12581,6 +12556,7 @@
   "6040bfe66c32b5d2": "Workspace query failed.",
   "ba30c99f384b47e2": ["'", ["path"], "' does not exist."],
   "889dc706634b035f": "Unable to load folder.",
+  "fd0322cdd77dacec": "Preparing file download…",
   "5b1c5de444b1e917": "Could not download file",
   "d498e8e9a32fe62b": "Could not reach the server.",
   "0f6d03b1323bca27": "Something went wrong. Try again.",
@@ -13710,6 +13686,7 @@
       }
     ]
   ],
+  "ddadb39f4b251309": [["count"], "+ files"],
   "f192df1431dc553d": ["viewed in ", ["app"]],
   "b220feac2662ad6e": "viewed",
   "5ed25b84783d8069": "These ticks are kept here, not on the host",
@@ -15812,9 +15789,6 @@
   "dbe183a9dbab32db": "Show link",
   "ed2bb78baf496744": "Hosted app pairing link",
   "1beaf4a85c14844b": "Pairing code",
-  "3b7afd976c20c3b0": "Pair with Logos",
-  "b6d0bd7f2e3d326e": "Search knowledge",
-  "2870769c4144764d": "Search your knowledge",
   "e4492a691453dc80": "Clipboard copy is unavailable here. Open or manually copy this hosted app link on the device you want to connect.",
   "433cae14fadad2c9": "Clipboard copy is unavailable here. Open or manually copy this full pairing URL on the device you want to connect.",
   "d9f4dc4452ea2a59": "Clipboard copy is unavailable here. Manually copy this code into another client.",
@@ -17425,6 +17399,7 @@
   "7654e172ff3b2511": "Unable to remove keybinding",
   "f8c163a469780599": "The keybinding was not removed.",
   "0d1271defa812dae": "Open keybindings.json",
+  "7baeba88b961ec4c": "Environment-wide setting. Select All projects to change it.",
   "ba861fd9cbf4595e": "Connect an environment to change keybindings.",
   "d2579ef5c9a5da83": "This connection can view keybindings but cannot change them.",
   "64b7e0256ef5677d": "T3 Code does not recognize this condition yet. It can still be saved, but it may not match unless the runtime provides it.",
@@ -18844,7 +18819,7 @@
     " to manage its secret providers."
   ],
   "13d4f258e93f1dc1": "Connect an environment to manage the secret providers its provider variables read from.",
-  "88466f5a03be2419": "Environment-wide setting. Select an environment to change it.",
+  "613ad09677b05c45": "Environment-wide setting. Select All projects to change it.",
   "086f5a6d6476d383": [
     "Remove ",
     {
@@ -19374,28 +19349,6 @@
   "a8c2b705bbb43a80": "No matches found.",
   "9918143fb25b59c9": "Settings sections",
   "37f93cf8a394f529": "Search",
-  "4fb11347574d4583": "Back to results",
-  "3a850760ba5ca0fb": "No results.",
-  "e04bba03e3dfc895": [
-    "Revision ",
-    ["revision"],
-    " · ",
-    ["processor"],
-    " · bytes ",
-    ["offset"],
-    "–",
-    ["end"]
-  ],
-  "3e1de452dde3bebf": [
-    "Source ",
-    ["source"],
-    " · Item ",
-    ["item"],
-    " · Source digest ",
-    ["digest"],
-    " · Text digest ",
-    ["textDigest"]
-  ],
   "776b57ff6b80a04d": "Search settings",
   "9576ed9e37ba8a78": "Clear settings search",
   "df39fd80b3b9e7e7": "Settings search results",
@@ -21019,7 +20972,6 @@
   "e84e6c201ab89df1": "Reset to inherited value",
   "ee3a7b625ec7399d": "This connection lacks permission to change settings on the primary environment.",
   "68449937bfdab97c": "Reconnect the selected environment to change this setting.",
-  "2e31de228d8d4aa6": "Environment-wide setting. Select an environment to change it.",
   "ef28651b439c7ef2": "Saved on this device. Select All projects to change it.",
   "4bec371d2bc40155": "Mixed across selected environments",
   "3e5dfaef8d5cc08a": "Overridden for this project",
@@ -21389,9 +21341,6 @@
   "67f766e89d72d0c8": "Ungroup threads",
   "fff4e0dabbb7668d": "New thread in group",
   "3054a3b9fe618eeb": ["In group ", ["name"]],
-  "70c4276eea57cad1": "Bot name",
-  "c10f1299dc010e34": "Name your bot",
-  "ce2be74cbde1dcd0": "Its first message becomes its job.",
   "689aaab6a2ebc383": ["New thread (", ["shortcut"], ")"],
   "ec7b0cdfbad3781b": "Recent searches",
   "864ca44018ff0359": "Clear search history",
@@ -23597,6 +23546,69 @@
   "4b0d04596075e4c8": "Every repository uses the default account. Add an override to use another login for one owner or repository.",
   "1c62629150f90c20": "All of this owner's repositories",
   "d474542c17ada902": "Add override",
+  "8077d6efcae6cf94": "Loading issues",
+  "cd87cdd348f8dc82": "Could not load issues",
+  "8d152cc8a5489b5d": "Value",
+  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
+  "e4d852f08ab6f221": "Workspace tools are unavailable in this conversation",
+  "8d7f717587d4fea0": "Open bot",
+  "22a552a185ea4ea0": "New personal conversation",
+  "c06184b56cf07624": "New personal conversation",
+  "c45c039fded458e3": "Could not start a personal conversation",
+  "0eb1f730951b7147": "Knowledge search",
+  "10119115220a2cc1": "Knowledge search is only available from the desktop app's local session.",
+  "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
+  "688bb6c85761867f": "Certificate",
+  "051efcb8f0bbd411": "Logos certificate",
+  "a32c924fba1128c9": ["Depth ", ["number"]],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " child"],
+        "other": [["count"], " children"]
+      }
+    ]
+  ],
+  "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
+  "ce06666d9510bde4": "Conversation only",
+  "7b0aa21dde485b57": "Open",
+  "e8906e944a22f1e7": "Knowledge is unavailable. Logos may be stopped, or this session is not authorized for local knowledge access.",
+  "f53a212e91402c76": "Access to knowledge was revoked. Pair with Logos again to search.",
+  "c4392a9d5e673d5b": "The Logos knowledge contract version is incompatible with this app.",
+  "d463035806d9fd80": "Knowledge search is disabled on this server.",
+  "ed1d000cb844bd1a": "Pair Techne with Logos to search your knowledge.",
+  "58a4aaffd3f46326": "Name the bot before sending.",
+  "239722377c94380d": "Could not create the bot.",
+  "3b7afd976c20c3b0": "Pair with Logos",
+  "b6d0bd7f2e3d326e": "Search knowledge",
+  "2870769c4144764d": "Search your knowledge",
+  "4fb11347574d4583": "Back to results",
+  "3a850760ba5ca0fb": "No results.",
+  "e04bba03e3dfc895": [
+    "Revision ",
+    ["revision"],
+    " · ",
+    ["processor"],
+    " · bytes ",
+    ["offset"],
+    "–",
+    ["end"]
+  ],
+  "3e1de452dde3bebf": [
+    "Source ",
+    ["source"],
+    " · Item ",
+    ["item"],
+    " · Source digest ",
+    ["digest"],
+    " · Text digest ",
+    ["textDigest"]
+  ],
+  "70c4276eea57cad1": "Bot name",
+  "c10f1299dc010e34": "Name your bot",
+  "ce2be74cbde1dcd0": "Its first message becomes its job.",
   "2c19a7bf61a8be5e": [
     "Can create agents: ",
     ["number"],

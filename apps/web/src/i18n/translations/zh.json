@@ -2314,6 +2314,9 @@
   "b069ded57ef01684": "审阅新手引导文案",
   "01f591cca48d38b4": "将编辑器升级到新 API",
   "10205cfa484b5416": "找出在分屏视图中调整窗口大小时侧边栏跳动的原因",
+  "d6064ab3de2ceb9b": "忘记本次发送尝试吗？",
+  "95f6e6eb39eb739a": "尚未确认送达。原消息仍有可能送达。",
+  "5862b59a59f2ffb3": "草稿将保留在这里。如果忘记本次尝试，再次发送时将开启另一个侧边聊天。",
   "df4fdf30955a7955": "正在缓存过期前压缩…",
   "01072a167f10eb08": "正在压缩…",
   "cd7b04b6cf312a8e": "已在缓存过期前自动压缩",
@@ -2919,7 +2922,6 @@
   "16fdda75ed209332": "此环境没有登录状态。",
   "73697a9ce78c8797": "来源环境未连接。",
   "a4737907fab5726a": "无项目会话的文件夹尚未同步到此设备。请重试。",
-  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "6a34c0d17c259cc9": "无项目",
   "c4b7304c1507325a": [
     [
@@ -5381,6 +5383,7 @@
   "68a6002c522ab033": ["已读取文件，另有 ", ["count"], " 个"],
   "27b24e3e8eaada60": ["已读取 ", ["path"], "，另有 ", ["count"], " 个"],
   "1eda8f0046341481": ["已读取 ", ["path"]],
+  "9934be8a15d616f3": [["amount"], "（部分）"],
   "730cbd27813906fc": [
     [
       "count",
@@ -6032,7 +6035,6 @@
       }
     ]
   ],
-  "e4d852f08ab6f221": "Workspace tools are unavailable in this conversation",
   "e45dcf348dd8213e": "此连接无法修改会话。",
   "4cf9f622f256004d": "找不到工作区文件夹",
   "4a57287a5c4bd4c6": "正在准备机器",
@@ -6082,8 +6084,6 @@
   "5480cdeb9795f7a1": "没有可添加项目的已连接环境",
   "abd95723403df0ca": ["在 ", ["project"], " 中新建会话"],
   "7ad1ff3a368cfe88": "在以下位置新建会话…",
-  "8d7f717587d4fea0": "打开机器人",
-  "22a552a185ea4ea0": "New personal conversation",
   "571ffaa4bc0b1432": "不关联项目新建会话",
   "9a9813c9ac981d18": "排查 issue",
   "e11e974339bb75ad": "由智能体排查 T3 Code 的问题并协助提交 issue",
@@ -6727,6 +6727,7 @@
   "f1f3d81d2a97f0ed": "正在初始化…",
   "463a465f7da99e88": "初始化 Git",
   "f138b297bd462725": "Git 操作选项",
+  "2f138fe15b316411": "正在加载总计",
   "52a49c91029053f0": "文件夹",
   "49ab62abc64e7594": "默认分支",
   "105f99a4e5b6c362": "文件",
@@ -7322,8 +7323,8 @@
   "b655b62eded46c1a": "无法加载更早的会话，点击重试",
   "08ff4b5e32bc46b8": "没有匹配的项目。",
   "6392f9e0f61ae70c": "暂无项目",
-  "c06184b56cf07624": "New personal conversation",
   "19df05d390e2c3ae": "显示所有项目",
+  "2c9a9539e606d4fd": "所选环境中暂无会话",
   "84fa7d3765db7e84": "暂无会话",
   "5a1318ba39deca58": [
     {
@@ -8128,7 +8129,6 @@
   "9415847bb6dca558": [["error"], " 项目位于 ", ["path"], "。"],
   "6d9a543832f6486a": [["error"], " 此客户端同步后，它会出现在侧边栏中。"],
   "d2c9a067a5175e4c": "T3 Code 无法添加该项目。",
-  "c45c039fded458e3": "Could not start a personal conversation",
   "fb68ae7ea4686b5e": "请连接所选环境后重试。",
   "12c17fc60b42a941": ["请先连接 ", ["environment"], " 再重试。"],
   "03a98c96b3759e56": ["当前环境上的 ", ["title"]],
@@ -8172,6 +8172,16 @@
   "3b890173a6021412": "请更新此环境的服务器，以重新排列活动会话。",
   "54604e3f4e62f601": ["取消置顶分组“", ["name"], "”？"],
   "a7c968e6e1d16e87": "这会将分组中的会话移出置顶区域。",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["取消置顶 ", ["count"], " 个会话？"]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "这会将这些会话移出置顶区域。",
   "d1b05dce314d9c1e": "取消置顶会话“此会话”？",
   "d76787f796274a3c": ["取消置顶会话“", ["title"], "”？"],
   "6695b76e97426e7a": "这会将会话移出置顶区域。",
@@ -8187,11 +8197,6 @@
   "f61766fb193b1c87": "无法撤销取消置顶",
   "94a54b6af4ff09a7": "无法撤销“搞定”",
   "d87195520fdeccd9": "删除会话“此会话”？",
-  "0eb1f730951b7147": "Knowledge search",
-  "10119115220a2cc1": "Knowledge search is only available from the desktop app's local session.",
-  "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
-  "688bb6c85761867f": "Certificate",
-  "051efcb8f0bbd411": "Logos certificate",
   "73ea724d46b688d0": "侧边栏已显示",
   "1ed74c01ee24f8c4": "侧边栏已隐藏",
   "6df8a4887307f8cb": "文件太大，无法复制。",
@@ -8595,6 +8600,11 @@
   "984c25ffcae69300": "添加后端",
   "08570ee0982df89d": "正在配对…",
   "3bbae7c96b6cbfc3": "打开应用",
+  "b2df1f5aabfaddb7": "添加到消息",
+  "27418c5d14b935cf": "请使用字母、数字和下划线，并以字母或下划线开头。",
+  "706af922fb7e59d9": "此消息中已有同名的密钥。",
+  "cabc718fa1a5c436": "值",
+  "34aabf4a37fed1e5": "添加密钥",
   "4ece402ab42212cd": [["seconds"], " 秒"],
   "8e4c1631604e90ae": [["minutes"], " 分 ", ["seconds"], " 秒"],
   "bd43ef78050fc7b2": [["hours"], " 小时 ", ["minutes"], " 分钟"],
@@ -8730,19 +8740,7 @@
   "5c0eb4217bb673bd": "正在使用 ChatGPT 套餐",
   "5ccdfad88d67abce": "会话路径导航",
   "e250dd3ecc9f364a": ["打开父会话：", ["title"]],
-  "a32c924fba1128c9": ["层级 ", ["number"]],
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 个子机器人"]
-      }
-    ]
-  ],
   "8db02b98d4297404": [["title"], " 的会话操作"],
-  "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
-  "ce06666d9510bde4": "Conversation only",
   "6776c8c65bce6d94": [
     "在 ",
     {
@@ -8828,11 +8826,13 @@
   ],
   "a13e3bbafd7c8946": "添加附件",
   "0ebf9046d78c81e0": "添加文件或文件夹",
+  "6b9a9acebe42c1e4": "附加",
+  "e5c66582b2bd9e12": "附加文件或密钥",
   "3e04fb123bbf31b4": "草稿附件无法保存到本地，离开当前页面后可能丢失。",
   "81709882b9996586": "添加附件",
-  "4b560e8031503fc3": "添加文件或文件夹",
   "5f1018e6ac1d0b37": "文件…",
   "5170ee5a3814cc69": "文件夹…",
+  "faa1b39d65f7cb62": "密钥…",
   "7f8baa751c911108": "提示详情",
   "40a8b4e2270637a2": ["显示完整标题：", ["title"]],
   "2deeb2e7526036bb": "显示标题详情",
@@ -9338,28 +9338,9 @@
   "af6bc7ae73374c91": "正在加载工作记录",
   "015a485547489ae6": "暂无消息",
   "70267e0b78c1df51": "发送一条消息开始对话。",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " token"
-  ],
-  "1ef62b9636671aea": [
-    "上下文已压缩 ",
+  "34cd7ecdba15034c": "上下文已压缩",
+  "6e66ea25a61c51a4": [
+    "(",
     {
       "i": 1,
       "v": "v"
@@ -9372,7 +9353,7 @@
       "i": 3,
       "v": "v"
     },
-    " token"
+    " token)"
   ],
   "5e304d3afa0b58f1": "被引导打断",
   "a060187e70ab99ff": "新模型",
@@ -10175,12 +10156,6 @@
   "f6d3932712b66fe8": [["label"], "，工具调用失败"],
   "e294915783acc627": "工具调用失败",
   "8ecb601325fea12b": ["打开 ", ["title"]],
-  "7b0aa21dde485b57": "Open",
-  "e8906e944a22f1e7": "Knowledge is unavailable. Logos may be stopped, or this session is not authorized for local knowledge access.",
-  "f53a212e91402c76": "Access to knowledge was revoked. Pair with Logos again to search.",
-  "c4392a9d5e673d5b": "The Logos knowledge contract version is incompatible with this app.",
-  "d463035806d9fd80": "Knowledge search is disabled on this server.",
-  "ed1d000cb844bd1a": "Pair Techne with Logos to search your knowledge.",
   "bbe34284050132a0": "打开已创建的会话",
   "8fb2556815ae2a75": "打开子智能体会话",
   "d75cf9ecf4f0be12": [
@@ -10325,6 +10300,7 @@
       }
     }
   ],
+  "08e4f118ba567126": "正在等待重试",
   "46119b67f9a0235a": [["time"], " 自动继续"],
   "d476966d0432c477": ["已于 ", ["time"], " 重置"],
   "48ccf4190b671dc7": [["time"], " 重置"],
@@ -10635,6 +10611,7 @@
   "0eb20c05c6f7254f": "已达到附件数量上限。",
   "ee0fa654072fd5eb": "草稿拒绝了这个附件（重复或已达到附件上限）。",
   "9b9e4718603d7ee4": "切换这个会话使用的回复模型",
+  "d081e3732b61a373": "添加密钥或密码，不会显示在聊天中",
   "7622fc5f36567f48": "在新的侧聊中问一个旁支问题",
   "fc03ea4f0b8998b7": "与 /side 相同",
   "18617c48ad63b6fb": "从最后一条回复分叉",
@@ -10683,8 +10660,6 @@
   "6a9c2e98a1163321": "发送前请重试或移除上传失败的附件。",
   "95954cda3130bded": "发送审批反馈时请不要带附件或额外上下文。",
   "71ee8b6390cd3633": "准备好后请再次发送。",
-  "58a4aaffd3f46326": "发送前请先为机器人命名。",
-  "239722377c94380d": "无法创建机器人。",
   "a5437760533707ed": "无法打开新的输入框",
   "27b3fb9f9f6222c1": "已在后台开始",
   "8165e9cbb12d15bc": "打开",
@@ -11813,6 +11788,7 @@
   "6040bfe66c32b5d2": "工作区查询失败。",
   "ba30c99f384b47e2": ["'", ["path"], "' 不存在。"],
   "889dc706634b035f": "无法加载文件夹。",
+  "fd0322cdd77dacec": "正在准备文件下载…",
   "5b1c5de444b1e917": "无法下载文件",
   "d498e8e9a32fe62b": "无法连接到服务器。",
   "0f6d03b1323bca27": "出了点问题。请重试。",
@@ -12894,6 +12870,7 @@
       }
     ]
   ],
+  "ddadb39f4b251309": [["count"], "+ 个文件"],
   "f192df1431dc553d": ["已在 ", ["app"], " 中查看"],
   "b220feac2662ad6e": "已查看",
   "5ed25b84783d8069": "这些勾选保存在此处，而非托管平台",
@@ -14832,9 +14809,6 @@
   "dbe183a9dbab32db": "显示链接",
   "ed2bb78baf496744": "托管版应用配对链接",
   "1beaf4a85c14844b": "配对码",
-  "3b7afd976c20c3b0": "Pair with Logos",
-  "b6d0bd7f2e3d326e": "Search knowledge",
-  "2870769c4144764d": "Search your knowledge",
   "e4492a691453dc80": "这里无法复制到剪贴板。请在要连接的设备上打开或手动复制此托管版应用链接。",
   "433cae14fadad2c9": "这里无法复制到剪贴板。请在要连接的设备上打开或手动复制此完整配对 URL。",
   "d9f4dc4452ea2a59": "这里无法复制到剪贴板。请手动将此配对码复制到另一个客户端。",
@@ -16382,6 +16356,7 @@
   "7654e172ff3b2511": "无法移除快捷键",
   "f8c163a469780599": "未能移除快捷键。",
   "0d1271defa812dae": "打开 keybindings.json",
+  "7baeba88b961ec4c": "这是环境级设置，请选择“所有项目”后修改。",
   "ba861fd9cbf4595e": "请连接一个环境以修改快捷键。",
   "d2579ef5c9a5da83": "此连接可查看快捷键，但无权修改。",
   "64b7e0256ef5677d": "T3 Code 尚不识别此条件。仍可保存，但只有运行时提供该条件时才可能匹配。",
@@ -17753,7 +17728,7 @@
     " 上的 T3 Code 以管理其凭据提供方。"
   ],
   "13d4f258e93f1dc1": "连接一个环境，即可管理其提供方变量使用的凭据提供方。",
-  "88466f5a03be2419": "这是环境级设置，请先选择一个环境再修改。",
+  "613ad09677b05c45": "这是环境级设置，请选择“所有项目”后修改。",
   "086f5a6d6476d383": [
     "移除 ",
     {
@@ -18272,28 +18247,6 @@
   "a8c2b705bbb43a80": "没有匹配结果。",
   "9918143fb25b59c9": "设置分类",
   "37f93cf8a394f529": "搜索",
-  "4fb11347574d4583": "Back to results",
-  "3a850760ba5ca0fb": "No results.",
-  "e04bba03e3dfc895": [
-    "Revision ",
-    ["revision"],
-    " · ",
-    ["processor"],
-    " · bytes ",
-    ["offset"],
-    "–",
-    ["end"]
-  ],
-  "3e1de452dde3bebf": [
-    "Source ",
-    ["source"],
-    " · Item ",
-    ["item"],
-    " · Source digest ",
-    ["digest"],
-    " · Text digest ",
-    ["textDigest"]
-  ],
   "776b57ff6b80a04d": "搜索设置",
   "9576ed9e37ba8a78": "清除设置搜索",
   "df39fd80b3b9e7e7": "设置搜索结果",
@@ -19885,7 +19838,6 @@
   "e84e6c201ab89df1": "恢复为继承的值",
   "ee3a7b625ec7399d": "此连接无权更改主环境上的设置。",
   "68449937bfdab97c": "请重新连接所选环境以修改此设置。",
-  "2e31de228d8d4aa6": "这是环境级设置，请先选择一个环境再修改。",
   "ef28651b439c7ef2": "保存在此设备上，请选择“所有项目”后更改。",
   "4bec371d2bc40155": "所选环境之间各不相同",
   "3e5dfaef8d5cc08a": "已为此项目覆盖",
@@ -20229,9 +20181,6 @@
   "67f766e89d72d0c8": "取消分组",
   "fff4e0dabbb7668d": "在分组中新建会话",
   "3054a3b9fe618eeb": ["分组：", ["name"]],
-  "70c4276eea57cad1": "机器人名称",
-  "c10f1299dc010e34": "为你的机器人命名",
-  "ce2be74cbde1dcd0": "第一条消息将成为它的职责。",
   "689aaab6a2ebc383": ["新建会话（", ["shortcut"], "）"],
   "ec7b0cdfbad3781b": "最近搜索",
   "864ca44018ff0359": "清除搜索记录",
@@ -22293,6 +22242,68 @@
   "4b0d04596075e4c8": "所有仓库都使用默认账户。添加覆盖即可为某个所有者或仓库使用其他登录账户。",
   "1c62629150f90c20": "此所有者的所有仓库",
   "d474542c17ada902": "添加覆盖",
+  "8077d6efcae6cf94": "正在加载 issues",
+  "cd87cdd348f8dc82": "无法加载 issues",
+  "8d152cc8a5489b5d": "值",
+  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
+  "e4d852f08ab6f221": "Workspace tools are unavailable in this conversation",
+  "8d7f717587d4fea0": "打开机器人",
+  "22a552a185ea4ea0": "New personal conversation",
+  "c06184b56cf07624": "New personal conversation",
+  "c45c039fded458e3": "Could not start a personal conversation",
+  "0eb1f730951b7147": "Knowledge search",
+  "10119115220a2cc1": "Knowledge search is only available from the desktop app's local session.",
+  "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
+  "688bb6c85761867f": "Certificate",
+  "051efcb8f0bbd411": "Logos certificate",
+  "a32c924fba1128c9": ["层级 ", ["number"]],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个子机器人"]
+      }
+    ]
+  ],
+  "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
+  "ce06666d9510bde4": "Conversation only",
+  "7b0aa21dde485b57": "Open",
+  "e8906e944a22f1e7": "Knowledge is unavailable. Logos may be stopped, or this session is not authorized for local knowledge access.",
+  "f53a212e91402c76": "Access to knowledge was revoked. Pair with Logos again to search.",
+  "c4392a9d5e673d5b": "The Logos knowledge contract version is incompatible with this app.",
+  "d463035806d9fd80": "Knowledge search is disabled on this server.",
+  "ed1d000cb844bd1a": "Pair Techne with Logos to search your knowledge.",
+  "58a4aaffd3f46326": "发送前请先为机器人命名。",
+  "239722377c94380d": "无法创建机器人。",
+  "3b7afd976c20c3b0": "Pair with Logos",
+  "b6d0bd7f2e3d326e": "Search knowledge",
+  "2870769c4144764d": "Search your knowledge",
+  "4fb11347574d4583": "Back to results",
+  "3a850760ba5ca0fb": "No results.",
+  "e04bba03e3dfc895": [
+    "Revision ",
+    ["revision"],
+    " · ",
+    ["processor"],
+    " · bytes ",
+    ["offset"],
+    "–",
+    ["end"]
+  ],
+  "3e1de452dde3bebf": [
+    "Source ",
+    ["source"],
+    " · Item ",
+    ["item"],
+    " · Source digest ",
+    ["digest"],
+    " · Text digest ",
+    ["textDigest"]
+  ],
+  "70c4276eea57cad1": "机器人名称",
+  "c10f1299dc010e34": "为你的机器人命名",
+  "ce2be74cbde1dcd0": "第一条消息将成为它的职责。",
   "2c19a7bf61a8be5e": ["可创建智能体：最多 ", ["number"], " 个子级，", ["number"], " 层深。"],
   "c5623e1ef596410a": "无法创建智能体。",
   "8718b284b012dc55": "智能体配置",

@@ -2397,6 +2397,9 @@
   "b069ded57ef01684": "オンボーディングの文言を見直す",
   "01f591cca48d38b4": "エディターを新しい API に移行",
   "10205cfa484b5416": "分割表示でウィンドウをリサイズするとサイドバーが跳ねる原因を調べる",
+  "d6064ab3de2ceb9b": "この送信の記録を削除しますか？",
+  "95f6e6eb39eb739a": "配信を確認できません。元のメッセージが後から届く可能性があります。",
+  "5862b59a59f2ffb3": "下書きはここに残ります。この記録を削除すると、次に送信したときに別のサイドチャットが始まります。",
   "df4fdf30955a7955": "キャッシュの期限切れ前に圧縮しています…",
   "01072a167f10eb08": "圧縮しています…",
   "cd7b04b6cf312a8e": "キャッシュの期限切れ前に自動圧縮しました",
@@ -3115,7 +3118,6 @@
   "16fdda75ed209332": "環境にセッションがありません。",
   "73697a9ce78c8797": "ソース環境が接続されていません。",
   "a4737907fab5726a": "プロジェクトのないスレッド用のフォルダーがまだこのデバイスに届いていません。もう一度お試しください。",
-  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "6a34c0d17c259cc9": "プロジェクトなし",
   "c4b7304c1507325a": [
     [
@@ -5614,6 +5616,7 @@
   "68a6002c522ab033": ["ファイルと他 ", ["count"], " 件を読み取りました"],
   "27b24e3e8eaada60": [["path"], " と他 ", ["count"], " 件を読み取りました"],
   "1eda8f0046341481": [["path"], " を読み取りました"],
+  "9934be8a15d616f3": [["amount"], "（一部）"],
   "730cbd27813906fc": [
     [
       "count",
@@ -6306,7 +6309,6 @@
       }
     ]
   ],
-  "e4d852f08ab6f221": "Workspace tools are unavailable in this conversation",
   "e45dcf348dd8213e": "この接続ではスレッドを変更できません。",
   "4cf9f622f256004d": "作業フォルダーが見つかりません",
   "4a57287a5c4bd4c6": "マシンを準備しています",
@@ -6356,8 +6358,6 @@
   "5480cdeb9795f7a1": "プロジェクトを追加できる接続済みの環境がありません",
   "abd95723403df0ca": [["project"], " で新しいスレッド"],
   "7ad1ff3a368cfe88": "新しいスレッドの作成先...",
-  "8d7f717587d4fea0": "ボットを開く",
-  "22a552a185ea4ea0": "New personal conversation",
   "571ffaa4bc0b1432": "プロジェクトなしで新しいスレッド",
   "9a9813c9ac981d18": "問題をトリアージ",
   "e11e974339bb75ad": "エージェントが T3 Code の問題を調査し、Issue の作成を手伝います",
@@ -7003,6 +7003,7 @@
   "f1f3d81d2a97f0ed": "初期化しています...",
   "463a465f7da99e88": "Git を初期化",
   "f138b297bd462725": "Git 操作のオプション",
+  "2f138fe15b316411": "合計を読み込み中",
   "52a49c91029053f0": "フォルダー",
   "49ab62abc64e7594": "デフォルトブランチ",
   "105f99a4e5b6c362": "ファイル",
@@ -7602,8 +7603,8 @@
   "b655b62eded46c1a": "以前のスレッドを読み込めませんでした。再試行",
   "08ff4b5e32bc46b8": "一致するプロジェクトはありません。",
   "6392f9e0f61ae70c": "プロジェクトはまだありません",
-  "c06184b56cf07624": "New personal conversation",
   "19df05d390e2c3ae": "すべてのプロジェクトを表示",
+  "2c9a9539e606d4fd": "選択した環境にスレッドはありません",
   "84fa7d3765db7e84": "スレッドはまだありません",
   "5a1318ba39deca58": [
     {
@@ -8415,7 +8416,6 @@
   "9415847bb6dca558": [["error"], " プロジェクトは ", ["path"], " にあります。"],
   "6d9a543832f6486a": [["error"], " このクライアントが同期されると、サイドバーに表示されます。"],
   "d2c9a067a5175e4c": "T3 Code はプロジェクトを追加できませんでした。",
-  "c45c039fded458e3": "Could not start a personal conversation",
   "fb68ae7ea4686b5e": "選択した環境に接続して、もう一度お試しください。",
   "12c17fc60b42a941": [["environment"], " を接続して、もう一度お試しください。"],
   "03a98c96b3759e56": ["現在の環境の ", ["title"]],
@@ -8464,6 +8464,16 @@
   "3b890173a6021412": "アクティブなスレッドを並べ替えるには、この環境のサーバーを更新してください。",
   "54604e3f4e62f601": ["グループ「", ["name"], "」のピン留めを解除しますか？"],
   "a7c968e6e1d16e87": "グループのスレッドがピン留めセクションから移動します。",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドのピン留めを解除しますか？"]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "これらのスレッドがピン留めセクションから移動します。",
   "d1b05dce314d9c1e": "スレッド「このスレッド」のピン留めを解除しますか？",
   "d76787f796274a3c": ["スレッド「", ["title"], "」のピン留めを解除しますか？"],
   "6695b76e97426e7a": "スレッドがピン留めセクションから移動します。",
@@ -8479,11 +8489,6 @@
   "f61766fb193b1c87": "ピン留め解除を元に戻せませんでした",
   "94a54b6af4ff09a7": "対応済みを元に戻せませんでした",
   "d87195520fdeccd9": "スレッド「このスレッド」を削除しますか？",
-  "0eb1f730951b7147": "Knowledge search",
-  "10119115220a2cc1": "Knowledge search is only available from the desktop app's local session.",
-  "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
-  "688bb6c85761867f": "Certificate",
-  "051efcb8f0bbd411": "Logos certificate",
   "73ea724d46b688d0": "サイドバーを表示しました",
   "1ed74c01ee24f8c4": "サイドバーを非表示にしました",
   "6df8a4887307f8cb": "大きすぎてコピーできません。",
@@ -8905,6 +8910,11 @@
   "984c25ffcae69300": "バックエンドを追加",
   "08570ee0982df89d": "ペアリングしています...",
   "3bbae7c96b6cbfc3": "アプリを開く",
+  "b2df1f5aabfaddb7": "メッセージに追加",
+  "27418c5d14b935cf": "英字、数字、アンダースコアを使い、英字またはアンダースコアで始めてください。",
+  "706af922fb7e59d9": "このメッセージには同じ名前のキーがすでにあります。",
+  "cabc718fa1a5c436": "値",
+  "34aabf4a37fed1e5": "シークレットを追加",
   "4ece402ab42212cd": [["seconds"], "秒"],
   "8e4c1631604e90ae": [["minutes"], "分", ["seconds"], "秒"],
   "bd43ef78050fc7b2": [["hours"], "時間", ["minutes"], "分"],
@@ -9040,19 +9050,7 @@
   "5c0eb4217bb673bd": "ChatGPT プランを使用中",
   "5ccdfad88d67abce": "スレッドのパンくずリスト",
   "e250dd3ecc9f364a": ["親スレッドを開く: ", ["title"]],
-  "a32c924fba1128c9": ["階層 ", ["number"]],
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 個の子ボット"]
-      }
-    ]
-  ],
   "8db02b98d4297404": [["title"], " のスレッド操作"],
-  "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
-  "ce06666d9510bde4": "Conversation only",
   "6776c8c65bce6d94": [
     {
       "i": 1,
@@ -9135,11 +9133,13 @@
   ],
   "a13e3bbafd7c8946": "ファイルを添付",
   "0ebf9046d78c81e0": "ファイルまたはフォルダーを添付",
+  "6b9a9acebe42c1e4": "添付",
+  "e5c66582b2bd9e12": "ファイルまたはシークレットを添付",
   "3e04fb123bbf31b4": "下書きの添付ファイルをローカルに保存できなかったため、移動すると失われる可能性があります。",
   "81709882b9996586": "ファイルを添付",
-  "4b560e8031503fc3": "ファイルまたはフォルダーを添付",
   "5f1018e6ac1d0b37": "ファイル…",
   "5170ee5a3814cc69": "フォルダー…",
+  "faa1b39d65f7cb62": "シークレット…",
   "7f8baa751c911108": "通知の詳細",
   "40a8b4e2270637a2": ["タイトル全体を表示: ", ["title"]],
   "2deeb2e7526036bb": "タイトルの詳細を表示",
@@ -9659,28 +9659,9 @@
   "af6bc7ae73374c91": "作業履歴を読み込んでいます",
   "015a485547489ae6": "まだメッセージはありません",
   "70267e0b78c1df51": "メッセージを送信して会話を始めましょう。",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " トークン"
-  ],
-  "1ef62b9636671aea": [
-    "コンテキストを圧縮しました ",
+  "34cd7ecdba15034c": "コンテキストを圧縮しました",
+  "6e66ea25a61c51a4": [
+    "(",
     {
       "i": 1,
       "v": "v"
@@ -9693,7 +9674,7 @@
       "i": 3,
       "v": "v"
     },
-    " トークン"
+    " トークン)"
   ],
   "5e304d3afa0b58f1": "軌道修正で中断",
   "a060187e70ab99ff": "新しいモデル",
@@ -10527,12 +10508,6 @@
   "f6d3932712b66fe8": [["label"], "、ツール呼び出しに失敗しました"],
   "e294915783acc627": "ツール呼び出しに失敗しました",
   "8ecb601325fea12b": [["title"], " を開く"],
-  "7b0aa21dde485b57": "Open",
-  "e8906e944a22f1e7": "Knowledge is unavailable. Logos may be stopped, or this session is not authorized for local knowledge access.",
-  "f53a212e91402c76": "Access to knowledge was revoked. Pair with Logos again to search.",
-  "c4392a9d5e673d5b": "The Logos knowledge contract version is incompatible with this app.",
-  "d463035806d9fd80": "Knowledge search is disabled on this server.",
-  "ed1d000cb844bd1a": "Pair Techne with Logos to search your knowledge.",
   "bbe34284050132a0": "作成したスレッドを開く",
   "8fb2556815ae2a75": "サブエージェントのスレッドを開く",
   "d75cf9ecf4f0be12": [
@@ -10681,6 +10656,7 @@
       }
     }
   ],
+  "08e4f118ba567126": "再試行を待っています",
   "46119b67f9a0235a": [["time"], " に再開"],
   "d476966d0432c477": [["time"], " にリセット済み"],
   "48ccf4190b671dc7": [["time"], " にリセット"],
@@ -11008,6 +10984,7 @@
   "0eb20c05c6f7254f": "添付ファイルの上限に達しました。",
   "ee0fa654072fd5eb": "下書きがこの添付ファイルを拒否しました (重複しているか、添付ファイルの上限に達しています)。",
   "9b9e4718603d7ee4": "このスレッドの応答モデルを切り替え",
+  "d081e3732b61a373": "キーやパスワードを追加（チャットには表示されません）",
   "7622fc5f36567f48": "新しいサイドチャットで別の質問をする",
   "fc03ea4f0b8998b7": "/side と同じ",
   "18617c48ad63b6fb": "最後の応答からフォーク",
@@ -11056,8 +11033,6 @@
   "6a9c2e98a1163321": "送信する前に、失敗したアップロードを再試行または削除してください。",
   "95954cda3130bded": "承認のフィードバックは、添付ファイルや追加のコンテキストなしで送信してください。",
   "71ee8b6390cd3633": "準備ができたら、もう一度送信してください。",
-  "58a4aaffd3f46326": "送信する前にボットに名前を付けてください。",
-  "239722377c94380d": "ボットを作成できませんでした。",
   "a5437760533707ed": "新しい入力欄を開けませんでした",
   "27b3fb9f9f6222c1": "バックグラウンドで開始しました",
   "8165e9cbb12d15bc": "開く",
@@ -12224,6 +12199,7 @@
   "6040bfe66c32b5d2": "ワークスペースのクエリに失敗しました。",
   "ba30c99f384b47e2": ["'", ["path"], "' は存在しません。"],
   "889dc706634b035f": "フォルダーを読み込めません。",
+  "fd0322cdd77dacec": "ファイルのダウンロードを準備中…",
   "5b1c5de444b1e917": "ファイルをダウンロードできませんでした",
   "d498e8e9a32fe62b": "サーバーに接続できませんでした。",
   "0f6d03b1323bca27": "問題が発生しました。もう一度お試しください。",
@@ -13315,6 +13291,7 @@
       }
     ]
   ],
+  "ddadb39f4b251309": [["count"], "+ 個のファイル"],
   "f192df1431dc553d": [["app"], " で確認済み"],
   "b220feac2662ad6e": "確認済み",
   "5ed25b84783d8069": "これらの確認済みマークはホストではなく、ここに保存されます",
@@ -15187,9 +15164,6 @@
   "dbe183a9dbab32db": "リンクを表示",
   "ed2bb78baf496744": "ホスト版アプリのペアリングリンク",
   "1beaf4a85c14844b": "ペアリングコード",
-  "3b7afd976c20c3b0": "Pair with Logos",
-  "b6d0bd7f2e3d326e": "Search knowledge",
-  "2870769c4144764d": "Search your knowledge",
   "e4492a691453dc80": "ここではクリップボードにコピーできません。接続したいデバイスで、このホスト版アプリのリンクを開くか手動でコピーしてください。",
   "433cae14fadad2c9": "ここではクリップボードにコピーできません。接続したいデバイスで、この完全なペアリング URL を開くか手動でコピーしてください。",
   "d9f4dc4452ea2a59": "ここではクリップボードにコピーできません。このコードを手動で別のクライアントにコピーしてください。",
@@ -16778,6 +16752,7 @@
   "7654e172ff3b2511": "キーボードショートカットを削除できません",
   "f8c163a469780599": "キーボードショートカットは削除されませんでした。",
   "0d1271defa812dae": "keybindings.json を開く",
+  "7baeba88b961ec4c": "環境全体の設定です。変更するには「すべてのプロジェクト」を選択してください。",
   "ba861fd9cbf4595e": "キーボードショートカットを変更するには環境に接続してください。",
   "d2579ef5c9a5da83": "この接続ではキーボードショートカットを表示できますが、変更はできません。",
   "64b7e0256ef5677d": "T3 Code はこの条件をまだ認識していません。保存はできますが、ランタイムが提供しない限り一致しない可能性があります。",
@@ -18178,7 +18153,7 @@
     " の T3 Code を更新してください。"
   ],
   "13d4f258e93f1dc1": "プロバイダー変数の読み取り元となるシークレットプロバイダーを管理するには、環境に接続してください。",
-  "88466f5a03be2419": "環境全体の設定です。変更するには環境を選択してください。",
+  "613ad09677b05c45": "環境全体の設定です。変更するには「すべてのプロジェクト」を選択してください。",
   "086f5a6d6476d383": [
     {
       "i": 1,
@@ -18702,28 +18677,6 @@
   "a8c2b705bbb43a80": "一致するものはありません。",
   "9918143fb25b59c9": "設定のセクション",
   "37f93cf8a394f529": "検索",
-  "4fb11347574d4583": "Back to results",
-  "3a850760ba5ca0fb": "No results.",
-  "e04bba03e3dfc895": [
-    "Revision ",
-    ["revision"],
-    " · ",
-    ["processor"],
-    " · bytes ",
-    ["offset"],
-    "–",
-    ["end"]
-  ],
-  "3e1de452dde3bebf": [
-    "Source ",
-    ["source"],
-    " · Item ",
-    ["item"],
-    " · Source digest ",
-    ["digest"],
-    " · Text digest ",
-    ["textDigest"]
-  ],
   "776b57ff6b80a04d": "設定を検索",
   "9576ed9e37ba8a78": "設定の検索をクリア",
   "df39fd80b3b9e7e7": "設定の検索結果",
@@ -20369,7 +20322,6 @@
   "e84e6c201ab89df1": "継承された値にリセット",
   "ee3a7b625ec7399d": "この接続にはプライマリ環境の設定を変更する権限がありません。",
   "68449937bfdab97c": "この設定を変更するには、選択した環境に再接続してください。",
-  "2e31de228d8d4aa6": "環境全体の設定です。変更するには環境を選択してください。",
   "ef28651b439c7ef2": "このデバイスに保存されています。変更するには「すべてのプロジェクト」を選択してください。",
   "4bec371d2bc40155": "選択した環境間で混在",
   "3e5dfaef8d5cc08a": "このプロジェクトで上書きされています",
@@ -20737,9 +20689,6 @@
   "67f766e89d72d0c8": "グループを解除",
   "fff4e0dabbb7668d": "グループに新しいスレッド",
   "3054a3b9fe618eeb": ["グループ「", ["name"], "」内"],
-  "70c4276eea57cad1": "ボット名",
-  "c10f1299dc010e34": "ボットに名前を付ける",
-  "ce2be74cbde1dcd0": "最初のメッセージがこのボットの役割になります。",
   "689aaab6a2ebc383": ["新しいスレッド (", ["shortcut"], ")"],
   "ec7b0cdfbad3781b": "最近の検索",
   "864ca44018ff0359": "検索履歴を消去",
@@ -22842,6 +22791,68 @@
   "4b0d04596075e4c8": "すべてのリポジトリでデフォルトのアカウントを使用します。オーナーやリポジトリごとに別のログインを使うには、上書きを追加してください。",
   "1c62629150f90c20": "このオーナーのすべてのリポジトリ",
   "d474542c17ada902": "上書きを追加",
+  "8077d6efcae6cf94": "Issue 一覧を読み込んでいます",
+  "cd87cdd348f8dc82": "Issue 一覧を読み込めませんでした",
+  "8d152cc8a5489b5d": "値",
+  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
+  "e4d852f08ab6f221": "Workspace tools are unavailable in this conversation",
+  "8d7f717587d4fea0": "ボットを開く",
+  "22a552a185ea4ea0": "New personal conversation",
+  "c06184b56cf07624": "New personal conversation",
+  "c45c039fded458e3": "Could not start a personal conversation",
+  "0eb1f730951b7147": "Knowledge search",
+  "10119115220a2cc1": "Knowledge search is only available from the desktop app's local session.",
+  "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
+  "688bb6c85761867f": "Certificate",
+  "051efcb8f0bbd411": "Logos certificate",
+  "a32c924fba1128c9": ["階層 ", ["number"]],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個の子ボット"]
+      }
+    ]
+  ],
+  "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
+  "ce06666d9510bde4": "Conversation only",
+  "7b0aa21dde485b57": "Open",
+  "e8906e944a22f1e7": "Knowledge is unavailable. Logos may be stopped, or this session is not authorized for local knowledge access.",
+  "f53a212e91402c76": "Access to knowledge was revoked. Pair with Logos again to search.",
+  "c4392a9d5e673d5b": "The Logos knowledge contract version is incompatible with this app.",
+  "d463035806d9fd80": "Knowledge search is disabled on this server.",
+  "ed1d000cb844bd1a": "Pair Techne with Logos to search your knowledge.",
+  "58a4aaffd3f46326": "送信する前にボットに名前を付けてください。",
+  "239722377c94380d": "ボットを作成できませんでした。",
+  "3b7afd976c20c3b0": "Pair with Logos",
+  "b6d0bd7f2e3d326e": "Search knowledge",
+  "2870769c4144764d": "Search your knowledge",
+  "4fb11347574d4583": "Back to results",
+  "3a850760ba5ca0fb": "No results.",
+  "e04bba03e3dfc895": [
+    "Revision ",
+    ["revision"],
+    " · ",
+    ["processor"],
+    " · bytes ",
+    ["offset"],
+    "–",
+    ["end"]
+  ],
+  "3e1de452dde3bebf": [
+    "Source ",
+    ["source"],
+    " · Item ",
+    ["item"],
+    " · Source digest ",
+    ["digest"],
+    " · Text digest ",
+    ["textDigest"]
+  ],
+  "70c4276eea57cad1": "ボット名",
+  "c10f1299dc010e34": "ボットに名前を付ける",
+  "ce2be74cbde1dcd0": "最初のメッセージがこのボットの役割になります。",
   "2c19a7bf61a8be5e": [
     "エージェントを作成可能: 子は ",
     ["number"],
