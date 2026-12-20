@@ -2698,7 +2698,7 @@ export function summarizeT3ToolCalls(
       break;
     }
     case "bot-list": {
-      label = done ? "Listed child bots" : "Listing child bots";
+      label = done ? "Listed bots" : "Listing bots";
       break;
     }
     case "bot-get": {

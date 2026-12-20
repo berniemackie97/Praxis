@@ -173,6 +173,7 @@ import {
   assertSendableThread,
   DEFAULT_WAIT_TIMEOUT_MS,
   MAX_WAIT_TIMEOUT_MS,
+  assertNotBot,
   assertTargetWithinLimits,
   isLiveCallerShell,
   launchCommandId,
@@ -1850,19 +1851,6 @@ const make = Effect.gen(function* () {
         );
   };
 
-  /** A scheduled new thread starts without a profile, which would shed this bot's limits. */
-  const refuseUnboundBotSchedule = (
-    parent: Pick<OrchestrationV2ThreadProjection, "thread"> | undefined,
-  ) =>
-    parent?.thread.agentProfile === undefined
-      ? Effect.void
-      : Effect.fail(
-          failure(
-            "capability_denied",
-            "A bot may only schedule work in its own thread, because a scheduled new thread would run without its profile. Use bindToCurrentThread: true.",
-          ),
-        );
-
   const resolveProjectTarget = (
     parent: Pick<OrchestrationV2ThreadProjection, "thread"> | undefined,
     projectId: ProjectId | undefined,
@@ -2931,7 +2919,9 @@ const make = Effect.gen(function* () {
             : "bindToCurrentThread binds to this thread, which belongs to a different project.",
         );
       }
-      if (!bindToCurrentThread) yield* refuseUnboundBotSchedule(parent);
+      if (!bindToCurrentThread && parent !== undefined) {
+        yield* assertNotBot(parent.thread, "schedule a new thread; use bindToCurrentThread: true");
+      }
       const modelSelection =
         parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project));
       const derivedTitle = promptTitle(input.prompt);
@@ -3053,8 +3043,12 @@ const make = Effect.gen(function* () {
               ? parent.thread.id
               : null;
         // Pausing or renaming someone's new-thread task stays open; giving it work does not.
-        if (threadId === null && (existing.threadId !== null || input.prompt !== undefined)) {
-          yield* refuseUnboundBotSchedule(parent);
+        if (
+          parent !== undefined &&
+          threadId === null &&
+          (existing.threadId !== null || input.prompt !== undefined)
+        ) {
+          yield* assertNotBot(parent.thread, "give work to a scheduled new thread");
         }
         // Reset the workspace only when the binding flips, so unbinding cannot leave runs in the shared checkout.
         const workspaceStrategy =
@@ -3500,7 +3494,7 @@ const make = Effect.gen(function* () {
         }
         yield* requireCapability(callerScope);
         const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
-        yield* assertMaySpawn(parent);
+        yield* assertNotBot(parent.thread, "start work in a linked environment");
         // The task's child runs as an ordinary thread there; this thread keeps the task.
         const { taskId } = yield* remoteDelegation.delegate(scope, {
           ...input,

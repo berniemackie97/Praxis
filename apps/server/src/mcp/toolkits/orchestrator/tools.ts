@@ -259,7 +259,7 @@ const BotCreateTool = Tool.make("bot_create", {
 })
   .annotate(Tool.Title, "Create a child bot")
   .annotate(Tool.Destructive, true)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots);
 
 const BotListTool = Tool.make("bot_list", {
   description:
@@ -273,7 +273,7 @@ const BotListTool = Tool.make("bot_list", {
   .annotate(Tool.Title, "List the environment's bots")
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots);
 
 const BotGetTool = Tool.make("bot_get", {
   description:
@@ -287,7 +287,7 @@ const BotGetTool = Tool.make("bot_get", {
   .annotate(Tool.Title, "Read a bot")
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots);
 
 const ThreadListTool = Tool.make("t3_thread_list", {
   description:

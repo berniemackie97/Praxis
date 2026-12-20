@@ -235,7 +235,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   ),
   delegate_task: tool(["Delegate", "Delegating", "Delegated", "a child task"], "delegate"),
   bot_create: tool(["Create", "Creating", "Created", "a child bot"], "bot-create"),
-  bot_list: tool(["List", "Listing", "Listed", "child bots"], "bot-list"),
+  bot_list: tool(["List", "Listing", "Listed", "bots"], "bot-list"),
   bot_get: tool(["Read", "Reading", "Read", "a bot"], "bot-get"),
   task_status: tool(["Get", "Getting", "Got", "delegated task status"], "task-status"),
   task_cancel: tool(

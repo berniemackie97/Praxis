@@ -303,7 +303,7 @@ export function assertLiveCaller({ caller, scope }: Caller) {
       );
 }
 
-/** A bot whose thread has no spawn budget left starts no agent, here or through a link. */
+/** A bot whose thread has no spawn budget left starts no agent. */
 export const assertMayStartAgents = ({ caller }: Pick<Caller, "caller">) => {
   const refusal =
     caller?.agentProfile === undefined ? null : agentSpawnRefusal(caller.agentProfile.spawnPolicy);
@@ -316,6 +316,23 @@ export const assertMayStartAgents = ({ caller }: Pick<Caller, "caller">) => {
         }),
       );
 };
+
+/**
+ * For work that would run without the calling bot's profile, and so without its limits: in a
+ * linked environment, which has its own bots, or in a run whose definition picks its own agents.
+ */
+export const assertNotBot = (
+  { agentProfile }: Pick<OrchestrationV2ThreadShell, "agentProfile">,
+  what: string,
+) =>
+  agentProfile === undefined
+    ? Effect.void
+    : Effect.fail(
+        new OrchestratorMcpFailure({
+          code: "capability_denied",
+          message: `A bot may not ${what}, because that work would run without its profile and limits.`,
+        }),
+      );
 
 export const assertFullAccess = (context: Caller, message: string) =>
   context.limits.runtimeMode === "full-access" && context.limits.interactionMode === "default"

@@ -3,6 +3,8 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
+  type AgentProfileBinding,
+  AgentProfileId,
   EnvironmentId,
   EventId,
   type ModelSelection,
@@ -334,6 +336,7 @@ function makeThreadCreatedEvent(input: {
   readonly projectId?: ProjectId;
   readonly delegatedBy?: ThreadId;
   readonly toolOverrides?: ThreadToolOverrides;
+  readonly agentProfile?: AgentProfileBinding;
 }) {
   return Effect.gen(function* () {
     const projectId =
@@ -375,6 +378,7 @@ function makeThreadCreatedEvent(input: {
       lastVisitedAt: null,
       deletedAt: null,
       ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
+      ...(input.agentProfile === undefined ? {} : { agentProfile: input.agentProfile }),
     };
     return {
       id: yield* input.idAllocator.allocate.event({ threadId: input.threadId }),
@@ -2071,7 +2075,21 @@ it.effect(
         });
 
         yield* eventSink.write({
-          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+          events: [
+            yield* makeThreadCreatedEvent({
+              idAllocator,
+              threadId,
+              now,
+              agentProfile: {
+                profileId: AgentProfileId.make("profile:lead"),
+                name: "Lead",
+                instructions: "Coordinate.",
+                spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 1 },
+                depth: 0,
+                runtimeModeCeiling: "full-access",
+              },
+            }),
+          ],
         });
         yield* manager.open({
           threadId,
@@ -2091,7 +2109,8 @@ it.effect(
         assert.equal(resolved?.thread.threadId, threadId);
         assert.deepEqual(
           resolved?.capabilities,
-          new Set(["preview", "orchestration", "worktree", "pull-requests", "issues"]),
+          // Only a bot's thread is offered the bot tools.
+          new Set(["preview", "orchestration", "worktree", "pull-requests", "issues", "bot"]),
         );
 
         assert.isFalse(yield* captured!.hasPendingWake!);

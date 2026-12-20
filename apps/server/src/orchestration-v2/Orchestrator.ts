@@ -5166,16 +5166,25 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     // Only an agent's dispatch carries a mode limit; the owner's own client has none.
-    if (
-      command.type === "thread.runtime-mode.set" &&
-      isRuntimeModeAbove(command.runtimeMode, thread.agentProfile?.runtimeModeCeiling) &&
-      (yield* DispatchModeLimit) !== undefined
-    ) {
-      return yield* new OrchestratorDispatchError({
-        commandId: command.commandId,
-        commandType: command.type,
-        cause: `Thread ${command.threadId} runs as a bot limited to ${thread.agentProfile?.runtimeModeCeiling}. Only its owner can raise that.`,
-      });
+    if (thread.agentProfile !== undefined && (yield* DispatchModeLimit) !== undefined) {
+      const { runtimeModeCeiling: ceiling, modelPreference: pin } = thread.agentProfile;
+      const ownerOnly =
+        command.type === "thread.runtime-mode.set" &&
+        isRuntimeModeAbove(command.runtimeMode, ceiling)
+          ? `limited to ${ceiling}`
+          : (command.type === "thread.model-selection.set" || command.type === "provider.switch") &&
+              pin !== undefined &&
+              (pin.instanceId !== command.modelSelection.instanceId ||
+                pin.model !== command.modelSelection.model)
+            ? `pinned to ${pin.model}`
+            : undefined;
+      if (ownerOnly !== undefined) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `Thread ${command.threadId} runs as a bot ${ownerOnly}. Only its owner can change that.`,
+        });
+      }
     }
     if (
       command.type === "thread.pull-request.watch" &&

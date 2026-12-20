@@ -39,7 +39,7 @@ import {
   assertBroadestAccess,
   assertFullAccess,
   assertLiveCaller,
-  assertMayStartAgents,
+  assertNotBot,
   assertTargetWithinLimits,
   type Caller,
   loadCaller,
@@ -305,6 +305,7 @@ export const writesOwnerWork = <P, A, E, R>(
   const check = orchestratingCaller.pipe(
     Effect.tap((caller) => assertNotLinked(caller, what)),
     Effect.tap((caller) => assertBroadestAccess(caller, what)),
+    Effect.tap(({ caller }) => assertNotBot(caller ?? {}, what)),
   );
   return declare(
     (params: P) => check.pipe(Effect.flatMap(() => handle(params))),
@@ -428,7 +429,9 @@ export const startsThreads = <P, A, E, R>(
       }),
     (params: P) =>
       writingCaller.pipe(
-        Effect.tap(assertMayStartAgents),
+        Effect.tap(({ caller }) =>
+          assertNotBot(caller ?? {}, "start work in a linked environment"),
+        ),
         Effect.flatMap((caller) => started(caller, params)),
       ),
   );
@@ -564,6 +567,7 @@ const linksUnavailable = new OrchestratorMcpFailure({
 
 const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.hiddenFromOutsideClients,
+  McpInvocationContext.hiddenFromNonBots,
   McpInvocationContext.hiddenWithoutBackgroundWait,
 ]);
 

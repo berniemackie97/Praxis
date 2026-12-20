@@ -52,7 +52,7 @@ const endedThreadId = ThreadId.make("thread:ended");
 const backgroundThreadId = ThreadId.make("thread:background");
 const oldProviderThreadId = ThreadId.make("thread:old-provider-background");
 const archivedThreadId = ThreadId.make("thread:archived-background");
-const spentBotThreadId = ThreadId.make("thread:spent-bot");
+const botThreadId = ThreadId.make("thread:bot");
 const unknownOwnerThreadId = ThreadId.make("thread:unknown-background-owner");
 
 const seedThread = (
@@ -219,17 +219,17 @@ const makeSeededThreadsLayer = () => {
       yield* seedThread(projections, oldProviderThreadId);
       yield* seedBackgroundProviderSubagent(projections, oldProviderThreadId, claudeInstanceId);
 
-      yield* seedThread(projections, spentBotThreadId, {
+      yield* seedThread(projections, botThreadId, {
         agentProfile: {
-          profileId: AgentProfileId.make("profile:spent"),
-          name: "Spent",
+          profileId: AgentProfileId.make("profile:bot"),
+          name: "Bot",
           instructions: "",
-          spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+          spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
           depth: 1,
           runtimeModeCeiling: "full-access",
         },
       });
-      yield* seedRun(projections, spentBotThreadId, "running");
+      yield* seedRun(projections, botThreadId, "running");
 
       yield* seedThread(projections, archivedThreadId, { archivedAt: EPOCH });
       yield* seedBackgroundProviderSubagent(projections, archivedThreadId, codexInstanceId);
@@ -512,6 +512,8 @@ it.layer(probeServer())("local tool access", (it) => {
     ["writes_owner_work", fullAccess, {}, "ran"],
     ["writes_owner_work", supervised, {}, "capability_denied"],
     ["writes_owner_work", ended, {}, "parent_not_active"],
+    // Full access is not enough for a bot: a workflow run starts agents without its profile.
+    ["writes_owner_work", threadCaller(botThreadId), {}, "capability_denied"],
     ["writes_owner_work", readOnlyClient, {}, "capability_denied"],
     ["writes_owner_work", linkedClient, {}, "capability_denied"],
     ["writes_owner_work", atCeilingClient, {}, "ran"],
@@ -686,8 +688,8 @@ it.layer(makeLinkedProbeServer())("linked tool access", (it) => {
       "interaction_mode_escalation_denied",
     ],
     ["starts_threads", plan, { environmentId: box }, "starts_threads in environment-box"],
-    // A bot with no spawn budget left cannot spend another environment's.
-    ["starts_threads", threadCaller(spentBotThreadId), { environmentId: box }, "capability_denied"],
+    // A linked environment has its own bots, so work there would shed this one's limits.
+    ["starts_threads", threadCaller(botThreadId), { environmentId: box }, "capability_denied"],
     ["writes_environment", supervised, { environmentId: box }, "capability_denied"],
     [
       "writes_environment",

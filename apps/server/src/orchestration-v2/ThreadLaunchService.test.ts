@@ -494,6 +494,21 @@ it.live("a launch as a bot runs the bot's preferred model and keeps its conversa
       const live = yield* threads.getThreadProjection(created.threadId);
       assert.equal(live.thread.modelSelection.model, "gpt-5");
       assert.equal(live.runs[0]?.modelSelection.model, "gpt-5");
+      // The pin is the owner's: an agent in the thread cannot switch itself off it.
+      yield* threads
+        .dispatch({
+          type: "thread.model-selection.set",
+          commandId: CommandId.make("command:agent-switch"),
+          threadId: created.threadId,
+          modelSelection,
+        })
+        .pipe(
+          Effect.provideService(DispatchModeLimit, {
+            runtimeMode: "full-access",
+            interactionMode: "default",
+          }),
+          Effect.flip,
+        );
       // A bot's conversation never settles away from the list.
       assert.isNotNull(live.thread.autoSettleDisabledAt);
     }).pipe(Effect.provide(fixture.layer));

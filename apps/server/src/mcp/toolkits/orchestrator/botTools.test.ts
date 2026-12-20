@@ -26,9 +26,9 @@ import * as Layer from "effect/Layer";
 import { McpSchema } from "effect/ai";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
+import { seedProject } from "../../../../testkit/seedProject.ts";
 import * as AgentProfileService from "../../../argos/agentProfiles/AgentProfileService.ts";
 import { CodexProviderCapabilities } from "../../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
-import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistryMock from "../../../provider/testUtils/providerRegistryMock.ts";
@@ -70,12 +70,12 @@ const callerScope: McpInvocationScope = {
 };
 
 describe("bot tools", () => {
-  it("are thread-only, so an outside client is never offered them", () => {
+  it("are offered to bot threads only", () => {
     for (const name of ["bot_create", "bot_list", "bot_get"] as const) {
       const tool = OrchestratorToolkit.tools[name];
       expect(tool).toBeDefined();
       expect(Context.getOrUndefined(tool.annotations, McpSchema.EnabledWhen)).toBe(
-        McpInvocationContext.hiddenFromOutsideClients,
+        McpInvocationContext.hiddenFromNonBots,
       );
     }
   });
@@ -401,29 +401,7 @@ describe("bot tools", () => {
       ).toBe("capability_denied");
 
       // A scheduled new thread has no profile, so a bot schedules only into its own thread.
-      const projects = yield* ProjectStore.ProjectStoreV2;
-      const projectId = ProjectId.make("project:front-desk");
-      yield* projects.apply({
-        sequence: 0,
-        eventId: EventId.make("seed:front-desk"),
-        aggregateKind: "project",
-        aggregateId: projectId,
-        occurredAt: "2026-01-01T00:00:00.000Z",
-        commandId: null,
-        causationEventId: null,
-        correlationId: null,
-        metadata: {},
-        type: "project.created",
-        payload: {
-          projectId,
-          title: "Project",
-          workspaceRoot: process.cwd(),
-          defaultModelSelection: null,
-          scripts: [],
-          createdAt: "2026-01-01T00:00:00.000Z",
-          updatedAt: "2026-01-01T00:00:00.000Z",
-        },
-      });
+      yield* seedProject(ProjectId.make("project:front-desk"));
       expect(
         yield* refusalCode(
           service.scheduleTask(callerScope, {
@@ -434,11 +412,7 @@ describe("bot tools", () => {
         ),
       ).toBe("capability_denied");
 
-      // A spent budget is spent in a linked environment too.
-      callerBinding = {
-        ...callerBinding,
-        spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
-      };
+      // Nor is there a profile to carry into a linked environment.
       expect(
         yield* refusalCode(
           service.delegateTask(callerScope, {
