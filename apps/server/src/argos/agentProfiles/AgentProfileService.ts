@@ -20,6 +20,8 @@ import {
   inheritedChildSpawnPolicy,
   isAgentToolAccessSubset,
   isRuntimeModeAbove,
+  narrowAgentToolAccess,
+  narrowRuntimeMode,
   resolveAgentProfile,
   sameModelSelection,
   type ThreadId,
@@ -83,6 +85,27 @@ const agentProfileSpawnFingerprint = (input: {
     canonicalAccess(input.request.toolAccess),
   ]);
 
+/** The stored parent as its calling thread may use it: the narrower of the two in every limit. */
+const withinCallerAuthority = (
+  parent: AgentProfile,
+  caller: AgentAuthority | undefined,
+): AgentProfile => {
+  if (caller === undefined) return parent;
+  const modelPreference = caller.modelPreference ?? parent.modelPreference;
+  const toolAccess = narrowAgentToolAccess(caller.toolAccess, parent.toolAccess);
+  return {
+    ...parent,
+    spawnPolicy: {
+      canCreateAgents: parent.spawnPolicy.canCreateAgents && caller.spawnPolicy.canCreateAgents,
+      maxChildDepth: Math.min(parent.spawnPolicy.maxChildDepth, caller.spawnPolicy.maxChildDepth),
+      maxChildren: Math.min(parent.spawnPolicy.maxChildren, caller.spawnPolicy.maxChildren),
+    },
+    runtimeModeCeiling: narrowRuntimeMode(parent.runtimeModeCeiling, caller.runtimeMode),
+    ...(modelPreference === undefined ? {} : { modelPreference }),
+    ...(toolAccess === undefined ? {} : { toolAccess }),
+  };
+};
+
 /**
  * Argos agent profile management and resolution. Resolution refuses an unknown or archived
  * profile with a typed error; narrowing itself is the pure contract function. Bot spawning is
@@ -125,15 +148,16 @@ export class AgentProfileService extends Context.Service<
       AgentProfileNotFoundError | AgentProfileArchivedError | AgentProfileStoreError
     >;
     /**
-     * A bot creating a child bot under `parentProfileId`, acting from `callerThreadId`. Every
-     * dimension only narrows, the parent's depth and child slots are enforced in one
-     * transaction, and a replay of the same request returns the original child.
+     * A bot creating a child bot from `callerThreadId`. Every dimension only narrows, limits are
+     * enforced in one transaction, and a replay returns the original child. `callerAuthority` is
+     * the calling thread's own: a helper running as the bot can hold less than its profile.
      */
     readonly createChild: (
       parentProfileId: AgentProfileId,
       callerThreadId: ThreadId,
       input: AgentProfileChildCreateInput,
       idempotencyKey: string,
+      callerAuthority?: AgentAuthority,
     ) => Effect.Effect<AgentProfileSpawnRecord, AgentProfileSpawnError>;
     readonly listChildren: (input: {
       readonly parentProfileId: AgentProfileId;
@@ -204,12 +228,8 @@ const make = Effect.gen(function* () {
     }),
 
     update: Effect.fn("AgentProfileService.update")(function* (input) {
-      const current = yield* mustGet(input.profileId);
-      if (current.archivedAt != null) {
-        return yield* new AgentProfileArchivedError({ profileId: current.id });
-      }
       const now = yield* DateTime.now;
-      const next: AgentProfile = {
+      const change = (current: AgentProfile): AgentProfile => ({
         ...current,
         ...(input.name === undefined ? {} : { name: input.name }),
         ...(input.description === undefined
@@ -226,18 +246,12 @@ const make = Effect.gen(function* () {
         ...(input.spawnPolicy === undefined ? {} : { spawnPolicy: input.spawnPolicy }),
         ...(input.frontDesk === undefined ? {} : { frontDesk: input.frontDesk }),
         updatedAt: now,
-      };
-      yield* store.update(next);
-      // One front desk: pinning this bot retires the flag on the others, archived ones included,
-      // so a stale pin cannot come back. Unpinning leaves none, which is the default.
-      if (input.frontDesk === true) {
-        const others = yield* store.list({ includeArchived: true });
-        for (const other of others) {
-          if (other.id === next.id || other.frontDesk !== true) continue;
-          yield* store.update({ ...other, frontDesk: false, updatedAt: now });
-        }
-      }
-      return next;
+      });
+      return yield* store.update({
+        profileId: input.profileId,
+        change,
+        pinFrontDesk: input.frontDesk === true,
+      });
     }),
 
     archive: Effect.fn("AgentProfileService.archive")(function* (profileId) {
@@ -262,7 +276,7 @@ const make = Effect.gen(function* () {
     }),
 
     createChild: Effect.fn("AgentProfileService.createChild")(
-      function* (parentProfileId, callerThreadId, input, idempotencyKey) {
+      function* (parentProfileId, callerThreadId, input, idempotencyKey, callerAuthority) {
         const requestFingerprint = agentProfileSpawnFingerprint({
           parentProfileId,
           callerThreadId,
@@ -277,10 +291,11 @@ const make = Effect.gen(function* () {
           idempotencyKey,
           requestFingerprint,
           build: Effect.fn("AgentProfileService.createChild.build")(function* ({
-            parent,
+            parent: storedParent,
             ancestors,
             liveChildren,
           }) {
+            const parent = withinCallerAuthority(storedParent, callerAuthority);
             const refusal = agentSpawnRefusal(parent.spawnPolicy);
             if (refusal !== null) {
               const reason =

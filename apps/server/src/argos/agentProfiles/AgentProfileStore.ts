@@ -107,9 +107,22 @@ export class AgentProfileStore extends Context.Service<
     readonly insert: (
       profile: AgentProfile,
     ) => Effect.Effect<void, AgentProfileStoreError | AgentProfileNameConflictError>;
-    readonly update: (
-      profile: AgentProfile,
-    ) => Effect.Effect<void, AgentProfileStoreError | AgentProfileNameConflictError>;
+    /**
+     * Applies `change` to the stored profile in one transaction, so a concurrent archive or
+     * edit is never overwritten by a stale copy. `pinFrontDesk` retires every other profile's
+     * pin in the same transaction, which keeps the front desk single.
+     */
+    readonly update: (input: {
+      readonly profileId: AgentProfileId;
+      readonly change: (current: AgentProfile) => AgentProfile;
+      readonly pinFrontDesk: boolean;
+    }) => Effect.Effect<
+      AgentProfile,
+      | AgentProfileNotFoundError
+      | AgentProfileArchivedError
+      | AgentProfileNameConflictError
+      | AgentProfileStoreError
+    >;
     /** Idempotent: archiving an archived profile returns it unchanged. */
     readonly archive: (
       profileId: AgentProfileId,
@@ -165,6 +178,16 @@ const make = Effect.gen(function* () {
         ${encodeProfile(profile)}
       )
     `.pipe(Effect.mapError((cause) => toWriteError(operation, profile, cause)));
+
+  /** Lineage and archive state have their own writes; an edit never touches their columns. */
+  const writeEditable = (profile: AgentProfile) =>
+    sql`
+      UPDATE agent_profiles SET
+        name_key = ${agentProfileNameKey(profile.name)},
+        updated_at = ${encodeTimestamp(profile.updatedAt)},
+        payload_json = ${encodeProfile(profile)}
+      WHERE profile_id = ${profile.id}
+    `.pipe(Effect.mapError((cause) => toWriteError("update", profile, cause)));
 
   const insertAuditEvent = (event: AgentProfileAuditEvent) =>
     sql`
@@ -234,18 +257,44 @@ const make = Effect.gen(function* () {
       yield* insertProfile(profile, "create");
     }),
 
-    update: Effect.fn("AgentProfileStore.update")(function* (profile) {
-      yield* sql`
-        UPDATE agent_profiles SET
-          name_key = ${agentProfileNameKey(profile.name)},
-          archived_at = ${archivedAtColumn(profile)},
-          updated_at = ${encodeTimestamp(profile.updatedAt)},
-          parent_profile_id = ${profile.parentProfileId ?? null},
-          depth = ${profile.depth},
-          created_by_thread_id = ${profile.createdByThreadId ?? null},
-          payload_json = ${encodeProfile(profile)}
-        WHERE profile_id = ${profile.id}
-      `.pipe(Effect.mapError((cause) => toWriteError("update", profile, cause)));
+    update: Effect.fn("AgentProfileStore.update")(function* ({ profileId, change, pinFrontDesk }) {
+      return yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const [row] = yield* readOne(profileId);
+            if (row === undefined) return yield* new AgentProfileNotFoundError({ profileId });
+            const current = decodeProfile(row.payload_json);
+            if (current.archivedAt != null) {
+              return yield* new AgentProfileArchivedError({ profileId });
+            }
+            const next = change(current);
+            yield* writeEditable(next);
+            if (pinFrontDesk) {
+              // Archived profiles included, so a stale pin cannot come back.
+              const pinned = yield* sql<ProfileRow>`
+                SELECT payload_json FROM agent_profiles
+                WHERE profile_id != ${profileId}
+                  AND json_extract(payload_json, '$.frontDesk') = 1
+              `;
+              yield* Effect.forEach(
+                pinned,
+                (other) =>
+                  writeEditable({
+                    ...decodeProfile(other.payload_json),
+                    frontDesk: false,
+                    updatedAt: next.updatedAt,
+                  }),
+                { discard: true },
+              );
+            }
+            return next;
+          }),
+        )
+        .pipe(
+          Effect.mapError((cause) =>
+            SqlError.isSqlError(cause) ? failed("update", cause) : cause,
+          ),
+        );
     }),
 
     archive: Effect.fn("AgentProfileStore.archive")(function* (profileId, archivedAt) {

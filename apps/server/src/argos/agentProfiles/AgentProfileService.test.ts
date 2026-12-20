@@ -9,7 +9,9 @@ import {
   type AgentProfileChildCreateInput,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import AgentProfilesMigration from "../../persistence/PraxisMigrations/002_AgentProfiles.ts";
@@ -21,6 +23,27 @@ const database = NodeSqliteClient.layer({ filename: ":memory:" });
 const dependencies = Layer.mergeAll(database, NodeServices.layer, NodeCrypto.layer);
 const storeLayer = AgentProfileStore.layer.pipe(Layer.provideMerge(dependencies));
 const serviceLayer = AgentProfileService.layer.pipe(Layer.provideMerge(storeLayer));
+
+/** The worker-backed client a server runs, whose statements really interleave across fibers. */
+const fileServiceLayer = Layer.unwrap(
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-agent-profiles-" });
+    const path = yield* Path.Path;
+    return AgentProfileService.layer.pipe(
+      Layer.provideMerge(AgentProfileStore.layer),
+      Layer.provideMerge(
+        Layer.mergeAll(
+          NodeSqliteClient.layer({
+            filename: path.join(directory, "profiles.sqlite"),
+            writerWorker: true,
+          }),
+          NodeCrypto.layer,
+        ),
+      ),
+    );
+  }),
+).pipe(Layer.provide(NodeServices.layer));
 
 const owner = { kind: "owner" } as const;
 const parent = {
@@ -188,6 +211,35 @@ describe("AgentProfile store and service", () => {
     }).pipe(Effect.provide(serviceLayer)),
   );
 
+  it.effect("an edit racing an archive or another pin never undoes it", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const names = ["A", "B", "C"];
+      const bots = yield* Effect.forEach(names, (name) => service.create({ ...createInput, name }));
+
+      yield* Effect.forEach(bots, (bot) => service.update({ profileId: bot.id, frontDesk: true }), {
+        concurrency: "unbounded",
+      });
+      const pinned = (yield* service.list({ includeArchived: true })).filter(
+        (bot) => bot.frontDesk === true,
+      );
+      expect(pinned).toHaveLength(1);
+
+      // The edit may land first or be refused, but the bot stays archived.
+      const target = bots[0]!;
+      yield* Effect.all(
+        [
+          service.update({ profileId: target.id, instructions: "Late edit." }).pipe(Effect.result),
+          service.archive(target.id),
+        ],
+        { concurrency: "unbounded" },
+      );
+      expect((yield* service.get(target.id)).archivedAt).not.toBeNull();
+    }).pipe(Effect.provide(fileServiceLayer)),
+  );
+
   it.effect("propagates a store error rather than returning an empty list", () =>
     Effect.gen(function* () {
       // No migration ran on this database, so the table is missing.
@@ -338,6 +390,55 @@ describe("AgentProfile bot spawning", () => {
       expect(refused._tag === "AgentProfileSpawnDeniedError" && refused.reason).toBe(
         "model-not-allowed",
       );
+    }).pipe(Effect.provide(spawnLayer)),
+  );
+
+  it.effect("a helper running as a bot creates no child beyond its own thread's limits", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const broad = yield* service.create({
+        ...createInput,
+        name: "Broad Parent",
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 3, maxChildren: 3 },
+      });
+      const spent = yield* service
+        .createChild(broad.id, callerThreadId, childInput(), "helper-spent", {
+          runtimeMode: "full-access",
+          spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 3 },
+        })
+        .pipe(Effect.flip);
+      expect(spent._tag === "AgentProfileSpawnDeniedError" && spent.reason).toBe("depth-limit");
+
+      const limited = {
+        runtimeMode: "approval-required" as const,
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
+        toolAccess: { tools: ["delegate_task"], skills: [] },
+      };
+      const raised = yield* service
+        .createChild(
+          broad.id,
+          callerThreadId,
+          childInput({ runtimeModeCeiling: "full-access" }),
+          "helper-raised",
+          limited,
+        )
+        .pipe(Effect.flip);
+      expect(raised._tag === "AgentProfileSpawnDeniedError" && raised.reason).toBe("runtime-mode");
+
+      const { child } = yield* service.createChild(
+        broad.id,
+        callerThreadId,
+        childInput(),
+        "helper-inherits",
+        limited,
+      );
+      expect(child).toMatchObject({
+        runtimeModeCeiling: "approval-required",
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
+        toolAccess: { tools: ["delegate_task"], skills: [] },
+      });
     }).pipe(Effect.provide(spawnLayer)),
   );
 
