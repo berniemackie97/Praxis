@@ -52,4 +52,24 @@ describe("summarizeT3ToolCalls", () => {
       failedCount: 0,
     });
   });
+
+  it("summarizes completed and failed computer-use calls consistently", () => {
+    expect(
+      summarizeT3ToolCalls("computer-use", [
+        completed({ app: "Finder" }, { action: "click" }),
+        completed({ app: "Finder" }, { action: "type_text" }),
+      ]),
+    ).toEqual({
+      label: "Used computer controls 2 times",
+      failedCount: 0,
+    });
+    expect(
+      summarizeT3ToolCalls("computer-use", [
+        { input: { app: "Finder" }, output: { isError: true }, outcome: "failed" },
+      ]),
+    ).toEqual({
+      label: "Tried to use computer controls 1 time",
+      failedCount: 1,
+    });
+  });
 });

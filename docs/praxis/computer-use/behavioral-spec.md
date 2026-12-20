@@ -109,8 +109,9 @@ the calling thread's `computerUse` capability. Every call is audited.
   mapping. Without it, `get_app_state` still returns the tree with
   `permissions.screenRecording:false` and `screenshot:null`.
 - **Thread capability**: `computerUse` must be true for the calling thread. It
-  is derived from workspace kind, caller scopes and runtime mode, and is
-  enforced again on each call.
+  is derived from workspace kind, caller scopes and read-only state, and is
+  enforced again on each call. Runtime-mode and interaction-mode narrowing is
+  not yet enforced; see [risks.md](risks.md).
 - **No per-app approval prompt** is implemented yet. The capability gate plus
   macOS TCC is the current consent boundary; see [risks.md](risks.md).
 

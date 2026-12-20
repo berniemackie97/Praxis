@@ -90,12 +90,12 @@ Code's own MCP server, so every provider session that reaches that server gets
 them; there is no `mcpServers` entry to add.
 
 Computer use follows the thread's **computerUse** capability. Repository
-workspaces have it by default, and it is removed for read-only callers, personal
-workspaces and runtime modes that cannot act. macOS also requires **Accessibility**
-and **Screen Recording** permission for the app hosting T3 Code. Without
-Accessibility the agent can do nothing; without Screen Recording it can still
-read the accessibility tree but cannot return a screenshot or map pixel
-coordinates.
+workspaces have it by default, and it is removed for read-only callers and
+personal, knowledge or workforce workspaces. macOS also requires
+**Accessibility** and **Screen Recording** permission for the app hosting T3
+Code. Without Accessibility the agent can do nothing; without Screen Recording
+it can still read the accessibility tree but cannot return a screenshot or map
+pixel coordinates.
 
 The agent can act with the same authority as the person at the keyboard, so use
 it only in threads you trust, keep an eye on the app it drives, and stop the run
