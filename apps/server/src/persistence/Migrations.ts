@@ -501,11 +501,6 @@ const migrationEntries = [
     "PullRequestWatchCandidateIndex",
     () => import("./Migrations/172_PullRequestWatchCandidateIndex.ts"),
   ],
-  [
-    173,
-    "AgentProfileSettledThreadsIndex",
-    () => import("./Migrations/173_AgentProfileSettledThreadsIndex.ts"),
-  ],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -600,6 +595,11 @@ const praxisMigrationEntries = [
   [2, "AgentProfiles", () => import("./PraxisMigrations/002_AgentProfiles.ts")],
   [3, "AgentProfileLineage", () => import("./PraxisMigrations/003_AgentProfileLineage.ts")],
   [4, "AgentProfileLiveNames", () => import("./PraxisMigrations/004_AgentProfileLiveNames.ts")],
+  [
+    5,
+    "AgentProfileSettledThreadsIndex",
+    () => import("./PraxisMigrations/005_AgentProfileSettledThreadsIndex.ts"),
+  ],
 ] as const;
 
 export const praxisMigrationManifest = praxisMigrationEntries.map(

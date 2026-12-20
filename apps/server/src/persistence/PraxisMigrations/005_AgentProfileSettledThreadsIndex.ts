@@ -1,9 +1,10 @@
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-// ProjectionStore.listOlderSettledThreads with an agent-profile filter reads these fields from
-// the index instead of parsing every settled thread's payload. Keep the expressions identical
-// to that query's.
+// Moved from upstream's sequence (was 173): a fork migration under an upstream
+// number collides with the next release; a DB that recorded upstream 173 needs
+// a fresh database. The expressions below must match
+// ProjectionStore.listOlderSettledThreads' agent-profile query.
 export default Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
