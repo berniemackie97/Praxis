@@ -115,6 +115,8 @@ describe("Spec: Agent Profiles", () => {
       spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
       depth: 0,
       runtimeModeCeiling: "full-access",
+      projectIds: [],
+      orchestration: "capable",
       createdBy: { kind: "owner" },
       createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00.000Z"),
       updatedAt: DateTime.makeUnsafe("2026-01-01T00:00:00.000Z"),

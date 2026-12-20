@@ -13,6 +13,8 @@ const profile = (overrides: Partial<AgentProfile> = {}): AgentProfile => ({
   spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
   depth: 0,
   runtimeModeCeiling: "full-access",
+  projectIds: [],
+  orchestration: "capable",
   createdBy: { kind: "owner" },
   createdAt: now,
   updatedAt: now,

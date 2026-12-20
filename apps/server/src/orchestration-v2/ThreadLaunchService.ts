@@ -1662,7 +1662,11 @@ const make = Effect.gen(function* () {
           )(new AgentProfileArchivedError({ profileId: archived.id }));
         }
         const resolved = yield* agentProfiles
-          .resolve({ parent: launchAuthority, profileId: input.agentProfileId })
+          .resolve({
+            parent: launchAuthority,
+            profileId: input.agentProfileId,
+            projectId: input.projectId,
+          })
           .pipe(
             Effect.mapError((cause) =>
               cause._tag === "AgentProfileStoreError"
@@ -1699,6 +1703,7 @@ const make = Effect.gen(function* () {
           .assertCallable({
             callerPolicy: agentProfileBinding?.spawnPolicy,
             profileIds: botCallIns,
+            projectId: input.projectId,
           })
           .pipe(Effect.mapError(mapError(input, "resolve-agent-profile")));
       }

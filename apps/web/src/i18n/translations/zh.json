@@ -22319,17 +22319,24 @@
   "c10f1299dc010e34": "为你的机器人命名",
   "ce2be74cbde1dcd0": "第一条消息将成为它的职责。",
   "c5623e1ef596410a": "无法创建智能体。",
+  "f4fa201a40f2c1c8": "Everywhere (unassigned)",
   "8718b284b012dc55": "智能体配置",
-  "9393faa702857584": "具名的智能体身份：规定智能体要做什么，以及可以启动什么。即使配置之后有更改，会话仍会保留启动时的配置。",
+  "db991ec4fd316c04": "Named agent identities: what an agent is told to do, where it may work, and what it may start. A thread keeps the profile it started with, even after the profile changes.",
   "f256d224089a7086": "新建配置",
   "a9a2220a7676e90e": "未连接环境",
   "eba25578557cb3fd": "连接到环境以管理其智能体配置。",
   "d7616a55c1686f5f": "尚无智能体配置",
   "f60e00db8880219a": "创建一个配置，为会话指定具名角色和可启动智能体的额度。",
+  "d27f13e1e62caffb": "Unassigned",
   "bed793b908aebe65": "· 已归档",
   "4f10e7a23b9185ea": "取消归档",
   "d4b3fe97dd0501a8": "指令",
   "214592ce56c66efb": "作为智能体角色的配置发送。它绝不会覆盖系统或安全指令，也不会授予任何工具。",
+  "3a16e63273d7d383": "Projects",
+  "81198102b891d72c": "No projects in this environment yet.",
+  "d0e832e4044a81cc": "Leave every project unchecked to make the bot global. Membership decides where a bot may be picked; it never widens what it may do.",
+  "47870f4ef5fc4eec": "Orchestration",
+  "a8f1d1d73e912071": "A hint for sorting and defaults only. Any bot can orchestrate a task; its spawn policy is the real limit.",
   "8518bde38555e25e": "最高权限模式",
   "4d98e0502cda9238": "使用此机器人的新会话将以不高于此模式的权限启动。只有你可以提升它，机器人不能。",
   "006d3338ab2ecdb2": "可创建智能体",
@@ -22339,6 +22346,7 @@
   "6eff0e0f4ee7ad85": "正在查找其对话…",
   "cc694b0d1e54b3ba": "尚无消息",
   "9f83d68c2b760a94": ["你：", ["message"]],
+  "5be217b11e481774": "Prefers orchestration",
   "39ca429594006f6c": [
     [
       "count",
@@ -22357,8 +22365,5 @@
   "6baed3f72fae8556": "智能体配置",
   "14314076c320215c": ["根机器人 · 深度 ", ["number"]],
   "b17016af35d91d2a": [["name"], " 的子机器人 · 深度 ", ["number"]],
-  "20a7382c69cbb085": [" · 子机器人：", ["names"]],
-  "cb0eed094ef20609": "前台",
-  "6141b064a8d896f1": ["不再将 ", ["name"], " 用作前台"],
-  "ad275e64d112df38": ["将 ", ["name"], " 用作前台"]
+  "20a7382c69cbb085": [" · 子机器人：", ["names"]]
 }

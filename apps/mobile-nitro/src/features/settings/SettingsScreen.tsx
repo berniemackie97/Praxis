@@ -407,7 +407,8 @@ function settingsSections(input: {
           disabled: noServer,
           terms: [
             msg({ context: "settings search keyword" })`agent profiles`,
-            msg({ context: "settings search keyword" })`front desk`,
+            msg({ context: "settings search keyword" })`orchestration`,
+            msg({ context: "settings search keyword" })`project`,
             msg({ context: "settings search keyword" })`assistants`,
           ],
           open: openPage("Bots"),

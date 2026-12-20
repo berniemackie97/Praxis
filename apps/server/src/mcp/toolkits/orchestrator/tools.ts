@@ -263,7 +263,7 @@ const BotCreateTool = Tool.make("bot_create", {
 
 const BotListTool = Tool.make("bot_list", {
   description:
-    "List every bot in this environment, oldest first, including the ones the owner made. `includeArchived` also shows retired ones; a retired bot keeps working but cannot create more.",
+    "List the bots eligible in this thread's project, oldest first, including the ones the owner made. `includeArchived` also shows retired ones; a retired bot keeps working but cannot create more.",
   parameters: OrchestratorMcpBotListInput,
   success: OrchestratorMcpBotListResult,
   failure: OrchestratorMcpFailure,
@@ -277,7 +277,7 @@ const BotListTool = Tool.make("bot_list", {
 
 const BotGetTool = Tool.make("bot_get", {
   description:
-    "Read any bot in this environment by `profileId`, or your own profile. Returns its lineage, children and audit events. Full instructions come only for your own lineage and the Front desk; other bots are summaries.",
+    "Read a bot eligible in this thread's project by `profileId`, or your own profile. Returns its lineage, children and audit events. Full instructions come only for your own lineage; other bots are summaries.",
   parameters: OrchestratorMcpBotGetInput,
   success: OrchestratorMcpBotGetResult,
   failure: OrchestratorMcpFailure,

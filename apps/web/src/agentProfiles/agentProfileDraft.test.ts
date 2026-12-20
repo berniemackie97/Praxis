@@ -29,6 +29,8 @@ describe("agent profile settings draft", () => {
         instructions: "Review carefully.",
         spawnPolicy,
         runtimeModeCeiling,
+        projectIds: [],
+        orchestration: "capable",
       },
     });
   });
@@ -57,6 +59,8 @@ describe("agent profile settings draft", () => {
       spawnPolicy,
       runtimeModeCeiling,
       depth: 0,
+      projectIds: [],
+      orchestration: "capable",
       createdBy: { kind: "owner" },
       createdAt: DateTime.makeUnsafe("2026-12-19T10:00:00.000Z"),
       updatedAt: DateTime.makeUnsafe("2026-12-19T10:00:00.000Z"),
@@ -70,6 +74,8 @@ describe("agent profile settings draft", () => {
         instructions: "x",
         spawnPolicy,
         runtimeModeCeiling,
+        projectIds: [],
+        orchestration: "capable",
       },
     });
   });

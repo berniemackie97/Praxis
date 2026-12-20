@@ -25626,17 +25626,24 @@
   "c10f1299dc010e34": "Nazwij swojego bota",
   "ce2be74cbde1dcd0": "Pierwsza wiadomość stanie się jego zadaniem.",
   "c5623e1ef596410a": "Nie może tworzyć agentów.",
+  "f4fa201a40f2c1c8": "Everywhere (unassigned)",
   "8718b284b012dc55": "Profile agentów",
-  "9393faa702857584": "Nazwane tożsamości agentów: co agent ma robić i co może uruchamiać. Wątek zachowuje profil, z którym się rozpoczął, nawet gdy profil później się zmieni.",
+  "db991ec4fd316c04": "Named agent identities: what an agent is told to do, where it may work, and what it may start. A thread keeps the profile it started with, even after the profile changes.",
   "f256d224089a7086": "Nowy profil",
   "a9a2220a7676e90e": "Brak połączonego środowiska",
   "eba25578557cb3fd": "Połącz się ze środowiskiem, aby zarządzać jego profilami agentów.",
   "d7616a55c1686f5f": "Nie ma jeszcze profili agentów",
   "f60e00db8880219a": "Utwórz profil, aby nadać wątkowi nazwaną rolę i limit uruchamianych agentów.",
+  "d27f13e1e62caffb": "Unassigned",
   "bed793b908aebe65": "· zarchiwizowany",
   "4f10e7a23b9185ea": "Przywróć z archiwum",
   "d4b3fe97dd0501a8": "Instrukcje",
   "214592ce56c66efb": "Wysyłane jako konfiguracja roli agenta. Nigdy nie zastępuje instrukcji systemowych ani instrukcji bezpieczeństwa i nie przyznaje narzędzi.",
+  "3a16e63273d7d383": "Projects",
+  "81198102b891d72c": "No projects in this environment yet.",
+  "d0e832e4044a81cc": "Leave every project unchecked to make the bot global. Membership decides where a bot may be picked; it never widens what it may do.",
+  "47870f4ef5fc4eec": "Orchestration",
+  "a8f1d1d73e912071": "A hint for sorting and defaults only. Any bot can orchestrate a task; its spawn policy is the real limit.",
   "8518bde38555e25e": "Najwyższy tryb uprawnień",
   "4d98e0502cda9238": "Nowe wątki z tym botem zaczynają najwyżej w tym trybie. Tylko Ty możesz go podnieść, bot nie może.",
   "006d3338ab2ecdb2": "Może tworzyć agentów",
@@ -25646,6 +25653,7 @@
   "6eff0e0f4ee7ad85": "Szukanie rozmowy…",
   "cc694b0d1e54b3ba": "Nie ma jeszcze wiadomości",
   "9f83d68c2b760a94": ["Ty: ", ["message"]],
+  "5be217b11e481774": "Prefers orchestration",
   "39ca429594006f6c": [
     [
       "count",
@@ -25667,8 +25675,5 @@
   "6baed3f72fae8556": "Profile agentów",
   "14314076c320215c": ["Bot główny · głębokość ", ["number"]],
   "b17016af35d91d2a": ["Dziecko ", ["name"], " · głębokość ", ["number"]],
-  "20a7382c69cbb085": [" · dzieci: ", ["names"]],
-  "cb0eed094ef20609": "Recepcja",
-  "6141b064a8d896f1": ["Przestań używać ", ["name"], " jako recepcji"],
-  "ad275e64d112df38": ["Użyj ", ["name"], " jako recepcji"]
+  "20a7382c69cbb085": [" · dzieci: ", ["names"]]
 }

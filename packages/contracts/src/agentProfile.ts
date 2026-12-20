@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { RuntimeMode, narrowRuntimeMode } from "./providerPolicy.ts";
 
@@ -36,6 +36,26 @@ export const AgentProfileInstructions = Schema.String.check(
   Schema.isMaxLength(AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH),
 );
 export type AgentProfileInstructions = typeof AgentProfileInstructions.Type;
+
+/**
+ * A hint for where a bot sits in a task's orchestration: a default for pickers and copy, never
+ * authority. Any bot may orchestrate a task; what it may actually start is `spawnPolicy`,
+ * narrowed by the thread that launches it.
+ */
+export const AgentOrchestrationHint = Schema.Literals(["preferred", "capable", "never"]);
+export type AgentOrchestrationHint = typeof AgentOrchestrationHint.Type;
+
+export const AGENT_ORCHESTRATION_HINTS: ReadonlyArray<AgentOrchestrationHint> = [
+  "preferred",
+  "capable",
+  "never",
+];
+
+export const DEFAULT_AGENT_ORCHESTRATION_HINT: AgentOrchestrationHint = "capable";
+
+/** Lower sorts first: a preferred orchestrator ahead of a capable one, and so on. */
+export const agentOrchestrationRank = (hint: AgentOrchestrationHint): number =>
+  AGENT_ORCHESTRATION_HINTS.indexOf(hint);
 
 /**
  * What an agent may start. `maxChildDepth` counts levels below this agent (1 = children but no
@@ -95,11 +115,15 @@ export const AgentProfile = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("full-access" as const)),
   ),
   /**
-   * The owner's lead bot: the one the sidebar's Front desk entry opens. At most one profile is
-   * flagged; it is only meaningful on a live root bot. Optional so payloads written before it
-   * still decode.
+   * Projects this bot works in. Many-to-many, and an empty set means unassigned: the bot is
+   * eligible everywhere. Membership is organizational scope, not authority: a bot still only
+   * starts what its spawn policy allows.
    */
-  frontDesk: Schema.optional(Schema.Boolean),
+  projectIds: Schema.Array(ProjectId).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  /** A soft hint for orchestration pickers and copy; never an authorization gate. */
+  orchestration: AgentOrchestrationHint.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_AGENT_ORCHESTRATION_HINT)),
+  ),
   createdBy: AgentProfileCreator,
   createdAt: Schema.DateTimeUtc,
   updatedAt: Schema.DateTimeUtc,
@@ -390,7 +414,10 @@ export const AgentProfileSummary = Schema.Struct({
   runtimeModeCeiling: RuntimeMode,
   /** Small and launch-relevant, unlike instructions: a client can start the bot's thread. */
   modelPreference: Schema.optional(ModelSelection),
-  frontDesk: Schema.optional(Schema.Boolean),
+  projectIds: Schema.Array(ProjectId).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  orchestration: AgentOrchestrationHint.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_AGENT_ORCHESTRATION_HINT)),
+  ),
   archivedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   createdAt: Schema.DateTimeUtc,
   updatedAt: Schema.DateTimeUtc,
@@ -406,7 +433,8 @@ export const agentProfileSummaryOf = (profile: AgentProfile): AgentProfileSummar
   spawnPolicy: profile.spawnPolicy,
   runtimeModeCeiling: profile.runtimeModeCeiling,
   ...(profile.modelPreference === undefined ? {} : { modelPreference: profile.modelPreference }),
-  ...(profile.frontDesk === undefined ? {} : { frontDesk: profile.frontDesk }),
+  projectIds: profile.projectIds,
+  orchestration: profile.orchestration,
   ...(profile.archivedAt === undefined ? {} : { archivedAt: profile.archivedAt }),
   createdAt: profile.createdAt,
   updatedAt: profile.updatedAt,
@@ -460,6 +488,9 @@ export const AgentProfilesCreateInput = Schema.Struct({
   modelPreference: Schema.optional(ModelSelection),
   spawnPolicy: AgentSpawnPolicy,
   runtimeModeCeiling: Schema.optional(RuntimeMode),
+  /** Empty or omitted: unassigned, eligible in every project. */
+  projectIds: Schema.optional(Schema.Array(ProjectId)),
+  orchestration: Schema.optional(AgentOrchestrationHint),
 });
 export type AgentProfilesCreateInput = typeof AgentProfilesCreateInput.Type;
 
@@ -474,10 +505,20 @@ export const AgentProfilesUpdateInput = Schema.Struct({
   spawnPolicy: Schema.optional(AgentSpawnPolicy),
   /** Applies to threads this bot starts from now on. */
   runtimeModeCeiling: Schema.optional(RuntimeMode),
-  /** Pins this bot as the Front desk lead; `true` clears the flag on every other profile. */
-  frontDesk: Schema.optional(Schema.Boolean),
+  /** Replaces the whole set; `[]` unassigns the bot (global). */
+  projectIds: Schema.optional(Schema.Array(ProjectId)),
+  orchestration: Schema.optional(AgentOrchestrationHint),
 });
 export type AgentProfilesUpdateInput = typeof AgentProfilesUpdateInput.Type;
+
+/**
+ * Whether a bot may work in a project: its set is empty (unassigned/global) or contains the
+ * project. The one rule every picker and server check shares.
+ */
+export const isAgentProfileEligibleInProject = (
+  profile: { readonly projectIds: ReadonlyArray<ProjectId> },
+  projectId: ProjectId,
+): boolean => profile.projectIds.length === 0 || profile.projectIds.includes(projectId);
 
 export const AgentProfilesSubscribeInput = Schema.Struct({});
 export type AgentProfilesSubscribeInput = typeof AgentProfilesSubscribeInput.Type;
@@ -533,6 +574,7 @@ export const AgentProfileSpawnDenialReason = Schema.Literals([
   "spawn-policy",
   "model-not-allowed",
   "runtime-mode",
+  "project-scope",
 ]);
 export type AgentProfileSpawnDenialReason = typeof AgentProfileSpawnDenialReason.Type;
 

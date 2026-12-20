@@ -110,7 +110,7 @@ const make = Effect.gen(function* () {
     };
     readonly messageId: MessageId;
     readonly profileId: AgentProfileId;
-    readonly reason: "archived" | "not-found";
+    readonly reason: "archived" | "not-found" | "project-scope";
     readonly message: string;
   }) {
     const now = yield* DateTime.now;
@@ -226,9 +226,22 @@ const make = Effect.gen(function* () {
       // A bot archived or deleted since the send gets a notice in the thread: retrying cannot
       // bring it back, and the person who mentioned it should not be left guessing.
       const resolved = yield* profiles
-        .resolve({ parent: authority, profileId: input.profileId })
+        .resolve({ parent: authority, profileId: input.profileId, projectId: thread.projectId })
         .pipe(
           Effect.catchTags({
+            AgentProfileSpawnDeniedError: (error) =>
+              error.reason === "project-scope"
+                ? announceSkipped({
+                    threadId: input.threadId,
+                    run: parentRun,
+                    messageId: input.messageId,
+                    profileId: input.profileId,
+                    reason: "project-scope",
+                    message: error.message,
+                  })
+                : Effect.fail(
+                    new BotCallInDeniedError({ profileId: input.profileId, detail: error.message }),
+                  ),
             AgentProfileArchivedError: () =>
               announceSkipped({
                 threadId: input.threadId,

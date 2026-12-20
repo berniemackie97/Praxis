@@ -3,6 +3,7 @@ import { RegistryContext } from "@effect/atom-react";
 import {
   AgentProfileId,
   EnvironmentId,
+  ProjectId,
   type AgentProfile,
   type AgentProfileSummary,
 } from "@t3tools/contracts";
@@ -39,6 +40,8 @@ const summary = (
   spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
   depth: 0,
   runtimeModeCeiling: "full-access",
+  projectIds: [],
+  orchestration: "capable",
   createdAt: now,
   updatedAt: now,
   archivedAt: null,
@@ -57,6 +60,13 @@ function setup(initial: ReadonlyArray<AgentProfileSummary> = []) {
   state.unarchive.mockReset();
   return profilesAtom;
 }
+
+const project = ProjectId.make("project:a");
+
+vi.mock(import("../state/entities"), async (original) => ({
+  ...(await original()),
+  useProjects: () => [{ environmentId, id: project, title: "Alpha" } as never],
+}));
 
 vi.mock(import("../state/environments"), async (original) => ({
   ...(await original()),
@@ -136,4 +146,21 @@ it("updates rows live from the summary stream and loads full instructions on Edi
   await expect
     .element(screen.getByLabelText("Instructions"))
     .toHaveValue("Review pull requests carefully and cite every finding.");
+
+  // Assigning a project saves the whole set; an empty set would unassign it again.
+  state.update.mockReturnValue(
+    Effect.succeed({ ...irisFull, projectIds: [project], orchestration: "preferred" }),
+  );
+  // The checkbox is an unstyled zero-width span in the test browser, so click it directly.
+  (screen.getByRole("checkbox", { name: "Alpha" }).element() as HTMLElement).click();
+  await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+  expect(state.update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      input: expect.objectContaining({
+        profileId: iris,
+        projectIds: [project],
+        orchestration: "capable",
+      }),
+    }),
+  );
 });

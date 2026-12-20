@@ -23770,17 +23770,24 @@
   "c10f1299dc010e34": "Ge din bot ett namn",
   "ce2be74cbde1dcd0": "Det första meddelandet blir dess uppgift.",
   "c5623e1ef596410a": "Kan inte skapa agenter.",
+  "f4fa201a40f2c1c8": "Everywhere (unassigned)",
   "8718b284b012dc55": "Agentprofiler",
-  "9393faa702857584": "Namngivna agentidentiteter: vad en agent ska göra och vad den får starta. En tråd behåller profilen den startade med, även om profilen ändras senare.",
+  "db991ec4fd316c04": "Named agent identities: what an agent is told to do, where it may work, and what it may start. A thread keeps the profile it started with, even after the profile changes.",
   "f256d224089a7086": "Ny profil",
   "a9a2220a7676e90e": "Ingen miljö ansluten",
   "eba25578557cb3fd": "Anslut till en miljö för att hantera dess agentprofiler.",
   "d7616a55c1686f5f": "Inga agentprofiler än",
   "f60e00db8880219a": "Skapa en för att ge en tråd en namngiven roll och en gräns för hur många agenter den får starta.",
+  "d27f13e1e62caffb": "Unassigned",
   "bed793b908aebe65": "· arkiverad",
   "4f10e7a23b9185ea": "Avarkivera",
   "d4b3fe97dd0501a8": "Instruktioner",
   "214592ce56c66efb": "Skickas som konfiguration för agentens roll. Åsidosätter aldrig system- eller säkerhetsinstruktioner och ger inga verktyg.",
+  "3a16e63273d7d383": "Projects",
+  "81198102b891d72c": "No projects in this environment yet.",
+  "d0e832e4044a81cc": "Leave every project unchecked to make the bot global. Membership decides where a bot may be picked; it never widens what it may do.",
+  "47870f4ef5fc4eec": "Orchestration",
+  "a8f1d1d73e912071": "A hint for sorting and defaults only. Any bot can orchestrate a task; its spawn policy is the real limit.",
   "8518bde38555e25e": "Högsta behörighetsläge",
   "4d98e0502cda9238": "Nya trådar med den här boten startar högst i det här läget. Bara du kan höja det, en bot kan inte.",
   "006d3338ab2ecdb2": "Kan skapa agenter",
@@ -23790,6 +23797,7 @@
   "6eff0e0f4ee7ad85": "Letar efter konversationen…",
   "cc694b0d1e54b3ba": "Inga meddelanden än",
   "9f83d68c2b760a94": ["Du: ", ["message"]],
+  "5be217b11e481774": "Prefers orchestration",
   "39ca429594006f6c": [
     [
       "count",
@@ -23809,8 +23817,5 @@
   "6baed3f72fae8556": "Agentprofiler",
   "14314076c320215c": ["Rotbot · djup ", ["number"]],
   "b17016af35d91d2a": ["Barn till ", ["name"], " · djup ", ["number"]],
-  "20a7382c69cbb085": [" · barn: ", ["names"]],
-  "cb0eed094ef20609": "Reception",
-  "6141b064a8d896f1": ["Sluta använda ", ["name"], " som reception"],
-  "ad275e64d112df38": ["Använd ", ["name"], " som reception"]
+  "20a7382c69cbb085": [" · barn: ", ["names"]]
 }

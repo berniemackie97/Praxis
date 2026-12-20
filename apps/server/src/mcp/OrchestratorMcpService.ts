@@ -72,6 +72,7 @@ import {
   OWNER_AGENT_SPAWN_POLICY,
   agentProfileSummaryOf,
   agentSpawnRefusal,
+  isAgentProfileEligibleInProject,
   narrowRuntimeMode,
   resolveChildAgentProfile,
   type ScheduledTask,
@@ -1798,6 +1799,15 @@ const make = Effect.gen(function* () {
                   : failure("capability_denied", error.message),
               ),
             );
+    if (
+      requested !== undefined &&
+      !isAgentProfileEligibleInProject(requested, parent.thread.projectId)
+    ) {
+      return yield* failure(
+        "capability_denied",
+        `Agent profile ${requested.id} is not assigned to this thread's project.`,
+      );
+    }
     const maxRuntimeMode = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
     const resolved = resolveChildAgentProfile({
       parent: {
@@ -3996,7 +4006,11 @@ const make = Effect.gen(function* () {
           ),
         );
       return {
-        profiles: profiles.map(agentProfileSummaryOf),
+        // Project scope is the caller's thread's project: an unassigned bot is everywhere,
+        // a bot assigned elsewhere is not this task's to use.
+        profiles: profiles
+          .filter((profile) => isAgentProfileEligibleInProject(profile, parent.thread.projectId))
+          .map(agentProfileSummaryOf),
       } satisfies OrchestratorMcpBotListResult;
     }),
     botGet: Effect.fn("OrchestratorMcpService.botGet")(function* (callerScope, input) {
@@ -4019,14 +4033,20 @@ const make = Effect.gen(function* () {
       const lineage = yield* agentProfiles
         .lineage(targetProfileId)
         .pipe(Effect.mapError(profileFailure));
-      // Full instructions are for the caller's own lineage and the Front desk; every other bot
-      // is a summary, so one bot cannot read another's job text.
-      const frontDesk = lineage.profile.frontDesk === true && lineage.profile.archivedAt == null;
-      const includeInstructions =
-        frontDesk ||
-        (yield* agentProfiles
-          .sharesLineageWith({ profileId: targetProfileId, callerProfileId: binding.profileId })
-          .pipe(Effect.mapError(profileFailure)));
+      if (
+        targetProfileId !== binding.profileId &&
+        !isAgentProfileEligibleInProject(lineage.profile, parent.thread.projectId)
+      ) {
+        return yield* failure(
+          "capability_denied",
+          `Agent profile ${targetProfileId} is not assigned to this thread's project.`,
+        );
+      }
+      // Full instructions are for the caller's own lineage; every other bot is a summary, so
+      // one bot cannot read another's job text.
+      const includeInstructions = yield* agentProfiles
+        .sharesLineageWith({ profileId: targetProfileId, callerProfileId: binding.profileId })
+        .pipe(Effect.mapError(profileFailure));
       return {
         profile: agentProfileSummaryOf(lineage.profile),
         ...(includeInstructions ? { instructions: lineage.profile.instructions } : {}),

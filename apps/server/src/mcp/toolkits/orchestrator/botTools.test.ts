@@ -137,6 +137,13 @@ describe("bot tools", () => {
           { name: "Owner Child", instructions: "Help." },
           "bot-tools-child",
         );
+        const elsewhere = yield* profiles.create({
+          name: "Elsewhere",
+          instructions: "Works in another project.",
+          spawnPolicy: OWNER_AGENT_SPAWN_POLICY,
+          createdBy: owner,
+          projectIds: [ProjectId.make("project:other")],
+        });
         callerBinding = {
           profileId: lead.id,
           name: lead.name,
@@ -146,9 +153,14 @@ describe("bot tools", () => {
           runtimeModeCeiling: lead.runtimeModeCeiling,
         };
 
+        // The caller's project scopes the list: an unassigned bot is everywhere, a bot
+        // assigned elsewhere is not this task's to use.
         const listed = yield* service.botList(callerScope, {});
         expect(new Set(listed.profiles.map((profile) => profile.id))).toEqual(
           new Set([lead.id, root.id, child.child.id]),
+        );
+        expect(yield* refusalCode(service.botGet(callerScope, { profileId: elsewhere.id }))).toBe(
+          "capability_denied",
         );
 
         // Archived bots leave the default list and come back on request.
@@ -175,12 +187,11 @@ describe("bot tools", () => {
         expect((yield* service.botGet(callerScope, { profileId: child.child.id })).profile.id).toBe(
           child.child.id,
         );
-        // The caller reads its own instructions, and the Front desk is readable by everyone.
+        // The caller reads its own instructions; another root bot stays a summary.
         expect((yield* service.botGet(callerScope, {})).instructions).toBe(lead.instructions);
-        yield* profiles.update({ profileId: root.id, frontDesk: true });
-        expect((yield* service.botGet(callerScope, { profileId: root.id })).instructions).toBe(
-          root.instructions,
-        );
+        expect(
+          (yield* service.botGet(callerScope, { profileId: root.id })).instructions,
+        ).toBeUndefined();
 
         // A child stays within what the caller's thread still holds, not the stored profile.
         callerBinding = {

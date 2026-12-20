@@ -390,8 +390,8 @@ export const OrchestratorMcpCreateThreadsResult = Schema.Struct({
 export type OrchestratorMcpCreateThreadsResult = typeof OrchestratorMcpCreateThreadsResult.Type;
 
 // Bots creating bots. Only a thread running a profile may call these: bot_create needs a profile
-// whose spawn policy still allows children, while bot_list and bot_get read every profile in the
-// environment. bot_get returns instructions only for the caller's lineage and the Front desk.
+// whose spawn policy still allows children, while bot_list and bot_get read the profiles eligible
+// in the caller's project. bot_get returns instructions only for the caller's lineage.
 export const OrchestratorMcpBotCreateInput = Schema.Struct({
   ...AgentProfileChildCreateInput.fields,
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
@@ -424,7 +424,7 @@ export const OrchestratorMcpBotGetResult = Schema.Struct({
   profile: AgentProfileSummary,
   /**
    * The profile's full instructions. Present only for the caller's own lineage (itself, its
-   * ancestors and its descendants) and the Front desk bot; every other bot is a summary.
+   * ancestors and its descendants); every other bot is a summary.
    */
   instructions: Schema.optional(AgentProfileInstructions),
   parent: Schema.NullOr(AgentProfileSummary),

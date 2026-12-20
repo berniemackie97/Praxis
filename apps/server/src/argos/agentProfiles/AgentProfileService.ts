@@ -20,9 +20,12 @@ import {
   agentProfileSummaryOf,
   agentSpawnRefusal,
   childSpawnPolicyWithin,
+  DEFAULT_AGENT_ORCHESTRATION_HINT,
   inheritedChildSpawnPolicy,
+  isAgentProfileEligibleInProject,
   isRuntimeModeAbove,
   narrowRuntimeMode,
+  ProjectId,
   resolveAgentProfile,
   sameModelSelection,
   type ThreadId,
@@ -49,6 +52,11 @@ export interface AgentProfileLineage {
   readonly children: ReadonlyArray<AgentProfile>;
   readonly auditEvents: ReadonlyArray<AgentProfileAuditEvent>;
 }
+
+/** One membership per project: a duplicate in the request is the same pair, not an error. */
+const uniqueProjectIds = (projectIds: ReadonlyArray<ProjectId>): ReadonlyArray<ProjectId> => [
+  ...new Set(projectIds),
+];
 
 const canonicalModel = (selection: AgentProfileChildCreateInput["modelPreference"]) =>
   selection === undefined
@@ -145,22 +153,29 @@ export class AgentProfileService extends Context.Service<
     >;
     /**
      * The profile a launch may run as, narrowed under `parent`. Fails, never silently falls
-     * back, for an id that is unknown or archived.
+     * back, for an id that is unknown or archived, or for a bot not assigned to `projectId`
+     * (when the caller knows the thread's project).
      */
     readonly resolve: (input: {
       readonly parent: AgentAuthority;
       readonly profileId?: AgentProfileId | undefined;
+      readonly projectId?: ProjectId | undefined;
     }) => Effect.Effect<
       ResolvedAgentProfile,
-      AgentProfileNotFoundError | AgentProfileArchivedError | AgentProfileStoreError
+      | AgentProfileNotFoundError
+      | AgentProfileArchivedError
+      | AgentProfileSpawnDeniedError
+      | AgentProfileStoreError
     >;
     /**
      * Refuses a message that names a bot its thread may not call in, before anything is sent.
-     * `callerPolicy` is the thread's own spawn budget, absent when no bot runs there.
+     * `callerPolicy` is the thread's own spawn budget, absent when no bot runs there;
+     * `projectId` is the thread's project, which a bot's membership must allow.
      */
     readonly assertCallable: (input: {
       readonly callerPolicy: AgentSpawnPolicy | undefined;
       readonly profileIds: ReadonlyArray<AgentProfileId>;
+      readonly projectId?: ProjectId | undefined;
     }) => Effect.Effect<
       void,
       | AgentProfileNotFoundError
@@ -287,6 +302,8 @@ const make = Effect.gen(function* () {
         spawnPolicy: input.spawnPolicy,
         depth: 0,
         runtimeModeCeiling: input.runtimeModeCeiling ?? "full-access",
+        projectIds: uniqueProjectIds(input.projectIds ?? []),
+        orchestration: input.orchestration ?? DEFAULT_AGENT_ORCHESTRATION_HINT,
         createdBy: input.createdBy,
         createdAt: now,
         updatedAt: now,
@@ -317,14 +334,13 @@ const make = Effect.gen(function* () {
         ...(input.runtimeModeCeiling === undefined
           ? {}
           : { runtimeModeCeiling: input.runtimeModeCeiling }),
-        ...(input.frontDesk === undefined ? {} : { frontDesk: input.frontDesk }),
+        ...(input.projectIds === undefined
+          ? {}
+          : { projectIds: uniqueProjectIds(input.projectIds) }),
+        ...(input.orchestration === undefined ? {} : { orchestration: input.orchestration }),
         updatedAt: now,
       });
-      const updated = yield* store.update({
-        profileId: input.profileId,
-        change,
-        pinFrontDesk: input.frontDesk === true,
-      });
+      const updated = yield* store.update({ profileId: input.profileId, change });
       yield* announce;
       return updated;
     }),
@@ -363,6 +379,18 @@ const make = Effect.gen(function* () {
 
     resolve: Effect.fn("AgentProfileService.resolve")(function* (input) {
       const requested = input.profileId === undefined ? undefined : yield* mustGet(input.profileId);
+      if (
+        requested !== undefined &&
+        input.projectId !== undefined &&
+        !isAgentProfileEligibleInProject(requested, input.projectId)
+      ) {
+        return yield* new AgentProfileSpawnDeniedError({
+          parentProfileId: null,
+          requestedProfileId: requested.id,
+          reason: "project-scope",
+          detail: `Agent profile ${requested.id} is not assigned to project ${input.projectId}, so it cannot work in this thread.`,
+        });
+      }
       const resolution = resolveAgentProfile({ parent: input.parent, requested });
       if (!resolution.ok) {
         // The pure table only refuses an archived profile.
@@ -382,6 +410,17 @@ const make = Effect.gen(function* () {
       for (const profileId of input.profileIds) {
         const profile = yield* mustGet(profileId);
         if (profile.archivedAt != null) return yield* new AgentProfileArchivedError({ profileId });
+        if (
+          input.projectId !== undefined &&
+          !isAgentProfileEligibleInProject(profile, input.projectId)
+        ) {
+          return yield* new AgentProfileSpawnDeniedError({
+            parentProfileId: null,
+            requestedProfileId: profileId,
+            reason: "project-scope",
+            detail: `Agent profile ${profileId} is not assigned to project ${input.projectId}, so it cannot be called into this thread.`,
+          });
+        }
       }
     }),
 
@@ -480,6 +519,9 @@ const make = Effect.gen(function* () {
               depth: parent.depth + 1,
               createdByThreadId: callerThreadId,
               runtimeModeCeiling,
+              // A helper belongs where its parent belongs: same project scope, or none.
+              projectIds: parent.projectIds,
+              orchestration: DEFAULT_AGENT_ORCHESTRATION_HINT,
               createdBy: { kind: "agent", profileId: parent.id, threadId: callerThreadId },
               createdAt: now,
               updatedAt: now,

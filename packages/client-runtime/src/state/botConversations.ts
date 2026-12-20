@@ -1,4 +1,5 @@
 import {
+  agentOrchestrationRank,
   isListedThreadLineage,
   type AgentProfileId,
   type AgentProfileSummary,
@@ -17,24 +18,67 @@ import { resolveThreadListStatus } from "./threadStatus.ts";
  * binding, so without the creator check its workers would take over its row.
  */
 
+/** One list order everywhere: a preferred orchestrator first, then name, then id. */
+function compareBotsForList(left: AgentProfileSummary, right: AgentProfileSummary): number {
+  return (
+    agentOrchestrationRank(left.orchestration) - agentOrchestrationRank(right.orchestration) ||
+    left.name.localeCompare(right.name) ||
+    left.id.localeCompare(right.id)
+  );
+}
+
 /** Bots a person made and can still talk to: roots only, never helpers or archived ones. */
 export function sidebarBots(
   profiles: ReadonlyArray<AgentProfileSummary>,
 ): ReadonlyArray<AgentProfileSummary> {
   return profiles
     .filter((profile) => profile.depth === 0 && profile.archivedAt == null)
-    .sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
+    .sort(compareBotsForList);
+}
+
+/** Bots in one project group; `projectId` null is the unassigned (global) group. */
+export interface BotProjectGroup {
+  readonly projectId: ProjectId | null;
+  readonly bots: ReadonlyArray<AgentProfileSummary>;
 }
 
 /**
- * The optional Front desk lead: the live root bot the owner pinned, in the same stable order as
- * the bot rows. A pin on a helper or an archived bot is ignored, and no other bot is promoted in
- * its place: unpinning or archiving the lead simply removes the entry.
+ * The bot list grouped by project, unassigned first, then projects by name. A bot assigned to
+ * several projects appears in each: the groups say where it may work, not what it is. A
+ * membership naming a project this client does not know still gets a group, keyed by its id.
  */
-export function frontDeskBot(
-  profiles: ReadonlyArray<AgentProfileSummary>,
-): AgentProfileSummary | null {
-  return sidebarBots(profiles).find((profile) => profile.frontDesk === true) ?? null;
+export function groupBotsByProject(input: {
+  readonly bots: ReadonlyArray<AgentProfileSummary>;
+  readonly projects: ReadonlyArray<{ readonly id: ProjectId; readonly name: string }>;
+}): ReadonlyArray<BotProjectGroup> {
+  const projectNames = new Map(
+    input.projects.map((project) => [project.id, project.name] as const),
+  );
+  const unassigned = input.bots
+    .filter((bot) => bot.projectIds.length === 0)
+    .sort(compareBotsForList);
+  const byProject = new Map<ProjectId, AgentProfileSummary[]>();
+  for (const bot of input.bots) {
+    for (const projectId of bot.projectIds) {
+      const list = byProject.get(projectId) ?? [];
+      list.push(bot);
+      byProject.set(projectId, list);
+    }
+  }
+  const groups: BotProjectGroup[] =
+    unassigned.length === 0 ? [] : [{ projectId: null, bots: unassigned }];
+  const projectIds = [...byProject.keys()].sort((left, right) => {
+    const leftName = projectNames.get(left) ?? left;
+    const rightName = projectNames.get(right) ?? right;
+    return leftName.localeCompare(rightName) || left.localeCompare(right);
+  });
+  for (const projectId of projectIds) {
+    groups.push({
+      projectId,
+      bots: (byProject.get(projectId) ?? []).sort(compareBotsForList),
+    });
+  }
+  return groups;
 }
 
 export interface BotProjectScope {
@@ -190,25 +234,21 @@ export function botRowMeta(input: {
 }
 
 /**
- * Live root bots ordered for a list: the pinned Front desk lead first when one exists, then the
- * remaining root bots alphabetically.
+ * Live root bots grouped for a list: unassigned first, then one group per project, each sorted
+ * by orchestration hint and name. Any bot may orchestrate a task; the hint only orders them.
  */
-export function orderedBots(profiles: ReadonlyArray<AgentProfileSummary>): {
-  readonly lead: AgentProfileSummary | null;
-  readonly bots: ReadonlyArray<AgentProfileSummary>;
-} {
-  const roots = sidebarBots(profiles);
-  const lead = frontDeskBot(roots);
-  return {
-    lead,
-    bots: lead === null ? roots : [lead, ...roots.filter((bot) => bot.id !== lead.id)],
-  };
+export function groupedSidebarBots(
+  profiles: ReadonlyArray<AgentProfileSummary>,
+  projects: ReadonlyArray<{ readonly id: ProjectId; readonly name: string }>,
+): ReadonlyArray<BotProjectGroup> {
+  return groupBotsByProject({ bots: sidebarBots(profiles), projects });
 }
 
 /**
  * Project to start a new bot conversation in: the preferred project when it belongs to this
  * environment, else the project of this environment's most recently active thread, else its
- * first regular project, else its scratch project.
+ * first regular project, else its scratch project. A bot's own project set narrows the choices,
+ * so a launch lands where the bot may work; an empty set means every project.
  */
 export function botLaunchProjectId(input: {
   readonly environmentId: EnvironmentId;
@@ -219,10 +259,17 @@ export function botLaunchProjectId(input: {
     Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "archivedAt" | "updatedAt">
   >;
   readonly preferredProjectId?: ProjectId | null | undefined;
+  readonly eligibleProjectIds?: ReadonlyArray<ProjectId> | undefined;
   readonly scratchWorkspaceRoot?: string | null | undefined;
 }): ProjectId | null {
+  const eligible =
+    input.eligibleProjectIds === undefined || input.eligibleProjectIds.length === 0
+      ? null
+      : new Set(input.eligibleProjectIds);
   const envProjects = input.projects.filter(
-    (project) => project.environmentId === input.environmentId,
+    (project) =>
+      project.environmentId === input.environmentId &&
+      (eligible === null || eligible.has(project.id)),
   );
   if (envProjects.length === 0) return null;
   const projectIds = new Set(envProjects.map((project) => project.id));

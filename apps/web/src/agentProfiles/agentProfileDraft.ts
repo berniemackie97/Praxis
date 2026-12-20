@@ -1,8 +1,10 @@
 import type {
+  AgentOrchestrationHint,
   AgentProfile,
   AgentProfilesCreateInput,
   AgentProfilesUpdateInput,
   AgentSpawnPolicy,
+  ProjectId,
   RuntimeMode,
 } from "@t3tools/contracts";
 
@@ -14,6 +16,9 @@ export interface AgentProfileDraft {
   instructions: string;
   spawnPolicy: AgentSpawnPolicy;
   runtimeModeCeiling: RuntimeMode;
+  /** Empty: unassigned, eligible in every project. */
+  projectIds: ReadonlyArray<ProjectId>;
+  orchestration: AgentOrchestrationHint;
 }
 
 export const emptyAgentProfileDraft = (): AgentProfileDraft => ({
@@ -22,6 +27,8 @@ export const emptyAgentProfileDraft = (): AgentProfileDraft => ({
   instructions: "",
   spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
   runtimeModeCeiling: "full-access",
+  projectIds: [],
+  orchestration: "capable",
 });
 
 export const agentProfileDraftOf = (profile: AgentProfile): AgentProfileDraft => ({
@@ -31,6 +38,8 @@ export const agentProfileDraftOf = (profile: AgentProfile): AgentProfileDraft =>
   instructions: profile.instructions,
   spawnPolicy: profile.spawnPolicy,
   runtimeModeCeiling: profile.runtimeModeCeiling,
+  projectIds: profile.projectIds,
+  orchestration: profile.orchestration,
 });
 
 export type AgentProfileSave =
@@ -40,7 +49,8 @@ export type AgentProfileSave =
 
 /**
  * The RPC the form would send. An empty description on create is omitted; on update it is an
- * explicit null, because omitting it would keep the old one.
+ * explicit null, because omitting it would keep the old one. The project set is always sent on
+ * update, so unchecking the last project really unassigns the bot.
  */
 export function agentProfileDraftSave(draft: AgentProfileDraft): AgentProfileSave {
   const name = draft.name.trim();
@@ -54,6 +64,8 @@ export function agentProfileDraftSave(draft: AgentProfileDraft): AgentProfileSav
         instructions: draft.instructions,
         spawnPolicy: draft.spawnPolicy,
         runtimeModeCeiling: draft.runtimeModeCeiling,
+        projectIds: [...draft.projectIds],
+        orchestration: draft.orchestration,
         ...(description === "" ? {} : { description }),
       },
     };
@@ -67,6 +79,8 @@ export function agentProfileDraftSave(draft: AgentProfileDraft): AgentProfileSav
       instructions: draft.instructions,
       spawnPolicy: draft.spawnPolicy,
       runtimeModeCeiling: draft.runtimeModeCeiling,
+      projectIds: [...draft.projectIds],
+      orchestration: draft.orchestration,
     },
   };
 }

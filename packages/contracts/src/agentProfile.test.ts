@@ -2,6 +2,8 @@ import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
+import { ProjectId } from "./baseSchemas.ts";
+
 import {
   AGENT_AUTHORITY_OWNER,
   AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH,
@@ -16,6 +18,7 @@ import {
   agentProfileNameKey,
   agentProfilePromptBlock,
   agentSpawnRefusal,
+  isAgentProfileEligibleInProject,
   narrowAgentSpawnPolicy,
   resolveAgentProfile,
   resolveChildAgentProfile,
@@ -33,6 +36,8 @@ const profile = (overrides: Partial<AgentProfile> = {}): AgentProfile => ({
   spawnPolicy: { canCreateAgents: true, maxChildDepth: 4, maxChildren: 8 },
   depth: 0,
   runtimeModeCeiling: "full-access",
+  projectIds: [],
+  orchestration: "capable",
   createdBy: { kind: "owner" },
   createdAt: now,
   updatedAt: now,
@@ -130,16 +135,60 @@ describe("AgentProfile contract", () => {
     expect(agentProfileNameKey("Reviewer")).not.toBe(agentProfileNameKey("Reviewers"));
   });
 
-  it("keeps the front-desk flag, and decodes a profile written before it", () => {
-    const flagged = decodeProfile(profile({ frontDesk: true }));
-    expect(flagged._tag === "Some" && flagged.value.frontDesk).toBe(true);
-    const legacy = decodeProfile(
+  it("drops the retired front-desk flag, so an old stored payload still decodes", () => {
+    const legacy = decodeProfile({ ...profile(), frontDesk: true });
+    expect(legacy._tag).toBe("Some");
+    expect(legacy._tag === "Some" && "frontDesk" in legacy.value).toBe(false);
+  });
+
+  it("carries many-to-many project membership, defaulting to unassigned", () => {
+    expect(decodeProfile(profile())._tag).toBe("Some");
+    const unassigned = decodeProfile({
+      id: profileId,
+      name: "Reviewer",
+      instructions: "Review changes carefully.",
+      spawnPolicy: { canCreateAgents: true, maxChildDepth: 4, maxChildren: 8 },
+      createdBy: { kind: "owner" },
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(unassigned._tag === "Some" && unassigned.value.projectIds).toEqual([]);
+    const assigned = decodeProfile(
       profile({
-        // The field is optional, so a stored payload without it stays readable.
-        frontDesk: undefined,
+        projectIds: [ProjectId.make("project:a"), ProjectId.make("project:b")],
       }),
     );
-    expect(legacy._tag === "Some" && legacy.value.frontDesk).toBeUndefined();
+    expect(assigned._tag === "Some" && assigned.value.projectIds).toEqual([
+      "project:a",
+      "project:b",
+    ]);
+  });
+
+  it("defaults the orchestration hint to capable and accepts each hint", () => {
+    const legacy = decodeProfile({
+      id: profileId,
+      name: "Reviewer",
+      instructions: "Review changes carefully.",
+      spawnPolicy: { canCreateAgents: true, maxChildDepth: 4, maxChildren: 8 },
+      createdBy: { kind: "owner" },
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(legacy._tag === "Some" && legacy.value.orchestration).toBe("capable");
+    for (const orchestration of ["preferred", "capable", "never"] as const) {
+      expect(decodeProfile(profile({ orchestration }))._tag).toBe("Some");
+    }
+    expect(decodeProfile(profile({ orchestration: "always" as never }))._tag).toBe("None");
+  });
+
+  it("decides eligibility from an empty set or a matching project, never from the hint", () => {
+    const projectA = ProjectId.make("project:a");
+    const projectB = ProjectId.make("project:b");
+    expect(isAgentProfileEligibleInProject({ projectIds: [] }, projectA)).toBe(true);
+    expect(isAgentProfileEligibleInProject({ projectIds: [projectA, projectB] }, projectA)).toBe(
+      true,
+    );
+    expect(isAgentProfileEligibleInProject({ projectIds: [projectA] }, projectB)).toBe(false);
   });
 });
 

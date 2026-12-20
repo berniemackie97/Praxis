@@ -11,6 +11,7 @@ import {
   type AgentProfileSpawnError,
   AgentProfileStoreError,
   agentProfileNameKey,
+  ProjectId,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -25,7 +26,10 @@ import * as SqlError from "effect/sql/SqlError";
 const AgentProfileJson = Schema.toCodecJson(AgentProfile);
 const encodeProfileJson = Schema.encodeSync(AgentProfileJson);
 const decodeProfileJson = Schema.decodeUnknownSync(AgentProfileJson);
-const encodeProfile = (profile: AgentProfile): string => JSON.stringify(encodeProfileJson(profile));
+const encodeProfile = (profile: AgentProfile): string =>
+  // Project membership lives in agent_profile_projects, the one authority; the payload keeps
+  // every other field so an old row stays readable.
+  JSON.stringify(encodeProfileJson({ ...profile, projectIds: [] }));
 const decodeProfile = (payload: string): AgentProfile => decodeProfileJson(JSON.parse(payload));
 
 const AuditEventJson = Schema.toCodecJson(AgentProfileAuditEvent);
@@ -108,13 +112,12 @@ export class AgentProfileStore extends Context.Service<
     ) => Effect.Effect<void, AgentProfileStoreError | AgentProfileNameConflictError>;
     /**
      * Applies `change` to the stored profile in one transaction, so a concurrent archive or
-     * edit is never overwritten by a stale copy. `pinFrontDesk` retires every other profile's
-     * pin in the same transaction, which keeps the front desk single.
+     * edit is never overwritten by a stale copy. Project membership is replaced with the
+     * changed profile's set in the same transaction.
      */
     readonly update: (input: {
       readonly profileId: AgentProfileId;
       readonly change: (current: AgentProfile) => AgentProfile;
-      readonly pinFrontDesk: boolean;
     }) => Effect.Effect<
       AgentProfile,
       | AgentProfileNotFoundError
@@ -167,6 +170,71 @@ const make = Effect.gen(function* () {
       SELECT payload_json FROM agent_profiles WHERE profile_id = ${profileId}
     `.pipe(at("get"));
 
+  const replaceProjects = Effect.fn("AgentProfileStore.replaceProjects")(function* (
+    profile: AgentProfile,
+  ) {
+    yield* sql`DELETE FROM agent_profile_projects WHERE profile_id = ${profile.id}`.pipe(
+      at("update"),
+    );
+    if (profile.projectIds.length === 0) return;
+    const createdAt = encodeTimestamp(profile.updatedAt);
+    yield* Effect.forEach(
+      profile.projectIds,
+      (projectId) =>
+        sql`
+          INSERT INTO agent_profile_projects (profile_id, project_id, created_at)
+          VALUES (${profile.id}, ${projectId}, ${createdAt})
+        `.pipe(at("update")),
+      { discard: true },
+    );
+  });
+
+  const projectsByProfile = (
+    profileIds: ReadonlyArray<AgentProfileId>,
+  ): Effect.Effect<ReadonlyMap<string, ReadonlyArray<ProjectId>>, AgentProfileStoreError> =>
+    profileIds.length === 0
+      ? Effect.succeed(new Map<string, ReadonlyArray<ProjectId>>())
+      : sql<{ readonly profile_id: string; readonly project_id: string }>`
+          SELECT profile_id, project_id FROM agent_profile_projects
+          WHERE profile_id IN ${sql.in(profileIds)}
+          ORDER BY profile_id, project_id
+        `.pipe(
+          at("list"),
+          Effect.map((rows): ReadonlyMap<string, ReadonlyArray<ProjectId>> => {
+            const byProfile = new Map<string, Array<ProjectId>>();
+            for (const row of rows) {
+              const list = byProfile.get(row.profile_id) ?? [];
+              list.push(ProjectId.make(row.project_id));
+              byProfile.set(row.profile_id, list);
+            }
+            return byProfile;
+          }),
+        );
+
+  const hydrate = (profiles: ReadonlyArray<AgentProfile>) =>
+    profiles.length === 0
+      ? Effect.succeed(profiles)
+      : projectsByProfile(profiles.map((profile) => profile.id)).pipe(
+          Effect.map((byProfile) =>
+            profiles.map((profile) => ({
+              ...profile,
+              projectIds: byProfile.get(profile.id) ?? [],
+            })),
+          ),
+        );
+
+  const readProfile = (profileId: AgentProfileId) =>
+    readOne(profileId).pipe(
+      Effect.flatMap((rows) => {
+        const found = Option.map(Option.fromIterable(rows), (row) =>
+          decodeProfile(row.payload_json),
+        );
+        return Option.isNone(found)
+          ? Effect.succeed(Option.none<AgentProfile>())
+          : Effect.map(hydrate([found.value]), (profiles) => Option.fromIterable(profiles));
+      }),
+    );
+
   const insertProfile = (profile: AgentProfile, operation: AgentProfileOperation) =>
     sql`
       INSERT INTO agent_profiles (
@@ -184,7 +252,10 @@ const make = Effect.gen(function* () {
         0,
         ${encodeProfile(profile)}
       )
-    `.pipe(Effect.mapError((cause) => toWriteError(operation, profile, cause)));
+    `.pipe(
+      Effect.mapError((cause) => toWriteError(operation, profile, cause)),
+      Effect.andThen(replaceProjects(profile)),
+    );
 
   /** Lineage and archive state have their own writes; an edit never touches their columns. */
   const writeEditable = (profile: AgentProfile) =>
@@ -194,7 +265,10 @@ const make = Effect.gen(function* () {
         updated_at = ${encodeTimestamp(profile.updatedAt)},
         payload_json = ${encodeProfile(profile)}
       WHERE profile_id = ${profile.id}
-    `.pipe(Effect.mapError((cause) => toWriteError("update", profile, cause)));
+    `.pipe(
+      Effect.mapError((cause) => toWriteError("update", profile, cause)),
+      Effect.andThen(replaceProjects(profile)),
+    );
 
   const insertAuditEvent = (event: AgentProfileAuditEvent) =>
     sql`
@@ -252,48 +326,30 @@ const make = Effect.gen(function* () {
             ORDER BY created_at, profile_id
           `
       ).pipe(at("list"));
-      return rows.map((row) => decodeProfile(row.payload_json));
+      return yield* hydrate(rows.map((row) => decodeProfile(row.payload_json)));
     }),
 
     get: Effect.fn("AgentProfileStore.get")(function* (profileId) {
-      const rows = yield* readOne(profileId);
-      return Option.map(Option.fromIterable(rows), (row) => decodeProfile(row.payload_json));
+      return yield* readProfile(profileId);
     }),
 
     insert: Effect.fn("AgentProfileStore.insert")(function* (profile) {
       yield* insertProfile(profile, "create");
     }),
 
-    update: Effect.fn("AgentProfileStore.update")(function* ({ profileId, change, pinFrontDesk }) {
+    update: Effect.fn("AgentProfileStore.update")(function* ({ profileId, change }) {
       return yield* sql
         .withTransaction(
           Effect.gen(function* () {
-            const [row] = yield* readOne(profileId);
-            if (row === undefined) return yield* new AgentProfileNotFoundError({ profileId });
-            const current = decodeProfile(row.payload_json);
-            if (current.archivedAt != null) {
+            const current = yield* readProfile(profileId);
+            if (Option.isNone(current)) {
+              return yield* new AgentProfileNotFoundError({ profileId });
+            }
+            if (current.value.archivedAt != null) {
               return yield* new AgentProfileArchivedError({ profileId });
             }
-            const next = change(current);
+            const next = change(current.value);
             yield* writeEditable(next);
-            if (pinFrontDesk) {
-              // Archived profiles included, so a stale pin cannot come back.
-              const pinned = yield* sql<ProfileRow>`
-                SELECT payload_json FROM agent_profiles
-                WHERE profile_id != ${profileId}
-                  AND json_extract(payload_json, '$.frontDesk') = 1
-              `;
-              yield* Effect.forEach(
-                pinned,
-                (other) =>
-                  writeEditable({
-                    ...decodeProfile(other.payload_json),
-                    frontDesk: false,
-                    updatedAt: next.updatedAt,
-                  }),
-                { discard: true },
-              );
-            }
             return next;
           }),
         )
@@ -314,9 +370,11 @@ const make = Effect.gen(function* () {
       return yield* sql
         .withTransaction(
           Effect.gen(function* () {
-            const [row] = yield* readOne(profileId);
-            if (row === undefined) return yield* new AgentProfileNotFoundError({ profileId });
-            const profile = decodeProfile(row.payload_json);
+            const current = yield* readProfile(profileId);
+            if (Option.isNone(current)) {
+              return yield* new AgentProfileNotFoundError({ profileId });
+            }
+            const profile = current.value;
             if ((profile.archivedAt != null) === archived) return profile;
             const next: AgentProfile = {
               ...profile,
@@ -378,10 +436,7 @@ const make = Effect.gen(function* () {
                 });
               }
               const childProfileId = AgentProfileId.make(receipt.child_profile_id);
-              const rows = yield* readOne(childProfileId);
-              const child = Option.map(Option.fromIterable(rows), (row) =>
-                decodeProfile(row.payload_json),
-              );
+              const child = yield* readProfile(childProfileId);
               if (Option.isNone(child)) {
                 return yield* failed("spawn", "Spawn receipt names a missing child.");
               }
@@ -397,10 +452,7 @@ const make = Effect.gen(function* () {
               } satisfies AgentProfileSpawnRecord;
             }
 
-            const parentRows = yield* readOne(input.parentProfileId);
-            const parent = Option.map(Option.fromIterable(parentRows), (row) =>
-              decodeProfile(row.payload_json),
-            );
+            const parent = yield* readProfile(input.parentProfileId);
             if (Option.isNone(parent)) {
               return yield* new AgentProfileNotFoundError({ profileId: input.parentProfileId });
             }
@@ -468,7 +520,7 @@ const make = Effect.gen(function* () {
               ORDER BY created_at, profile_id
             `
       ).pipe(at("children"));
-      return rows.map((row) => decodeProfile(row.payload_json));
+      return yield* hydrate(rows.map((row) => decodeProfile(row.payload_json)));
     }),
 
     auditEvents: Effect.fn("AgentProfileStore.auditEvents")(function* (profileId) {

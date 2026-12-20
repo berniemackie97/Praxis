@@ -216,6 +216,20 @@ Effect client and the local store becomes an import source, never a second autho
 
 A bot has one ceiling: the highest mode its threads may run in. The owner moves it up or down, for new threads in **Settings → Agent profiles**, or for one running thread by changing that thread's mode, which raises its ceiling when the new mode is above it. An agent never raises a ceiling, whatever its own mode: the bots it creates and the threads it starts stay at or below the mode it runs in now. An administrator's `limits.maxRuntimeMode` still caps both.
 
+### Bot Organization
+
+A bot is an identity, not a slot in a hierarchy. It may belong to no project, one project, or many:
+`agent_profile_projects` (a fork migration in its own ledger) holds the pairs, and an empty set
+means unassigned/global. Project membership is organizational scope only. The server enforces it
+where a bot is chosen (thread launch, bot call-in, `bot_list`/`bot_get`), not just in pickers, but it
+never widens or narrows a bot's authority.
+
+Orchestration is hierarchical and scoped to a task: the bot running a coordinating thread is that
+task's orchestrator, planning and spawning helpers within its authority. There is no global lead bot
+and no front-desk singleton. The profile's `orchestration` hint (`preferred` | `capable` | `never`)
+only orders pickers and explains intent; hard authority stays `spawnPolicy`, attenuation, and the
+capability gates.
+
 ### Evolution Rule
 
 New Logos and Argos capabilities are implemented in the Praxis Rust core behind versioned `/v1/*` contracts first, then exposed to Techne clients through thin Effect services in `apps/server` and typed schemas in `packages/contracts`. Techne never builds a parallel memory database, workflow engine, or approval authority.

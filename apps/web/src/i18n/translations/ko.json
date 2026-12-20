@@ -22711,17 +22711,24 @@
   "c10f1299dc010e34": "봇 이름을 지어 주세요",
   "ce2be74cbde1dcd0": "첫 메시지가 이 봇의 역할이 됩니다.",
   "c5623e1ef596410a": "에이전트를 만들 수 없습니다.",
+  "f4fa201a40f2c1c8": "Everywhere (unassigned)",
   "8718b284b012dc55": "에이전트 프로필",
-  "9393faa702857584": "이름이 있는 에이전트 ID입니다. 에이전트가 할 일과 시작할 수 있는 것을 정합니다. 프로필이 나중에 바뀌어도 스레드는 시작할 때의 프로필을 유지합니다.",
+  "db991ec4fd316c04": "Named agent identities: what an agent is told to do, where it may work, and what it may start. A thread keeps the profile it started with, even after the profile changes.",
   "f256d224089a7086": "새 프로필",
   "a9a2220a7676e90e": "연결된 환경 없음",
   "eba25578557cb3fd": "에이전트 프로필을 관리하려면 환경에 연결하세요.",
   "d7616a55c1686f5f": "아직 에이전트 프로필이 없습니다",
   "f60e00db8880219a": "프로필을 만들어 스레드에 이름 있는 역할과 시작할 수 있는 에이전트 한도를 지정하세요.",
+  "d27f13e1e62caffb": "Unassigned",
   "bed793b908aebe65": "· 보관됨",
   "4f10e7a23b9185ea": "보관 해제",
   "d4b3fe97dd0501a8": "지침",
   "214592ce56c66efb": "에이전트 역할의 설정으로 전송됩니다. 시스템 또는 안전 지침을 무시하지 않으며 도구를 부여하지 않습니다.",
+  "3a16e63273d7d383": "Projects",
+  "81198102b891d72c": "No projects in this environment yet.",
+  "d0e832e4044a81cc": "Leave every project unchecked to make the bot global. Membership decides where a bot may be picked; it never widens what it may do.",
+  "47870f4ef5fc4eec": "Orchestration",
+  "a8f1d1d73e912071": "A hint for sorting and defaults only. Any bot can orchestrate a task; its spawn policy is the real limit.",
   "8518bde38555e25e": "최고 권한 모드",
   "4d98e0502cda9238": "이 봇의 새 스레드는 이 모드 이하로 시작합니다. 올릴 수 있는 사람은 사용자뿐이며 봇은 올릴 수 없습니다.",
   "006d3338ab2ecdb2": "에이전트 생성 가능",
@@ -22731,6 +22738,7 @@
   "6eff0e0f4ee7ad85": "대화를 찾는 중…",
   "cc694b0d1e54b3ba": "아직 메시지가 없습니다",
   "9f83d68c2b760a94": ["나: ", ["message"]],
+  "5be217b11e481774": "Prefers orchestration",
   "39ca429594006f6c": [
     [
       "count",
@@ -22749,8 +22757,5 @@
   "6baed3f72fae8556": "에이전트 프로필",
   "14314076c320215c": ["루트 봇 · 깊이 ", ["number"]],
   "b17016af35d91d2a": [["name"], "의 자식 · 깊이 ", ["number"]],
-  "20a7382c69cbb085": [" · 자식: ", ["names"]],
-  "cb0eed094ef20609": "안내 데스크",
-  "6141b064a8d896f1": [["name"], "을(를) 안내 데스크에서 해제"],
-  "ad275e64d112df38": [["name"], "을(를) 안내 데스크로 사용"]
+  "20a7382c69cbb085": [" · 자식: ", ["names"]]
 }
