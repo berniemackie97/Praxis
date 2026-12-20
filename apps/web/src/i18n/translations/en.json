@@ -3121,6 +3121,9 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' exceeds the ", ["size"], " attachment limit."],
+  "cc3d010d1b665183": "Preferred orchestrator",
+  "eb4ad484128f1064": "Never orchestrates",
+  "2e14079611245fdb": "Can orchestrate",
   "b4761d662bed1fc9": "Cannot fork from the last response.",
   "57751c18098ce5bc": "Could not reach that environment through Praxis Connect with this account.",
   "2cab5cc58b8bf952": "Device tool versions have not been checked.",
@@ -23672,5 +23675,6 @@
   "6baed3f72fae8556": "Agent profiles",
   "14314076c320215c": ["Root bot · depth ", ["number"]],
   "b17016af35d91d2a": ["Child of ", ["name"], " · depth ", ["number"]],
-  "20a7382c69cbb085": [" · children: ", ["names"]]
+  "20a7382c69cbb085": [" · children: ", ["names"]],
+  "513e3734f1686563": [["project"], " (removed)"]
 }
