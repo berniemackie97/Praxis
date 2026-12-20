@@ -19,11 +19,8 @@ import {
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { ComputerUse } from "../../../computerUse/ComputerUse.ts";
-import {
-  ComputerUseAudit,
-  type ComputerUseRecentApp,
-} from "../../../computerUse/ComputerUseAudit.ts";
+import * as ComputerUse from "../../../computerUse/ComputerUse.ts";
+import * as ComputerUseAudit from "../../../computerUse/ComputerUseAudit.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { ComputerUseStandardToolkit, ComputerUseStateToolkit } from "./tools.ts";
@@ -64,8 +61,8 @@ const params = (input: object): Record<string, unknown> =>
 const call = (
   operation: string,
   input: object,
-): Effect.Effect<unknown, ComputerUseError, ComputerUse> =>
-  Effect.flatMap(ComputerUse, (computer) => computer.call(operation, params(input)));
+): Effect.Effect<unknown, ComputerUseError, ComputerUse.ComputerUse> =>
+  Effect.flatMap(ComputerUse.ComputerUse, (computer) => computer.call(operation, params(input)));
 
 const isComputerUseError = Schema.is(ComputerUseError);
 
@@ -91,7 +88,7 @@ const audited = Effect.fn("ComputerUse.audited")(function* <A, E, R>(
   usedApp?: (value: A) => ComputerUseApp | undefined,
 ) {
   const scope = yield* McpInvocationContext.McpInvocationContext;
-  const audit = yield* ComputerUseAudit;
+  const audit = yield* ComputerUseAudit.ComputerUseAudit;
   const target = targetOf(input);
   const threadId = scope.thread?.threadId;
   return yield* effect.pipe(
@@ -119,7 +116,7 @@ const audited = Effect.fn("ComputerUse.audited")(function* <A, E, R>(
 
 const mergeRecent = (
   result: ComputerUseListAppsResult,
-  recent: ReadonlyArray<ComputerUseRecentApp>,
+  recent: ReadonlyArray<ComputerUseAudit.ComputerUseRecentApp>,
 ): ComputerUseListAppsResult => {
   const apps = new Map(result.apps.map((app) => [app.bundleIdentifier, app]));
   for (const entry of recent) {
@@ -153,7 +150,7 @@ const mergeRecent = (
 const list_apps = McpToolAccess.readsAsCaller(
   (_input: ComputerUseListAppsInput) =>
     Effect.gen(function* () {
-      const audit = yield* ComputerUseAudit;
+      const audit = yield* ComputerUseAudit.ComputerUseAudit;
       const result = yield* audited(
         "list_apps",
         {},

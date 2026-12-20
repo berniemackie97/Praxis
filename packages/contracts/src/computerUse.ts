@@ -17,7 +17,6 @@ export const COMPUTER_USE_LIMITS = {
   maxTreeBytes: 524_288,
   maxScreenshotBytes: 8_388_608,
   maxSessions: 4,
-  maxElementsPerSession: 5_000,
   requestTimeoutMs: 30_000,
 } as const;
 
