@@ -52,8 +52,6 @@ wants a "why does this helper exist" view later, that is one read-only RPC over 
 | Launching with a profile ignores `modelPreference`; only delegation applies it.     | The client copies it into the draft's model selection.                                            |
 | A bot with a pinned model pins its helpers to it.                                   | Save `modelPreference` only when a person picks a model for the bot.                              |
 | Helpers hold a place in the bot's budget until archived, and no tool archives them. | **Let go** in the popover. See the owner questions.                                               |
-| `agentProfiles.update` cannot change the runtime-mode ceiling or tool access.       | Neither is shown. The thread's own permission control still applies.                              |
-| Names are unique per environment, counting helpers and archived bots.               | Show the server's conflict error beside the name field.                                           |
 | Profiles belong to one environment.                                                 | List the primary environment's bots. Others are deferred.                                         |
 | A thread in the Personal project has no file or terminal access.                    | A bot's conversation opens in the current project, not in Personal.                               |
 
