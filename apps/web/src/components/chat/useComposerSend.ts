@@ -114,7 +114,7 @@ import {
   responseContextReference,
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
-import { agentProfilesCreateCommand, refreshAgentProfiles } from "../../state/agentProfiles";
+import { agentProfilesCreateCommand } from "../../state/agentProfiles";
 import { useAgentProfilesList } from "~/agentProfiles/useAgentProfilesList";
 import { botCallInProfileIds, parentTextForBotCallIns } from "./composerBotMentions";
 import { botLaunchAfterCreate, planBotSend } from "../../agentProfiles/botDraftSend";
@@ -1728,7 +1728,6 @@ export function useComposerSend(input: ComposerSendInput) {
         // Keep the name field until the draft becomes the thread, so a failed launch retries
         // with this bot instead of creating a second one.
         useComposerDraftStore.getState().setDraftBot(draftId, resolution.draft);
-        refreshAgentProfiles(environmentId);
       }
     }
 

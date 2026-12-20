@@ -6201,6 +6201,13 @@
   "a7bcc4ed3e4e3383": "That VS Code theme has no \"editor.background\" color, so there is nothing to build a palette from.",
   "d8c6ecae71665200": "This project sets up worktrees with its own command, which nobody has approved as it is written now. This connection cannot approve it: approve it from a client that can use the terminal.",
   "10daa080e8af2b4c": "Could not approve the worktree layout command.",
+  "7870d94bcd6f41e8": [
+    "Can create agents: ",
+    ["maxChildren"],
+    " children, ",
+    ["maxChildDepth"],
+    " levels deep."
+  ],
   "97b85134b9d73306": "Responsive",
   "03728d59d210ff9e": "Browser device toolbar",
   "1d68e640c7feba0c": "Browser device preset",
@@ -23617,13 +23624,6 @@
   "70c4276eea57cad1": "Bot name",
   "c10f1299dc010e34": "Name your bot",
   "ce2be74cbde1dcd0": "Its first message becomes its job.",
-  "2c19a7bf61a8be5e": [
-    "Can create agents: ",
-    ["number"],
-    " children, ",
-    ["number"],
-    " levels deep."
-  ],
   "c5623e1ef596410a": "Cannot create agents.",
   "8718b284b012dc55": "Agent profiles",
   "9393faa702857584": "Named agent identities: what an agent is told to do, and what it may start. A thread keeps the profile it started with, even after the profile changes.",

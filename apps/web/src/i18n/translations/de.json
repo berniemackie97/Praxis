@@ -6381,6 +6381,13 @@
   "a7bcc4ed3e4e3383": "Dieses VS-Code-Design hat keine Farbe „editor.background“, daher lässt sich keine Palette daraus erstellen.",
   "d8c6ecae71665200": "Dieses Projekt richtet Worktrees mit einem eigenen Befehl ein, den in seiner jetzigen Form niemand genehmigt hat. Über diese Verbindung lässt er sich nicht genehmigen: Genehmige ihn in einem Client, der das Terminal verwenden darf.",
   "10daa080e8af2b4c": "Der Worktree-Layout-Befehl konnte nicht genehmigt werden.",
+  "7870d94bcd6f41e8": [
+    "Kann Agenten erstellen: ",
+    ["maxChildren"],
+    " Kinder, ",
+    ["maxChildDepth"],
+    " Ebenen tief."
+  ],
   "97b85134b9d73306": "Responsiv",
   "03728d59d210ff9e": "Browser-Gerätesymbolleiste",
   "1d68e640c7feba0c": "Browser-Gerätevorlage",
@@ -23981,13 +23988,6 @@
   "70c4276eea57cad1": "Name des Bots",
   "c10f1299dc010e34": "Gib deinem Bot einen Namen",
   "ce2be74cbde1dcd0": "Die erste Nachricht wird zu seiner Aufgabe.",
-  "2c19a7bf61a8be5e": [
-    "Kann Agenten erstellen: ",
-    ["number"],
-    " Kinder, ",
-    ["number"],
-    " Ebenen tief."
-  ],
   "c5623e1ef596410a": "Kann keine Agenten erstellen.",
   "8718b284b012dc55": "Agentenprofile",
   "9393faa702857584": "Benannte Agentenidentitäten: was ein Agent tun soll und was er starten darf. Ein Thread behält das Profil, mit dem er gestartet wurde, auch wenn sich das Profil später ändert.",

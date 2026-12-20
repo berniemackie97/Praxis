@@ -6325,6 +6325,13 @@
   "a7bcc4ed3e4e3383": "Ese tema de VS Code no tiene el color \"editor.background\", así que no hay nada a partir de lo que crear una paleta.",
   "d8c6ecae71665200": "Este proyecto prepara los worktrees con su propio comando, que nadie ha aprobado tal como está escrito ahora. Esta conexión no puede aprobarlo: apruébalo desde un cliente que pueda usar el terminal.",
   "10daa080e8af2b4c": "No se pudo aprobar el comando de diseño de worktrees.",
+  "7870d94bcd6f41e8": [
+    "Puede crear agentes: ",
+    ["maxChildren"],
+    " hijos, ",
+    ["maxChildDepth"],
+    " niveles de profundidad."
+  ],
   "97b85134b9d73306": "Adaptable",
   "03728d59d210ff9e": "Barra de dispositivos del navegador",
   "1d68e640c7feba0c": "Dispositivo predefinido del navegador",
@@ -23930,13 +23937,6 @@
   "70c4276eea57cad1": "Nombre del bot",
   "c10f1299dc010e34": "Ponle nombre a tu bot",
   "ce2be74cbde1dcd0": "Su primer mensaje será su tarea.",
-  "2c19a7bf61a8be5e": [
-    "Puede crear agentes: ",
-    ["number"],
-    " hijos, ",
-    ["number"],
-    " niveles de profundidad."
-  ],
   "c5623e1ef596410a": "No puede crear agentes.",
   "8718b284b012dc55": "Perfiles de agente",
   "9393faa702857584": "Identidades de agente con nombre: qué debe hacer un agente y qué puede iniciar. Un hilo conserva el perfil con el que empezó, aunque el perfil cambie después.",

@@ -4,9 +4,10 @@ import {
   AGENT_PROFILE_MAX_CHILD_DEPTH,
   AGENT_PROFILE_MAX_CHILDREN,
   AGENT_PROFILE_NAME_MAX_LENGTH,
+  type AgentProfileSummary,
 } from "@t3tools/contracts";
 import { ArchiveIcon, ArchiveRestoreIcon, PlusIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
 import { Button } from "../components/ui/button";
@@ -41,9 +42,32 @@ export function AgentProfilesSettings() {
   const gt = useGT();
   const m = useMessages();
   const environmentId = usePrimaryEnvironmentId();
-  const { profiles, error, create, update, setArchived } = useAgentProfiles(environmentId);
+  const { profiles, error, get, create, update, setArchived } = useAgentProfiles(environmentId);
   const [draft, setDraft] = useState<AgentProfileDraft | null>(null);
+  const [loadingProfileId, setLoadingProfileId] = useState<AgentProfileSummary["id"] | null>(null);
   const [saving, setSaving] = useState(false);
+  const editRequestRef = useRef(0);
+
+  const openCreate = () => {
+    editRequestRef.current += 1;
+    setLoadingProfileId(null);
+    setDraft(emptyAgentProfileDraft());
+  };
+
+  const closeDraft = () => {
+    editRequestRef.current += 1;
+    setLoadingProfileId(null);
+    setDraft(null);
+  };
+
+  const openEdit = async (profileId: AgentProfileSummary["id"]) => {
+    const requestId = (editRequestRef.current += 1);
+    setLoadingProfileId(profileId);
+    const full = await get(profileId);
+    if (requestId !== editRequestRef.current) return;
+    setLoadingProfileId(null);
+    if (full !== undefined) setDraft(agentProfileDraftOf(full));
+  };
 
   const save = async () => {
     if (draft === null) return;
@@ -75,7 +99,7 @@ export function AgentProfilesSettings() {
             size="sm"
             variant="outline"
             disabled={environmentId === null}
-            onClick={() => setDraft(emptyAgentProfileDraft())}
+            onClick={openCreate}
           >
             <PlusIcon />
             <T>New profile</T>
@@ -109,7 +133,7 @@ export function AgentProfilesSettings() {
                     <span>
                       {profile.description ??
                         (profile.spawnPolicy.canCreateAgents
-                          ? gt`Can create agents: ${{ number: profile.spawnPolicy.maxChildren }} children, ${{ number: profile.spawnPolicy.maxChildDepth }} levels deep.`
+                          ? gt`Can create agents: ${{ maxChildren: profile.spawnPolicy.maxChildren }} children, ${{ maxChildDepth: profile.spawnPolicy.maxChildDepth }} levels deep.`
                           : gt`Cannot create agents.`)}
                     </span>
                     <span className="text-2xs text-muted-foreground">
@@ -138,7 +162,8 @@ export function AgentProfilesSettings() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => setDraft(agentProfileDraftOf(profile))}
+                        disabled={loadingProfileId === profile.id}
+                        onClick={() => void openEdit(profile.id)}
                       >
                         <T>Edit</T>
                       </Button>
@@ -171,7 +196,7 @@ export function AgentProfilesSettings() {
             draft.profileId === undefined ? <T>New agent profile</T> : <T>Edit agent profile</T>
           }
           headerAction={
-            <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
+            <Button size="sm" variant="ghost" onClick={closeDraft}>
               <T>Cancel</T>
             </Button>
           }

@@ -6356,6 +6356,13 @@
   "a7bcc4ed3e4e3383": "Ce thème VS Code n’a pas de couleur « editor.background » ; impossible d’en dériver une palette.",
   "d8c6ecae71665200": "Ce projet prépare ses worktrees avec sa propre commande, que personne n’a approuvée telle qu’elle est écrite actuellement. Cette connexion ne peut pas l’approuver : approuvez-la depuis un client qui peut utiliser le terminal.",
   "10daa080e8af2b4c": "Impossible d’approuver la commande de disposition des worktrees.",
+  "7870d94bcd6f41e8": [
+    "Peut créer des agents : ",
+    ["maxChildren"],
+    " enfants, sur ",
+    ["maxChildDepth"],
+    " niveaux."
+  ],
   "97b85134b9d73306": "Adaptatif",
   "03728d59d210ff9e": "Barre d’outils des appareils du navigateur",
   "1d68e640c7feba0c": "Préréglage d’appareil du navigateur",
@@ -24030,13 +24037,6 @@
   "70c4276eea57cad1": "Nom du bot",
   "c10f1299dc010e34": "Donnez un nom à votre bot",
   "ce2be74cbde1dcd0": "Son premier message devient sa mission.",
-  "2c19a7bf61a8be5e": [
-    "Peut créer des agents : ",
-    ["number"],
-    " enfants, sur ",
-    ["number"],
-    " niveaux."
-  ],
   "c5623e1ef596410a": "Ne peut pas créer d’agents.",
   "8718b284b012dc55": "Profils d’agent",
   "9393faa702857584": "Identités d’agent nommées : ce qu’un agent doit faire et ce qu’il peut lancer. Un fil garde le profil avec lequel il a démarré, même si le profil change ensuite.",

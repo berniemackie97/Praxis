@@ -6274,6 +6274,13 @@
   "a7bcc4ed3e4e3383": "VS Code-temat har ingen ”editor.background”-färg, så det finns inget att bygga en palett från.",
   "d8c6ecae71665200": "Det här projektet förbereder worktrees med ett eget kommando, som ingen har godkänt som det är skrivet nu. Den här anslutningen kan inte godkänna det: godkänn det från en klient som får använda terminalen.",
   "10daa080e8af2b4c": "Det gick inte att godkänna layoutkommandot för worktrees.",
+  "7870d94bcd6f41e8": [
+    "Kan skapa agenter: ",
+    ["maxChildren"],
+    " underordnade, ",
+    ["maxChildDepth"],
+    " nivåer djupt."
+  ],
   "97b85134b9d73306": "Responsiv",
   "03728d59d210ff9e": "Enhetsverktygsfält för webbläsaren",
   "1d68e640c7feba0c": "Enhetsförval för webbläsaren",
@@ -23762,13 +23769,6 @@
   "70c4276eea57cad1": "Botens namn",
   "c10f1299dc010e34": "Ge din bot ett namn",
   "ce2be74cbde1dcd0": "Det första meddelandet blir dess uppgift.",
-  "2c19a7bf61a8be5e": [
-    "Kan skapa agenter: ",
-    ["number"],
-    " underordnade, ",
-    ["number"],
-    " nivåer djupt."
-  ],
   "c5623e1ef596410a": "Kan inte skapa agenter.",
   "8718b284b012dc55": "Agentprofiler",
   "9393faa702857584": "Namngivna agentidentiteter: vad en agent ska göra och vad den får starta. En tråd behåller profilen den startade med, även om profilen ändras senare.",

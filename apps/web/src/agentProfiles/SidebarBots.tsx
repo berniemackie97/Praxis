@@ -16,7 +16,7 @@ import { useContext, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { SidebarMenuButton } from "../components/ui/sidebar";
-import { agentProfilesUpdateCommand, refreshAgentProfiles } from "../state/agentProfiles";
+import { agentProfilesUpdateCommand } from "../state/agentProfiles";
 import { formatRelativeTimeLabel } from "../timestampFormat";
 import { BotAvatar } from "./BotAvatar";
 import { useBotConversation } from "./useBotConversation";
@@ -153,7 +153,6 @@ export function SidebarBots(props: {
           return;
         }
         setFrontDeskError(null);
-        refreshAgentProfiles(environmentId);
       },
       (cause: unknown) => setFrontDeskError(thrownErrorMessage(cause)),
     );

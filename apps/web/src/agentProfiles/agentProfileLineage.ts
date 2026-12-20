@@ -1,4 +1,4 @@
-import type { AgentProfile, AgentProfileId } from "@t3tools/contracts";
+import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts";
 
 /** What the settings row shows about one profile's place in the bot tree. */
 export interface AgentProfileLineage {
@@ -18,8 +18,8 @@ export interface AgentProfileLineage {
  * not in the list (an archived filter, or another environment) keeps its id unknown by name.
  */
 export function agentProfileLineage(
-  profile: AgentProfile,
-  profiles: ReadonlyArray<AgentProfile>,
+  profile: AgentProfileSummary,
+  profiles: ReadonlyArray<AgentProfileSummary>,
 ): AgentProfileLineage {
   const parent =
     profile.parentProfileId === undefined

@@ -7051,6 +7051,13 @@
   "a7bcc4ed3e4e3383": "Ten motyw VS Code nie ma koloru \"editor.background\", więc nie ma z czego zbudować palety.",
   "d8c6ecae71665200": "Ten projekt konfiguruje worktree własnym poleceniem, którego w obecnej formie nikt nie zatwierdził. To połączenie nie może go zatwierdzić: zatwierdź go z klienta, który może korzystać z terminala.",
   "10daa080e8af2b4c": "Nie udało się zatwierdzić polecenia układu worktree.",
+  "7870d94bcd6f41e8": [
+    "Może tworzyć agentów: podrzędnych: ",
+    ["maxChildren"],
+    ", poziomów w głąb: ",
+    ["maxChildDepth"],
+    "."
+  ],
   "97b85134b9d73306": "Responsywny",
   "03728d59d210ff9e": "Pasek narzędzi urządzenia przeglądarki",
   "1d68e640c7feba0c": "Profil urządzenia przeglądarki",
@@ -25618,13 +25625,6 @@
   "70c4276eea57cad1": "Nazwa bota",
   "c10f1299dc010e34": "Nazwij swojego bota",
   "ce2be74cbde1dcd0": "Pierwsza wiadomość stanie się jego zadaniem.",
-  "2c19a7bf61a8be5e": [
-    "Może tworzyć agentów: podrzędnych: ",
-    ["number"],
-    ", poziomów w głąb: ",
-    ["number"],
-    "."
-  ],
   "c5623e1ef596410a": "Nie może tworzyć agentów.",
   "8718b284b012dc55": "Profile agentów",
   "9393faa702857584": "Nazwane tożsamości agentów: co agent ma robić i co może uruchamiać. Wątek zachowuje profil, z którym się rozpoczął, nawet gdy profil później się zmieni.",

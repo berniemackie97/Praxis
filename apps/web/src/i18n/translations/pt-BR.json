@@ -6321,6 +6321,13 @@
   "a7bcc4ed3e4e3383": "Esse tema do VS Code não tem a cor \"editor.background\", então não há base para criar uma paleta.",
   "d8c6ecae71665200": "Este projeto prepara os worktrees com um comando próprio, que ninguém aprovou como está escrito agora. Esta conexão não pode aprová-lo: aprove-o em um cliente que possa usar o terminal.",
   "10daa080e8af2b4c": "Não foi possível aprovar o comando de layout de worktree.",
+  "7870d94bcd6f41e8": [
+    "Pode criar agentes: ",
+    ["maxChildren"],
+    " filhos, ",
+    ["maxChildDepth"],
+    " níveis de profundidade."
+  ],
   "97b85134b9d73306": "Responsivo",
   "03728d59d210ff9e": "Barra de dispositivos do navegador",
   "1d68e640c7feba0c": "Predefinição de dispositivo do navegador",
@@ -23935,13 +23942,6 @@
   "70c4276eea57cad1": "Nome do bot",
   "c10f1299dc010e34": "Dê um nome ao seu bot",
   "ce2be74cbde1dcd0": "A primeira mensagem vira a função dele.",
-  "2c19a7bf61a8be5e": [
-    "Pode criar agentes: ",
-    ["number"],
-    " filhos, ",
-    ["number"],
-    " níveis de profundidade."
-  ],
   "c5623e1ef596410a": "Não pode criar agentes.",
   "8718b284b012dc55": "Perfis de agente",
   "9393faa702857584": "Identidades de agente com nome: o que o agente deve fazer e o que pode iniciar. Uma thread mantém o perfil com que começou, mesmo que o perfil mude depois.",
