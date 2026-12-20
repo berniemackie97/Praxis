@@ -1827,6 +1827,10 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "computer-use": {
+      label = done ? "Used computer controls" : "Using computer controls";
+      break;
+    }
     case "capabilities": {
       const count = selected.length;
       label = done
