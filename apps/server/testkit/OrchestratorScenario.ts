@@ -24,6 +24,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 
+import { seedProject } from "./seedProject.ts";
+import * as ProjectStore from "../src/orchestration-v2/ProjectStore.ts";
 import * as Orchestrator from "../src/orchestration-v2/Orchestrator.ts";
 import type { RecordedCommandOutput } from "./CommandOutputRecorder.ts";
 import type { ProviderReplayGate } from "@t3tools/provider-testing/replayGate";
@@ -274,7 +276,7 @@ export function runOrchestratorV2Scenario(
 ): Effect.Effect<
   OrchestratorV2ScenarioResult,
   Orchestrator.OrchestratorV2Error | OrchestratorV2ScenarioStepError,
-  Orchestrator.OrchestratorV2
+  Orchestrator.OrchestratorV2 | ProjectStore.ProjectStoreV2
 > {
   return Effect.scoped(
     Effect.gen(function* () {
@@ -652,6 +654,12 @@ export function runOrchestratorV2Scenario(
       for (const step of scenarioSteps(scenario)) {
         switch (step.type) {
           case "dispatch": {
+            if (step.command.type === "thread.create") {
+              yield* seedProject(
+                step.command.projectId,
+                step.command.worktreePath ?? process.cwd(),
+              );
+            }
             if (step.await ?? true) {
               const result = yield* orchestrator.dispatch(step.command);
               storedEventGroups.push(result.storedEvents);

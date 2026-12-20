@@ -23,6 +23,7 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as OrchestratorMcpService from "../mcp/OrchestratorMcpService.ts";
 import type { McpInvocationScope } from "../mcp/McpInvocationContext.ts";
@@ -284,6 +285,7 @@ describe("limitRecoveryCommand arming", () => {
               (event) =>
                 event.type === "provider-turn.updated" && event.payload.status === "running",
             );
+          yield* seedProject(ProjectId.make("project:task-cancel-limit"));
           yield* orchestrator.dispatch({
             type: "thread.create",
             commandId: CommandId.make("create-parent"),

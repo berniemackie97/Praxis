@@ -272,6 +272,7 @@ export function layerProviderReplay<Transcript extends ProviderReplayTranscript,
   options: ProviderReplayLayerOptions & { readonly replayGate?: ProviderReplayGate } = {},
 ): Layer.Layer<
   | Orchestrator.OrchestratorV2
+  | ProjectStore.ProjectStoreV2
   | EffectWorker.OrchestrationEffectWorkerV2
   | EventSink.EventSinkV2
   | CommandOutputRecorder.CommandOutputRecorder

@@ -1,3 +1,5 @@
+import { seedProject } from "../../testkit/seedProject.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -959,6 +961,7 @@ const makeLaptop = (
       threads: Context.get(here, ThreadManagement.ThreadManagementService),
       projections: Context.get(here, ProjectionStore.ProjectionStoreV2),
       sink: Context.get(here, EventSink.EventSinkV2),
+      projectStore: Context.get(here, ProjectStore.ProjectStoreV2),
       call: (name: string, args: Record<string, unknown>, scope = parentScope) =>
         server
           .callTool({ name, arguments: args })
@@ -993,6 +996,9 @@ const seedParent = (
   Effect.gen(function* () {
     const now = yield* DateTime.now;
     const providerThreadId = ProviderThreadId.make("provider-thread:laptop-parent");
+    yield* seedProject(ProjectId.make("project:laptop")).pipe(
+      Effect.provideService(ProjectStore.ProjectStoreV2, laptopEnv.projectStore),
+    );
     yield* laptopEnv.orchestrator.dispatch({
       type: "thread.create",
       createdBy: "user",
@@ -2213,6 +2219,9 @@ const followUpsBehindEachOther = Effect.fnUntraced(function* (
   yield* taskResult(a, delegated.taskId);
   const remoteThreadId = delegated.remoteChild.threadId;
   if (realRuns) {
+    yield* seedProject(boxProject).pipe(
+      Effect.provideService(ProjectStore.ProjectStoreV2, a.projectStore),
+    );
     yield* a.orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("command:create:box-follow-ups"),

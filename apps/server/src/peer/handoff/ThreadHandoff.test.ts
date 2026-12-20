@@ -319,6 +319,10 @@ const makeLaptop = (
       Layer.provideMerge(NodeServices.layer),
       Layer.build,
     );
+    yield* seedProjects(laptopProjects).pipe(
+      Layer.provide(Layer.succeedContext(core)),
+      Layer.build,
+    );
     const forwarding =
       lostImportReplies === undefined
         ? PeerForwarding.layer

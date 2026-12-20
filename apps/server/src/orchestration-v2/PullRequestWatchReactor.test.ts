@@ -201,6 +201,13 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
       const threadId = ThreadId.make("runtime-issue-links");
       const projectId = ProjectId.make("issue-link-project");
+      yield* seedProject({
+        projectId: projectId,
+        title: "Issue link",
+        workspaceRoot: "/workspace/issue-link",
+        defaultModelSelection: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -283,6 +290,13 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const maintenance = yield* ProjectionReplay.ProjectionReplay;
       const threadId = ThreadId.make("runtime-pull-request-watch");
+      yield* seedProject({
+        projectId: ProjectId.make("pr-watch-project"),
+        title: "Watch",
+        workspaceRoot: "/workspace/watch",
+        defaultModelSelection: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -401,6 +415,13 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make("runtime-pull-request-watch-archive");
+      yield* seedProject({
+        projectId: ProjectId.make("pr-watch-archive-project"),
+        title: "Watch archive",
+        workspaceRoot: "/workspace/watch-archive",
+        defaultModelSelection: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -1358,6 +1379,13 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
   const createWatchedThread = Effect.fnUntraced(function* (name: string, reopened = false) {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const threadId = ThreadId.make(`pr-wake-${name}`);
+    yield* seedProject({
+      projectId: ProjectId.make(`${threadId}-project`),
+      title: "Wake",
+      workspaceRoot: "/workspace/wake",
+      defaultModelSelection: null,
+      createdAt: "2026-10-01T00:00:00.000Z",
+    });
     yield* orchestrator.dispatch({
       type: "thread.create",
       createdBy: "user",

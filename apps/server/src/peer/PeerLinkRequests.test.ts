@@ -31,6 +31,8 @@ import * as TestClock from "effect/testing/TestClock";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 
+import { seedProject } from "../../testkit/seedProject.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerConfig from "../config.ts";
@@ -167,6 +169,7 @@ const makeLaptop = Effect.gen(function* () {
     threads: Context.get(here, ThreadManagement.ThreadManagementService),
     orchestrator: Context.get(here, Orchestrator.OrchestratorV2),
     sink: Context.get(here, EventSink.EventSinkV2),
+    projectStore: Context.get(here, ProjectStore.ProjectStoreV2),
     projections: Context.get(here, ProjectionStore.ProjectionStoreV2),
     sql: Context.get(database, SqlClient.SqlClient),
     call: (args: Record<string, unknown>, callScope = scope) =>
@@ -189,6 +192,9 @@ const seedThread = (
   Effect.gen(function* () {
     const now = yield* DateTime.now;
     const providerThreadId = ProviderThreadId.make("provider-thread:laptop");
+    yield* seedProject(ProjectId.make("project:laptop")).pipe(
+      Effect.provideService(ProjectStore.ProjectStoreV2, a.projectStore),
+    );
     yield* a.orchestrator.dispatch({
       type: "thread.create",
       createdBy: "user",

@@ -22,6 +22,7 @@ import * as Fiber from "effect/Fiber";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -98,6 +99,7 @@ const seedRunningTurn = Effect.fn("seedRunningTurn")(function* (
   const seededAttemptId = RunAttemptId.make(`attempt:${scope}:1`);
   const seededRoot = NodeId.make(`node:${scope}:original`);
   const seededTurnId = ProviderTurnId.make(`provider-turn:${scope}:original`);
+  yield* seedProject(projectId);
   yield* orchestrator.dispatch({
     type: "thread.create",
     commandId: CommandId.make(`create:${scope}`),

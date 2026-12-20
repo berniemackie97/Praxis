@@ -29,6 +29,7 @@ import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClientRequest, HttpClientResponse, HttpRouter, HttpServerResponse } from "effect/http";
 
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as AssetSigner from "./AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "./WorkspacePreviewRevisions.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -148,6 +149,7 @@ const stubCodexAdapter = {
 const layerOrchestrator = Layer.effectDiscard(
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* seedProject(ProjectId.make("project:asset-access"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("asset-access:create-thread"),

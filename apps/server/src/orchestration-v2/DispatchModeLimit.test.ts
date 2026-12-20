@@ -12,6 +12,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import * as EventSink from "./EventSink.ts";
@@ -46,6 +47,7 @@ const supervised = { runtimeMode: "approval-required", interactionMode: "default
 const createThread = (threadId: ThreadId) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* seedProject(ProjectId.make("project:dispatch-mode-limit"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make(`create:${threadId}`),
@@ -202,6 +204,7 @@ it.layer(layerWithCeiling)("runtime mode ceiling", (it) => {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const threadId = ThreadId.make("thread:ceiling-user");
+      yield* seedProject(ProjectId.make("project:dispatch-mode-limit"));
       const create = {
         type: "thread.create",
         commandId: CommandId.make("create:ceiling-user:full"),

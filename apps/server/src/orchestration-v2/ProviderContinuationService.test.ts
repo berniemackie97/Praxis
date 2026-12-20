@@ -26,6 +26,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import { seedProject } from "../../testkit/seedProject.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -63,6 +64,7 @@ const harnessLayer = (
 const createThread = (tid: ThreadId) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* seedProject(projectId);
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make(`create:${tid}`),

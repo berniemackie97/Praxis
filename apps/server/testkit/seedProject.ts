@@ -32,4 +32,4 @@ export const seedProject = Effect.fn("testkit.seedProject")(function* (
       updatedAt: SEEDED_AT,
     },
   });
-});
+}, Effect.orDie);

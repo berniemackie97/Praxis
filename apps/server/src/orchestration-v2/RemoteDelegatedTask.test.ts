@@ -20,6 +20,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 
+import { seedProject } from "../../testkit/seedProject.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
@@ -90,6 +91,7 @@ const seedLiveThread = (name: string, delegatedFrom?: OrchestrationV2DelegatedFr
     const runId = RunId.make(`run:${name}`);
     const rootNodeId = NodeId.make(`node:${name}:root`);
     const providerThreadId = ProviderThreadId.make(`provider-thread:${name}`);
+    yield* seedProject(ProjectId.make("project:remote-delegated-task"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       createdBy: delegatedFrom ? "agent" : "user",

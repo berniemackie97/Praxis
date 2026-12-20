@@ -21,6 +21,7 @@ import {
 } from "../src/orchestration-v2/Adapters/AcpRegistryAdapter.testkit.ts";
 import * as EffectWorker from "../src/orchestration-v2/EffectWorker.ts";
 import * as Orchestrator from "../src/orchestration-v2/Orchestrator.ts";
+import { seedProject } from "../testkit/seedProject.ts";
 import { provideDeterministicTestRuntime } from "../testkit/DeterministicRuntime.ts";
 import { materializeFixtureInput, SIMPLE_PROMPT } from "../testkit/fixtures/shared.ts";
 import {
@@ -139,6 +140,7 @@ describe("ACP registry replay fixtures", () => {
           const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
           if (testCase.firstTurn) yield* EffectWorker.runDaemon.pipe(Effect.forkScoped);
           for (const [index, command] of materialized.commands.entries()) {
+            if (command.type === "thread.create") yield* seedProject(command.projectId);
             const isFirstTurn =
               testCase.firstTurn && command.type === "message.dispatch" && index === 1;
             yield* orchestrator.dispatch(
@@ -296,7 +298,10 @@ describe("ACP registry replay fixtures", () => {
       yield* Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const threadId = materialized.projectionThreadIds[0]!;
-        for (const command of materialized.commands) yield* orchestrator.dispatch(command);
+        for (const command of materialized.commands) {
+          if (command.type === "thread.create") yield* seedProject(command.projectId);
+          yield* orchestrator.dispatch(command);
+        }
         // The agent sends its empty list as soon as the closing roster is stored, so it races
         // the run's settlement, which writes that closing roster again.
         let listed = false;

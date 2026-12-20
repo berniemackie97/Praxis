@@ -16,6 +16,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
@@ -50,6 +51,7 @@ const guestMessageId = GuestMessageId.make("guest-message:one");
 
 const setup = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
+  yield* seedProject(ProjectId.make("project:guest-share"));
   yield* orchestrator.dispatch({
     type: "thread.create",
     commandId: CommandId.make("create-guest-share"),
