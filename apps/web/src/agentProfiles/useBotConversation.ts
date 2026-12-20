@@ -1,5 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { botConversationThread } from "@t3tools/client-runtime/state/bot-conversations";
+import {
+  botConversationScope,
+  botConversationThread,
+} from "@t3tools/client-runtime/state/bot-conversations";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { AgentProfileId, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { useEffect } from "react";
@@ -32,11 +35,11 @@ export function useBotConversation(input: {
     threads,
     ...(projectIds === undefined ? {} : { projectIds }),
   });
-  const scope = {
+  const scope = botConversationScope({
     environmentId: input.environmentId,
-    projectIds: projectIds === undefined ? null : [...projectIds].sort(),
-    agentProfileId: input.profileId,
-  };
+    profileId: input.profileId,
+    ...(projectIds === undefined ? {} : { projectIds }),
+  });
   // The server page stays requested for this row's life, so resolving it does not unmount it.
   const pages = useAtomValue(olderSettledThreads.pagesAtom(scope, 1));
   const rows = olderSettledThreads.pageRowsAtom(scope, 1);

@@ -255,6 +255,32 @@ describe("botActivity", () => {
   });
 });
 
+describe("live summaries", () => {
+  // The subscription carries AgentProfileSummary: identity and limits, never instructions.
+  const summary = (id: AgentProfileId, name: string, overrides: Partial<AgentProfile> = {}) => {
+    const {
+      instructions: _instructions,
+      createdBy: _createdBy,
+      ...rest
+    } = profile(id, name, overrides);
+    return rest;
+  };
+
+  it("feeds the same bot rows and meta as full profiles", () => {
+    const profiles = [
+      summary(iris, "Iris"),
+      summary(helper, "Helper", { depth: 1, parentProfileId: iris }),
+    ];
+    expect(sidebarBots(profiles).map((bot) => bot.id)).toEqual([iris]);
+    const meta = botRowMeta({
+      profile: profiles[0]!,
+      profiles,
+      thread: botThread("thread:iris", iris, "2026-02-01T00:00:00.000Z"),
+    });
+    expect(meta.helperCount).toBe(1);
+  });
+});
+
 describe("bot identity", () => {
   it("gives one stable letter and palette slot per profile", () => {
     expect(botMonogram("Iris")).toBe("I");

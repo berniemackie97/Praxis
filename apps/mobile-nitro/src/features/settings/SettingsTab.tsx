@@ -26,6 +26,7 @@ import {
 import { AddEnvironmentScreen } from "./AddEnvironmentScreen.tsx";
 import { AppearanceScreen } from "./AppearanceScreen.tsx";
 import { ArchiveScreen } from "./ArchiveScreen.tsx";
+import { BotsScreen } from "./BotsScreen.tsx";
 import { ConnectOnboardingScreen } from "./ConnectOnboardingScreen.tsx";
 import { EnvironmentScreen } from "./EnvironmentScreen.tsx";
 import { EnvironmentsScreen } from "./EnvironmentsScreen.tsx";
@@ -152,6 +153,12 @@ export function SettingsTab() {
         component={StandardThreadRowsScreen}
         getId={() => "ThreadRows"}
         options={{ title: m(msg("Thread rows")) }}
+      />
+      <SettingsStack.Screen
+        name="Bots"
+        component={BotsScreen}
+        getId={() => "Bots"}
+        options={{ title: m(msg("Bots")) }}
       />
       <SettingsStack.Screen
         name="NavigationTabs"

@@ -1,0 +1,188 @@
+import { useAtomValue } from "@effect/atom-react";
+import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
+import {
+  botActivity,
+  botConversationScope,
+  botConversationThread,
+  botRowMeta,
+  frontDeskBot,
+  sidebarBots,
+} from "@t3tools/client-runtime/state/bot-conversations";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { AgentProfileSummary, EnvironmentId } from "@t3tools/contracts";
+import { msg, useGT, useMessages } from "gt-react-native";
+import { useEffect } from "react";
+import { View } from "react-native";
+
+import { AppText as Text } from "../../components/ui/AppText";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { agentProfileAtoms } from "../../state/agentProfiles";
+import { useThreadShells } from "../../state/entities";
+import { olderSettledThreads, threadFamilies } from "../../state/threads";
+import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import { SettingsSection } from "./components/SettingsSection";
+import { SettingsScreen } from "./components/SettingsScreen";
+import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
+
+/** A bot's face: its initial in the app's accent, as the web's BotAvatar does with a palette. */
+function BotMonogram(props: { readonly profile: Pick<AgentProfileSummary, "name"> }) {
+  const first = Array.from(props.profile.name.trim())[0] ?? "?";
+  return (
+    <View className="size-6 items-center justify-center rounded-full bg-accent">
+      <Text textRole="footnote" className="font-t3-medium text-accent-foreground">
+        {first.toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * One bot's latest conversation, from the loaded thread list and then from the server by profile
+ * id: shells leave out threads settled long ago, and an idle bot should keep its conversation.
+ */
+function useBotConversation(input: {
+  readonly environmentId: EnvironmentId;
+  readonly profileId: AgentProfileSummary["id"];
+  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+}): EnvironmentThreadShell | null {
+  const local = botConversationThread({
+    profileId: input.profileId,
+    threads: input.threads,
+  });
+  const scope = botConversationScope({
+    environmentId: input.environmentId,
+    profileId: input.profileId,
+  });
+  const pages = useAtomValue(olderSettledThreads.pagesAtom(scope, 1));
+  const rows = olderSettledThreads.pageRowsAtom(scope, 1);
+  const rowsKey = olderSettledThreads.rowsKey(scope, 1);
+  const reads = pages.reads.length;
+  // Mounting the page merges its rows into the shell family registry until this row unmounts.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds one older-settled page per bot row
+  useEffect(() => {
+    if (reads === 0) return;
+    return threadFamilies.mountRows(appAtomRegistry, input.environmentId, rowsKey, rows);
+  }, [reads, rowsKey, rows, input.environmentId]);
+  return local;
+}
+
+function BotRow(props: {
+  readonly environmentId: EnvironmentId;
+  readonly bot: AgentProfileSummary;
+  readonly profiles: ReadonlyArray<AgentProfileSummary>;
+  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  readonly lead: AgentProfileSummary | null;
+  readonly onOpenThread: (thread: EnvironmentThreadShell) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const thread = useBotConversation({
+    environmentId: props.environmentId,
+    profileId: props.bot.id,
+    threads: props.threads,
+  });
+  const meta = botRowMeta({ profile: props.bot, profiles: props.profiles, thread });
+  const activity = botActivity(thread);
+  const description =
+    props.lead?.id === props.bot.id
+      ? gt`Front desk`
+      : thread === null
+        ? gt`No conversation loaded`
+        : (meta.lastMessage?.text ?? meta.title ?? gt`Conversation`);
+  return (
+    <ListActionRow
+      label={props.bot.name}
+      description={description}
+      {...(meta.helperCount === 0 ? {} : { detail: gt`${{ count: meta.helperCount }} helpers` })}
+      leading={<BotMonogram profile={props.bot} />}
+      disabled={thread === null}
+      onPress={() => {
+        if (thread !== null) props.onOpenThread(thread);
+      }}
+      {...(activity === "idle"
+        ? {}
+        : {
+            meta: (
+              <Text textRole="footnote" className="text-foreground-muted">
+                {activity === "working" ? m(msg`Working`) : m(msg`Needs you`)}
+              </Text>
+            ),
+          })}
+    />
+  );
+}
+
+function BotRows(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  readonly onOpenThread: (thread: EnvironmentThreadShell) => void;
+}) {
+  const gt = useGT();
+  const live = useAtomValue(agentProfileAtoms.profiles(props.environmentId));
+  const profiles = agentProfileSummariesOf(live).filter((profile) => profile.archivedAt == null);
+  const lead = frontDeskBot(profiles);
+  const bots = sidebarBots(profiles);
+  if (bots.length === 0) {
+    return (
+      <ListActionRow
+        label={gt`No bots`}
+        description={gt`Bots made on this environment appear here.`}
+        disabled
+        onPress={() => {}}
+      />
+    );
+  }
+  return bots.map((bot) => (
+    <BotRow
+      key={bot.id}
+      environmentId={props.environmentId}
+      bot={bot}
+      profiles={profiles}
+      threads={props.threads}
+      lead={lead}
+      onOpenThread={props.onOpenThread}
+    />
+  ));
+}
+
+/**
+ * The bots of each connected environment: who they are, whether they are the Front desk, and a
+ * tap into their latest conversation. The list updates live from the server's profile stream.
+ */
+export function SettingsBotsRouteScreen() {
+  const gt = useGT();
+  const { selectedTargets } = useSettingsEnvironmentFilter();
+  const threads = useThreadShells();
+  const selectDetail = useSelectWorkspaceDetail();
+
+  return (
+    <SettingsScreen title={gt`Bots`}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        className="flex-1"
+        contentContainerClassName="gap-6 px-5 pt-4 pb-8"
+      >
+        {selectedTargets.map((target) => (
+          <SettingsSection key={target.environmentId} title={target.label}>
+            <BotRows
+              environmentId={target.environmentId}
+              threads={threads}
+              onOpenThread={(thread) =>
+                selectDetail({
+                  name: "Thread",
+                  params: {
+                    environmentId: String(thread.environmentId),
+                    threadId: String(thread.id),
+                  },
+                })
+              }
+            />
+          </SettingsSection>
+        ))}
+      </ScrollView>
+    </SettingsScreen>
+  );
+}

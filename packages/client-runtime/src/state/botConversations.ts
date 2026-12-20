@@ -1,7 +1,8 @@
 import {
   isListedThreadLineage,
-  type AgentProfileSummary,
   type AgentProfileId,
+  type AgentProfileSummary,
+  type EnvironmentId,
   type ProjectId,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -53,6 +54,26 @@ function isConversationThread(thread: EnvironmentThreadShell, scope: BotProjectS
 /** Newest first: last activity, then creation, then id so equal rows are stable. */
 function conversationOrder(thread: EnvironmentThreadShell): string {
   return `${thread.updatedAt}\u0000${thread.createdAt}\u0000${thread.id}`;
+}
+
+/**
+ * The older-settled scope that finds one bot's conversation when the loaded shell list has left
+ * it out: the bot's own threads, in one environment, across every project unless scoped.
+ */
+export function botConversationScope(input: {
+  readonly environmentId: EnvironmentId;
+  readonly profileId: AgentProfileId;
+  readonly projectIds?: ReadonlySet<ProjectId> | undefined;
+}): {
+  readonly environmentId: EnvironmentId;
+  readonly projectIds: ReadonlyArray<ProjectId> | null;
+  readonly agentProfileId: AgentProfileId;
+} {
+  return {
+    environmentId: input.environmentId,
+    projectIds: input.projectIds === undefined ? null : [...input.projectIds].sort(),
+    agentProfileId: input.profileId,
+  };
 }
 
 /** The bot's current conversation in scope, or null when it has none there. */

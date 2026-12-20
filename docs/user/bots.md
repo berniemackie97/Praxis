@@ -11,6 +11,10 @@ The bots above your thread lists each show their latest conversation. Select one
 select **New bot** to make another. One root bot can be pinned as the **Front desk**: its row moves
 to the top and stays the one the Front desk entry opens.
 
+On mobile, **Settings → Agents → Bots** lists each bot of every connected environment with the same
+identity and opens its latest conversation. Starting a new bot conversation from mobile is not
+built yet: start it on web or desktop, then open it here.
+
 Mention a bot in a message with `@` and its name to call it into the current turn as a delegated
 helper. The helper runs with the same limits as the thread that called it.
 

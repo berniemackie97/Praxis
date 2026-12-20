@@ -327,6 +327,7 @@ export type SettingsRoutes = {
   Language: undefined;
   Appearance: undefined;
   ThreadRows: undefined;
+  Bots: undefined;
   NavigationTabs: undefined;
   Chat: undefined;
   Keyboard: undefined;

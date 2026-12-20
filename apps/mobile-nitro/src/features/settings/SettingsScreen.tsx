@@ -92,6 +92,8 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
       return "appearance";
     case "ThreadRows":
       return "thread-rows";
+    case "Bots":
+      return "bots";
     case "NavigationTabs":
       return "navigation-tabs";
     case "Chat":
@@ -397,6 +399,18 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`auto-settle`,
           ],
           open: serverPage("threads"),
+        },
+        {
+          id: "bots",
+          icon: "robot",
+          title: m(msg("Bots")),
+          disabled: noServer,
+          terms: [
+            msg({ context: "settings search keyword" })`agent profiles`,
+            msg({ context: "settings search keyword" })`front desk`,
+            msg({ context: "settings search keyword" })`assistants`,
+          ],
+          open: openPage("Bots"),
         },
         {
           id: "scheduled-tasks",
