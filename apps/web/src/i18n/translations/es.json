@@ -24020,5 +24020,7 @@
   "14314076c320215c": ["Bot raíz · profundidad ", ["number"]],
   "b17016af35d91d2a": ["Hijo de ", ["name"], " · profundidad ", ["number"]],
   "20a7382c69cbb085": [" · hijos: ", ["names"]],
-  "513e3734f1686563": [["project"], " (eliminado)"]
+  "513e3734f1686563": [["project"], " (eliminado)"],
+  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
+  "0529ffb6aadfac9f": "beta mac macos desktop control apps accessibility screenshot click type key window"
 }

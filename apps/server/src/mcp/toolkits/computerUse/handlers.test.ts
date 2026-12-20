@@ -34,6 +34,7 @@ const outsideClient: McpInvocationContext.McpInvocationScope = {
   thread: undefined,
   client: { sessionId: "session-1", label: "Claude Code", access: "full-access" },
   capabilities: new Set(["orchestration"]),
+  computerUse: true,
   issuedAt: 0,
 };
 
@@ -109,8 +110,8 @@ const makeFakeServices = (options?: {
   Layer.mergeAll(
     Layer.succeed(
       ComputerUse.ComputerUse,
-      ComputerUse.ComputerUse.of({
-        call: (operation) =>
+      ComputerUse.ComputerUse.of(
+        ComputerUse.serviceFromCall((operation) =>
           Effect.gen(function* () {
             if (options?.helperCalls !== undefined) {
               yield* Ref.update(options.helperCalls, (count) => count + 1);
@@ -138,7 +139,8 @@ const makeFakeServices = (options?: {
               message: "Pressed a.",
             };
           }),
-      }),
+        ),
+      ),
     ),
     Layer.succeed(
       ComputerUseAudit.ComputerUseAudit,
@@ -478,6 +480,48 @@ it.effect(
         expect(yield* Ref.get(auditRecords), `${testCase.label} must not touch audit`).toBe(0);
       }
     }),
+);
+
+it.effect("refuses computer-use tools while the Labs setting is off", () =>
+  Effect.gen(function* () {
+    const threadId = ThreadId.make("thread:computer-use-labs");
+    const helperCalls = yield* Ref.make(0);
+    const auditRecords = yield* Ref.make(0);
+    const scope = { ...threadCaller(threadId), computerUse: false };
+
+    const refusal = yield* pressKey.pipe(
+      Effect.provide(
+        handlersFor(
+          scope,
+          { capabilities: deriveThreadCapabilities("repository") },
+          {
+            helperCalls,
+            auditRecords,
+          },
+        ),
+      ),
+      Effect.flip,
+    );
+    expect(refusal).toMatchObject({ _tag: "OrchestratorMcpFailure", code: "capability_denied" });
+    expect(refusal.message).toContain("Labs");
+    expect(yield* Ref.get(helperCalls)).toBe(0);
+    expect(yield* Ref.get(auditRecords)).toBe(0);
+
+    const listed = yield* listApps.pipe(
+      Effect.provide(
+        handlersFor(
+          scope,
+          { capabilities: deriveThreadCapabilities("repository") },
+          {
+            helperCalls,
+            auditRecords,
+          },
+        ),
+      ),
+      Effect.flip,
+    );
+    expect(listed).toMatchObject({ _tag: "OrchestratorMcpFailure", code: "capability_denied" });
+  }),
 );
 
 it.effect(

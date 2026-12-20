@@ -1,4 +1,23 @@
-import { COMPUTER_USE_LIMITS, ComputerUseError, ComputerUseErrorCode } from "@t3tools/contracts";
+import {
+  COMPUTER_USE_LIMITS,
+  ComputerUseActionResult,
+  type ComputerUseClickInput,
+  ComputerUseError,
+  ComputerUseErrorCode,
+  type ComputerUseDragInput,
+  type ComputerUseGetAppStateInput,
+  ComputerUseListAppsResult,
+  type ComputerUseOperation,
+  type ComputerUseOperationParams,
+  type ComputerUseOperationResult,
+  type ComputerUsePressKeyInput,
+  type ComputerUseScrollInput,
+  type ComputerUseSecondaryActionInput,
+  type ComputerUseSelectTextInput,
+  type ComputerUseSetValueInput,
+  ComputerUseStateSnapshot,
+  type ComputerUseTypeTextInput,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -68,15 +87,131 @@ export const helperPathCandidates = (
   ];
 };
 
-export class ComputerUse extends Context.Service<
-  ComputerUse,
-  {
-    readonly call: (
-      operation: string,
-      params: Readonly<Record<string, unknown>>,
-    ) => Effect.Effect<unknown, ComputerUseError>;
-  }
->()("t3/computerUse/ComputerUse") {}
+export interface ComputerUseCallOptions {
+  /** Scopes native app sessions to one agent thread, so threads never share element maps. */
+  readonly threadId?: string | undefined;
+}
+
+export interface ComputerUseService {
+  /** Protocol escape hatch (`ping`, `shutdown`); toolkit code uses the typed methods. */
+  readonly call: (
+    operation: string,
+    params: Readonly<Record<string, unknown>>,
+    options?: ComputerUseCallOptions,
+  ) => Effect.Effect<unknown, ComputerUseError>;
+  readonly listApps: (
+    options?: ComputerUseCallOptions,
+  ) => Effect.Effect<ComputerUseListAppsResult, ComputerUseError>;
+  readonly getAppState: (
+    input: ComputerUseGetAppStateInput,
+    options?: ComputerUseCallOptions,
+  ) => Effect.Effect<ComputerUseStateSnapshot, ComputerUseError>;
+  readonly click: (
+    input: ComputerUseClickInput,
+    options?: ComputerUseCallOptions,
+  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+  readonly performSecondaryAction: (
+    input: ComputerUseSecondaryActionInput,
+    options?: ComputerUseCallOptions,
+  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+  readonly setValue: (
+    input: ComputerUseSetValueInput,
+    options?: ComputerUseCallOptions,
+  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+  readonly selectText: (
+    input: ComputerUseSelectTextInput,
+    options?: ComputerUseCallOptions,
+  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+  readonly scroll: (
+    input: ComputerUseScrollInput,
+    options?: ComputerUseCallOptions,
+  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+  readonly drag: (
+    input: ComputerUseDragInput,
+    options?: ComputerUseCallOptions,
+  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+  readonly pressKey: (
+    input: ComputerUsePressKeyInput,
+    options?: ComputerUseCallOptions,
+  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+  readonly typeText: (
+    input: ComputerUseTypeTextInput,
+    options?: ComputerUseCallOptions,
+  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+}
+
+export class ComputerUse extends Context.Service<ComputerUse, ComputerUseService>()(
+  "t3/computerUse/ComputerUse",
+) {}
+
+const NATIVE_FIELD: Readonly<Record<string, string>> = {
+  element_index: "elementIndex",
+  click_count: "clickCount",
+  mouse_button: "mouseButton",
+  from_x: "fromX",
+  from_y: "fromY",
+  to_x: "toX",
+  to_y: "toY",
+};
+
+/** MCP field spellings stay at the edge; the helper protocol uses camelCase. */
+const nativeParams = (input: object): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(input).map(([key, value]) => [NATIVE_FIELD[key] ?? key, value]),
+  );
+
+const decodeNativeResult = <A>(
+  schema: Schema.Codec<A, unknown, never, never>,
+  operation: string,
+  raw: unknown,
+): Effect.Effect<A, ComputerUseError> =>
+  Schema.decodeUnknownEffect(schema)(raw).pipe(
+    Effect.tapError((cause) =>
+      Effect.logWarning("invalid computer-use helper result", { operation, cause }),
+    ),
+    Effect.mapError(
+      () =>
+        new ComputerUseError({
+          code: "internal_error",
+          message: `The computer-use helper returned an invalid ${operation} result.`,
+        }),
+    ),
+  );
+
+/**
+ * Types one helper call per operation. The layer and the tests both build from a
+ * raw `call`, so every typed method decodes the same payload the helper sends.
+ */
+export const serviceFromCall = (call: ComputerUseService["call"]): ComputerUseService => {
+  const typed =
+    <Operation extends ComputerUseOperation>(
+      operation: Operation,
+      schema: Schema.Codec<ComputerUseOperationResult<Operation>, unknown, never, never>,
+    ) =>
+    (input: ComputerUseOperationParams<Operation>, options?: ComputerUseCallOptions) =>
+      call(operation, nativeParams(input), options).pipe(
+        Effect.flatMap((raw) => decodeNativeResult(schema, operation, raw)),
+      );
+
+  const listApps = (options?: ComputerUseCallOptions) =>
+    call("list_apps", {}, options).pipe(
+      Effect.flatMap((raw) => decodeNativeResult(ComputerUseListAppsResult, "list_apps", raw)),
+    );
+
+  return {
+    call,
+    listApps,
+    getAppState: typed("get_app_state", ComputerUseStateSnapshot),
+    click: typed("click", ComputerUseActionResult),
+    performSecondaryAction: typed("perform_secondary_action", ComputerUseActionResult),
+    setValue: typed("set_value", ComputerUseActionResult),
+    selectText: typed("select_text", ComputerUseActionResult),
+    scroll: typed("scroll", ComputerUseActionResult),
+    drag: typed("drag", ComputerUseActionResult),
+    pressKey: typed("press_key", ComputerUseActionResult),
+    typeText: typed("type_text", ComputerUseActionResult),
+  };
+};
 
 interface PendingState {
   readonly requests: ReadonlyMap<number, Deferred.Deferred<NativeResponse>>;
@@ -124,17 +259,19 @@ const failWith = (
   message: string,
   remediation?: string,
 ): ComputerUse["Service"] =>
-  ComputerUse.of({
-    call: Effect.fn("ComputerUse.call")(() =>
-      Effect.fail(
-        new ComputerUseError({
-          code,
-          message,
-          ...(remediation === undefined ? {} : { remediation }),
-        }),
+  ComputerUse.of(
+    serviceFromCall(
+      Effect.fn("ComputerUse.call")(() =>
+        Effect.fail(
+          new ComputerUseError({
+            code,
+            message,
+            ...(remediation === undefined ? {} : { remediation }),
+          }),
+        ),
       ),
     ),
-  });
+  );
 
 const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
@@ -314,6 +451,7 @@ const make = Effect.gen(function* () {
   const sendRequest = Effect.fn("ComputerUse.sendRequest")(function* (
     operation: string,
     params: Readonly<Record<string, unknown>>,
+    options?: ComputerUseCallOptions,
   ) {
     const helper = yield* ensureHelper();
     const id = yield* Ref.updateAndGet(nextId, (value) => value + 1);
@@ -333,7 +471,12 @@ const make = Effect.gen(function* () {
       });
     }
     const defined = Object.fromEntries(
-      Object.entries(params).filter(([, value]) => value !== undefined),
+      Object.entries({
+        ...params,
+        ...(options?.threadId === undefined || options.threadId.length === 0
+          ? {}
+          : { threadId: options.threadId }),
+      }).filter(([, value]) => value !== undefined),
     );
     const line = `${encodeNativeRequest({ id, op: operation, params: defined })}\n`;
     yield* Queue.offer(helper.input, new TextEncoder().encode(line)).pipe(Effect.ignore);
@@ -368,6 +511,7 @@ const make = Effect.gen(function* () {
   const call = Effect.fn("ComputerUse.call")(function* (
     operation: string,
     params: Readonly<Record<string, unknown>>,
+    options?: ComputerUseCallOptions,
   ) {
     return yield* Effect.acquireUseRelease(
       Ref.modify(queuedCount, (count) =>
@@ -382,12 +526,12 @@ const make = Effect.gen(function* () {
             }),
         ),
       ),
-      () => lock.withPermits(1)(sendRequest(operation, params)),
+      () => lock.withPermits(1)(sendRequest(operation, params, options)),
       () => Ref.update(queuedCount, (count) => count - 1),
     );
   });
 
-  return ComputerUse.of({ call });
+  return ComputerUse.of(serviceFromCall(call));
 });
 
 export const layer = Layer.effect(ComputerUse, make);

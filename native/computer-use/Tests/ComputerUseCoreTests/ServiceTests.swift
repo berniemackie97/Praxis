@@ -1,4 +1,6 @@
+import ApplicationServices
 import CoreGraphics
+import Foundation
 import XCTest
 
 @testable import ComputerUseCore
@@ -43,6 +45,59 @@ final class ServiceTests: XCTestCase {
       screens: screens
     )
     XCTAssertEqual(externalScale, 1)
+  }
+
+  func testLockedScreenIsReportedBeforeAnyAXWork() async {
+    let service = ComputerUseService(
+      accessibilityTrusted: { true },
+      screenLocked: { true }
+    )
+
+    let response = await service.handle(
+      line: #"{"id":1,"op":"press_key","params":{"app":"Finder","key":"a"}}"#
+    )
+    XCTAssertFalse(response.ok)
+    XCTAssertEqual(response.error?.code, "screen_locked")
+  }
+
+  func testScreenLockReadsTheWindowServerSessionFlag() {
+    XCTAssertTrue(ScreenLock.isLocked([ScreenLock.sessionKey: NSNumber(value: true)]))
+    XCTAssertFalse(ScreenLock.isLocked([ScreenLock.sessionKey: NSNumber(value: false)]))
+    XCTAssertFalse(ScreenLock.isLocked([:]))
+    XCTAssertFalse(ScreenLock.isLocked(nil))
+  }
+
+  func testRevealOnlyWhenTheElementCenterIsOutsideTheWindow() {
+    let window = CGRect(x: 100, y: 100, width: 400, height: 300)
+    XCTAssertFalse(
+      Interaction.needsReveal(frame: CGRect(x: 150, y: 150, width: 20, height: 20), windowFrame: window)
+    )
+    XCTAssertTrue(
+      Interaction.needsReveal(frame: CGRect(x: 150, y: 450, width: 20, height: 20), windowFrame: window)
+    )
+    XCTAssertFalse(
+      Interaction.needsReveal(frame: .zero, windowFrame: window)
+    )
+  }
+
+  func testBatchedFrameDecodesPointAndSizeValues() {
+    var point = CGPoint(x: 12, y: 34)
+    var size = CGSize(width: 56, height: 78)
+    let position = AXValueCreate(.cgPoint, &point)
+    let dimensions = AXValueCreate(.cgSize, &size)
+
+    XCTAssertEqual(
+      Accessibility.frame(position: position, size: dimensions),
+      CGRect(x: 12, y: 34, width: 56, height: 78)
+    )
+    XCTAssertNil(Accessibility.frame(position: nil, size: dimensions))
+  }
+
+  func testActionNamesAreDeduplicatedAndSorted() {
+    XCTAssertEqual(
+      Accessibility.sortedActionNames(["AXPress", "AXShowMenu", "AXPress"], customActions: nil),
+      ["AXPress", "AXShowMenu"]
+    )
   }
 
   func testCoordinateMapperUsesUpdatedFrameAndRejectsClearedScreenshot() throws {

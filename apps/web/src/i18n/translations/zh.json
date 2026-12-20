@@ -22399,5 +22399,7 @@
   "14314076c320215c": ["根机器人 · 深度 ", ["number"]],
   "b17016af35d91d2a": [["name"], " 的子机器人 · 深度 ", ["number"]],
   "20a7382c69cbb085": [" · 子机器人：", ["names"]],
-  "513e3734f1686563": [["project"], "（已移除）"]
+  "513e3734f1686563": [["project"], "（已移除）"],
+  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
+  "0529ffb6aadfac9f": "beta mac macos desktop control apps accessibility screenshot click type key window"
 }

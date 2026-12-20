@@ -264,11 +264,9 @@ describe("ComputerUse", () => {
 
       yield* Effect.gen(function* () {
         const computer = yield* ComputerUse.ComputerUse;
-        expect(yield* computer.call("list_apps", { unused: undefined })).toEqual({ apps: [] });
+        expect(yield* computer.listApps()).toEqual({ apps: [] });
 
-        const denied = yield* computer
-          .call("click", { app: "Finder" })
-          .pipe(Effect.asVoid, Effect.flip);
+        const denied = yield* computer.click({ app: "Finder" }).pipe(Effect.asVoid, Effect.flip);
         expect(denied).toMatchObject({
           _tag: "ComputerUseError",
           code: "permission_denied",
@@ -283,6 +281,29 @@ describe("ComputerUse", () => {
           message: "boom",
         });
       }).pipe(Effect.provide(layerBridgeWithFakeHelper(spawner)));
+    }),
+  );
+
+  it.effect("forwards the calling thread to the helper and omits it when absent", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Record<string, unknown>>>([]);
+      const { spawner } = yield* makeFakeSpawner((request, instance) =>
+        Ref.update(seen, (all) => [...all, request.params]).pipe(
+          Effect.andThen(
+            instance.sendStdout(JSON.stringify({ id: request.id, ok: true, result: { apps: [] } })),
+          ),
+        ),
+      );
+
+      yield* Effect.gen(function* () {
+        const computer = yield* ComputerUse.ComputerUse;
+        yield* computer.listApps({ threadId: "thread:one" });
+        yield* computer.listApps();
+      }).pipe(Effect.provide(layerBridgeWithFakeHelper(spawner)));
+
+      const requests = yield* Ref.get(seen);
+      expect(requests[0]?.threadId).toBe("thread:one");
+      expect(requests[1]).not.toHaveProperty("threadId");
     }),
   );
 
@@ -327,7 +348,7 @@ describe("ComputerUse", () => {
       yield* Effect.gen(function* () {
         const computer = yield* ComputerUse.ComputerUse;
         const firstFiber = yield* computer
-          .call("get_app_state", { app: "Hung" })
+          .getAppState({ app: "Hung" })
           .pipe(Effect.asVoid, Effect.flip, Effect.forkChild);
         yield* Deferred.await(receivedFirst);
         yield* TestClock.adjust(`${COMPUTER_USE_LIMITS.requestTimeoutMs} millis`);

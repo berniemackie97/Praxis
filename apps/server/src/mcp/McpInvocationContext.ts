@@ -176,6 +176,8 @@ export interface McpInvocationScope {
   readonly workflows?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
+  /** True while Labs → Computer use is on here; `/mcp` reads it per request. Unset is off. */
+  readonly computerUse?: boolean;
   /**
    * The origin this `/mcp` request reached, e.g. a T3 Connect tunnel. Hosted clients cannot
    * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
@@ -279,6 +281,17 @@ export const hiddenWhileThreadGroupsOff = (): boolean => {
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.threadGroups === true;
 };
+
+/** `McpSchema.EnabledWhen` for desktop computer-use tools. Discovery only: the handler refuses the call too. */
+const hiddenWhileComputerUseOff = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.computerUse === true;
+};
+
+/** Thread-bound computer-use tools, hidden from outside clients and while the Labs setting is off. */
+export const hiddenDesktopTools = (): boolean =>
+  hiddenFromOutsideClients() && hiddenWhileComputerUseOff();
 
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */
 export const hiddenWhileFeedbackOff = (): boolean => {

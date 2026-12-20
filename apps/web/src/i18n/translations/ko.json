@@ -22791,5 +22791,7 @@
   "14314076c320215c": ["루트 봇 · 깊이 ", ["number"]],
   "b17016af35d91d2a": [["name"], "의 자식 · 깊이 ", ["number"]],
   "20a7382c69cbb085": [" · 자식: ", ["names"]],
-  "513e3734f1686563": [["project"], " (제거됨)"]
+  "513e3734f1686563": [["project"], " (제거됨)"],
+  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
+  "0529ffb6aadfac9f": "beta mac macos desktop control apps accessibility screenshot click type key window"
 }

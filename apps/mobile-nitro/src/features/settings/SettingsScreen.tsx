@@ -513,6 +513,8 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`linked environments`,
             msg({ context: "settings search keyword" })`fast worktree checkout`,
             msg({ context: "settings search keyword" })`background compaction`,
+            msg({ context: "settings search keyword" })`computer use`,
+            msg({ context: "settings search keyword" })`desktop control`,
           ],
           open: openPage("Labs"),
         },

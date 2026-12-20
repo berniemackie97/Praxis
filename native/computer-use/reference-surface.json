@@ -123,6 +123,36 @@
       }
     }
   ],
+  "staticInterfaceFacts": {
+    "method": "Static metadata only: Mach-O load commands, linked frameworks, demangled symbol tables and compiled literals. No code was executed; the sender-authentication boundary was not touched.",
+    "processSplit": [
+      "The MCP server lives in the nested client app (com.openai.sky.CUAService.cli); app control is served by a separate service process (com.openai.sky.CUAService) over an XPC request protocol with foreground-context subscribe/unsubscribe.",
+      "Requests use a generic envelope with a request type name, request data, Codex metadata and file descriptors."
+    ],
+    "ipcModel": [
+      "App sessions are started, stopped and modified (activate/deactivate).",
+      "App state is an active flag plus a current app (pid, bundle identifier, optional path).",
+      "Discovered apps carry display name, bundle identifier, optional path, optional last-used date, optional use count, running and frontmost flags.",
+      "App policy results carry a decision (allowed/denied/forbidden), a target descriptor with a risk level, and whether persistent approval is allowed.",
+      "Capture updates carry a type, the app, optional rendered text, an optional screenshot, an optional transition snapshot URL, an optional failure reason and an optional appshot selection (window id, bounds, elements with frame/text/isControl).",
+      "Screenshots cross the IPC boundary as a file URL plus a MIME type. A skyshot is rendered text plus an optional screenshot and optional observed hostnames.",
+      "Capture updates carry thread and turn identifiers; the service can deactivate a thread's apps when its turn ends."
+    ],
+    "accessibilityStrategy": [
+      "Navigation-order children are preferred, and a visible-children subset is used for very large child arrays.",
+      "Attribute reads are batched through a multi-attribute primitive and a subtree transaction rather than one call per attribute.",
+      "The AX tree is cached, refetchable and diffed between revisions with a line budget; element IDs are tree-assigned integers and handles can be revalidated.",
+      "Clicks resolve a clickable point, scroll the element into view, enforce focus, and support hold duration, a held modifier key and drag-to.",
+      "Text selection maps rendered (possibly truncated) text back to a source range.",
+      "Synthesized mouse events target a window with its bounds and a flipped-coordinate flag; the controller tracks scaled screen size and a scaled cursor position."
+    ],
+    "bounds": [
+      "Foreground-context subscriptions are limited to 16 per connection.",
+      "The capture path has a maximum pixel dimension.",
+      "An idle-timeout path exists and reports its timeout in seconds."
+    ],
+    "internalErrorTaxonomy": "The service's internal error enum covers app policy, app resolution, accessibility, session state, blocked URLs, user intervention, ambiguous apps, server/service failure, screen lock, permissions, client version, request lifecycle, argument validation and unknown tools. These are internal names, not MCP wire codes."
+  },
   "architectureFacts": [
     "The MCP surface is implemented by the nested client app; native app control is served by a separate service process over an XPC protocol.",
     "The XPC protocol has request, foreground-context subscription and unsubscribe operations.",
