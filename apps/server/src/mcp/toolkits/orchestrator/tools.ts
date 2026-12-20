@@ -263,21 +263,21 @@ const BotCreateTool = Tool.make("bot_create", {
 
 const BotListTool = Tool.make("bot_list", {
   description:
-    "List the bots you created, oldest first. `includeArchived` also shows retired ones; a retired bot keeps working but cannot create more.",
+    "List every bot in this environment, oldest first, including the ones the owner made. `includeArchived` also shows retired ones; a retired bot keeps working but cannot create more.",
   parameters: OrchestratorMcpBotListInput,
   success: OrchestratorMcpBotListResult,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies,
 })
-  .annotate(Tool.Title, "List your child bots")
+  .annotate(Tool.Title, "List the environment's bots")
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const BotGetTool = Tool.make("bot_get", {
   description:
-    "Read one bot in your lineage by `profileId`, or your own profile. Returns its lineage, children and audit events.",
+    "Read any bot in this environment by `profileId`, or your own profile. Returns its lineage, children and audit events.",
   parameters: OrchestratorMcpBotGetInput,
   success: OrchestratorMcpBotGetResult,
   failure: OrchestratorMcpFailure,

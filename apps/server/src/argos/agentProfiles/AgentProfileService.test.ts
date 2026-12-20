@@ -156,6 +156,38 @@ describe("AgentProfile store and service", () => {
     }).pipe(Effect.provide(serviceLayer)),
   );
 
+  it.effect("keeps one front desk and clears it when the lead is archived or unpinned", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const first = yield* service.create({ ...createInput, name: "First" });
+      const second = yield* service.create({ ...createInput, name: "Second" });
+
+      expect((yield* service.update({ profileId: first.id, frontDesk: true })).frontDesk).toBe(
+        true,
+      );
+      // Pinning another root moves the front desk; the old one is cleared in the same write.
+      yield* service.update({ profileId: second.id, frontDesk: true });
+      expect((yield* service.get(first.id)).frontDesk).toBe(false);
+      expect((yield* service.get(second.id)).frontDesk).toBe(true);
+
+      // Reversible: unpinning leaves no front desk.
+      yield* service.update({ profileId: second.id, frontDesk: false });
+      expect((yield* service.get(second.id)).frontDesk).toBe(false);
+
+      // An archived lead stays out of every live list, whatever its stored flag says.
+      yield* service.update({ profileId: first.id, frontDesk: true });
+      yield* service.archive(first.id);
+      expect((yield* service.list({ includeArchived: false })).map((p) => p.id)).toEqual([
+        second.id,
+      ]);
+      expect(
+        (yield* service.list({ includeArchived: true })).find((p) => p.id === first.id),
+      ).toMatchObject({ frontDesk: true });
+    }).pipe(Effect.provide(serviceLayer)),
+  );
+
   it.effect("propagates a store error rather than returning an empty list", () =>
     Effect.gen(function* () {
       // No migration ran on this database, so the table is missing.

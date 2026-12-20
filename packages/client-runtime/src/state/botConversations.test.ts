@@ -16,6 +16,7 @@ import {
   botMonogram,
   botRowMeta,
   currentBotConversationIds,
+  frontDeskBot,
   sidebarBots,
 } from "./botConversations.ts";
 import { presentThreadShell } from "./models.ts";
@@ -89,6 +90,36 @@ describe("sidebarBots", () => {
       }),
     ];
     expect(sidebarBots(profiles).map((bot) => bot.name)).toEqual(["Iris", "Moss"]);
+  });
+});
+
+describe("frontDeskBot", () => {
+  it("is the live root bot pinned as lead, never a helper or an archived bot", () => {
+    expect(frontDeskBot([])).toBeNull();
+    expect(frontDeskBot([profile(iris, "Iris", { frontDesk: true })])?.id).toBe(iris);
+    // A helper is not a front desk, even if a client pins it.
+    expect(
+      frontDeskBot([
+        profile(helper, "Helper", { depth: 1, parentProfileId: iris, frontDesk: true }),
+      ]),
+    ).toBeNull();
+    // An archived lead is retired: the entry disappears, and the next pinned root is not implied.
+    expect(
+      frontDeskBot([
+        profile(iris, "Iris", {
+          frontDesk: true,
+          archivedAt: at("2026-02-01T00:00:00Z"),
+        }),
+        profile(moss, "Moss"),
+      ]),
+    ).toBeNull();
+    // Legacy data with two pins stays deterministic: the first by name wins.
+    expect(
+      frontDeskBot([
+        profile(moss, "Moss", { frontDesk: true }),
+        profile(iris, "Iris", { frontDesk: true }),
+      ])?.id,
+    ).toBe(iris);
   });
 });
 

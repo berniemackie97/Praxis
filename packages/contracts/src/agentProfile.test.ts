@@ -138,6 +138,18 @@ describe("AgentProfile contract", () => {
     expect(agentProfileNameKey("  Reviewer ")).toBe(agentProfileNameKey("reviewer"));
     expect(agentProfileNameKey("Reviewer")).not.toBe(agentProfileNameKey("Reviewers"));
   });
+
+  it("keeps the front-desk flag, and decodes a profile written before it", () => {
+    const flagged = decodeProfile(profile({ frontDesk: true }));
+    expect(flagged._tag === "Some" && flagged.value.frontDesk).toBe(true);
+    const legacy = decodeProfile(
+      profile({
+        // The field is optional, so a stored payload without it stays readable.
+        frontDesk: undefined,
+      }),
+    );
+    expect(legacy._tag === "Some" && legacy.value.frontDesk).toBeUndefined();
+  });
 });
 
 describe("tool access attenuation table", () => {
@@ -405,6 +417,47 @@ describe("resolveAgentProfile narrowing table", () => {
       profileId: "profile:builder",
       name: "Builder",
       spawnPolicy: { maxChildDepth: 2, maxChildren: 4 },
+    });
+  });
+
+  it("a lead delegating to an owner-created bot keeps its own mode, tools and model", () => {
+    const leadModel = { instanceId: "codex" as never, model: "gpt-5" };
+    const leadBinding: AgentProfileBinding = {
+      profileId: AgentProfileId.make("profile:lead"),
+      name: "Lead",
+      instructions: "Coordinate the others.",
+      spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
+      depth: 0,
+      runtimeModeCeiling: "auto",
+      modelPreference: leadModel,
+      toolAccess: { tools: ["delegate_task", "bot_list"], skills: [] },
+    };
+    const resolved = resolveChildAgentProfile({
+      parent: {
+        runtimeMode: "auto",
+        spawnPolicy: leadBinding.spawnPolicy,
+        modelPreference: leadModel,
+        toolAccess: leadBinding.toolAccess,
+      },
+      parentBinding: leadBinding,
+      // The owner made this bot at the root with nothing narrowed.
+      requested: profile({
+        id: AgentProfileId.make("profile:owner-root"),
+        name: "Owner Root",
+        runtimeModeCeiling: "full-access",
+        modelPreference: { instanceId: "claudeAgent" as never, model: "opus" },
+        toolAccess: { tools: ["deploy", "delegate_task"], skills: ["research"] },
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 8, maxChildren: 32 },
+      }),
+    });
+    expect(resolved.ok && resolved.runtimeMode).toBe("auto");
+    expect(resolved.ok && resolved.binding).toMatchObject({
+      profileId: "profile:owner-root",
+      // The lead's ceiling, pin and allow-list win over the broader root bot.
+      runtimeModeCeiling: "auto",
+      modelPreference: leadModel,
+      toolAccess: { tools: ["delegate_task"], skills: [] },
+      spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
     });
   });
 

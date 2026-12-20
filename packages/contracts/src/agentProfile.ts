@@ -106,6 +106,12 @@ export const AgentProfile = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("full-access" as const)),
   ),
   toolAccess: Schema.optional(AgentProfileToolAccess),
+  /**
+   * The owner's lead bot: the one the sidebar's Front desk entry opens. At most one profile is
+   * flagged; it is only meaningful on a live root bot. Optional so payloads written before it
+   * still decode.
+   */
+  frontDesk: Schema.optional(Schema.Boolean),
   createdBy: AgentProfileCreator,
   createdAt: Schema.DateTimeUtc,
   updatedAt: Schema.DateTimeUtc,
@@ -414,6 +420,7 @@ export const AgentProfileSummary = Schema.Struct({
   parentProfileId: Schema.optional(AgentProfileId),
   spawnPolicy: AgentSpawnPolicy,
   runtimeModeCeiling: RuntimeMode,
+  frontDesk: Schema.optional(Schema.Boolean),
   archivedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   createdAt: Schema.DateTimeUtc,
   updatedAt: Schema.DateTimeUtc,
@@ -428,6 +435,7 @@ export const agentProfileSummaryOf = (profile: AgentProfile): AgentProfileSummar
   ...(profile.parentProfileId === undefined ? {} : { parentProfileId: profile.parentProfileId }),
   spawnPolicy: profile.spawnPolicy,
   runtimeModeCeiling: profile.runtimeModeCeiling,
+  ...(profile.frontDesk === undefined ? {} : { frontDesk: profile.frontDesk }),
   ...(profile.archivedAt === undefined ? {} : { archivedAt: profile.archivedAt }),
   createdAt: profile.createdAt,
   updatedAt: profile.updatedAt,
@@ -491,6 +499,8 @@ export const AgentProfilesUpdateInput = Schema.Struct({
   /** `null` clears it. */
   modelPreference: Schema.optional(Schema.NullOr(ModelSelection)),
   spawnPolicy: Schema.optional(AgentSpawnPolicy),
+  /** Pins this bot as the Front desk lead; `true` clears the flag on every other profile. */
+  frontDesk: Schema.optional(Schema.Boolean),
 });
 export type AgentProfilesUpdateInput = typeof AgentProfilesUpdateInput.Type;
 

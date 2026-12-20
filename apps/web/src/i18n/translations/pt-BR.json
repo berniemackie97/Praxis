@@ -23967,5 +23967,8 @@
   "6baed3f72fae8556": "Agent profiles",
   "14314076c320215c": ["Bot raiz · profundidade ", ["number"]],
   "b17016af35d91d2a": ["Filho de ", ["name"], " · profundidade ", ["number"]],
-  "20a7382c69cbb085": [" · filhos: ", ["names"]]
+  "20a7382c69cbb085": [" · filhos: ", ["names"]],
+  "cb0eed094ef20609": "Front desk",
+  "6141b064a8d896f1": ["Stop using ", ["name"], " as the front desk"],
+  "ad275e64d112df38": ["Use ", ["name"], " as the front desk"]
 }
