@@ -66,6 +66,42 @@ export function contextBoundaryOrdinal(
   return boundary;
 }
 
+/**
+ * Whether a native session still needs the agent-profile block: once per native session, and
+ * again after a compaction summarized it away. `lastDeliveredRunOrdinal` is the last run written
+ * to the session; `compactionRunOrdinals` are completed compactions on its provider thread, and
+ * one at or after that run may have dropped the block from the session's history.
+ */
+export function needsAgentProfileBlock(input: {
+  readonly sameNativeThread: boolean;
+  readonly nativeThreadId: string | null | undefined;
+  readonly lastDeliveredRunOrdinal: number | undefined;
+  readonly compactionRunOrdinals: ReadonlyArray<number>;
+}): boolean {
+  if (!input.sameNativeThread || input.nativeThreadId == null) return true;
+  const delivered = input.lastDeliveredRunOrdinal;
+  if (delivered === undefined) return true;
+  return input.compactionRunOrdinals.some((ordinal) => ordinal >= delivered);
+}
+
+/**
+ * Run ordinals of the completed compactions on `providerThreadId`. A compaction's own run
+ * ordinal is what decides whether a native session may have lost the agent-profile block.
+ */
+export function compactionRunOrdinals(input: {
+  readonly turnItems: ReadonlyArray<OrchestrationV2TurnItem>;
+  readonly runs: ReadonlyArray<Pick<OrchestrationV2Run, "id" | "ordinal">>;
+  readonly providerThreadId: OrchestrationV2ProviderThread["id"];
+}): ReadonlyArray<number> {
+  const ordinalOf = new Map(input.runs.map((run) => [run.id, run.ordinal]));
+  return input.turnItems.flatMap((item) => {
+    if (item.type !== "compaction" || item.status !== "completed") return [];
+    if (item.providerThreadId !== input.providerThreadId || item.runId === null) return [];
+    const ordinal = ordinalOf.get(item.runId);
+    return ordinal === undefined ? [] : [ordinal];
+  });
+}
+
 /** Rows of runs from the latest context boundary on; all rows when nothing was cleared. */
 export function turnItemsSinceContextBoundary(
   projection: Pick<OrchestrationV2ThreadProjection, "runs" | "turnItems">,

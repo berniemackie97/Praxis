@@ -16,7 +16,9 @@ import {
 import * as DateTime from "effect/DateTime";
 
 import {
+  compactionRunOrdinals,
   contextBoundaryOrdinal,
+  needsAgentProfileBlock,
   providerThreadsRetiredByCompaction,
   scheduledRunTaskId,
   turnItemsSinceContextBoundary,
@@ -192,5 +194,45 @@ describe("providerThreadsRetiredByCompaction", () => {
     );
 
     assert.strictEqual(retired.size, 0);
+  });
+});
+
+describe("needsAgentProfileBlock", () => {
+  const base = {
+    sameNativeThread: true,
+    nativeThreadId: "native-1",
+    lastDeliveredRunOrdinal: 3,
+    compactionRunOrdinals: [],
+  };
+
+  it("sends into a new native session, or when nothing ran there yet", () => {
+    assert.isTrue(needsAgentProfileBlock({ ...base, sameNativeThread: false }));
+    assert.isTrue(needsAgentProfileBlock({ ...base, nativeThreadId: null }));
+    assert.isTrue(needsAgentProfileBlock({ ...base, lastDeliveredRunOrdinal: undefined }));
+    assert.isFalse(needsAgentProfileBlock(base));
+  });
+
+  it("sends again only when a compaction at or after the last run summarized it away", () => {
+    // The run just before this one compacted, so this turn restores the block.
+    assert.isTrue(needsAgentProfileBlock({ ...base, compactionRunOrdinals: [3] }));
+    // An older compaction was already followed by a delivered turn.
+    assert.isFalse(needsAgentProfileBlock({ ...base, compactionRunOrdinals: [2] }));
+  });
+});
+
+describe("compactionRunOrdinals", () => {
+  it("maps this provider thread's completed compactions to run ordinals", () => {
+    const ordinals = compactionRunOrdinals({
+      turnItems: [
+        compaction(2, "active"),
+        compaction(3, "another-provider-thread"),
+        { ...compaction(4, "active"), status: "cancelled" },
+        { ...compaction(5, "active"), runId: RunId.make("run-gone") },
+      ],
+      runs: [run(1, "completed"), run(2, "completed"), run(3, "completed"), run(4, "completed")],
+      providerThreadId: ProviderThreadId.make("active"),
+    });
+
+    assert.deepStrictEqual(ordinals, [2]);
   });
 });

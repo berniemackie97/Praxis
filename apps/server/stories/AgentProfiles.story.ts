@@ -22,39 +22,36 @@ const binding = (overrides: Partial<AgentProfileBinding> = {}): AgentProfileBind
 });
 
 describe("Spec: Agent Profiles", () => {
-  it.effect(
-    "a profiled thread's configuration block precedes the user's words on every turn",
-    () => {
-      const story = Story.make({ name: "agent-profile-launch" });
-      const thread = Thread.ref("profiled");
-      return story(
-        Story.when(Thread.create(thread, { agentProfile: binding() })),
-        Story.when(Thread.send(thread, "first request")),
-        Story.call(Provider.startTurn, {
-          threadId: thread,
-          // Delimited configuration first, the user's own request after it.
-          text: /^<agent_profile_configuration>[\s\S]*Review changes carefully\.[\s\S]*<\/agent_profile_configuration>\n\nUser message:\nfirst request$/,
-        }),
-        Story.succeed(Provider.startTurn),
-        Story.emit(Provider.turnRunning(thread)),
-        Story.emit(Provider.turnCompleted(thread)),
-        Story.projection(thread, (p) => {
-          assert.equal(p.thread.agentProfile?.profileId, profileId);
-          assert.equal(p.thread.agentProfile?.spawnPolicy.maxChildDepth, 3);
-        }),
+  it.effect("a profiled thread's configuration block goes once per native session", () => {
+    const story = Story.make({ name: "agent-profile-launch" });
+    const thread = Thread.ref("profiled");
+    return story(
+      Story.when(Thread.create(thread, { agentProfile: binding() })),
+      Story.when(Thread.send(thread, "first request")),
+      Story.call(Provider.startTurn, {
+        threadId: thread,
+        // Delimited configuration first, the user's own request after it.
+        text: /^<agent_profile_configuration>[\s\S]*Review changes carefully\.[\s\S]*<\/agent_profile_configuration>\n\nUser message:\nfirst request$/,
+      }),
+      Story.succeed(Provider.startTurn),
+      Story.emit(Provider.turnRunning(thread)),
+      Story.emit(Provider.turnCompleted(thread)),
+      Story.projection(thread, (p) => {
+        assert.equal(p.thread.agentProfile?.profileId, profileId);
+        assert.equal(p.thread.agentProfile?.spawnPolicy.maxChildDepth, 3);
+      }),
 
-        // The block is thread configuration, so it is re-sent, not only on the first turn.
-        Story.when(Thread.send(thread, "second request")),
-        Story.call(Provider.startTurn, {
-          threadId: thread,
-          text: /^<agent_profile_configuration>[\s\S]*<\/agent_profile_configuration>\n\nUser message:\nsecond request$/,
-        }),
-        Story.succeed(Provider.startTurn),
-        Story.emit(Provider.turnRunning(thread)),
-        Story.emit(Provider.turnCompleted(thread)),
-      );
-    },
-  );
+      // The native session keeps the block in its history, so the next turn does not repeat it.
+      Story.when(Thread.send(thread, "second request")),
+      Story.call(Provider.startTurn, {
+        threadId: thread,
+        text: /^second request$/,
+      }),
+      Story.succeed(Provider.startTurn),
+      Story.emit(Provider.turnRunning(thread)),
+      Story.emit(Provider.turnCompleted(thread)),
+    );
+  });
 
   it.effect("an unprofiled thread sends no configuration block", () => {
     const story = Story.make({ name: "agent-profile-absent" });

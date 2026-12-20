@@ -79,7 +79,12 @@ import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
 import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
 import * as ContextHandoffService from "./ContextHandoffService.ts";
 import { canForkBusySourceNatively, isActiveRun } from "./CommandPolicy.ts";
-import { contextBoundaryOrdinal, isScheduledFreshRun } from "./contextBoundary.ts";
+import {
+  compactionRunOrdinals,
+  contextBoundaryOrdinal,
+  isScheduledFreshRun,
+  needsAgentProfileBlock,
+} from "./contextBoundary.ts";
 import {
   DEFAULT_HANDOFF_TOKEN_CAP,
   handoffTokenCapConfig,
@@ -2005,6 +2010,8 @@ export const layer: Layer.Layer<
       const tokenCap = yield* handoffTokenCapConfig.pipe(
         Effect.orElseSucceed(() => DEFAULT_HANDOFF_TOKEN_CAP),
       );
+      // Set when the profile block is built below; the handoff budget reads it lazily.
+      let agentProfileContextForBudget = "";
       const handoffContextForThread = (loadedProviderThread: OrchestrationV2ProviderThread) => {
         const measuredContext = latestNativeContextUsage(projection, providerThread);
         const previousSelection =
@@ -2156,7 +2163,10 @@ export const layer: Layer.Layer<
             return handoffBudget({
               tokenCap,
               modelContextWindow,
-              userText: turnContext === "" ? userText : `${turnContext}\n\n${userText}`,
+              // The profile block rides the prompt too, so it counts against the handoff budget.
+              userText: [turnContext, agentProfileContextForBudget, userText]
+                .filter((part) => part !== "")
+                .join("\n\n"),
               attachments: promptAttachments,
               providerThread: budgetProviderThread,
               nativeContextEstimate:
@@ -3013,12 +3023,51 @@ export const layer: Layer.Layer<
         );
       };
       // Configuration, not the user's words: inline context keeps adapters from treating it as a
-      // request. Re-sent each turn so compaction cannot lose it; a pure resume turn keeps its
-      // native session and already has it in history.
-      const agentProfileContext =
-        manualResume || projection.thread.agentProfile === undefined
-          ? ""
-          : agentProfilePromptBlock(projection.thread.agentProfile);
+      // request. One native session keeps it in history, so it is sent once per session and again
+      // after a compaction; a pure resume turn already has it in history.
+      const agentProfileBinding = projection.thread.agentProfile;
+      let agentProfileContext = "";
+      if (!manualResume && agentProfileBinding !== undefined) {
+        const nativeThreadId = loadedProviderThread.nativeThreadRef?.nativeId;
+        const lastDeliveredRunOrdinal = loadedProviderThread.lastRunOrdinal ?? undefined;
+        // Only runs at or after the last delivery can hold a compaction the session has not seen.
+        const recentRunIds =
+          sameNativeThread && nativeThreadId != null && lastDeliveredRunOrdinal !== undefined
+            ? projection.runs
+                .filter((source) => source.ordinal >= lastDeliveredRunOrdinal)
+                .map((source) => source.id)
+            : [];
+        const compactions =
+          recentRunIds.length === 0
+            ? []
+            : yield* projectionStore
+                .getThreadRecords(input.threadId, ["turnItems"], {
+                  turnItemRunIds: recentRunIds,
+                  turnItemTypes: ["compaction"],
+                  turnItemStatuses: ["completed"],
+                })
+                .pipe(
+                  Effect.map((records) =>
+                    compactionRunOrdinals({
+                      turnItems: records.turnItems,
+                      runs: projection.runs,
+                      providerThreadId: providerThread.id,
+                    }),
+                  ),
+                  Effect.orElseSucceed(() => []),
+                );
+        if (
+          needsAgentProfileBlock({
+            sameNativeThread,
+            nativeThreadId,
+            lastDeliveredRunOrdinal,
+            compactionRunOrdinals: compactions,
+          })
+        ) {
+          agentProfileContext = agentProfilePromptBlock(agentProfileBinding);
+        }
+      }
+      agentProfileContextForBudget = agentProfileContext;
       const carriesPendingContext =
         effectiveHandoffs.length > 0 ||
         retryHandoff.handoffs.length > 0 ||
