@@ -41,6 +41,30 @@ const HELPER_NAME = "t3-computer-use";
 const HELPER_TIMEOUT_MS = COMPUTER_USE_LIMITS.requestTimeoutMs;
 const MAX_PENDING = 8;
 
+/**
+ * Where the helper may live: an explicit path, or the build output next to this
+ * package. Never the working directory, which can be a project the user opened.
+ */
+export const helperPathCandidates = (
+  path: Path.Path,
+  options: { readonly configured: string | undefined; readonly moduleDirectory: string },
+): ReadonlyArray<string> => {
+  const configured = options.configured?.trim();
+  return [
+    ...(configured === undefined || configured.length === 0 ? [] : [configured]),
+    path.resolve(
+      options.moduleDirectory,
+      "../../../../native/computer-use/.build/release",
+      HELPER_NAME,
+    ),
+    path.resolve(
+      options.moduleDirectory,
+      "../../../../native/computer-use/.build/debug",
+      HELPER_NAME,
+    ),
+  ];
+};
+
 export interface ComputerUseShape {
   readonly call: (
     operation: string,
@@ -70,19 +94,10 @@ const resolveHelperPath = Effect.fn("ComputerUse.resolveHelperPath")(function* (
   const environment = yield* HostProcess.Environment;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const configured = environment.T3_COMPUTER_USE_HELPER?.trim();
-  const candidates = [
-    ...(configured === undefined || configured.length === 0 ? [] : [configured]),
-    path.resolve(
-      import.meta.dirname,
-      "../../../../native/computer-use/.build/release",
-      HELPER_NAME,
-    ),
-    path.resolve(import.meta.dirname, "../../../../native/computer-use/.build/debug", HELPER_NAME),
-    path.resolve(process.cwd(), "native/computer-use/.build/release", HELPER_NAME),
-    path.resolve(process.cwd(), "native/computer-use/.build/debug", HELPER_NAME),
-  ];
-  for (const candidate of candidates) {
+  for (const candidate of helperPathCandidates(path, {
+    configured: environment.T3_COMPUTER_USE_HELPER,
+    moduleDirectory: import.meta.dirname,
+  })) {
     if (yield* fileSystem.exists(candidate).pipe(Effect.orElseSucceed(() => false))) {
       return candidate;
     }
