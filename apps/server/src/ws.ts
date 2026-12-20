@@ -4542,6 +4542,8 @@ const layerWsRpc = (
           [WS_METHODS.agentProfilesArchive]: ({ profileId }) => agentProfiles.archive(profileId),
           [WS_METHODS.agentProfilesUnarchive]: ({ profileId }) =>
             agentProfiles.unarchive(profileId),
+          [WS_METHODS.agentProfilesSubscribe]: (_input) =>
+            agentProfiles.changes.pipe(Stream.map((profiles) => ({ profiles }))),
           [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
             TraceDiagnostics.readTraceDiagnostics({
               traceFilePath: config.serverTracePath,

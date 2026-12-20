@@ -1,6 +1,8 @@
-import type { AgentProfile, EnvironmentId } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
+import type { AgentProfileSummary, EnvironmentId } from "@t3tools/contracts";
 
-import { useAgentProfiles } from "./useAgentProfiles";
+import { agentProfileAtoms } from "../state/agentProfiles";
 
 /**
  * One environment's live profiles, for bot rows, the chat header and the command palette.
@@ -8,7 +10,7 @@ import { useAgentProfiles } from "./useAgentProfiles";
  */
 export function useAgentProfilesList(
   environmentId: EnvironmentId | null,
-): ReadonlyArray<AgentProfile> {
-  const { profiles } = useAgentProfiles(environmentId);
-  return profiles.filter((profile) => profile.archivedAt == null);
+): ReadonlyArray<AgentProfileSummary> {
+  const live = useAtomValue(agentProfileAtoms.profiles(environmentId));
+  return agentProfileSummariesOf(live).filter((profile) => profile.archivedAt == null);
 }

@@ -27,6 +27,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.knowledgeAuthorization]: AuthKnowledgeReadScope,
   [WS_METHODS.agentProfilesList]: AuthOrchestrationReadScope,
   [WS_METHODS.agentProfilesGet]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentProfilesSubscribe]: AuthOrchestrationReadScope,
   // Profiles shape what an agent may do, so changing them needs the operate scope.
   [WS_METHODS.agentProfilesCreate]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentProfilesUpdate]: AuthOrchestrationOperateScope,

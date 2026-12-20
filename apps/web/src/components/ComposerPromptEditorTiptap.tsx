@@ -44,7 +44,7 @@ import {
 import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   AgentProfileId,
-  type AgentProfile,
+  type AgentProfileSummary,
   type AssistantCitation,
   type ComposerContextClipboardFragment,
   type ServerProviderSkill,
@@ -236,7 +236,7 @@ export interface ComposerPromptEditorProps {
     | undefined;
   skills: ReadonlyArray<ServerProviderSkill>;
   /** The environment's live bot profiles, for `@bot` chips. */
-  bots?: ReadonlyArray<AgentProfile>;
+  bots?: ReadonlyArray<AgentProfileSummary>;
   disabled: boolean;
   workspaceUnavailable?: boolean;
   placeholder: string;
@@ -359,7 +359,7 @@ function resolveAssistantCitationOccurrence(
 }
 
 const RichComposerSkillsContext = createContext<ReadonlyArray<ServerProviderSkill>>([]);
-const RichComposerBotsContext = createContext<ReadonlyArray<AgentProfile>>([]);
+const RichComposerBotsContext = createContext<ReadonlyArray<AgentProfileSummary>>([]);
 
 const SURROUND_CLOSE: Record<string, string> = {
   "(": ")",
@@ -576,7 +576,7 @@ function ComposerBotNodeView({ node }: NodeViewProps) {
         contentEditable={false}
         spellCheck={false}
         data-composer-bot-chip="true"
-        title={profile?.instructions}
+        title={profile?.description}
       >
         <BotAvatar profile={{ id: AgentProfileId.make(profileId), name }} size="xs" />
         <ContextChipLabel>{name}</ContextChipLabel>

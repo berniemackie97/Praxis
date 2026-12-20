@@ -1,7 +1,11 @@
 import { WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
+import { createAgentProfileAtoms } from "@t3tools/client-runtime/state/agent-profiles";
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+
+/** The one live profile subscription every bot list on this client shares. */
+export const agentProfileAtoms = createAgentProfileAtoms(connectionAtomRuntime);
 
 export const agentProfilesListCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:agent-profiles:list",

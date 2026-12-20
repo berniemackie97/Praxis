@@ -12,7 +12,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
 
 import AgentProfilesMigration from "../../persistence/PraxisMigrations/002_AgentProfiles.ts";
 import AgentProfileLineageMigration from "../../persistence/PraxisMigrations/003_AgentProfileLineage.ts";
@@ -620,6 +622,26 @@ describe("AgentProfile bot spawning", () => {
         .pipe(Effect.flip);
       expect(refused._tag === "AgentProfileSpawnDeniedError" && refused.reason).toBe("child-limit");
     }).pipe(Effect.provide(spawnLayer)),
+  );
+
+  it.effect("a subscriber sees every profile change without asking again", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const seen =
+        yield* Queue.unbounded<ReadonlyArray<{ readonly id: string; readonly name: string }>>();
+      yield* Stream.runForEach(service.changes.pipe(Stream.take(3)), (profiles) =>
+        Queue.offer(seen, profiles),
+      ).pipe(Effect.forkChild);
+      // The first snapshot proves the subscription is live before the write.
+      expect(Array.from((yield* Queue.take(seen)).map((profile) => profile.id))).toEqual([]);
+      const created = yield* service.create(createInput);
+      expect((yield* Queue.take(seen)).map((profile) => profile.id)).toEqual([created.id]);
+      const updated = yield* service.update({ profileId: created.id, name: "Renamed" });
+      expect((yield* Queue.take(seen)).map((profile) => profile.name)).toEqual([updated.name]);
+    }).pipe(Effect.provide(serviceLayer)),
   );
 
   it.effect("archiving a parent keeps its children usable but stops their spawns", () =>

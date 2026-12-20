@@ -476,6 +476,19 @@ export const AgentProfilesUpdateInput = Schema.Struct({
 });
 export type AgentProfilesUpdateInput = typeof AgentProfilesUpdateInput.Type;
 
+export const AgentProfilesSubscribeInput = Schema.Struct({});
+export type AgentProfilesSubscribeInput = typeof AgentProfilesSubscribeInput.Type;
+
+/**
+ * A live list of the environment's profiles as summaries: sent once on subscribe, then after
+ * every change, so a bot list on any client stays current without a manual refetch. Summaries,
+ * not full profiles: instructions are up to 8 KB and only the bot's own thread needs them.
+ */
+export const AgentProfilesSubscribeResult = Schema.Struct({
+  profiles: Schema.Array(AgentProfileSummary),
+});
+export type AgentProfilesSubscribeResult = typeof AgentProfilesSubscribeResult.Type;
+
 export const AgentProfilesArchiveInput = Schema.Struct({ profileId: AgentProfileId });
 export type AgentProfilesArchiveInput = typeof AgentProfilesArchiveInput.Type;
 

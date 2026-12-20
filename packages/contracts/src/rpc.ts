@@ -555,6 +555,8 @@ import {
   AgentProfilesGetInput,
   AgentProfilesListInput,
   AgentProfilesListResult,
+  AgentProfilesSubscribeInput,
+  AgentProfilesSubscribeResult,
   AgentProfilesUnarchiveInput,
   AgentProfilesUpdateInput,
 } from "./agentProfile.ts";
@@ -711,6 +713,7 @@ export const WS_METHODS = {
   agentProfilesUpdate: "agentProfiles.update",
   agentProfilesArchive: "agentProfiles.archive",
   agentProfilesUnarchive: "agentProfiles.unarchive",
+  agentProfilesSubscribe: "agentProfiles.subscribe",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
   serverPrepareAcpRegistryAgent: "server.prepareAcpRegistryAgent",
   serverUninstallAcpRegistryManagedBinary: "server.uninstallAcpRegistryManagedBinary",
@@ -1322,6 +1325,13 @@ const WsAgentProfilesUnarchiveRpc = Rpc.make(WS_METHODS.agentProfilesUnarchive, 
   payload: AgentProfilesUnarchiveInput,
   success: AgentProfile,
   error: AgentProfileRpcErrorUnion,
+});
+
+const WsAgentProfilesSubscribeRpc = Rpc.make(WS_METHODS.agentProfilesSubscribe, {
+  payload: AgentProfilesSubscribeInput,
+  success: AgentProfilesSubscribeResult,
+  error: AgentProfileRpcErrorUnion,
+  stream: true,
 });
 
 const WsServerCheckSecretSourceRpc = Rpc.make(WS_METHODS.serverCheckSecretSource, {
@@ -2975,6 +2985,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentProfilesUpdateRpc,
   WsAgentProfilesArchiveRpc,
   WsAgentProfilesUnarchiveRpc,
+  WsAgentProfilesSubscribeRpc,
   WsServerSearchAcpRegistryRpc,
   WsServerPrepareAcpRegistryAgentRpc,
   WsServerUninstallAcpRegistryManagedBinaryRpc,

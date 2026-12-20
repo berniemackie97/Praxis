@@ -1,6 +1,6 @@
 import {
   isListedThreadLineage,
-  type AgentProfile,
+  type AgentProfileSummary,
   type AgentProfileId,
   type ProjectId,
   type ThreadId,
@@ -16,7 +16,9 @@ import { resolveThreadListStatus } from "./threadStatus.ts";
  */
 
 /** Bots a person made and can still talk to: roots only, never helpers or archived ones. */
-export function sidebarBots(profiles: ReadonlyArray<AgentProfile>): ReadonlyArray<AgentProfile> {
+export function sidebarBots(
+  profiles: ReadonlyArray<AgentProfileSummary>,
+): ReadonlyArray<AgentProfileSummary> {
   return profiles
     .filter((profile) => profile.depth === 0 && profile.archivedAt == null)
     .sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
@@ -27,7 +29,9 @@ export function sidebarBots(profiles: ReadonlyArray<AgentProfile>): ReadonlyArra
  * the bot rows. A pin on a helper or an archived bot is ignored, and no other bot is promoted in
  * its place: unpinning or archiving the lead simply removes the entry.
  */
-export function frontDeskBot(profiles: ReadonlyArray<AgentProfile>): AgentProfile | null {
+export function frontDeskBot(
+  profiles: ReadonlyArray<AgentProfileSummary>,
+): AgentProfileSummary | null {
   return sidebarBots(profiles).find((profile) => profile.frontDesk === true) ?? null;
 }
 
@@ -76,7 +80,7 @@ export function botConversationThread(
  */
 export function currentBotConversationIds(
   input: {
-    readonly bots: ReadonlyArray<AgentProfile>;
+    readonly bots: ReadonlyArray<AgentProfileSummary>;
     readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   } & BotProjectScope,
 ): ReadonlySet<ThreadId> {
@@ -145,8 +149,8 @@ export interface BotRowMeta {
 }
 
 export function botRowMeta(input: {
-  readonly profile: AgentProfile;
-  readonly profiles: ReadonlyArray<AgentProfile>;
+  readonly profile: AgentProfileSummary;
+  readonly profiles: ReadonlyArray<AgentProfileSummary>;
   readonly thread: EnvironmentThreadShell | null;
 }): BotRowMeta {
   const last = input.thread?.source.latestVisibleMessage ?? null;

@@ -8,7 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/bot-conversations";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { AgentProfile, EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { AgentProfileSummary, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { part, plural, useGT } from "gt-react";
 import { PinIcon, PlusIcon } from "lucide-react";
@@ -22,14 +22,17 @@ import { BotAvatar } from "./BotAvatar";
 import { useBotConversation } from "./useBotConversation";
 
 function BotRow(props: {
-  readonly bot: AgentProfile;
-  readonly profiles: ReadonlyArray<AgentProfile>;
+  readonly bot: AgentProfileSummary;
+  readonly profiles: ReadonlyArray<AgentProfileSummary>;
   readonly environmentId: EnvironmentId;
   readonly projectIds: ReadonlySet<ProjectId> | undefined;
   readonly activeThreadKey: string | null;
   readonly frontDesk: boolean;
-  readonly onOpenBot: (bot: AgentProfile, conversation: EnvironmentThreadShell | null) => void;
-  readonly onToggleFrontDesk: (bot: AgentProfile, next: boolean) => void;
+  readonly onOpenBot: (
+    bot: AgentProfileSummary,
+    conversation: EnvironmentThreadShell | null,
+  ) => void;
+  readonly onToggleFrontDesk: (bot: AgentProfileSummary, next: boolean) => void;
 }) {
   const gt = useGT();
   const conversation = useBotConversation({
@@ -120,10 +123,13 @@ function BotRow(props: {
  */
 export function SidebarBots(props: {
   readonly environmentId: EnvironmentId | null;
-  readonly profiles: ReadonlyArray<AgentProfile>;
+  readonly profiles: ReadonlyArray<AgentProfileSummary>;
   readonly projectIds: ReadonlySet<ProjectId> | undefined;
   readonly activeThreadKey: string | null;
-  readonly onOpenBot: (bot: AgentProfile, conversation: EnvironmentThreadShell | null) => void;
+  readonly onOpenBot: (
+    bot: AgentProfileSummary,
+    conversation: EnvironmentThreadShell | null,
+  ) => void;
   readonly onNewBot: () => void;
 }) {
   const gt = useGT();
@@ -134,7 +140,7 @@ export function SidebarBots(props: {
   const bots = sidebarBots(props.profiles).filter((bot) => bot.id !== lead?.id);
   if (environmentId === null) return null;
 
-  const toggleFrontDesk = (bot: AgentProfile, next: boolean) => {
+  const toggleFrontDesk = (bot: AgentProfileSummary, next: boolean) => {
     void runAtomCommand(
       registry,
       agentProfilesUpdateCommand,

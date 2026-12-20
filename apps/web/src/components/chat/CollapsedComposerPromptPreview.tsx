@@ -1,6 +1,6 @@
 import "../../composer-markdown-math";
 import { isProviderSkillUserInvocable } from "@t3tools/client-runtime/providerSkills";
-import type { AgentProfile, ServerProviderSkill } from "@t3tools/contracts";
+import type { AgentProfileSummary, ServerProviderSkill } from "@t3tools/contracts";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -66,7 +66,7 @@ function resolvedContextRecord(
 export function CollapsedComposerPromptPreview(props: {
   prompt: string;
   skills: ReadonlyArray<ServerProviderSkill>;
-  bots?: ReadonlyArray<AgentProfile>;
+  bots?: ReadonlyArray<AgentProfileSummary>;
   contextRecords: ComposerDraftContextRecords;
   theme: Theme;
 }) {

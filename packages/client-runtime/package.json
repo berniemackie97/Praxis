@@ -312,6 +312,10 @@
       "types": "./src/state/botConversations.ts",
       "default": "./src/state/botConversations.ts"
     },
+    "./state/agent-profiles": {
+      "types": "./src/state/agentProfiles.ts",
+      "default": "./src/state/agentProfiles.ts"
+    },
     "./text-paste": {
       "types": "./src/textPaste.ts",
       "default": "./src/textPaste.ts"

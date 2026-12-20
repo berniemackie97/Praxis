@@ -15,7 +15,9 @@ import {
   AgentProfileStoreError,
   AgentProfilesCreateInput,
   AgentProfilesUpdateInput,
+  type AgentProfileSummary,
   type AgentSpawnPolicy,
+  agentProfileSummaryOf,
   agentSpawnRefusal,
   childSpawnPolicyWithin,
   inheritedChildSpawnPolicy,
@@ -30,6 +32,8 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
+import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import * as AgentProfileStore from "./AgentProfileStore.ts";
@@ -109,6 +113,12 @@ export class AgentProfileService extends Context.Service<
     readonly list: (input: {
       readonly includeArchived: boolean;
     }) => Effect.Effect<ReadonlyArray<AgentProfile>, AgentProfileStoreError>;
+    /**
+     * Every profile list, live: the current summaries (archived included) first, then one
+     * snapshot after each change. Summaries, not full profiles: instructions stay on the bot's
+     * own thread.
+     */
+    readonly changes: Stream.Stream<ReadonlyArray<AgentProfileSummary>, AgentProfileStoreError>;
     readonly get: (
       profileId: AgentProfileId,
     ) => Effect.Effect<AgentProfile, AgentProfileNotFoundError | AgentProfileStoreError>;
@@ -201,8 +211,22 @@ export class AgentProfileService extends Context.Service<
 const make = Effect.gen(function* () {
   const store = yield* AgentProfileStore.AgentProfileStore;
   const random = yield* SecureRandom.SecureRandom;
+  const changes = yield* PubSub.unbounded<ReadonlyArray<AgentProfileSummary>>();
 
   const newAuditEventId = Effect.map(random.uuidV4(), (id) => `agent-profile-event:${id}`);
+
+  const summaries = store
+    .list({ includeArchived: true })
+    .pipe(Effect.map((profiles) => profiles.map(agentProfileSummaryOf)));
+
+  // A subscriber that misses this still lists on its next mount; never fail the write for it.
+  const announce = summaries.pipe(
+    Effect.flatMap((profiles) => PubSub.publish(changes, profiles)),
+    Effect.asVoid,
+    Effect.catchCause((cause) =>
+      Effect.logWarning("agent-profile.change-not-published", { cause }),
+    ),
+  );
 
   const mustGet = Effect.fn("AgentProfileService.mustGet")(function* (profileId: AgentProfileId) {
     const profile = yield* store.get(profileId);
@@ -239,6 +263,18 @@ const make = Effect.gen(function* () {
       return yield* store.list(input);
     }),
 
+    changes: Stream.unwrap(
+      Effect.gen(function* () {
+        // Subscribe before the snapshot, so a change between the two is queued, not lost.
+        const subscription = yield* PubSub.subscribe(changes);
+        const initial = yield* summaries;
+        return Stream.concat(
+          Stream.make(initial),
+          Stream.fromEffectRepeat(PubSub.take(subscription)),
+        );
+      }),
+    ),
+
     get: Effect.fn("AgentProfileService.get")(function* (profileId) {
       return yield* mustGet(profileId);
     }),
@@ -260,6 +296,7 @@ const make = Effect.gen(function* () {
         archivedAt: null,
       };
       yield* store.insert(profile);
+      yield* announce;
       return profile;
     }),
 
@@ -286,15 +323,17 @@ const make = Effect.gen(function* () {
         ...(input.frontDesk === undefined ? {} : { frontDesk: input.frontDesk }),
         updatedAt: now,
       });
-      return yield* store.update({
+      const updated = yield* store.update({
         profileId: input.profileId,
         change,
         pinFrontDesk: input.frontDesk === true,
       });
+      yield* announce;
+      return updated;
     }),
 
     archive: Effect.fn("AgentProfileService.archive")(function* (profileId) {
-      return yield* (
+      const archived = yield* (
         store
           .setArchived({
             profileId,
@@ -310,15 +349,19 @@ const make = Effect.gen(function* () {
             }),
           )
       );
+      yield* announce;
+      return archived;
     }),
 
     unarchive: Effect.fn("AgentProfileService.unarchive")(function* (profileId) {
-      return yield* store.setArchived({
+      const restored = yield* store.setArchived({
         profileId,
         archived: false,
         at: yield* DateTime.now,
         eventId: yield* newAuditEventId,
       });
+      yield* announce;
+      return restored;
     }),
 
     resolve: Effect.fn("AgentProfileService.resolve")(function* (input) {
@@ -355,7 +398,7 @@ const make = Effect.gen(function* () {
         const now = yield* DateTime.now;
         const childId = AgentProfileId.make(`profile:${yield* random.uuidV4()}`);
         const eventId = yield* newAuditEventId;
-        return yield* store.createChild({
+        const record = yield* store.createChild({
           parentProfileId,
           callerThreadId,
           idempotencyKey,
@@ -460,6 +503,8 @@ const make = Effect.gen(function* () {
             return { child, auditEvent, idempotencyKey, requestFingerprint };
           }),
         });
+        yield* announce;
+        return record;
       },
     ),
 
