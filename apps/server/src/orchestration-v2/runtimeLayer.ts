@@ -357,9 +357,12 @@ const layerProviderContinuationWorkerProvided = ProviderContinuationService.laye
 const layerThreadTitleRegenerationProvided = ThreadTitleRegenerationService.layer.pipe(
   Layer.provide(Layer.merge(layerThreadManagementProvided, ProjectStore.layer)),
 );
-// A user's @bot call-in rides the ordinary delegated-task path, not an agent tool.
+// A user's @bot call-in rides the ordinary delegated-task path, not an agent tool. A refused
+// call-in writes a notice in the thread, so the layer takes the event sink and id allocator.
 const layerBotCallInProvided = BotCallInService.layer.pipe(
-  Layer.provide(layerThreadManagementProvided),
+  Layer.provide(
+    Layer.merge(layerThreadManagementProvided, Layer.merge(layerEventSink, IdAllocator.layer)),
+  ),
 );
 const layerEffectExecutorProvided = EffectWorker.layerExecutor.pipe(
   Layer.provide(

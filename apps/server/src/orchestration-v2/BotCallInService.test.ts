@@ -334,5 +334,11 @@ it.effect("a bot archived after the send is skipped, and the others are still ca
     expect((yield* calledIn(threadId)).map(({ child }) => child.agentProfile?.profileId)).toEqual([
       kept!.id,
     ]);
+    // The person who mentioned it gets a typed notice, not only a server log line.
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const notice = (yield* orchestrator.getThreadProjection(threadId)).turnItems.find(
+      (item) => item.type === "system_notice",
+    );
+    expect(notice?.type === "system_notice" && notice.message).toContain(late!.id);
   }).pipe(Effect.provide(makeLayer()));
 });

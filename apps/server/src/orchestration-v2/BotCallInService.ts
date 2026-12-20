@@ -7,18 +7,24 @@ import {
   CommandId,
   MessageId,
   NodeId,
+  ProviderInstanceId,
+  ProviderThreadId,
+  RunId,
   OWNER_AGENT_SPAWN_POLICY,
   ThreadId,
   agentSpawnRefusal,
   narrowRuntimeMode,
   stripBotMentions,
 } from "@t3tools/contracts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
 import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
+import * as EventSink from "./EventSink.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 
 /** The thread can no longer take this bot: its message is gone or its turn is over. */
@@ -87,6 +93,76 @@ export class BotCallInService extends Context.Service<
 const make = Effect.gen(function* () {
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const profiles = yield* AgentProfileService.AgentProfileService;
+  const eventSink = yield* EventSink.EventSinkV2;
+  const ids = yield* IdAllocator.IdAllocatorV2;
+
+  /**
+   * The bot disappeared between the send's check and this effect. Nothing can retry it into
+   * existence, so the caller gets a typed notice in its thread instead of a silent log line.
+   */
+  const announceSkipped = Effect.fnUntraced(function* (input: {
+    readonly threadId: ThreadId;
+    readonly run: {
+      readonly id: RunId;
+      readonly rootNodeId: NodeId | null;
+      readonly providerInstanceId: ProviderInstanceId;
+      readonly providerThreadId: ProviderThreadId | null;
+    };
+    readonly messageId: MessageId;
+    readonly profileId: AgentProfileId;
+    readonly reason: "archived" | "not-found";
+    readonly message: string;
+  }) {
+    const now = yield* DateTime.now;
+    const signal = `bot-call-in-${input.reason}:${input.profileId}:${input.messageId}`;
+    // The call-in is already skipped; a notice that cannot be written must not fail the effect.
+    yield* Effect.gen(function* () {
+      yield* eventSink.write({
+        events: [
+          {
+            id: yield* ids.allocate.event({
+              threadId: input.threadId,
+              commandId: CommandId.make(`command:bot-call-in-notice:${signal}`),
+            }),
+            type: "turn-item.updated",
+            threadId: input.threadId,
+            runId: input.run.id,
+            ...(input.run.rootNodeId === null ? {} : { nodeId: input.run.rootNodeId }),
+            providerInstanceId: input.run.providerInstanceId,
+            occurredAt: now,
+            payload: {
+              id: ids.derive.runSignalTurnItem({ runId: input.run.id, signal }),
+              threadId: input.threadId,
+              runId: input.run.id,
+              nodeId: input.run.rootNodeId,
+              providerThreadId: input.run.providerThreadId,
+              providerTurnId: null,
+              nativeItemRef: null,
+              parentItemId: null,
+              // EventSink allocates the real position.
+              ordinal: 0,
+              status: "completed",
+              title: "Bot not called in",
+              startedAt: now,
+              completedAt: now,
+              updatedAt: now,
+              type: "system_notice",
+              message: input.message,
+            },
+          },
+        ],
+      });
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Failed to record a skipped bot call-in", {
+          threadId: input.threadId,
+          profileId: input.profileId,
+          cause,
+        }),
+      ),
+    );
+    return null;
+  });
 
   return BotCallInService.of({
     callIn: Effect.fn("BotCallInService.callIn")(function* (input: BotCallInInput) {
@@ -147,10 +223,33 @@ const make = Effect.gen(function* () {
         });
       }
       // Reads the profile by id and narrows every authority dimension against the thread.
-      const resolved = yield* profiles.resolve({
-        parent: authority,
-        profileId: input.profileId,
-      });
+      // A bot archived or deleted since the send gets a notice in the thread: retrying cannot
+      // bring it back, and the person who mentioned it should not be left guessing.
+      const resolved = yield* profiles
+        .resolve({ parent: authority, profileId: input.profileId })
+        .pipe(
+          Effect.catchTags({
+            AgentProfileArchivedError: () =>
+              announceSkipped({
+                threadId: input.threadId,
+                run: parentRun,
+                messageId: input.messageId,
+                profileId: input.profileId,
+                reason: "archived",
+                message: `Bot ${input.profileId} was archived before it could be called in. Unarchive it and mention it again.`,
+              }),
+            AgentProfileNotFoundError: () =>
+              announceSkipped({
+                threadId: input.threadId,
+                run: parentRun,
+                messageId: input.messageId,
+                profileId: input.profileId,
+                reason: "not-found",
+                message: `Bot ${input.profileId} no longer exists, so it could not be called in.`,
+              }),
+          }),
+        );
+      if (resolved === null) return null;
       const binding = resolved.binding;
       if (binding === null) {
         return yield* new BotCallInDeniedError({
