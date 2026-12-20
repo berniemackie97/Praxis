@@ -388,6 +388,8 @@ export const AgentProfileSummary = Schema.Struct({
   parentProfileId: Schema.optional(AgentProfileId),
   spawnPolicy: AgentSpawnPolicy,
   runtimeModeCeiling: RuntimeMode,
+  /** Small and launch-relevant, unlike instructions: a client can start the bot's thread. */
+  modelPreference: Schema.optional(ModelSelection),
   frontDesk: Schema.optional(Schema.Boolean),
   archivedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   createdAt: Schema.DateTimeUtc,
@@ -403,6 +405,7 @@ export const agentProfileSummaryOf = (profile: AgentProfile): AgentProfileSummar
   ...(profile.parentProfileId === undefined ? {} : { parentProfileId: profile.parentProfileId }),
   spawnPolicy: profile.spawnPolicy,
   runtimeModeCeiling: profile.runtimeModeCeiling,
+  ...(profile.modelPreference === undefined ? {} : { modelPreference: profile.modelPreference }),
   ...(profile.frontDesk === undefined ? {} : { frontDesk: profile.frontDesk }),
   ...(profile.archivedAt === undefined ? {} : { archivedAt: profile.archivedAt }),
   createdAt: profile.createdAt,

@@ -305,6 +305,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentProfilesUpdate]: "agentProfiles",
   [WS_METHODS.agentProfilesArchive]: "agentProfiles",
   [WS_METHODS.agentProfilesUnarchive]: "agentProfiles",
+  [WS_METHODS.agentProfilesSubscribe]: "agentProfiles",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";

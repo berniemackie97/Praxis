@@ -70,7 +70,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
-  type AgentProfile,
+  type AgentProfileSummary,
   type ContextMenuSource,
   type ScopedThreadRef,
   type ThreadGroup,
@@ -1719,7 +1719,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     });
   };
 
-  const openBot = (bot: AgentProfile, conversation: EnvironmentThreadShell | null) => {
+  const openBot = (bot: AgentProfileSummary, conversation: EnvironmentThreadShell | null) => {
     if (isMobile) setOpenMobile(false);
     if (conversation !== null) {
       void navigateToThread(scopeThreadRef(conversation.environmentId, conversation.id));

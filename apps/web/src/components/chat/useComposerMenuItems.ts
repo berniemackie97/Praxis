@@ -11,7 +11,7 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import type {
-  AgentProfile,
+  AgentProfileSummary,
   EnvironmentId,
   ProjectId,
   ProviderDriverKind,
@@ -102,7 +102,7 @@ export function useComposerMenuItems({
 }: {
   readonly composerTrigger: ComposerTrigger | null;
   /** This environment's live bots, listed first in the @ menu. */
-  readonly botProfiles: ReadonlyArray<AgentProfile>;
+  readonly botProfiles: ReadonlyArray<AgentProfileSummary>;
   readonly environmentId: EnvironmentId;
   readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
   readonly gitCwd: string | null;

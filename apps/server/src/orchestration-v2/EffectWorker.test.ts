@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import {
   CheckpointId,
   CheckpointScopeId,
@@ -21,6 +22,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlError from "effect/sql/SqlError";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -104,8 +106,12 @@ function makeExecutorLayer(input: {
       }),
     ),
   );
+  const layerBotCallIn = BotCallInService.layer.pipe(
+    Layer.provideMerge(IdAllocator.layer),
+    Layer.provideMerge(SecureRandom.layerWebCrypto),
+  );
   return Layer.fresh(EffectWorker.layerExecutor).pipe(
-    Layer.provide(BotCallInService.layer),
+    Layer.provide(layerBotCallIn),
     Layer.provide(Layer.merge(baseRuntime, overrides)),
   );
 }

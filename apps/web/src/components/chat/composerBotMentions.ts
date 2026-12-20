@@ -1,6 +1,6 @@
 import {
   collectBotMentions,
-  type AgentProfile,
+  type AgentProfileSummary,
   type AgentProfileId,
   type BotMention,
 } from "@t3tools/contracts";
@@ -13,8 +13,8 @@ const BOT_DESCRIPTION_MAX_CHARS = 90;
 
 export type ComposerBotItem = Extract<ComposerCommandItem, { type: "bot" }>;
 
-function botDescription(profile: AgentProfile): string {
-  const text = (profile.description ?? profile.instructions).replace(/\s+/g, " ").trim();
+function botDescription(profile: AgentProfileSummary): string {
+  const text = (profile.description ?? "").replace(/\s+/g, " ").trim();
   return text.length <= BOT_DESCRIPTION_MAX_CHARS
     ? text
     : `${text.slice(0, BOT_DESCRIPTION_MAX_CHARS - 1).trimEnd()}…`;
@@ -64,15 +64,15 @@ export function parentTextForBotCallIns(
  * the list already drops them, and the server refuses one by id anyway.
  */
 export function matchComposerBotItems(input: {
-  readonly profiles: ReadonlyArray<AgentProfile>;
+  readonly profiles: ReadonlyArray<AgentProfileSummary>;
   readonly query: string;
   readonly limit?: number;
 }): ComposerBotItem[] {
   const query = input.query.trim().toLowerCase();
-  const ranked: Array<{ profile: AgentProfile; rank: number }> = [];
+  const ranked: Array<{ profile: AgentProfileSummary; rank: number }> = [];
   for (const profile of input.profiles) {
     const name = profile.name.toLowerCase();
-    const job = `${profile.description ?? ""} ${profile.instructions}`.toLowerCase();
+    const job = (profile.description ?? "").toLowerCase();
     const rank =
       name === query
         ? 0
