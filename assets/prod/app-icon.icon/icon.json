@@ -12,6 +12,15 @@
             "scale": 8.5,
             "translation-in-points": [0, 0]
           }
+        },
+        {
+          "glass": false,
+          "image-name": "background.svg",
+          "name": "Background",
+          "position": {
+            "scale": 8.1,
+            "translation-in-points": [0, 0]
+          }
         }
       ],
       "shadow": {
