@@ -14,8 +14,9 @@ import {
   type RunId,
   type ServerProvider,
   T3_PROJECT_FILE_NAME,
+  AgentProfileArchivedError,
+  AgentProfileNotFoundError,
   OWNER_AGENT_SPAWN_POLICY,
-  agentSpawnRefusal,
 } from "@t3tools/contracts";
 import type { Tool } from "effect/ai";
 import * as Effect from "effect/Effect";
@@ -66,10 +67,14 @@ import {
   readCaller,
   resolveProjectId,
   unavailable,
+  assertMayStartAgents,
 } from "../../threadAccess.ts";
 import { ThreadToolkit } from "../thread/tools.ts";
 import { ProjectToolkit } from "./tools.ts";
 
+const isAgentProfileRefusal = Schema.is(
+  Schema.Union([AgentProfileNotFoundError, AgentProfileArchivedError]),
+);
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
 
 function projectFailure(error: Project.ProjectServiceError) {
@@ -328,17 +333,14 @@ const launchesThread = McpToolAccess.startsThreads(
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const context = yield* readCaller();
       const { caller } = context;
-      // A profiled caller's thread carries its narrowed budget; a person's launch is the owner's.
-      const callerSpawnPolicy = caller?.agentProfile?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY;
-      if (caller !== undefined) {
-        const refusal = agentSpawnRefusal(callerSpawnPolicy);
-        if (refusal !== null) {
-          return yield* new OrchestratorMcpFailure({
-            code: "capability_denied",
-            message: `Agent ${caller.id}: ${refusal}`,
-          });
-        }
-      }
+      yield* assertMayStartAgents(context);
+      // The shell names the caller's bot; its full binding, instructions included, is the thread's.
+      const callerProfile =
+        caller?.agentProfile === undefined
+          ? undefined
+          : (yield* context.threads
+              .getThreadRecords(caller.id, [])
+              .pipe(Effect.mapError(unavailable))).thread.agentProfile;
       if (input.reviewPullRequest !== undefined && !scope.capabilities.has("pull-requests")) {
         return yield* new OrchestratorMcpFailure({
           code: "capability_denied",
@@ -692,11 +694,16 @@ const launchesThread = McpToolAccess.startsThreads(
           : {
               agentAuthority: {
                 runtimeMode: caller.runtimeMode,
-                spawnPolicy: callerSpawnPolicy,
+                // A profiled caller's thread carries its narrowed budget, model pin and tools.
+                spawnPolicy: callerProfile?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY,
+                ...(callerProfile?.modelPreference === undefined
+                  ? {}
+                  : { modelPreference: callerProfile.modelPreference }),
+                ...(callerProfile?.toolAccess === undefined
+                  ? {}
+                  : { toolAccess: callerProfile.toolAccess }),
               },
-              ...(caller.agentProfile === undefined
-                ? {}
-                : { agentInheritedProfile: caller.agentProfile }),
+              ...(callerProfile === undefined ? {} : { agentInheritedProfile: callerProfile }),
             }),
       }).pipe(
         Effect.mapError((error) => {
@@ -710,6 +717,12 @@ const launchesThread = McpToolAccess.startsThreads(
             return new OrchestratorMcpFailure({
               code: "invalid_request",
               message: error.message,
+            });
+          }
+          if (error._tag === "ThreadLaunchError" && isAgentProfileRefusal(error.cause)) {
+            return new OrchestratorMcpFailure({
+              code: "capability_denied",
+              message: error.cause.message,
             });
           }
           // The administrator's ceiling refuses the mode; say so rather than "unavailable".

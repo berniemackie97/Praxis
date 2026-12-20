@@ -1,5 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import {
+  type AgentProfileBinding,
+  AgentProfileId,
   deriveThreadCapabilities,
   EnvironmentId,
   EventId,
@@ -50,6 +52,7 @@ const endedThreadId = ThreadId.make("thread:ended");
 const backgroundThreadId = ThreadId.make("thread:background");
 const oldProviderThreadId = ThreadId.make("thread:old-provider-background");
 const archivedThreadId = ThreadId.make("thread:archived-background");
+const spentBotThreadId = ThreadId.make("thread:spent-bot");
 const unknownOwnerThreadId = ThreadId.make("thread:unknown-background-owner");
 
 const seedThread = (
@@ -59,6 +62,7 @@ const seedThread = (
     readonly runtimeMode?: RuntimeMode;
     readonly interactionMode?: ProviderInteractionMode;
     readonly archivedAt?: DateTime.Utc | null;
+    readonly agentProfile?: AgentProfileBinding;
   } = {},
 ) =>
   projections.apply({
@@ -72,6 +76,7 @@ const seedThread = (
         projectId,
       }).thread,
       archivedAt: options.archivedAt ?? null,
+      ...(options.agentProfile === undefined ? {} : { agentProfile: options.agentProfile }),
     },
   });
 
@@ -213,6 +218,18 @@ const makeSeededThreadsLayer = () => {
 
       yield* seedThread(projections, oldProviderThreadId);
       yield* seedBackgroundProviderSubagent(projections, oldProviderThreadId, claudeInstanceId);
+
+      yield* seedThread(projections, spentBotThreadId, {
+        agentProfile: {
+          profileId: AgentProfileId.make("profile:spent"),
+          name: "Spent",
+          instructions: "",
+          spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+          depth: 1,
+          runtimeModeCeiling: "full-access",
+        },
+      });
+      yield* seedRun(projections, spentBotThreadId, "running");
 
       yield* seedThread(projections, archivedThreadId, { archivedAt: EPOCH });
       yield* seedBackgroundProviderSubagent(projections, archivedThreadId, codexInstanceId);
@@ -669,6 +686,8 @@ it.layer(makeLinkedProbeServer())("linked tool access", (it) => {
       "interaction_mode_escalation_denied",
     ],
     ["starts_threads", plan, { environmentId: box }, "starts_threads in environment-box"],
+    // A bot with no spawn budget left cannot spend another environment's.
+    ["starts_threads", threadCaller(spentBotThreadId), { environmentId: box }, "capability_denied"],
     ["writes_environment", supervised, { environmentId: box }, "capability_denied"],
     [
       "writes_environment",

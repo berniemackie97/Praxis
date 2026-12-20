@@ -64,7 +64,6 @@ const botThread = (id: string) =>
     agentProfile: {
       profileId: iris,
       name: "Iris",
-      instructions: "",
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
       depth: 0,
       runtimeModeCeiling: "full-access",

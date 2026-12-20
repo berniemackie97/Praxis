@@ -1737,18 +1737,12 @@ const make = Effect.gen(function* () {
     return { scope: threadScope, parent } as const;
   });
 
-  /**
-   * The profile a child of `parent` may run as. Every spawn goes through here, so a restricted
-   * parent cannot delegate a less-restricted child: the parent's spawn policy gates the spawn,
-   * a requested profile is narrowed under it, and an omitted profile inherits it one level down.
-   */
-  const childProfileForSpawn = Effect.fn("OrchestratorMcpService.childProfileForSpawn")(function* (
+  /** Refuses a bot whose spawn budget is spent, or whose lineage holds an archived profile. */
+  const assertMaySpawn = Effect.fn("OrchestratorMcpService.assertMaySpawn")(function* (
     parent: Pick<OrchestrationV2ThreadProjection, "thread">,
-    requestedProfileId: AgentProfileId | undefined,
-  ): Effect.fn.Return<AgentProfileBinding | undefined, OrchestratorMcpFailure> {
+  ): Effect.fn.Return<void, OrchestratorMcpFailure> {
     const parentProfile = parent.thread.agentProfile;
-    const parentPolicy = parentProfile?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY;
-    const refusal = agentSpawnRefusal(parentPolicy);
+    const refusal = agentSpawnRefusal(parentProfile?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY);
     if (refusal !== null) {
       return yield* failure("capability_denied", `Agent ${parent.thread.id}: ${refusal}`);
     }
@@ -1770,6 +1764,19 @@ const make = Effect.gen(function* () {
         );
       }
     }
+  });
+
+  /**
+   * The profile a child of `parent` may run as. Every spawn goes through here, so a restricted
+   * parent cannot delegate a less-restricted child: the parent's spawn policy gates the spawn,
+   * a requested profile is narrowed under it, and an omitted profile inherits it one level down.
+   */
+  const childProfileForSpawn = Effect.fn("OrchestratorMcpService.childProfileForSpawn")(function* (
+    parent: Pick<OrchestrationV2ThreadProjection, "thread">,
+    requestedProfileId: AgentProfileId | undefined,
+  ): Effect.fn.Return<AgentProfileBinding | undefined, OrchestratorMcpFailure> {
+    yield* assertMaySpawn(parent);
+    const parentProfile = parent.thread.agentProfile;
     const requested =
       requestedProfileId === undefined
         ? undefined
@@ -1787,7 +1794,7 @@ const make = Effect.gen(function* () {
       parent: {
         runtimeMode: parent.thread.runtimeMode,
         ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
-        spawnPolicy: parentPolicy,
+        spawnPolicy: parentProfile?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY,
         ...(parentProfile?.modelPreference === undefined
           ? {}
           : { modelPreference: parentProfile.modelPreference }),
@@ -1805,14 +1812,59 @@ const make = Effect.gen(function* () {
         `Agent profile ${requestedProfileId} is archived and cannot be used.`,
       );
     }
-    if (resolved.reason === "spawn-denied") {
-      return yield* failure("capability_denied", `Agent ${parent.thread.id}: ${refusal}`);
-    }
+    // `assertMaySpawn` already refused a spent budget, and the store an unknown id.
     return yield* failure(
       "capability_denied",
-      `Agent profile ${requestedProfileId} was not found.`,
+      `Agent ${parent.thread.id} may not start another agent.`,
     );
   });
+
+  /** A profile's model fills an omitted target; an explicit target wins over a preference. */
+  const targetForProfile = (
+    target: OrchestratorMcpTarget | undefined,
+    profile: AgentProfileBinding | undefined,
+  ): OrchestratorMcpTarget | undefined =>
+    target ??
+    (profile?.modelPreference === undefined
+      ? undefined
+      : {
+          providerInstanceId: profile.modelPreference.instanceId,
+          model: profile.modelPreference.model,
+          ...(profile.modelPreference.options === undefined
+            ? {}
+            : { options: profile.modelPreference.options }),
+        });
+
+  /** The caller's own model pin binds its children, as it does for bot_create and call-ins. */
+  const assertWithinModelPin = (
+    parent: Pick<OrchestrationV2ThreadProjection, "thread">,
+    target: ResolvedTarget,
+  ) => {
+    const pin = parent.thread.agentProfile?.modelPreference;
+    return pin === undefined ||
+      (pin.instanceId === target.modelSelection.instanceId &&
+        pin.model === target.modelSelection.model)
+      ? Effect.void
+      : Effect.fail(
+          failure(
+            "capability_denied",
+            `Agent ${parent.thread.id} is pinned to ${pin.model}; its children may not run ${target.modelSelection.model}. Omit target to inherit it.`,
+          ),
+        );
+  };
+
+  /** A scheduled new thread starts without a profile, which would shed this bot's limits. */
+  const refuseUnboundBotSchedule = (
+    parent: Pick<OrchestrationV2ThreadProjection, "thread"> | undefined,
+  ) =>
+    parent?.thread.agentProfile === undefined
+      ? Effect.void
+      : Effect.fail(
+          failure(
+            "capability_denied",
+            "A bot may only schedule work in its own thread, because a scheduled new thread would run without its profile. Use bindToCurrentThread: true.",
+          ),
+        );
 
   const resolveProjectTarget = (
     parent: Pick<OrchestrationV2ThreadProjection, "thread"> | undefined,
@@ -2882,6 +2934,7 @@ const make = Effect.gen(function* () {
             : "bindToCurrentThread binds to this thread, which belongs to a different project.",
         );
       }
+      if (!bindToCurrentThread) yield* refuseUnboundBotSchedule(parent);
       const modelSelection =
         parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project));
       const derivedTitle = promptTitle(input.prompt);
@@ -3002,6 +3055,10 @@ const make = Effect.gen(function* () {
             : input.bindToCurrentThread && parent !== undefined
               ? parent.thread.id
               : null;
+        // Pausing or renaming someone's new-thread task stays open; giving it work does not.
+        if (threadId === null && (existing.threadId !== null || input.prompt !== undefined)) {
+          yield* refuseUnboundBotSchedule(parent);
+        }
         // Reset the workspace only when the binding flips, so unbinding cannot leave runs in the shared checkout.
         const workspaceStrategy =
           (threadId === null) === (existing.threadId === null)
@@ -3445,7 +3502,8 @@ const make = Effect.gen(function* () {
           );
         }
         yield* requireCapability(callerScope);
-        const scope = yield* requireThreadScope(callerScope, "delegate_task");
+        const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
+        yield* assertMaySpawn(parent);
         // The task's child runs as an ordinary thread there; this thread keeps the task.
         const { taskId } = yield* remoteDelegation.delegate(scope, {
           ...input,
@@ -3490,23 +3548,13 @@ const make = Effect.gen(function* () {
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
       const target = yield* resolveTargetRechecking({
         parent,
-        // A profile's model preference fills an omitted target; an explicit one always wins.
-        target:
-          input.target ??
-          (childAgentProfile?.modelPreference === undefined
-            ? undefined
-            : {
-                providerInstanceId: childAgentProfile.modelPreference.instanceId,
-                model: childAgentProfile.modelPreference.model,
-                ...(childAgentProfile.modelPreference.options === undefined
-                  ? {}
-                  : { options: childAgentProfile.modelPreference.options }),
-              }),
+        target: targetForProfile(input.target, childAgentProfile),
         providers,
         cwd: yield* parentWorkspaceCwd(parent),
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
       });
+      yield* assertWithinModelPin(parent, target);
       const runtimeMode = narrowRuntimeMode(
         yield* resolveRuntimeMode(parent.thread.runtimeMode, input.runtimeMode, target),
         childAgentProfile?.runtimeModeCeiling,
@@ -3903,10 +3951,22 @@ const make = Effect.gen(function* () {
           "bot_create runs only in a thread started with an agent profile.",
         );
       }
-      const key = yield* requestKey(input.clientRequestId);
+      // Scoped to the caller, so two bots reusing one clientRequestId cannot collide.
+      const key = stableCommandId({
+        scope,
+        requestKey: yield* requestKey(input.clientRequestId),
+        operation: "bot-create",
+      });
       const { clientRequestId: _clientRequestId, ...request } = input;
       const record = yield* agentProfiles
-        .createChild(binding.profileId, scope.thread.threadId, request, key)
+        .createChild(binding.profileId, scope.thread.threadId, request, key, {
+          runtimeMode: narrowRuntimeMode(parent.thread.runtimeMode, binding.runtimeModeCeiling),
+          spawnPolicy: binding.spawnPolicy,
+          ...(binding.modelPreference === undefined
+            ? {}
+            : { modelPreference: binding.modelPreference }),
+          ...(binding.toolAccess === undefined ? {} : { toolAccess: binding.toolAccess }),
+        })
         .pipe(
           Effect.mapError((error) =>
             error._tag === "AgentProfileStoreError"
@@ -4009,11 +4069,17 @@ const make = Effect.gen(function* () {
                     .getThreadShell(threadId)
                     .pipe(Effect.mapError(threadManagementFailure))
                 : null;
+              // A replayed creation already committed its binding; do not refuse it because
+              // the profile was archived since.
+              const childAgentProfile =
+                committedThread === null
+                  ? yield* childProfileForSpawn(parent, request.agentProfileId)
+                  : (yield* loadThreadRecords(threadId, [])).thread.agentProfile;
               const target = yield* resolveTargetRechecking({
                 parent,
                 target:
                   committedThread === null
-                    ? request.target
+                    ? targetForProfile(request.target, childAgentProfile)
                     : {
                         ...request.target,
                         providerInstanceId: committedThread.modelSelection.instanceId,
@@ -4023,12 +4089,7 @@ const make = Effect.gen(function* () {
                 skipProjectEnablementFilter: isRetryOfAcceptedCreation,
                 skipAgentModeRefusal: isRetryOfAcceptedCreation,
               });
-              // A replayed creation already committed its binding; do not refuse it because
-              // the profile was archived since.
-              const childAgentProfile =
-                isRetryOfAcceptedCreation && committedThread !== null
-                  ? committedThread.agentProfile
-                  : yield* childProfileForSpawn(parent, request.agentProfileId);
+              if (committedThread === null) yield* assertWithinModelPin(parent, target);
               const runtimeMode = narrowRuntimeMode(
                 yield* resolveRuntimeMode(parent.thread.runtimeMode, request.runtimeMode, target),
                 childAgentProfile?.runtimeModeCeiling,

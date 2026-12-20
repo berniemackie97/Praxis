@@ -1,6 +1,6 @@
 import {
   AuthOrchestrationOperateScope,
-  type AgentProfileBinding,
+  type AgentProfileIdentity,
   type EnvironmentId,
   resolveProjectKind,
   type ScopedThreadRef,
@@ -69,7 +69,7 @@ interface ChatHeaderProps {
   activeProject: EnvironmentProject | null;
   threadCapabilities?: ThreadCapabilities | undefined;
   /** The Argos profile this thread runs as, fixed at launch. */
-  bot?: AgentProfileBinding | null | undefined;
+  bot?: AgentProfileIdentity | null | undefined;
   parentThreadLink: { threadId: ThreadId; title: string } | null;
   onOpenThread: (threadId: ThreadId) => void;
   rightPanelOpen: boolean;

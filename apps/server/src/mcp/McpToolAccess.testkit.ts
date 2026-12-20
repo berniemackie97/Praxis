@@ -89,6 +89,8 @@ export const idleThreadProjection = (
     hasActionableProposedPlan: _hasActionableProposedPlan,
     itemCount: _itemCount,
     visibleItemCount: _visibleItemCount,
+    // A shell's identity is not a whole binding; a test that needs one sets it on the thread.
+    agentProfile: _agentProfile,
     lastVisitedAt,
     ...thread
   } = shell;

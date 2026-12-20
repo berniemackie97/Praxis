@@ -3,6 +3,7 @@ import type {
   ProjectionRecordFilter,
 } from "../orchestration-v2/ProjectionStore.ts";
 import {
+  agentSpawnRefusal,
   CommandId,
   EnvironmentId,
   isProviderNativeSubagentThread,
@@ -301,6 +302,20 @@ export function assertLiveCaller({ caller, scope }: Caller) {
         }),
       );
 }
+
+/** A bot whose thread has no spawn budget left starts no agent, here or through a link. */
+export const assertMayStartAgents = ({ caller }: Pick<Caller, "caller">) => {
+  const refusal =
+    caller?.agentProfile === undefined ? null : agentSpawnRefusal(caller.agentProfile.spawnPolicy);
+  return refusal === null
+    ? Effect.void
+    : Effect.fail(
+        new OrchestratorMcpFailure({
+          code: "capability_denied",
+          message: `Agent ${caller?.id}: ${refusal}`,
+        }),
+      );
+};
 
 export const assertFullAccess = (context: Caller, message: string) =>
   context.limits.runtimeMode === "full-access" && context.limits.interactionMode === "default"

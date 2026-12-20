@@ -39,6 +39,7 @@ import {
   assertBroadestAccess,
   assertFullAccess,
   assertLiveCaller,
+  assertMayStartAgents,
   assertTargetWithinLimits,
   type Caller,
   loadCaller,
@@ -425,7 +426,11 @@ export const startsThreads = <P, A, E, R>(
         if (linked !== "stamped") yield* assertNotLinked(caller, linked.refused);
         return yield* handle(params, yield* started(caller, params));
       }),
-    (params: P) => Effect.flatMap(writingCaller, (caller) => started(caller, params)),
+    (params: P) =>
+      writingCaller.pipe(
+        Effect.tap(assertMayStartAgents),
+        Effect.flatMap((caller) => started(caller, params)),
+      ),
   );
 };
 

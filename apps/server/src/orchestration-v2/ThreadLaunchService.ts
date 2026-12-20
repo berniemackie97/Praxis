@@ -12,6 +12,7 @@ import {
   TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
   WORKTREE_SETUP_STAGE_ORDER,
   AGENT_AUTHORITY_OWNER,
+  AgentProfileArchivedError,
   narrowAgentSpawnPolicy,
   narrowRuntimeMode,
   type AgentAuthority,
@@ -1640,6 +1641,19 @@ const make = Effect.gen(function* () {
             "resolve-agent-profile",
           )("Agent profiles are not available in this runtime.");
         }
+        // As for delegated tasks: an archived bot's lineage keeps working but starts nothing new.
+        const archived =
+          input.agentInheritedProfile === undefined
+            ? null
+            : yield* agentProfiles.value
+                .archivedInLineage(input.agentInheritedProfile.profileId)
+                .pipe(Effect.mapError(mapError(input, "resolve-agent-profile")));
+        if (archived !== null) {
+          return yield* mapError(
+            input,
+            "resolve-agent-profile",
+          )(new AgentProfileArchivedError({ profileId: archived.id }));
+        }
         const resolved = yield* agentProfiles.value
           .resolve({ parent: launchAuthority, profileId: input.agentProfileId })
           .pipe(
@@ -1664,6 +1678,11 @@ const make = Effect.gen(function* () {
                 spawnPolicy: narrowAgentSpawnPolicy(
                   launchAuthority.spawnPolicy,
                   input.agentInheritedProfile.spawnPolicy,
+                ),
+                // A child never runs above the mode its parent is in now.
+                runtimeModeCeiling: narrowRuntimeMode(
+                  input.agentInheritedProfile.runtimeModeCeiling,
+                  launchAuthority.runtimeMode,
                 ),
               });
       }
@@ -1817,10 +1836,16 @@ const make = Effect.gen(function* () {
       if (committedThread?.projectId !== input.projectId) {
         return yield* mapError(input, "resolve-project", threadId)("Project identity changed.");
       }
+      // A replayed launch skipped the resolution above; its committed thread still holds the
+      // bot's model pin and ceiling, and a retry must not send the caller's instead.
+      const committedProfile = wantsProfile
+        ? (agentProfileBinding ?? committedThread.agentProfile)
+        : undefined;
+      const committedModelSelection = committedProfile?.modelPreference ?? launchModelSelection;
       // A bot's conversation is its memory: it must not fall off the list by settling. Helpers
       // are delegated work, not conversations, so they keep settling normally. The command
       // retries idempotently, so a replayed launch leaves it as it was.
-      if (agentProfileBinding !== undefined && input.agentProfileId !== undefined) {
+      if (committedProfile !== undefined && input.agentProfileId !== undefined) {
         yield* threads
           .dispatch({
             type: "thread.auto-settle.set",
@@ -1854,7 +1879,7 @@ const make = Effect.gen(function* () {
               type: "message.dispatch",
               commandId: messageCommandId,
               threadId,
-              modelSelection: launchModelSelection,
+              modelSelection: committedModelSelection,
               dispatchMode: { type: "defer_start", workspaceStrategy },
               createdBy: input.createdBy,
               creationSource: input.creationSource,
@@ -1866,7 +1891,10 @@ const make = Effect.gen(function* () {
               // launch into their own drafts, whatever modes those hold.
               input.createdBy === "agent"
                 ? Effect.provideService(DispatchModeLimit, {
-                    runtimeMode: launchRuntimeMode,
+                    runtimeMode: narrowRuntimeMode(
+                      launchRuntimeMode,
+                      committedProfile?.runtimeModeCeiling,
+                    ),
                     interactionMode: input.interactionMode,
                   })
                 : (effect) => effect,

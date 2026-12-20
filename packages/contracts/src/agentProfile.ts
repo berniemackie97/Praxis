@@ -140,6 +140,20 @@ export const AgentProfileBinding = Schema.Struct({
 });
 export type AgentProfileBinding = typeof AgentProfileBinding.Type;
 
+const { instructions: _instructions, ...agentProfileIdentityFields } = AgentProfileBinding.fields;
+
+/**
+ * A binding as thread lists carry it. Every listed thread and shell update would repeat the
+ * instructions, which are up to 8 KB and only the thread itself needs.
+ */
+export const AgentProfileIdentity = Schema.Struct(agentProfileIdentityFields);
+export type AgentProfileIdentity = typeof AgentProfileIdentity.Type;
+
+export const agentProfileIdentityOf = ({
+  instructions: _instructions,
+  ...identity
+}: AgentProfileBinding): AgentProfileIdentity => identity;
+
 /** The authority a parent holds before a requested profile narrows it. */
 export const AgentAuthority = Schema.Struct({
   runtimeMode: RuntimeMode,

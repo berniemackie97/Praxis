@@ -452,6 +452,11 @@ it.live("a launch binds the resolved profile, narrowed, and later edits leave it
         runtimeModeCeiling: "full-access",
       });
 
+      // Thread lists repeat the shell for every thread, so it leaves the instructions out.
+      const shell = yield* threads.getThreadShell(created.threadId);
+      assert.equal(shell?.agentProfile?.name, "Reviewer");
+      assert.notProperty(shell?.agentProfile, "instructions");
+
       yield* profiles.update({ profileId: profile.id, instructions: "Edited later." });
       yield* profiles.archive(profile.id);
       const live = yield* threads.getThreadProjection(created.threadId);
@@ -515,6 +520,88 @@ it.live("a launch never exceeds the bound profile's runtime-mode ceiling", () =>
       assert.equal(created.projection.thread.runtimeMode, "approval-required");
       const live = yield* threads.getThreadProjection(created.threadId);
       assert.equal(live.thread.runtimeMode, "approval-required");
+    }).pipe(Effect.provide(fixture.layer));
+  }),
+);
+
+it.live("a retried bot launch sends its message with the bot's model, not the caller's", () =>
+  withGitRepo("launch-agent-profile-retry-", ({ repo }) => {
+    const fixture = makeLaunchFixture({ workspaceRoot: repo });
+    return Effect.gen(function* () {
+      const profiles = yield* AgentProfileService.AgentProfileService;
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const profile = yield* profiles.create({
+        name: "Interrupted",
+        instructions: "Use the pinned model.",
+        modelPreference: { instanceId: modelSelection.instanceId, model: "gpt-5" },
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 3 },
+        createdBy: { kind: "owner" },
+      });
+      const request = {
+        ...launchInput({ command: "command:launch:retry", thread: "thread:retry" }),
+        agentProfileId: profile.id,
+      };
+      // The first attempt committed the thread; its message arrives with the retry.
+      yield* launches.launch(request);
+      yield* profiles.archive(profile.id);
+      yield* launches.launch({
+        ...request,
+        ...launchInput({
+          command: "command:launch:retry",
+          thread: "thread:retry",
+          message: "Start",
+        }),
+      });
+      const live = yield* threads.getThreadProjection(request.threadId!);
+      assert.equal(live.runs[0]?.modelSelection.model, "gpt-5");
+      assert.equal(live.thread.modelSelection.model, "gpt-5");
+    }).pipe(Effect.provide(fixture.layer));
+  }),
+);
+
+it.live("a bot whose lineage is archived launches nothing, and its child keeps its mode", () =>
+  withGitRepo("launch-agent-profile-lineage-", ({ repo }) => {
+    const fixture = makeLaunchFixture({ workspaceRoot: repo });
+    return Effect.gen(function* () {
+      const profiles = yield* AgentProfileService.AgentProfileService;
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const spawnPolicy = { canCreateAgents: true, maxChildDepth: 2, maxChildren: 3 };
+      const profile = yield* profiles.create({
+        name: "Lead",
+        instructions: "Coordinate.",
+        spawnPolicy,
+        createdBy: { kind: "owner" },
+      });
+      const inherited = {
+        agentAuthority: { runtimeMode: "auto" as const, spawnPolicy },
+        agentInheritedProfile: {
+          profileId: profile.id,
+          name: profile.name,
+          instructions: profile.instructions,
+          spawnPolicy,
+          depth: 0,
+          runtimeModeCeiling: "full-access" as const,
+        },
+        runtimeMode: "auto" as const,
+      };
+      const worker = yield* launches.launch({
+        ...launchInput({ command: "command:launch:worker", thread: "thread:worker" }),
+        ...inherited,
+      });
+      assert.equal(worker.projection.thread.agentProfile?.runtimeModeCeiling, "auto");
+
+      yield* profiles.archive(profile.id);
+      const refused = yield* launches
+        .launch({
+          ...launchInput({ command: "command:launch:late", thread: "thread:late" }),
+          ...inherited,
+        })
+        .pipe(Effect.flip);
+      assert.equal(
+        refused._tag === "ThreadLaunchError" ? refused.operation : refused._tag,
+        "resolve-agent-profile",
+      );
     }).pipe(Effect.provide(fixture.layer));
   }),
 );

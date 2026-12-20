@@ -3,6 +3,9 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
+  type AgentProfileBinding,
+  AgentProfileId,
+  agentProfileIdentityOf,
   EnvironmentId,
   EventId,
   ProjectId,
@@ -59,6 +62,8 @@ const clientLaunchHarness = (input: {
   readonly refusedByCeiling?: true;
   /** A thread making the call, instead of a client. */
   readonly callerThread?: OrchestrationV2ThreadShell;
+  /** The bot the calling thread runs as. */
+  readonly callerProfile?: AgentProfileBinding;
   readonly isScratchProject?: (projectId: ProjectId) => boolean;
   readonly onDeleteProject?: (projectId: ProjectId) => void;
   readonly importThread?: ThreadImportService.ThreadImportService["Service"]["importThread"];
@@ -133,9 +138,26 @@ const clientLaunchHarness = (input: {
     Effect.map(ThreadManagement.ThreadManagementService, (real) =>
       ThreadManagement.ThreadManagementService.of({
         ...real,
+        getThreadRecords: (threadId, fields, filter) => {
+          if (threadId !== input.callerThread?.id || input.callerProfile === undefined) {
+            return real.getThreadRecords(threadId, fields, filter);
+          }
+          const caller = idleThreadProjection(input.callerThread);
+          return Effect.succeed({
+            ...caller,
+            thread: { ...caller.thread, agentProfile: input.callerProfile },
+          });
+        },
         // A thread exists once a launch started it.
         getThreadShell: (threadId) => {
-          if (threadId === input.callerThread?.id) return Effect.succeed(input.callerThread);
+          if (threadId === input.callerThread?.id) {
+            return Effect.succeed({
+              ...input.callerThread,
+              ...(input.callerProfile === undefined
+                ? {}
+                : { agentProfile: agentProfileIdentityOf(input.callerProfile) }),
+            });
+          }
           const launch = input.launched.find((candidate) => candidate.threadId === threadId);
           return Effect.succeed(
             launch === undefined
@@ -543,6 +565,54 @@ it.effect("a worker launched by a thread starts with that thread's tool override
       yield* call("t3_thread_launch", { projectId, title: "Worker", modelSelection });
 
       expect(launched[0]?.toolOverrides).toEqual(toolOverrides);
+    }),
+  ),
+);
+
+it.effect("a bot's launch is narrowed under its model pin, tools and budget", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      const instanceId = ProviderInstanceId.make("claudeAgent");
+      const callerProfile: AgentProfileBinding = {
+        profileId: AgentProfileId.make("profile:lead"),
+        name: "Lead",
+        instructions: "Coordinate.",
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
+        modelPreference: { instanceId, model: "claude-opus" },
+        toolAccess: { tools: ["t3_thread_launch"], skills: [] },
+        depth: 0,
+        runtimeModeCeiling: "full-access",
+      };
+      const { projectId, modelSelection, call } = yield* clientLaunchHarness({
+        runtimeModeCeiling: "full-access",
+        launched,
+        callerProfile,
+        callerThread: {
+          ...liveThreadShell(ThreadId.make("thread:lead"), { activeRunId: RunId.make("run:lead") }),
+          projectId: ProjectId.make("project:client-target"),
+          providerInstanceId: instanceId,
+          modelSelection: { instanceId, model: "claude-opus" },
+        },
+      });
+      const agentProfileId = AgentProfileId.make("profile:broad");
+      yield* call("t3_thread_launch", {
+        projectId,
+        title: "Worker",
+        modelSelection,
+        agentProfileId,
+      });
+
+      expect(launched[0]).toMatchObject({
+        agentProfileId,
+        agentAuthority: {
+          runtimeMode: "full-access",
+          spawnPolicy: callerProfile.spawnPolicy,
+          modelPreference: callerProfile.modelPreference,
+          toolAccess: callerProfile.toolAccess,
+        },
+        agentInheritedProfile: callerProfile,
+      });
     }),
   ),
 );

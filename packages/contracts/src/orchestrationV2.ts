@@ -1,5 +1,5 @@
 import { OrchestrationMessageContext } from "./composerContext.ts";
-import { AgentProfileBinding, AgentProfileId } from "./agentProfile.ts";
+import { AgentProfileBinding, AgentProfileId, AgentProfileIdentity } from "./agentProfile.ts";
 import { ThreadCapabilities } from "./workspaceContext.ts";
 import { withRecordIdTable } from "./orchestrationV2IdTable.ts";
 import { withCompactShellWire } from "./orchestrationV2ShellWire.ts";
@@ -2800,8 +2800,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
-  /** The Argos profile this thread runs as, fixed at launch. Absent from older servers. */
-  agentProfile: Schema.optional(AgentProfileBinding),
+  /** The Argos profile this thread runs as, without its instructions. Absent from older servers. */
+  agentProfile: Schema.optional(AgentProfileIdentity),
   /** Server-owned effective thread capability descriptor. Absent from older servers. */
   capabilities: Schema.optional(ThreadCapabilities),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),

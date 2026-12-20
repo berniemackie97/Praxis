@@ -28,6 +28,7 @@ import { McpSchema } from "effect/ai";
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
 import * as AgentProfileService from "../../../argos/agentProfiles/AgentProfileService.ts";
 import { CodexProviderCapabilities } from "../../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistryMock from "../../../provider/testUtils/providerRegistryMock.ts";
@@ -173,6 +174,26 @@ describe("bot tools", () => {
           child.child.id,
         );
 
+        // A child stays within what the caller's thread still holds, not the stored profile.
+        callerBinding = {
+          ...callerBinding,
+          runtimeModeCeiling: "approval-required",
+          spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
+        };
+        const made = yield* service.botCreate(callerScope, {
+          name: "Helper",
+          instructions: "Help.",
+          clientRequestId: "helper",
+        });
+        expect(made.profile.runtimeModeCeiling).toBe("approval-required");
+        expect(made.profile.spawnPolicy.canCreateAgents).toBe(false);
+        // Another caller's reuse of the same request id is its own request, not a conflict.
+        const other = yield* service.botCreate(
+          { ...callerScope, requestNamespace: "another-session" },
+          { name: "Other Helper", instructions: "Help.", clientRequestId: "helper" },
+        );
+        expect(other.profile.id).not.toBe(made.profile.id);
+
         // A profile from another environment is simply not in this environment's store.
         const missing = yield* service
           .botGet(callerScope, { profileId: AgentProfileId.make("profile:other-environment") })
@@ -268,7 +289,10 @@ describe("bot tools", () => {
       status: "ready",
       auth: { status: "authenticated" },
       checkedAt: "2026-01-01T00:00:00.000Z",
-      models: [{ slug: "gpt-5", name: "gpt-5", isCustom: false, capabilities: null }],
+      models: [
+        { slug: "gpt-5", name: "gpt-5", isCustom: false, capabilities: null },
+        { slug: "gpt-6", name: "gpt-6", isCustom: false, capabilities: null },
+      ],
       slashCommands: [],
       skills: [],
     };
@@ -361,6 +385,74 @@ describe("bot tools", () => {
         toolAccess: { tools: ["delegate_task"], skills: [] },
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
       });
+
+      // The lead's own model pin is a limit, so naming a target does not get around it.
+      expect(
+        yield* refusalCode(
+          service.delegateTask(callerScope, {
+            task: "Use the bigger model.",
+            target: { providerInstanceId: codexInstanceId, model: "gpt-6" },
+            mode: "async",
+          }),
+        ),
+      ).toBe("capability_denied");
+      expect(
+        yield* refusalCode(
+          service.createThreads(callerScope, {
+            threads: [{ target: { providerInstanceId: codexInstanceId, model: "gpt-6" } }],
+          }),
+        ),
+      ).toBe("capability_denied");
+
+      // A scheduled new thread has no profile, so a bot schedules only into its own thread.
+      const projects = yield* ProjectStore.ProjectStoreV2;
+      const projectId = ProjectId.make("project:front-desk");
+      yield* projects.apply({
+        sequence: 0,
+        eventId: EventId.make("seed:front-desk"),
+        aggregateKind: "project",
+        aggregateId: projectId,
+        occurredAt: "2026-01-01T00:00:00.000Z",
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.created",
+        payload: {
+          projectId,
+          title: "Project",
+          workspaceRoot: process.cwd(),
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      });
+      expect(
+        yield* refusalCode(
+          service.scheduleTask(callerScope, {
+            prompt: "Run without my limits.",
+            schedule: { type: "interval", everyMs: 60_000 },
+            bindToCurrentThread: false,
+          }),
+        ),
+      ).toBe("capability_denied");
+
+      // A spent budget is spent in a linked environment too.
+      callerBinding = {
+        ...callerBinding,
+        spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+      };
+      expect(
+        yield* refusalCode(
+          service.delegateTask(callerScope, {
+            task: "Run it over there.",
+            target: { environmentId: EnvironmentId.make("linked") },
+            mode: "async",
+          }),
+        ),
+      ).toBe("capability_denied");
+      expect(dispatched).toHaveLength(1);
     }).pipe(
       Effect.provide(
         Mcp.layer.pipe(Layer.provide(layerThreads), Layer.provideMerge(layerCoreWithProvider)),
