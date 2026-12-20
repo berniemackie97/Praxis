@@ -1,4 +1,4 @@
-import { AgentProfileId, botMentionSource, type AgentProfile } from "@t3tools/contracts";
+import { AgentProfileId, botMentionSource, type AgentProfileSummary } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -8,14 +8,13 @@ import {
   parentTextForBotCallIns,
 } from "./composerBotMentions";
 
-const profile = (id: string, name: string, instructions = "Help out."): AgentProfile => ({
+const profile = (id: string, name: string, description = "Help out."): AgentProfileSummary => ({
   id: AgentProfileId.make(id),
   name,
-  instructions,
+  description,
   spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
   depth: 0,
   runtimeModeCeiling: "full-access",
-  createdBy: { kind: "owner" },
   createdAt: DateTime.makeUnsafe("2026-12-19T00:00:00.000Z"),
   updatedAt: DateTime.makeUnsafe("2026-12-19T00:00:00.000Z"),
   archivedAt: null,

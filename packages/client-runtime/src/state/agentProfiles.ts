@@ -16,9 +16,11 @@ export function createAgentProfileAtoms<R, E>(
     label: "environment-data:agent-profiles:subscribe",
     tag: WS_METHODS.agentProfilesSubscribe,
   });
-  type LiveProfiles = ReturnType<typeof live>;
+  type LiveProfiles = Atom.Atom<Atom.Type<ReturnType<typeof live>>>;
   // No environment means no subscription; the hook reads this instead of a family member.
-  const offline = Atom.make(AsyncResult.initial(false)) as LiveProfiles;
+  const offline: LiveProfiles = Atom.make<Atom.Type<ReturnType<typeof live>>>(
+    AsyncResult.initial(false),
+  );
   return {
     /** Every profile summary in the environment, archived included, updated live. */
     profiles: (environmentId: EnvironmentId | null): LiveProfiles =>

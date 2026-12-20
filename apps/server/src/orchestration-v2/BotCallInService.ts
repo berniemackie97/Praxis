@@ -100,7 +100,7 @@ const make = Effect.gen(function* () {
    * The bot disappeared between the send's check and this effect. Nothing can retry it into
    * existence, so the caller gets a typed notice in its thread instead of a silent log line.
    */
-  const announceSkipped = Effect.fnUntraced(function* (input: {
+  const announceSkipped = Effect.fn("BotCallInService.announceSkipped")(function* (input: {
     readonly threadId: ThreadId;
     readonly run: {
       readonly id: RunId;

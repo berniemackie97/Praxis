@@ -16,7 +16,7 @@ type ProfilesSnapshot = { readonly profiles: ReadonlyArray<AgentProfileSummary> 
 
 const state = vi.hoisted(() => ({
   threads: [] as ReadonlyArray<unknown>,
-  profilesAtom: null as unknown as Atom.Writable<AsyncResult.AsyncResult<ProfilesSnapshot>>,
+  profilesAtom: undefined as Atom.Writable<AsyncResult.AsyncResult<ProfilesSnapshot>> | undefined,
 }));
 
 vi.mock("../state/entities", () => ({
@@ -37,7 +37,7 @@ vi.mock("../state/threads", async () => {
 vi.mock(import("../state/agentProfiles"), async (original) => ({
   ...(await original()),
   agentProfileAtoms: {
-    profiles: () => state.profilesAtom,
+    profiles: () => state.profilesAtom!,
   },
 }));
 
@@ -217,9 +217,10 @@ it("shows no front desk for an archived lead, and only New bot when there are no
 
 it("updates the sidebar bot list live when the profile stream adds, renames, pins, or archives bots", async () => {
   state.threads = [];
-  state.profilesAtom = Atom.make<AsyncResult.AsyncResult<ProfilesSnapshot>>(
+  const profilesAtom = Atom.make<AsyncResult.AsyncResult<ProfilesSnapshot>>(
     AsyncResult.success({ profiles: [profile(iris, "Iris")] }),
   );
+  state.profilesAtom = profilesAtom;
   const registry = AtomRegistry.make();
   await using screen = await render(
     <RegistryContext.Provider value={registry}>
@@ -233,7 +234,7 @@ it("updates the sidebar bot list live when the profile stream adds, renames, pin
   // Another client or agent renames Iris, pins Moss as Front desk, and spawns a helper under Moss.
   act(() => {
     registry.set(
-      state.profilesAtom,
+      profilesAtom,
       AsyncResult.success({
         profiles: [
           profile(iris, "Iris Prime"),
@@ -252,7 +253,7 @@ it("updates the sidebar bot list live when the profile stream adds, renames, pin
   // Archiving Iris drops its sidebar row immediately.
   act(() => {
     registry.set(
-      state.profilesAtom,
+      profilesAtom,
       AsyncResult.success({
         profiles: [
           profile(iris, "Iris Prime", { archivedAt: DateTime.makeUnsafe("2026-02-02T00:00:00Z") }),

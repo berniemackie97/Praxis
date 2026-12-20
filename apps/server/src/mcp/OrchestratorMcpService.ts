@@ -4021,13 +4021,15 @@ const make = Effect.gen(function* () {
         .pipe(Effect.mapError(profileFailure));
       // Full instructions are for the caller's own lineage and the Front desk; every other bot
       // is a summary, so one bot cannot read another's job text.
-      const inLineage = yield* agentProfiles
-        .sharesLineageWith({ profileId: targetProfileId, callerProfileId: binding.profileId })
-        .pipe(Effect.mapError(profileFailure));
       const frontDesk = lineage.profile.frontDesk === true && lineage.profile.archivedAt == null;
+      const includeInstructions =
+        frontDesk ||
+        (yield* agentProfiles
+          .sharesLineageWith({ profileId: targetProfileId, callerProfileId: binding.profileId })
+          .pipe(Effect.mapError(profileFailure)));
       return {
         profile: agentProfileSummaryOf(lineage.profile),
-        ...(inLineage || frontDesk ? { instructions: lineage.profile.instructions } : {}),
+        ...(includeInstructions ? { instructions: lineage.profile.instructions } : {}),
         parent: lineage.parent === null ? null : agentProfileSummaryOf(lineage.parent),
         children: lineage.children.map(agentProfileSummaryOf),
         auditEvents: lineage.auditEvents,

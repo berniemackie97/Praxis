@@ -268,10 +268,7 @@ const make = Effect.gen(function* () {
         // Subscribe before the snapshot, so a change between the two is queued, not lost.
         const subscription = yield* PubSub.subscribe(changes);
         const initial = yield* summaries;
-        return Stream.concat(
-          Stream.make(initial),
-          Stream.fromEffectRepeat(PubSub.take(subscription)),
-        );
+        return Stream.concat(Stream.make(initial), Stream.fromSubscription(subscription));
       }),
     ),
 

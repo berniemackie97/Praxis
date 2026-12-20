@@ -21,7 +21,7 @@ const now = DateTime.makeUnsafe("2026-12-19T10:00:00.000Z");
 type ProfilesSnapshot = { readonly profiles: ReadonlyArray<AgentProfileSummary> };
 
 const state = vi.hoisted(() => ({
-  profilesAtom: null as unknown as Atom.Writable<AsyncResult.AsyncResult<ProfilesSnapshot>>,
+  profilesAtom: undefined as Atom.Writable<AsyncResult.AsyncResult<ProfilesSnapshot>> | undefined,
   get: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
@@ -46,14 +46,16 @@ const summary = (
 });
 
 function setup(initial: ReadonlyArray<AgentProfileSummary> = []) {
-  state.profilesAtom = Atom.make<AsyncResult.AsyncResult<ProfilesSnapshot>>(
+  const profilesAtom = Atom.make<AsyncResult.AsyncResult<ProfilesSnapshot>>(
     AsyncResult.success({ profiles: initial }),
   );
+  state.profilesAtom = profilesAtom;
   state.get.mockReset();
   state.create.mockReset();
   state.update.mockReset();
   state.archive.mockReset();
   state.unarchive.mockReset();
+  return profilesAtom;
 }
 
 vi.mock(import("../state/environments"), async (original) => ({
@@ -66,7 +68,7 @@ vi.mock(import("../state/agentProfiles"), async (original) => {
   return {
     ...actual,
     agentProfileAtoms: {
-      profiles: () => state.profilesAtom,
+      profiles: () => state.profilesAtom!,
     },
     agentProfilesGetCommand: {
       ...actual.agentProfilesGetCommand,
@@ -100,7 +102,7 @@ it("updates rows live from the summary stream and loads full instructions on Edi
     instructions: "Review pull requests carefully and cite every finding.",
     createdBy: { kind: "owner" },
   };
-  setup([irisSummary]);
+  const profilesAtom = setup([irisSummary]);
   state.get.mockReturnValue(Effect.succeed(irisFull));
 
   const registry = AtomRegistry.make();
@@ -116,7 +118,7 @@ it("updates rows live from the summary stream and loads full instructions on Edi
   // A profile created or renamed elsewhere arrives on the summary stream without a refetch.
   act(() => {
     registry.set(
-      state.profilesAtom,
+      profilesAtom,
       AsyncResult.success({
         profiles: [
           summary(iris, "Iris Prime", { description: "Code reviewer" }),

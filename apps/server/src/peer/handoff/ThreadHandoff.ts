@@ -131,6 +131,17 @@ export class ThreadHandoff extends Context.Service<
 const STILL_FENCED =
   "This thread arrived over a limited link. Its user here makes it a normal thread before it can move on.";
 
+// Agent profiles are local to one environment, so the bot a thread runs as cannot move with it.
+const refuseBotHandoff = (agentProfile: { readonly name: string } | undefined) =>
+  agentProfile === undefined
+    ? Effect.void
+    : Effect.fail(
+        new ThreadHandoffError({
+          reason: "refused",
+          message: `This thread runs as the bot ${agentProfile.name}, and bots stay in their own environment. Start a thread without the bot to move it.`,
+        }),
+      );
+
 const SUBAGENTS_STILL_WORK =
   "Background subagents are still working in this thread. Move it once they finish, or stop them and move it: it brings their reports and, where it can, the files they changed so far.";
 
@@ -1240,14 +1251,7 @@ const make = Effect.gen(function* () {
       if (thread.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin)) {
         return yield* new ThreadHandoffError({ reason: "refused", message: STILL_FENCED });
       }
-      // Agent profiles are local to one environment, so the bot a thread runs as cannot come with
-      // it. Carrying it would mean recreating a profile (and its authority) on the other machine.
-      if (thread.agentProfile !== undefined) {
-        return yield* new ThreadHandoffError({
-          reason: "refused",
-          message: `This thread runs as the bot ${thread.agentProfile.name}, and bots stay in their own environment. Start a thread without the bot to move it.`,
-        });
-      }
+      yield* refuseBotHandoff(thread.agentProfile);
       const current = thread.handoff?.state ?? null;
       if (current === "pending" || current === "departing" || current === "departed") {
         return yield* new ThreadHandoffError({
@@ -1316,14 +1320,7 @@ const make = Effect.gen(function* () {
       if (thread.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin)) {
         return yield* new ThreadHandoffError({ reason: "refused", message: STILL_FENCED });
       }
-      // Agent profiles are local to one environment, so the bot a thread runs as cannot come with
-      // it. Carrying it would mean recreating a profile (and its authority) on the other machine.
-      if (thread.agentProfile !== undefined) {
-        return yield* new ThreadHandoffError({
-          reason: "refused",
-          message: `This thread runs as the bot ${thread.agentProfile.name}, and bots stay in their own environment. Start a thread without the bot to move it.`,
-        });
-      }
+      yield* refuseBotHandoff(thread.agentProfile);
       const current = thread.handoff?.state ?? null;
       if (current === "pending" || current === "departing" || current === "departed") {
         return yield* new ThreadHandoffError({

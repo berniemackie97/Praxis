@@ -31,6 +31,7 @@ export function useBotConversation(input: {
   const threads = useQuietThreadShells();
   const projectIds = input.projectIds;
   const thread = botConversationThread({
+    environmentId: input.environmentId,
     profileId: input.profileId,
     threads,
     ...(projectIds === undefined ? {} : { projectIds }),
