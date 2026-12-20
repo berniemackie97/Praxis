@@ -23,6 +23,8 @@ import { AiError, McpProtocol, McpSchema, McpServer, Tool, Toolkit } from "effec
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
   AuthSessionId,
+  ComputerUseError,
+  type ComputerUseStateSnapshot,
   DeviceToolError,
   managedCapabilityDenial,
   OrchestratorMcpFailure,
@@ -41,6 +43,11 @@ import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DeviceService from "../device/DeviceService.ts";
+import { ComputerUse, layer as computerUseLayer } from "../computerUse/ComputerUse.ts";
+import {
+  ComputerUseAudit,
+  layer as computerUseAuditLayer,
+} from "../computerUse/ComputerUseAudit.ts";
 import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
@@ -124,6 +131,12 @@ import {
   DeviceScreenshotToolkit,
   DeviceStandardToolkit,
 } from "./toolkits/device/tools.ts";
+import * as ComputerUseHandlers from "./toolkits/computerUse/handlers.ts";
+import {
+  ComputerUseStandardToolkit,
+  ComputerUseStateToolkit,
+  GetAppStateTool,
+} from "./toolkits/computerUse/tools.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
@@ -1095,6 +1108,93 @@ const registerDeviceScreenshot = Effect.fn("McpHttpServer.registerDeviceScreensh
   );
 });
 
+const isComputerUseError = Schema.is(ComputerUseError);
+
+/**
+ * Computer-use state is text plus an optional image, so it cannot use the
+ * one-screenshot shape of `registerImageTool`.
+ */
+const registerComputerUseState = Effect.fn("McpHttpServer.registerComputerUseState")(function* () {
+  const computer = yield* ComputerUse;
+  const audit = yield* ComputerUseAudit;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const built = yield* decodeAsAdvertised(ComputerUseStateToolkit);
+  const server = yield* McpServer.McpServer;
+  yield* server.addTool({
+    tool: new McpSchema.Tool({
+      name: GetAppStateTool.name,
+      description: Tool.getDescription(GetAppStateTool),
+      inputSchema: advertisedJsonSchema(GetAppStateTool),
+      annotations: {
+        ...Context.getOption(GetAppStateTool.annotations, Tool.Title).pipe(
+          Option.map((title) => ({ title })),
+          Option.getOrUndefined,
+        ),
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    }),
+    annotations: GetAppStateTool.annotations,
+    handle: (payload) =>
+      Effect.withFiber((fiber) => {
+        const invocation = Context.getUnsafe(
+          fiber.context,
+          McpInvocationContext.McpInvocationContext,
+        );
+        return built.handle("get_app_state", payload).pipe(
+          Stream.unwrap,
+          Stream.run(Sink.last()),
+          Effect.flatMap(Effect.fromOption),
+          Effect.provideService(ComputerUse, computer),
+          Effect.provideService(ComputerUseAudit, audit),
+          Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
+          Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
+          Effect.matchCauseEffect({
+            onFailure: imageToolFailure(GetAppStateTool.name, "get_app_state", (error) =>
+              isComputerUseError(error)
+                ? error.message
+                : (parameterValidationMessage(error) ?? "Computer use failed."),
+            ),
+            onSuccess: ({ encodedResult }) => {
+              const { screenshot, ...rest } = encodedResult as ComputerUseStateSnapshot;
+              const metadata = {
+                ...rest,
+                screenshot:
+                  screenshot === null
+                    ? null
+                    : {
+                        mimeType: screenshot.mimeType,
+                        width: screenshot.width,
+                        height: screenshot.height,
+                      },
+              };
+              return Effect.succeed(
+                new McpSchema.CallToolResult({
+                  isError: false,
+                  structuredContent: metadata,
+                  content: [
+                    { type: "text", text: JSON.stringify(metadata) },
+                    ...(screenshot === null
+                      ? []
+                      : [
+                          {
+                            type: "image" as const,
+                            data: new Uint8Array(Buffer.from(screenshot.data, "base64")),
+                            mimeType: screenshot.mimeType,
+                          },
+                        ]),
+                  ],
+                }),
+              );
+            },
+          }),
+        );
+      }),
+  });
+});
+
 const isOrchestratorMcpFailure = Schema.is(OrchestratorMcpFailure);
 const isDeviceToolError = Schema.is(DeviceToolError);
 
@@ -1708,6 +1808,11 @@ export const layerDeviceToolkit = Layer.mergeAll(
   layerDeviceScreenshotRegistration,
 );
 
+const layerComputerUseToolkit = Layer.mergeAll(
+  servedToolkitRegistration(ComputerUseStandardToolkit, ComputerUseHandlers.layerStandard),
+  imageToolRegistration(registerComputerUseState(), ComputerUseHandlers.layerState),
+).pipe(Layer.provide(Layer.mergeAll(computerUseLayer, computerUseAuditLayer)));
+
 /**
  * `McpServer` for in-process calls, which provide `McpInvocationContext`
  * around `callTool` as the auth middleware does for each /mcp request.
@@ -1754,6 +1859,7 @@ export const layerTools = Layer.mergeAll(
   layerPullRequestsToolkit,
   layerIssuesToolkit,
   layerDeviceToolkit,
+  layerComputerUseToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
 );

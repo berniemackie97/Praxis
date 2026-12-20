@@ -1,0 +1,132 @@
+{
+  "target": {
+    "label": "Codex Computer Use",
+    "version": "26.1217.1002610",
+    "platform": "macOS arm64",
+    "analysisRole": "behavioral reference only; never a Praxis runtime dependency"
+  },
+  "method": {
+    "surface": "MCP initialize and tools/list over the SkyComputerUseClient stdio entrypoint",
+    "runtimeProbe": "tools/call list_apps returned isError with error code -10000 because the sender process was not authenticated when the client was launched outside its host application",
+    "static": "REA inspect-macho, inspect-signature and inspect-native-dispatch-metadata on the app bundle",
+    "cleanRoom": "Only the public MCP interface, protocol identifiers, metadata and observable behavior were used. No source, assets, bundled code or documentation text were copied."
+  },
+  "tools": [
+    {
+      "name": "list_apps",
+      "inputFields": [],
+      "required": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_app_state",
+      "inputFields": ["app"],
+      "required": ["app"],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "click",
+      "inputFields": ["app", "click_count", "element_index", "mouse_button", "x", "y"],
+      "required": ["app"],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "perform_secondary_action",
+      "inputFields": ["action", "app", "element_index"],
+      "required": ["app", "element_index", "action"],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_value",
+      "inputFields": ["app", "element_index", "value"],
+      "required": ["app", "element_index", "value"],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "select_text",
+      "inputFields": ["app", "element_index", "prefix", "selection", "suffix", "text"],
+      "required": ["app", "element_index", "text"],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "scroll",
+      "inputFields": ["app", "direction", "element_index", "pages"],
+      "required": ["app", "element_index", "direction"],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "drag",
+      "inputFields": ["app", "from_x", "from_y", "to_x", "to_y"],
+      "required": ["app", "from_x", "from_y", "to_x", "to_y"],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "press_key",
+      "inputFields": ["app", "key"],
+      "required": ["app", "key"],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "type_text",
+      "inputFields": ["app", "text"],
+      "required": ["app", "text"],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    }
+  ],
+  "architectureFacts": [
+    "The MCP surface is implemented by the nested client app; native app control is served by a separate service process over an XPC protocol.",
+    "The XPC protocol has request, foreground-context subscription and unsubscribe operations.",
+    "The service binary contains AppKit, Accessibility and ScreenCaptureKit dispatch metadata, consistent with a native AX plus window-capture implementation.",
+    "The client is signed with a Developer ID identity and is sandbox/entitlement constrained; launching it outside its host does not authenticate the sender."
+  ]
+}

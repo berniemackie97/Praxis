@@ -80,6 +80,28 @@ T3 Code signed in to through the MCP gateway. OpenCode 1.x gets
 them only when T3 Code starts the OpenCode server, not on one set by URL. Muse Code and Pi aren't
 supported yet.
 
+## Computer use on macOS
+
+T3 Code can let an agent read and operate another Mac app. It exposes the app's
+accessibility tree and a screenshot, then offers element clicks, coordinate
+clicks, secondary accessibility actions, value changes, text selection,
+scrolling, dragging, key presses and literal typing. The tools are part of T3
+Code's own MCP server, so every provider session that reaches that server gets
+them; there is no `mcpServers` entry to add.
+
+Computer use follows the thread's **computerUse** capability. Repository
+workspaces have it by default, and it is removed for read-only callers, personal
+workspaces and runtime modes that cannot act. macOS also requires **Accessibility**
+and **Screen Recording** permission for the app hosting T3 Code. Without
+Accessibility the agent can do nothing; without Screen Recording it can still
+read the accessibility tree but cannot return a screenshot or map pixel
+coordinates.
+
+The agent can act with the same authority as the person at the keyboard, so use
+it only in threads you trust, keep an eye on the app it drives, and stop the run
+if it does something unexpected. Each call is written to a bounded audit log in
+the T3 Code logs directory without typed text, field values or key names.
+
 ## Skills
 
 `"disabledSkills": ["grill-me"]` hides those skills from agents on the environment. Use each skill's

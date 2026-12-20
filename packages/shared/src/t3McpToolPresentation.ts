@@ -96,6 +96,7 @@ export type T3McpToolSummaryAction =
   | "ci-rerun"
   | "browser"
   | "device"
+  | "computer-use"
   | "html-preview"
   | "html-render"
   | "send-to-user"
@@ -381,6 +382,20 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "device",
   ),
   device_close: tool(["Close", "Closing", "Closed", "a device"], "device", "device"),
+  list_apps: tool(["List", "Listing", "Listed", "apps"], "computer-use", "device"),
+  get_app_state: tool(["Read", "Reading", "Read", "app state"], "computer-use", "device"),
+  click: tool(["Click", "Clicking", "Clicked", "an element"], "computer-use", "device"),
+  perform_secondary_action: tool(
+    ["Perform", "Performing", "Performed", "a secondary action"],
+    "computer-use",
+    "device",
+  ),
+  set_value: tool(["Set", "Setting", "Set", "an element value"], "computer-use", "device"),
+  select_text: tool(["Select", "Selecting", "Selected", "text"], "computer-use", "device"),
+  scroll: tool(["Scroll", "Scrolling", "Scrolled", "an element"], "computer-use", "device"),
+  drag: tool(["Drag", "Dragging", "Dragged", "between points"], "computer-use", "device"),
+  press_key: tool(["Press", "Pressing", "Pressed", "a key"], "computer-use", "device"),
+  type_text: tool(["Type", "Typing", "Typed", "text"], "computer-use", "device"),
   run_scheduled_task_now: tool(
     ["Run", "Running", "Requested a run of", "a scheduled task"],
     "schedule-run",
