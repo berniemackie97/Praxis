@@ -31,6 +31,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentProfilesCreate]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentProfilesUpdate]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentProfilesArchive]: AuthOrchestrationOperateScope,
+  // A call-in starts an agent in the thread, as sending a message does.
+  [WS_METHODS.botsCallIn]: AuthOrchestrationOperateScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,

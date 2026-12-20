@@ -1,6 +1,10 @@
 import { collectComposerModelMentions } from "@t3tools/client-runtime/composer-model-mentions";
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
-import type { AssistantCitation } from "@t3tools/contracts";
+import {
+  collectBotMentions,
+  type AgentProfileId,
+  type AssistantCitation,
+} from "@t3tools/contracts";
 import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import {
@@ -18,6 +22,11 @@ export type ComposerPromptSegment =
   | {
       type: "mention";
       path: string;
+      source: string;
+    }
+  | {
+      type: "bot";
+      profileId: AgentProfileId;
       source: string;
     }
   | {
@@ -130,10 +139,20 @@ export function collectComposerPromptInlineTokens(text: string) {
     collectComposerInlineTokens(text, { findMath: markdownMathRanges }),
   );
   const models = collectModelTokens(text, inlineTokens);
-  const tokens =
+  const withModels =
     models.length === 0
       ? inlineTokens
       : [...inlineTokens, ...models].sort((left, right) => left.start - right.start);
+  const bots = collectBotMentions(text).map((mention) => ({ ...mention, type: "bot" as const }));
+  const tokens =
+    bots.length === 0
+      ? withModels
+      : [
+          ...withModels.filter(
+            (token) => !bots.some((bot) => token.start < bot.end && token.end > bot.start),
+          ),
+          ...bots,
+        ].sort((left, right) => left.start - right.start);
   const citations = collectAssistantCitations(text);
   const references = collectComposerContextReferences(text);
   if (citations.length === 0 && references.length === 0) return tokens;
@@ -182,6 +201,12 @@ function splitPromptTextIntoComposerSegments(text: string): ComposerPromptSegmen
       segments.push({
         type: "mention",
         path: match.value,
+        source: match.source,
+      });
+    } else if (match.type === "bot") {
+      segments.push({
+        type: "bot",
+        profileId: match.profileId,
         source: match.source,
       });
     } else if (match.type === "model") {

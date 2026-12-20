@@ -114,7 +114,13 @@ import {
   responseContextReference,
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
-import { agentProfilesCreateCommand, refreshAgentProfiles } from "../../state/agentProfiles";
+import {
+  agentProfilesCreateCommand,
+  botCallInCommand,
+  refreshAgentProfiles,
+} from "../../state/agentProfiles";
+import { useAgentProfilesList } from "~/agentProfiles/useAgentProfilesList";
+import { botCallInProfileIds, parentTextForBotCallIns } from "./composerBotMentions";
 import { botLaunchAfterCreate, planBotSend } from "../../agentProfiles/botDraftSend";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { startComposerTurn, threadEnvironment } from "../../state/threads";
@@ -349,6 +355,7 @@ interface ComposerSendInput {
  */
 export function useComposerSend(input: ComposerSendInput) {
   const m = useStableCallback(useMessages());
+  const botProfiles = useAgentProfilesList(input.environmentId);
   const {
     environmentId,
     routeThreadKey,
@@ -1226,12 +1233,19 @@ export function useComposerSend(input: ComposerSendInput) {
     );
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
+    // A mentioned bot is called into the thread after this message commits. The parent reads
+    // the mention as a name, not as the chip's profile-id token.
+    const calledInBots = botCallInProfileIds(messageTextForSend);
+    const parentMessageText = parentTextForBotCallIns(
+      messageTextForSend,
+      (profileId) => botProfiles.find((profile) => profile.id === profileId)?.name,
+    );
     const outgoingMessageText = formatOutgoingPrompt({
       provider: ctxSelectedProvider,
       model: ctxSelectedModel,
       models: ctxSelectedProviderModels,
       effort: ctxSelectedPromptEffort,
-      text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+      text: parentMessageText || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
     });
     if (
       isCurrentRouteThread() &&
@@ -1886,6 +1900,27 @@ export function useComposerSend(input: ComposerSendInput) {
         } else if (currentRouteThreadKeyRef.current === routeThreadKey) {
           if (submissionIntent === "background") handleNewThreadInActiveProject();
           else advanceToNextThread?.();
+        }
+        // A mentioned bot joins this message's turn. The message is already sent, so a
+        // refusal (archived profile, no spawn authority) is reported, not rolled back.
+        for (const profileId of calledInBots) {
+          const called = await runAtomCommand(
+            appAtomRegistry,
+            botCallInCommand,
+            {
+              environmentId,
+              input: { threadId: threadIdForSend, messageId: messageIdForSend, profileId },
+            },
+            { reportFailure: false, reportDefect: false },
+          );
+          if (called._tag === "Failure") {
+            toastManager.add({
+              type: "error",
+              title:
+                thrownErrorMessage(squashAtomCommandFailure(called)) ??
+                m(msg("Could not call in the bot.")),
+            });
+          }
         }
         void recordPromptSent(environmentId);
       }

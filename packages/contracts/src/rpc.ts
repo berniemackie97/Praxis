@@ -557,6 +557,7 @@ import {
   AgentProfilesListResult,
   AgentProfilesUpdateInput,
 } from "./agentProfile.ts";
+import { BotCallInError, BotCallInInput, BotCallInResult } from "./botMention.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -709,6 +710,7 @@ export const WS_METHODS = {
   agentProfilesCreate: "agentProfiles.create",
   agentProfilesUpdate: "agentProfiles.update",
   agentProfilesArchive: "agentProfiles.archive",
+  botsCallIn: "bots.callIn",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
   serverPrepareAcpRegistryAgent: "server.prepareAcpRegistryAgent",
   serverUninstallAcpRegistryManagedBinary: "server.uninstallAcpRegistryManagedBinary",
@@ -1314,6 +1316,12 @@ const WsAgentProfilesArchiveRpc = Rpc.make(WS_METHODS.agentProfilesArchive, {
   payload: AgentProfilesArchiveInput,
   success: AgentProfile,
   error: AgentProfileRpcErrorUnion,
+});
+
+const WsBotsCallInRpc = Rpc.make(WS_METHODS.botsCallIn, {
+  payload: BotCallInInput,
+  success: BotCallInResult,
+  error: Schema.Union([EnvironmentAuthorizationError, AgentProfileRpcError, BotCallInError]),
 });
 
 const WsServerCheckSecretSourceRpc = Rpc.make(WS_METHODS.serverCheckSecretSource, {
@@ -2960,6 +2968,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentProfilesCreateRpc,
   WsAgentProfilesUpdateRpc,
   WsAgentProfilesArchiveRpc,
+  WsBotsCallInRpc,
   WsServerSearchAcpRegistryRpc,
   WsServerPrepareAcpRegistryAgentRpc,
   WsServerUninstallAcpRegistryManagedBinaryRpc,

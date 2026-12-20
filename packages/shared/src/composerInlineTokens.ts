@@ -193,6 +193,8 @@ function collectMentionTokens(text: string): ComposerInlineToken[] {
           : stripTrailingMentionPunctuation(rawPath);
       if (
         !path ||
+        // A bot mention (`@bot:<profileId>`) is its own chip, not a file.
+        path.startsWith("bot:") ||
         (quotedPath === undefined &&
           (SCOPED_PACKAGE_REFERENCE_REGEX.test(path) || DECORATOR_CALL_REFERENCE_REGEX.test(path)))
       ) {

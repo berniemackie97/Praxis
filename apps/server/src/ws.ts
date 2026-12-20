@@ -161,6 +161,7 @@ import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ThreadManagementService from "./orchestration-v2/ThreadManagementService.ts";
+import * as BotCallInService from "./orchestration-v2/BotCallInService.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
@@ -3526,6 +3527,7 @@ const layerWsRpc = (
         const secretCheck = yield* SecretCheck.SecretCheck;
         const logosKnowledge = yield* LogosKnowledge.LogosKnowledgeClient;
         const agentProfiles = yield* AgentProfileService.AgentProfileService;
+        const botCallIn = yield* BotCallInService.BotCallInService;
         const cloudLink = yield* Effect.serviceOption(CloudLink.CloudLink);
         // Knowledge operations are local-owner only: desktop-managed-local policy, a session
         // minted from the desktop bootstrap secret (not any browser-cookie grant), an explicit
@@ -4515,6 +4517,7 @@ const layerWsRpc = (
             agentProfiles.create({ ...input, createdBy: { kind: "owner" } }),
           [WS_METHODS.agentProfilesUpdate]: (input) => agentProfiles.update(input),
           [WS_METHODS.agentProfilesArchive]: ({ profileId }) => agentProfiles.archive(profileId),
+          [WS_METHODS.botsCallIn]: (input) => botCallIn.callIn(input),
           [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
             TraceDiagnostics.readTraceDiagnostics({
               traceFilePath: config.serverTracePath,
