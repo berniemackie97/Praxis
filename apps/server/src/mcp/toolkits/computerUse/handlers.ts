@@ -166,17 +166,19 @@ const list_apps = McpToolAccess.readsAsCaller(
   { requiredThreadCapability: "computerUse" },
 );
 
-const get_app_state = McpToolAccess.writesWithCapability(
-  (input: ComputerUseGetAppStateInput) =>
-    audited(
-      "get_app_state",
-      input,
-      call("get_app_state", input).pipe(
-        Effect.flatMap((raw) => decode(ComputerUseStateSnapshot, raw, "get_app_state")),
-      ),
-      (state) => state.app,
+/** Computer use acts as the calling thread; an outside MCP client has no thread credential. */
+const threadAction = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
+  McpToolAccess.actsAsCaller(handle, { requiredThreadCapability: "computerUse" });
+
+const get_app_state = threadAction((input: ComputerUseGetAppStateInput) =>
+  audited(
+    "get_app_state",
+    input,
+    call("get_app_state", input).pipe(
+      Effect.flatMap((raw) => decode(ComputerUseStateSnapshot, raw, "get_app_state")),
     ),
-  { requiredThreadCapability: "computerUse" },
+    (state) => state.app,
+  ),
 );
 
 const action =
@@ -190,42 +192,23 @@ const action =
       ),
     );
 
-const click = McpToolAccess.writesWithCapability(action<ComputerUseClickInput>("click"), {
-  requiredThreadCapability: "computerUse",
-});
+const click = threadAction(action<ComputerUseClickInput>("click"));
 
-const perform_secondary_action = McpToolAccess.writesWithCapability(
+const perform_secondary_action = threadAction(
   action<ComputerUseSecondaryActionInput>("perform_secondary_action"),
-  { requiredThreadCapability: "computerUse" },
 );
 
-const set_value = McpToolAccess.writesWithCapability(
-  action<ComputerUseSetValueInput>("set_value"),
-  { requiredThreadCapability: "computerUse" },
-);
+const set_value = threadAction(action<ComputerUseSetValueInput>("set_value"));
 
-const select_text = McpToolAccess.writesWithCapability(
-  action<ComputerUseSelectTextInput>("select_text"),
-  { requiredThreadCapability: "computerUse" },
-);
+const select_text = threadAction(action<ComputerUseSelectTextInput>("select_text"));
 
-const scroll = McpToolAccess.writesWithCapability(action<ComputerUseScrollInput>("scroll"), {
-  requiredThreadCapability: "computerUse",
-});
+const scroll = threadAction(action<ComputerUseScrollInput>("scroll"));
 
-const drag = McpToolAccess.writesWithCapability(action<ComputerUseDragInput>("drag"), {
-  requiredThreadCapability: "computerUse",
-});
+const drag = threadAction(action<ComputerUseDragInput>("drag"));
 
-const press_key = McpToolAccess.writesWithCapability(
-  action<ComputerUsePressKeyInput>("press_key"),
-  { requiredThreadCapability: "computerUse" },
-);
+const press_key = threadAction(action<ComputerUsePressKeyInput>("press_key"));
 
-const type_text = McpToolAccess.writesWithCapability(
-  action<ComputerUseTypeTextInput>("type_text"),
-  { requiredThreadCapability: "computerUse" },
-);
+const type_text = threadAction(action<ComputerUseTypeTextInput>("type_text"));
 
 export const layerStandard = McpToolAccess.toLayer(ComputerUseStandardToolkit, {
   list_apps,
