@@ -2,18 +2,18 @@
 
 ## Gaps
 
-| Gap                                               | Impact                                                                                                                                     | Current behavior                                                                                               |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Reference action behavior was not observable      | Semantic parity beyond the advertised surface is unproven                                                                                  | We match names/fields and document our semantics; no reference action is claimed                               |
-| No Windows UIAutomation backend                   | Computer use fails on Windows                                                                                                              | `unsupported_platform` / helper unavailable; contracts and service boundary are portable                       |
-| No per-app approval UI                            | A thread with `computerUse` can drive any app the user can drive                                                                           | Thread capability + macOS TCC + audit log                                                                      |
-| No runtime/interaction-mode narrowing             | `narrowThreadCapabilities` ignores `runtimeMode`, so `plan` or `approval-required` repository threads still hold `computerUse`             | Workspace kind, scopes and read-only state only; needs owner consent decision before broad rollout             |
-| Global app sessions in the helper                 | `sessions` is keyed by PID rather than `(threadId, pid)`, so concurrent threads targeting the same app overwrite each other's element maps | Single shared helper process, max 4 app sessions                                                               |
-| Helper packaging path is not wired in the desktop | Packaged builds need `T3_COMPUTER_USE_HELPER` or a resources copy                                                                          | Repository build paths and the environment variable                                                            |
-| No lock-screen guardian or URL/app blocklist      | Computer use could interact with sensitive system UI if the capability is granted                                                          | Secure text values are omitted from the tree; this is not a complete defense                                   |
-| Synchronous AX IPC volume on large windows        | Up to 2,500 nodes x ~15 sequential AX calls can stall on large Electron/browser windows                                                    | 2s AX messaging timeout + node/depth/byte caps; batching with `AXUIElementCopyMultipleAttributeValues` pending |
-| No idle timeout on the helper                     | An idle process remains after first use until MCP server teardown                                                                          | Lazily spawned on first call, restarted on crash/timeout, four app sessions maximum                            |
-| Custom AX actions matched by description          | Two custom actions with the same description are ambiguous                                                                                 | Standard action names are tried first                                                                          |
+| Gap                                               | Impact                                                                                                                                                        | Current behavior                                                                                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Reference action behavior was not observable      | Semantic parity beyond the advertised surface is unproven                                                                                                     | We match names/fields and document our semantics; no reference action is claimed                                                           |
+| No Windows UIAutomation backend                   | Computer use fails on Windows                                                                                                                                 | `unsupported_platform` / helper unavailable; contracts and service boundary are portable                                                   |
+| No per-app approval UI                            | A full-access local non-bot thread with `computerUse` can drive any app the user can drive                                                                    | `full-access`/`default` local non-bot gate + `computerUse` capability + macOS TCC + audit log                                              |
+| Narrower-mode / bot / peer-link opt-in not built  | `plan`/`approval-required`/`auto*`, bot threads, and peer-linked threads are all refused conservatively (Preview/Device keep existing `computerUse` behavior) | Enforced by `McpToolAccess.actsAsFullAccessLocalCaller` before spawning the helper; any future relaxation needs an explicit owner decision |
+| Global app sessions in the helper                 | `sessions` is keyed by PID rather than `(threadId, pid)`, so concurrent threads targeting the same app overwrite each other's element maps                    | Single shared helper process, max 4 app sessions                                                                                           |
+| Helper packaging path is not wired in the desktop | Packaged builds need `T3_COMPUTER_USE_HELPER` or a resources copy                                                                                             | Repository build paths and the environment variable                                                                                        |
+| No lock-screen guardian or URL/app blocklist      | Computer use could interact with sensitive system UI if the capability is granted                                                                             | Secure text values are omitted from the tree; this is not a complete defense                                                               |
+| Synchronous AX IPC volume on large windows        | Up to 2,500 nodes x ~15 sequential AX calls can stall on large Electron/browser windows                                                                       | 2s AX messaging timeout + node/depth/byte caps; batching with `AXUIElementCopyMultipleAttributeValues` pending                             |
+| No idle timeout on the helper                     | An idle process remains after first use until MCP server teardown                                                                                             | Lazily spawned on first call, restarted on crash/timeout, four app sessions maximum                                                        |
+| Custom AX actions matched by description          | Two custom actions with the same description are ambiguous                                                                                                    | Standard action names are tried first                                                                                                      |
 
 ## Risks
 
@@ -41,15 +41,18 @@
 1. **Packaging:** Should the helper ship in `Contents/Resources/computer-use/`
    and be signed/notarized with Praxis, or be installed separately? This
    decides the default path and the TCC responsible-process identity.
-2. **Consent model:** Is the thread capability plus macOS TCC enough, or does
-   Praxis need a per-app approval prompt/allowlist (closer to the reference's app
-   approval store)?
-3. **Sensitive UI policy:** Should lock screen, authentication dialogs,
-   password managers and system settings be hard-blocked, and by what
+2. **Consent model (per-app approval):** Is the `full-access`/`default` local
+   non-bot gate plus macOS TCC enough, or does Praxis need a per-app approval
+   prompt/allowlist (closer to the reference's app approval store) and an
+   explicit opt-in capability before any bot profile can use desktop controls?
+3. **Sensitive UI policy (allowlist/blocklist):** Should lock screen,
+   authentication dialogs, password managers and system settings be
+   hard-blocked (or gated behind a sensitive-app allowlist), and by what
    identifiers?
-4. **Remote environments:** Should computer use ever run on a linked/remote
-   host, or stay local-only? The current toolkit is thread-bound but the helper
-   is local to the server.
+4. **Remote environments (remote host policy):** Should computer use ever run
+   for peer-linked threads or on a linked/remote host, or stay strictly
+   local-only? Today every thread carrying a `linkOrigin` (including full-access
+   links) is refused at the MCP gate before touching the local helper.
 5. **Windows:** When UIAutomation work starts, should it reuse this helper
    protocol or introduce a second native service?
 6. **Retention:** Are 5 MiB and one rotated audit file the right defaults for

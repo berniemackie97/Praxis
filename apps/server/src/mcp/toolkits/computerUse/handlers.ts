@@ -147,27 +147,31 @@ const mergeRecent = (
   };
 };
 
-const list_apps = McpToolAccess.readsAsCaller(
-  (_input: ComputerUseListAppsInput) =>
-    Effect.gen(function* () {
-      const audit = yield* ComputerUseAudit.ComputerUseAudit;
-      const result = yield* audited(
-        "list_apps",
-        {},
-        call("list_apps", {}).pipe(
-          Effect.flatMap((raw) => decode(ComputerUseListAppsResult, raw, "list_apps")),
-        ),
-      );
-      return mergeRecent(result, yield* audit.recentApps);
-    }),
-  { requiredThreadCapability: "computerUse" },
+/**
+ * Desktop computer use acts with OS-user GUI privileges, so every tool (observation and
+ * mutation) requires a live local non-bot thread in full-access/default mode holding `computerUse`.
+ */
+const desktopAction = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
+  McpToolAccess.actsAsFullAccessLocalCaller(handle, {
+    requiredThreadCapability: "computerUse",
+    what: "use desktop computer controls",
+  });
+
+const list_apps = desktopAction((_input: ComputerUseListAppsInput) =>
+  Effect.gen(function* () {
+    const audit = yield* ComputerUseAudit.ComputerUseAudit;
+    const result = yield* audited(
+      "list_apps",
+      {},
+      call("list_apps", {}).pipe(
+        Effect.flatMap((raw) => decode(ComputerUseListAppsResult, raw, "list_apps")),
+      ),
+    );
+    return mergeRecent(result, yield* audit.recentApps);
+  }),
 );
 
-/** Computer use acts as the calling thread; an outside MCP client has no thread credential. */
-const threadAction = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
-  McpToolAccess.actsAsCaller(handle, { requiredThreadCapability: "computerUse" });
-
-const get_app_state = threadAction((input: ComputerUseGetAppStateInput) =>
+const get_app_state = desktopAction((input: ComputerUseGetAppStateInput) =>
   audited(
     "get_app_state",
     input,
@@ -189,23 +193,23 @@ const action =
       ),
     );
 
-const click = threadAction(action<ComputerUseClickInput>("click"));
+const click = desktopAction(action<ComputerUseClickInput>("click"));
 
-const perform_secondary_action = threadAction(
+const perform_secondary_action = desktopAction(
   action<ComputerUseSecondaryActionInput>("perform_secondary_action"),
 );
 
-const set_value = threadAction(action<ComputerUseSetValueInput>("set_value"));
+const set_value = desktopAction(action<ComputerUseSetValueInput>("set_value"));
 
-const select_text = threadAction(action<ComputerUseSelectTextInput>("select_text"));
+const select_text = desktopAction(action<ComputerUseSelectTextInput>("select_text"));
 
-const scroll = threadAction(action<ComputerUseScrollInput>("scroll"));
+const scroll = desktopAction(action<ComputerUseScrollInput>("scroll"));
 
-const drag = threadAction(action<ComputerUseDragInput>("drag"));
+const drag = desktopAction(action<ComputerUseDragInput>("drag"));
 
-const press_key = threadAction(action<ComputerUsePressKeyInput>("press_key"));
+const press_key = desktopAction(action<ComputerUsePressKeyInput>("press_key"));
 
-const type_text = threadAction(action<ComputerUseTypeTextInput>("type_text"));
+const type_text = desktopAction(action<ComputerUseTypeTextInput>("type_text"));
 
 export const layerStandard = McpToolAccess.toLayer(ComputerUseStandardToolkit, {
   list_apps,

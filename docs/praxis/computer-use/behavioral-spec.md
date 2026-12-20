@@ -108,12 +108,19 @@ the calling thread's `computerUse` capability. Every call is audited.
 - **Screen Recording** is required for the PNG and therefore for coordinate
   mapping. Without it, `get_app_state` still returns the tree with
   `permissions.screenRecording:false` and `screenshot:null`.
-- **Thread capability**: `computerUse` must be true for the calling thread. It
-  is derived from workspace kind, caller scopes and read-only state, and is
-  enforced again on each call. Runtime-mode and interaction-mode narrowing is
-  not yet enforced; see [risks.md](risks.md).
-- **No per-app approval prompt** is implemented yet. The capability gate plus
-  macOS TCC is the current consent boundary; see [risks.md](risks.md).
+- **Thread capability and local full-access gate**: Every desktop computer-use
+  tool (both observation and mutation) requires a live local non-bot calling
+  thread holding `computerUse` (`repository` workspace, not read-only), running
+  in `full-access` runtime mode with `default` interaction mode and no narrower
+  administrator `runtimeModeCeiling`, and carrying no peer `linkOrigin`. Any
+  narrower mode (`plan`, `approval-required`, `auto-accept-edits`, `auto`), bot
+  thread, or peer-linked thread is refused with `capability_denied` before
+  spawning the helper or calling AX/ScreenCaptureKit. Preview browser and
+  device tools share the `computerUse` capability flag and keep their existing
+  capability behavior unchanged; this stricter gate is enforced at the desktop
+  computer-use MCP boundary (`McpToolAccess.actsAsFullAccessLocalCaller`).
+- **No per-app approval prompt** is implemented yet. The full-access local gate
+  plus macOS TCC is the current consent boundary; see [risks.md](risks.md).
 
 ### Resource and audit behavior
 

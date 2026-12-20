@@ -89,13 +89,19 @@ scrolling, dragging, key presses and literal typing. The tools are part of T3
 Code's own MCP server, so every provider session that reaches that server gets
 them; there is no `mcpServers` entry to add.
 
-Computer use follows the thread's **computerUse** capability. Repository
-workspaces have it by default, and it is removed for read-only callers and
-personal, knowledge or workforce workspaces. macOS also requires
-**Accessibility** and **Screen Recording** permission for the app hosting T3
-Code. Without Accessibility the agent can do nothing; without Screen Recording
-it can still read the accessibility tree but cannot return a screenshot or map
-pixel coordinates.
+Computer use follows the thread's **computerUse** capability and an additional
+desktop safety gate. Every desktop computer-use tool (both observation and
+input) requires a live, local, non-bot repository thread running in
+**full-access** / **default** mode with no narrower administrator runtime-mode
+ceiling. Threads in **plan**, **approval-required**, **auto-accept-edits**, or
+**auto** mode, personal/knowledge/workforce workspaces, bot threads, outside
+MCP clients, and threads started through a linked environment are refused
+before the native helper is started. Preview browser and device panel tools
+keep their existing **computerUse** capability behavior unchanged. macOS also
+requires **Accessibility** and **Screen Recording** permission for the app
+hosting T3 Code. Without Accessibility the agent can do nothing; without Screen
+Recording it can still read the accessibility tree but cannot return a
+screenshot or map pixel coordinates.
 
 The agent can act with the same authority as the person at the keyboard, so use
 it only in threads you trust, keep an eye on the app it drives, and stop the run
