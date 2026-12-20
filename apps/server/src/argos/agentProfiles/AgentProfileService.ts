@@ -153,13 +153,13 @@ export class AgentProfileService extends Context.Service<
     >;
     /**
      * The profile a launch may run as, narrowed under `parent`. Fails, never silently falls
-     * back, for an id that is unknown or archived, or for a bot not assigned to `projectId`
-     * (when the caller knows the thread's project).
+     * back, for an id that is unknown or archived, or for a bot not eligible in `projectId`
+     * (`null` permits only unassigned/global bots).
      */
     readonly resolve: (input: {
       readonly parent: AgentAuthority;
       readonly profileId?: AgentProfileId | undefined;
-      readonly projectId?: ProjectId | undefined;
+      readonly projectId: ProjectId | null;
     }) => Effect.Effect<
       ResolvedAgentProfile,
       | AgentProfileNotFoundError
@@ -170,12 +170,12 @@ export class AgentProfileService extends Context.Service<
     /**
      * Refuses a message that names a bot its thread may not call in, before anything is sent.
      * `callerPolicy` is the thread's own spawn budget, absent when no bot runs there;
-     * `projectId` is the thread's project, which a bot's membership must allow.
+     * `projectId` is the thread's project (`null` permits only unassigned/global bots).
      */
     readonly assertCallable: (input: {
       readonly callerPolicy: AgentSpawnPolicy | undefined;
       readonly profileIds: ReadonlyArray<AgentProfileId>;
-      readonly projectId?: ProjectId | undefined;
+      readonly projectId: ProjectId | null;
     }) => Effect.Effect<
       void,
       | AgentProfileNotFoundError
@@ -187,6 +187,7 @@ export class AgentProfileService extends Context.Service<
      * A bot creating a child bot from `callerThreadId`. Every dimension only narrows, limits are
      * enforced in one transaction, and a replay returns the original child. `callerAuthority` is
      * the calling thread's own: a helper running as the bot can hold less than its profile.
+     * `callerProjectId`, when supplied, requires the parent bot to be eligible in that project.
      */
     readonly createChild: (
       parentProfileId: AgentProfileId,
@@ -194,6 +195,7 @@ export class AgentProfileService extends Context.Service<
       input: AgentProfileChildCreateInput,
       idempotencyKey: string,
       callerAuthority?: AgentAuthority,
+      callerProjectId?: ProjectId | null,
     ) => Effect.Effect<AgentProfileSpawnRecord, AgentProfileSpawnError>;
     readonly listChildren: (input: {
       readonly parentProfileId: AgentProfileId;
@@ -379,16 +381,15 @@ const make = Effect.gen(function* () {
 
     resolve: Effect.fn("AgentProfileService.resolve")(function* (input) {
       const requested = input.profileId === undefined ? undefined : yield* mustGet(input.profileId);
-      if (
-        requested !== undefined &&
-        input.projectId !== undefined &&
-        !isAgentProfileEligibleInProject(requested, input.projectId)
-      ) {
+      if (requested !== undefined && !isAgentProfileEligibleInProject(requested, input.projectId)) {
         return yield* new AgentProfileSpawnDeniedError({
           parentProfileId: null,
           requestedProfileId: requested.id,
           reason: "project-scope",
-          detail: `Agent profile ${requested.id} is not assigned to project ${input.projectId}, so it cannot work in this thread.`,
+          detail:
+            input.projectId === null
+              ? `Agent profile ${requested.id} is restricted to specific projects and cannot work in a thread without a project.`
+              : `Agent profile ${requested.id} is not assigned to project ${input.projectId}, so it cannot work in this thread.`,
         });
       }
       const resolution = resolveAgentProfile({ parent: input.parent, requested });
@@ -410,22 +411,29 @@ const make = Effect.gen(function* () {
       for (const profileId of input.profileIds) {
         const profile = yield* mustGet(profileId);
         if (profile.archivedAt != null) return yield* new AgentProfileArchivedError({ profileId });
-        if (
-          input.projectId !== undefined &&
-          !isAgentProfileEligibleInProject(profile, input.projectId)
-        ) {
+        if (!isAgentProfileEligibleInProject(profile, input.projectId)) {
           return yield* new AgentProfileSpawnDeniedError({
             parentProfileId: null,
             requestedProfileId: profileId,
             reason: "project-scope",
-            detail: `Agent profile ${profileId} is not assigned to project ${input.projectId}, so it cannot be called into this thread.`,
+            detail:
+              input.projectId === null
+                ? `Agent profile ${profileId} is restricted to specific projects and cannot be called into a thread without a project.`
+                : `Agent profile ${profileId} is not assigned to project ${input.projectId}, so it cannot be called into this thread.`,
           });
         }
       }
     }),
 
     createChild: Effect.fn("AgentProfileService.createChild")(
-      function* (parentProfileId, callerThreadId, input, idempotencyKey, callerAuthority) {
+      function* (
+        parentProfileId,
+        callerThreadId,
+        input,
+        idempotencyKey,
+        callerAuthority,
+        callerProjectId,
+      ) {
         const requestFingerprint = agentProfileSpawnFingerprint({
           parentProfileId,
           callerThreadId,
@@ -444,6 +452,18 @@ const make = Effect.gen(function* () {
             ancestors,
             liveChildren,
           }) {
+            if (
+              callerProjectId !== undefined &&
+              !isAgentProfileEligibleInProject(storedParent, callerProjectId)
+            ) {
+              return yield* denied(
+                parentProfileId,
+                "project-scope",
+                callerProjectId === null
+                  ? `Agent profile ${parentProfileId} is restricted to specific projects and cannot create bots from a thread without a project.`
+                  : `Agent profile ${parentProfileId} is not assigned to project ${callerProjectId}, so it cannot create bots from this thread.`,
+              );
+            }
             const parent = withinCallerAuthority(storedParent, callerAuthority);
             const refusal = agentSpawnRefusal(parent.spawnPolicy);
             if (refusal !== null) {

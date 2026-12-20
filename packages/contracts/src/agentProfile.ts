@@ -513,12 +513,14 @@ export type AgentProfilesUpdateInput = typeof AgentProfilesUpdateInput.Type;
 
 /**
  * Whether a bot may work in a project: its set is empty (unassigned/global) or contains the
- * project. The one rule every picker and server check shares.
+ * project. Fails closed when `projectId` is absent, so a project-less context accepts only
+ * unassigned bots. The one rule every picker and server check shares.
  */
 export const isAgentProfileEligibleInProject = (
   profile: { readonly projectIds: ReadonlyArray<ProjectId> },
-  projectId: ProjectId,
-): boolean => profile.projectIds.length === 0 || profile.projectIds.includes(projectId);
+  projectId: ProjectId | null | undefined,
+): boolean =>
+  profile.projectIds.length === 0 || (projectId != null && profile.projectIds.includes(projectId));
 
 export const AgentProfilesSubscribeInput = Schema.Struct({});
 export type AgentProfilesSubscribeInput = typeof AgentProfilesSubscribeInput.Type;

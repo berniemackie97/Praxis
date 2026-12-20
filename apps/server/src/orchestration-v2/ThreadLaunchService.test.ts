@@ -649,6 +649,118 @@ it.live("a bot whose lineage is archived launches nothing, and its child keeps i
   }),
 );
 
+it.live(
+  "a launch refuses a bot outside the target project, including inherited cross-project launches and call-ins",
+  () =>
+    withGitRepo("launch-agent-profile-project-scope-", ({ repo }) => {
+      const fixture = makeLaunchFixture({ workspaceRoot: repo });
+      return Effect.gen(function* () {
+        const profiles = yield* AgentProfileService.AgentProfileService;
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const otherProject = ProjectId.make("project:other");
+        const spawnPolicy = { canCreateAgents: true, maxChildDepth: 2, maxChildren: 3 };
+        const scoped = yield* profiles.create({
+          name: "Other Project Bot",
+          instructions: "Work only in other.",
+          spawnPolicy,
+          projectIds: [otherProject],
+          createdBy: { kind: "owner" },
+        });
+        const globalBot = yield* profiles.create({
+          name: "Global Bot",
+          instructions: "Work anywhere.",
+          spawnPolicy,
+          createdBy: { kind: "owner" },
+        });
+
+        // 1. Direct launch with a bot assigned to another project is refused.
+        const directRefused = yield* launches
+          .launch({
+            ...launchInput({ command: "command:launch:wrong-project", thread: "thread:wrong" }),
+            agentProfileId: scoped.id,
+          })
+          .pipe(Effect.flip);
+        assert.equal(directRefused._tag, "ThreadLaunchError");
+        if (directRefused._tag === "ThreadLaunchError") {
+          assert.equal(directRefused.operation, "resolve-agent-profile");
+          assert.equal(
+            (directRefused.cause as { _tag?: string })._tag,
+            "AgentProfileSpawnDeniedError",
+          );
+        }
+
+        // 2. A project-scoped bot cannot cross into another project by inheriting its own profile
+        //    (agentProfileId omitted) or pivoting via a global agentProfileId.
+        const scopedInherited = {
+          agentAuthority: { runtimeMode: "auto" as const, spawnPolicy },
+          agentInheritedProfile: {
+            profileId: scoped.id,
+            name: scoped.name,
+            instructions: scoped.instructions,
+            spawnPolicy,
+            depth: 0,
+            runtimeModeCeiling: "full-access" as const,
+          },
+          runtimeMode: "auto" as const,
+        };
+        const inheritedRefused = yield* launches
+          .launch({
+            ...launchInput({
+              command: "command:launch:inherited-cross",
+              thread: "thread:inherited-cross",
+            }),
+            ...scopedInherited,
+          })
+          .pipe(Effect.flip);
+        assert.equal(inheritedRefused._tag, "ThreadLaunchError");
+        if (inheritedRefused._tag === "ThreadLaunchError") {
+          assert.equal(inheritedRefused.operation, "resolve-agent-profile");
+          assert.equal(
+            (inheritedRefused.cause as { _tag?: string })._tag,
+            "AgentProfileSpawnDeniedError",
+          );
+        }
+
+        const pivotRefused = yield* launches
+          .launch({
+            ...launchInput({ command: "command:launch:pivot-cross", thread: "thread:pivot-cross" }),
+            ...scopedInherited,
+            agentProfileId: globalBot.id,
+          })
+          .pipe(Effect.flip);
+        assert.equal(pivotRefused._tag, "ThreadLaunchError");
+        if (pivotRefused._tag === "ThreadLaunchError") {
+          assert.equal(pivotRefused.operation, "resolve-agent-profile");
+          assert.equal(
+            (pivotRefused.cause as { _tag?: string })._tag,
+            "AgentProfileSpawnDeniedError",
+          );
+        }
+
+        // 3. Initial message botCallIns naming an out-of-project bot are refused before launch.
+        const base = launchInput({
+          command: "command:launch:callin-cross",
+          thread: "thread:callin-cross",
+          message: "Ask the other bot.",
+        });
+        const callInRefused = yield* launches
+          .launch({
+            ...base,
+            initialMessage: { ...base.initialMessage!, botCallIns: [scoped.id] },
+          })
+          .pipe(Effect.flip);
+        assert.equal(callInRefused._tag, "ThreadLaunchError");
+        if (callInRefused._tag === "ThreadLaunchError") {
+          assert.equal(callInRefused.operation, "resolve-agent-profile");
+          assert.equal(
+            (callInRefused.cause as { _tag?: string })._tag,
+            "AgentProfileSpawnDeniedError",
+          );
+        }
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+);
+
 it.live("a launch naming an archived profile is refused before a thread exists", () =>
   withGitRepo("launch-agent-profile-archived-", ({ repo }) => {
     const fixture = makeLaunchFixture({ workspaceRoot: repo });

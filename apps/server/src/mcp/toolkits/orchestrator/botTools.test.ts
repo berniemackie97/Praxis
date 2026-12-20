@@ -94,7 +94,7 @@ describe("bot tools", () => {
   );
 
   it.effect(
-    "lists and reads every bot in the environment, not only the caller's descendants",
+    "lists and reads bots eligible in the caller's project, hiding out-of-project lineage and refusing reassigned callers",
     () => {
       let callerBinding: AgentProfileBinding | undefined;
       const layerThreads = Layer.effect(
@@ -222,19 +222,48 @@ describe("bot tools", () => {
           .botGet(callerScope, { profileId: AgentProfileId.make("profile:other-environment") })
           .pipe(Effect.flip);
         expect(missing.code).toBe("capability_denied");
+
+        // A child reassigned to another project disappears from the caller's lineage view.
+        yield* profiles.update({
+          profileId: made.profile.id,
+          projectIds: [ProjectId.make("project:other")],
+        });
+        expect((yield* service.botGet(callerScope, {})).children.map((p) => p.id)).toEqual([
+          other.profile.id,
+        ]);
+
+        // If the caller's own profile is reassigned out of this thread's project, neither reading
+        // its own profile nor creating more child bots may bypass the project scope.
+        yield* profiles.update({
+          profileId: lead.id,
+          projectIds: [ProjectId.make("project:other")],
+        });
+        expect(yield* refusalCode(service.botGet(callerScope, {}))).toBe("capability_denied");
+        expect(yield* refusalCode(service.botGet(callerScope, { profileId: lead.id }))).toBe(
+          "capability_denied",
+        );
+        expect(
+          yield* refusalCode(
+            service.botCreate(callerScope, {
+              name: "Cross Project Child",
+              instructions: "Should fail.",
+              clientRequestId: "cross-project-child",
+            }),
+          ),
+        ).toBe("capability_denied");
       }).pipe(
         Effect.provide(Mcp.layer.pipe(Layer.provide(layerThreads), Layer.provideMerge(layerCore))),
       );
     },
   );
 
-  it.effect("a lead delegates to a picked bot and gets the narrowed task back", () => {
+  it.effect("a coordinator delegates to a picked bot and gets the narrowed task back", () => {
     const codexInstanceId = ProviderInstanceId.make("codex");
-    const childThreadId = ThreadId.make("thread:front-desk-child");
-    const taskId = NodeId.make("node:front-desk-task");
-    const parentRunId = RunId.make("run:front-desk-parent");
-    const childRunId = RunId.make("run:front-desk-child");
-    const parentNodeId = NodeId.make("node:front-desk-parent");
+    const childThreadId = ThreadId.make("thread:coordinator-child");
+    const taskId = NodeId.make("node:coordinator-task");
+    const parentRunId = RunId.make("run:coordinator-parent");
+    const childRunId = RunId.make("run:coordinator-child");
+    const parentNodeId = NodeId.make("node:coordinator-parent");
     const epoch = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
     let callerBinding: AgentProfileBinding | undefined;
     const dispatched: Array<{ readonly agentProfile: AgentProfileBinding | undefined }> = [];
@@ -281,7 +310,7 @@ describe("bot tools", () => {
       sequence: 1,
       commandId: null,
       event: {
-        id: EventId.make("event:front-desk-subagent"),
+        id: EventId.make("event:coordinator-subagent"),
         type: "subagent.updated",
         threadId: callerThreadId,
         occurredAt: epoch,
@@ -292,7 +321,7 @@ describe("bot tools", () => {
       ...idleThreadProjection(liveThreadShell(callerThreadId)),
       thread: {
         ...idleThreadProjection(liveThreadShell(callerThreadId)).thread,
-        projectId: ProjectId.make("project:front-desk"),
+        projectId: ProjectId.make("project:coordinator"),
         runtimeMode: "auto" as const,
         ...(callerBinding === undefined ? {} : { agentProfile: callerBinding }),
       },
@@ -368,6 +397,8 @@ describe("bot tools", () => {
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
         runtimeModeCeiling: "auto",
         modelPreference: { instanceId: codexInstanceId, model: "gpt-5" },
+        // Orchestration is a hint only: even "never" still delegates when spawnPolicy allows it.
+        orchestration: "never",
         createdBy: owner,
       });
       const picked = yield* profiles.create({
@@ -376,6 +407,15 @@ describe("bot tools", () => {
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 8, maxChildren: 32 },
         runtimeModeCeiling: "full-access",
         modelPreference: { instanceId: ProviderInstanceId.make("claude"), model: "opus" },
+        orchestration: "never",
+        createdBy: owner,
+      });
+      const outsider = yield* profiles.create({
+        name: "Outsider",
+        instructions: "Works elsewhere.",
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
+        projectIds: [ProjectId.make("project:elsewhere")],
+        orchestration: "preferred",
         createdBy: owner,
       });
       callerBinding = {
@@ -392,7 +432,7 @@ describe("bot tools", () => {
         task: "Brief the picked bot.",
         agentProfileId: picked.id,
         mode: "async",
-        clientRequestId: "front-desk-delegation-1",
+        clientRequestId: "coordinator-delegation-1",
       });
       expect(result.taskId).toBe(taskId);
       expect(result.childThreadId).toBe(childThreadId);
@@ -404,6 +444,24 @@ describe("bot tools", () => {
         modelPreference: { instanceId: codexInstanceId, model: "gpt-5" },
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
       });
+
+      // A bot assigned to another project is refused even when marked as a preferred orchestrator.
+      expect(
+        yield* refusalCode(
+          service.delegateTask(callerScope, {
+            task: "Cross project.",
+            agentProfileId: outsider.id,
+            mode: "async",
+          }),
+        ),
+      ).toBe("capability_denied");
+      expect(
+        yield* refusalCode(
+          service.createThreads(callerScope, {
+            threads: [{ agentProfileId: outsider.id }],
+          }),
+        ),
+      ).toBe("capability_denied");
 
       // The lead's own model pin is a limit, so naming a target does not get around it.
       expect(
@@ -424,7 +482,7 @@ describe("bot tools", () => {
       ).toBe("capability_denied");
 
       // A scheduled new thread has no profile, so a bot schedules only into its own thread.
-      yield* seedProject(ProjectId.make("project:front-desk"));
+      yield* seedProject(ProjectId.make("project:coordinator"));
       expect(
         yield* refusalCode(
           service.scheduleTask(callerScope, {

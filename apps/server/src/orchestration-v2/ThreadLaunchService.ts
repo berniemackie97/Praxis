@@ -13,6 +13,8 @@ import {
   WORKTREE_SETUP_STAGE_ORDER,
   AGENT_AUTHORITY_OWNER,
   AgentProfileArchivedError,
+  AgentProfileSpawnDeniedError,
+  isAgentProfileEligibleInProject,
   narrowAgentSpawnPolicy,
   narrowRuntimeMode,
   type AgentAuthority,
@@ -1660,6 +1662,26 @@ const make = Effect.gen(function* () {
             input,
             "resolve-agent-profile",
           )(new AgentProfileArchivedError({ profileId: archived.id }));
+        }
+        // A bot restricted to specific projects cannot cross into another project by inheriting
+        // its own profile or pivoting via `t3_thread_launch`.
+        if (input.agentInheritedProfile !== undefined) {
+          const callerStored = yield* agentProfiles
+            .get(input.agentInheritedProfile.profileId)
+            .pipe(Effect.mapError(mapError(input, "resolve-agent-profile")));
+          if (!isAgentProfileEligibleInProject(callerStored, input.projectId)) {
+            return yield* mapError(
+              input,
+              "resolve-agent-profile",
+            )(
+              new AgentProfileSpawnDeniedError({
+                parentProfileId: callerStored.id,
+                requestedProfileId: input.agentProfileId ?? callerStored.id,
+                reason: "project-scope",
+                detail: `Agent profile ${callerStored.id} is not assigned to project ${input.projectId}, so it cannot launch a thread there.`,
+              }),
+            );
+          }
         }
         const resolved = yield* agentProfiles
           .resolve({

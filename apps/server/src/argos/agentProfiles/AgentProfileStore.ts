@@ -172,9 +172,10 @@ const make = Effect.gen(function* () {
 
   const replaceProjects = Effect.fn("AgentProfileStore.replaceProjects")(function* (
     profile: AgentProfile,
+    operation: AgentProfileOperation,
   ) {
     yield* sql`DELETE FROM agent_profile_projects WHERE profile_id = ${profile.id}`.pipe(
-      at("update"),
+      at(operation),
     );
     if (profile.projectIds.length === 0) return;
     const createdAt = encodeTimestamp(profile.updatedAt);
@@ -184,7 +185,7 @@ const make = Effect.gen(function* () {
         sql`
           INSERT INTO agent_profile_projects (profile_id, project_id, created_at)
           VALUES (${profile.id}, ${projectId}, ${createdAt})
-        `.pipe(at("update")),
+        `.pipe(at(operation)),
       { discard: true },
     );
   });
@@ -254,7 +255,7 @@ const make = Effect.gen(function* () {
       )
     `.pipe(
       Effect.mapError((cause) => toWriteError(operation, profile, cause)),
-      Effect.andThen(replaceProjects(profile)),
+      Effect.andThen(replaceProjects(profile, operation)),
     );
 
   /** Lineage and archive state have their own writes; an edit never touches their columns. */
@@ -267,7 +268,7 @@ const make = Effect.gen(function* () {
       WHERE profile_id = ${profile.id}
     `.pipe(
       Effect.mapError((cause) => toWriteError("update", profile, cause)),
-      Effect.andThen(replaceProjects(profile)),
+      Effect.andThen(replaceProjects(profile, "update")),
     );
 
   const insertAuditEvent = (event: AgentProfileAuditEvent) =>
@@ -312,7 +313,7 @@ const make = Effect.gen(function* () {
       ancestors.push(found.value);
       next = found.value.parentProfileId;
     }
-    return ancestors;
+    return yield* hydrate(ancestors);
   });
 
   return AgentProfileStore.of({
@@ -334,7 +335,13 @@ const make = Effect.gen(function* () {
     }),
 
     insert: Effect.fn("AgentProfileStore.insert")(function* (profile) {
-      yield* insertProfile(profile, "create");
+      yield* sql
+        .withTransaction(insertProfile(profile, "create"))
+        .pipe(
+          Effect.mapError((cause) =>
+            SqlError.isSqlError(cause) ? failed("create", cause) : cause,
+          ),
+        );
     }),
 
     update: Effect.fn("AgentProfileStore.update")(function* ({ profileId, change }) {

@@ -3968,13 +3968,20 @@ const make = Effect.gen(function* () {
       });
       const { clientRequestId: _clientRequestId, ...request } = input;
       const record = yield* agentProfiles
-        .createChild(binding.profileId, scope.thread.threadId, request, key, {
-          runtimeMode: narrowRuntimeMode(parent.thread.runtimeMode, binding.runtimeModeCeiling),
-          spawnPolicy: binding.spawnPolicy,
-          ...(binding.modelPreference === undefined
-            ? {}
-            : { modelPreference: binding.modelPreference }),
-        })
+        .createChild(
+          binding.profileId,
+          scope.thread.threadId,
+          request,
+          key,
+          {
+            runtimeMode: narrowRuntimeMode(parent.thread.runtimeMode, binding.runtimeModeCeiling),
+            spawnPolicy: binding.spawnPolicy,
+            ...(binding.modelPreference === undefined
+              ? {}
+              : { modelPreference: binding.modelPreference }),
+          },
+          parent.thread.projectId,
+        )
         .pipe(
           Effect.mapError((error) =>
             error._tag === "AgentProfileStoreError"
@@ -4027,16 +4034,13 @@ const make = Effect.gen(function* () {
         error._tag === "AgentProfileStoreError"
           ? failure("orchestration_error", error.message)
           : failure("capability_denied", error.message);
-      // Any bot in this environment is readable, not only the caller's descendants: a lead has
-      // to inspect the bots the owner made itself. The profile store is the environment's own,
-      // so an id from another environment is simply not found.
+      // Only profiles eligible in the caller's project are readable, including the caller's own
+      // profile if the owner reassigned it elsewhere after this thread started. The profile store
+      // is the environment's own, so an id from another environment is simply not found.
       const lineage = yield* agentProfiles
         .lineage(targetProfileId)
         .pipe(Effect.mapError(profileFailure));
-      if (
-        targetProfileId !== binding.profileId &&
-        !isAgentProfileEligibleInProject(lineage.profile, parent.thread.projectId)
-      ) {
+      if (!isAgentProfileEligibleInProject(lineage.profile, parent.thread.projectId)) {
         return yield* failure(
           "capability_denied",
           `Agent profile ${targetProfileId} is not assigned to this thread's project.`,
@@ -4047,11 +4051,19 @@ const make = Effect.gen(function* () {
       const includeInstructions = yield* agentProfiles
         .sharesLineageWith({ profileId: targetProfileId, callerProfileId: binding.profileId })
         .pipe(Effect.mapError(profileFailure));
+      const eligibleParent =
+        lineage.parent !== null &&
+        isAgentProfileEligibleInProject(lineage.parent, parent.thread.projectId)
+          ? agentProfileSummaryOf(lineage.parent)
+          : null;
+      const eligibleChildren = lineage.children
+        .filter((child) => isAgentProfileEligibleInProject(child, parent.thread.projectId))
+        .map(agentProfileSummaryOf);
       return {
         profile: agentProfileSummaryOf(lineage.profile),
         ...(includeInstructions ? { instructions: lineage.profile.instructions } : {}),
-        parent: lineage.parent === null ? null : agentProfileSummaryOf(lineage.parent),
-        children: lineage.children.map(agentProfileSummaryOf),
+        parent: eligibleParent,
+        children: eligibleChildren,
         auditEvents: lineage.auditEvents,
       } satisfies OrchestratorMcpBotGetResult;
     }),

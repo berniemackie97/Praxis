@@ -185,10 +185,15 @@ describe("AgentProfile contract", () => {
     const projectA = ProjectId.make("project:a");
     const projectB = ProjectId.make("project:b");
     expect(isAgentProfileEligibleInProject({ projectIds: [] }, projectA)).toBe(true);
+    expect(isAgentProfileEligibleInProject({ projectIds: [] }, null)).toBe(true);
+    expect(isAgentProfileEligibleInProject({ projectIds: [] }, undefined)).toBe(true);
     expect(isAgentProfileEligibleInProject({ projectIds: [projectA, projectB] }, projectA)).toBe(
       true,
     );
     expect(isAgentProfileEligibleInProject({ projectIds: [projectA] }, projectB)).toBe(false);
+    // Project-less contexts fail closed for project-scoped bots.
+    expect(isAgentProfileEligibleInProject({ projectIds: [projectA] }, null)).toBe(false);
+    expect(isAgentProfileEligibleInProject({ projectIds: [projectA] }, undefined)).toBe(false);
   });
 });
 

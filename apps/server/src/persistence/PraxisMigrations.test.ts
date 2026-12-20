@@ -51,9 +51,19 @@ describe("fork migration ledger", () => {
       const tables = yield* sql<{ readonly name: string }>`
         SELECT name FROM sqlite_master WHERE type = 'table'
       `;
-      for (const table of ["agent_profile_spawn_receipts", "agent_profile_audit_events"]) {
+      for (const table of [
+        "agent_profile_spawn_receipts",
+        "agent_profile_audit_events",
+        "agent_profile_projects",
+      ]) {
         assert.isTrue(tables.some((candidate) => candidate.name === table));
       }
+      const indexes = yield* sql<{ readonly name: string }>`
+        SELECT name FROM sqlite_master WHERE type = 'index'
+      `;
+      assert.isTrue(
+        indexes.some((candidate) => candidate.name === "agent_profile_projects_project_idx"),
+      );
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
