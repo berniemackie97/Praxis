@@ -6102,6 +6102,26 @@
       }
     ]
   ],
+  "84b62d969ad8102a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Used computer controls ", ["count"], " time"],
+        "other": ["Used computer controls ", ["count"], " times"]
+      }
+    ]
+  ],
+  "3367ba3a1439e17b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to use computer controls ", ["count"], " time"],
+        "other": ["Tried to use computer controls ", ["count"], " times"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",
@@ -9931,6 +9951,11 @@
   "e302d19ce54a659b": "기기 패널에서 기기 열기",
   "23556f5bd5185c9e": "기기 스크린샷 찍기",
   "0cc9f1ce3cd262ed": "기기 닫기",
+  "8e8af3d972b90d70": "List apps",
+  "5cedc9b0d50de768": "Read app state",
+  "8cfbda214ec1bd78": "Click an element",
+  "4dbda3aa6c0597e5": "Perform a secondary action",
+  "cf199b3f22997078": "Set an element value",
   "db33e42cde6e999b": "예약된 작업 실행",
   "98523561eba124b7": "대기 중인 메시지 관리",
   "d2979ed0d123c217": "대기 중인 질문 처리",
@@ -10899,6 +10924,10 @@
   "a8241e5e113bd569": "줄 선택",
   "3febc68d653d9a80": "줄 범위 선택",
   "bbb646ab4aec078f": "텍스트 선택",
+  "553db4095d48c334": "Scroll an element",
+  "8044ebf7571563a9": "Drag between points",
+  "15d7b485a3b804fa": "Press a key",
+  "72597d12002c3c85": "Type text",
   "0894d32c42fe7e31": "일반 텍스트",
   "f6709876b351298a": "파일 검색 닫기",
   "8b04579c5177e4c7": "파일 검색어 지우기",

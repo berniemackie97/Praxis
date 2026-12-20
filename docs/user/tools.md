@@ -80,6 +80,34 @@ T3 Code signed in to through the MCP gateway. OpenCode 1.x gets
 them only when T3 Code starts the OpenCode server, not on one set by URL. Muse Code and Pi aren't
 supported yet.
 
+## Computer use on macOS
+
+T3 Code can let an agent read and operate another Mac app. It exposes the app's
+accessibility tree and a screenshot, then offers element clicks, coordinate
+clicks, secondary accessibility actions, value changes, text selection,
+scrolling, dragging, key presses and literal typing. The tools are part of T3
+Code's own MCP server, so every provider session that reaches that server gets
+them; there is no `mcpServers` entry to add.
+
+Computer use follows the thread's **computerUse** capability and an additional
+desktop safety gate. Every desktop computer-use tool (both observation and
+input) requires a live, local, non-bot repository thread running in
+**full-access** / **default** mode with no narrower administrator runtime-mode
+ceiling. Threads in **plan**, **approval-required**, **auto-accept-edits**, or
+**auto** mode, personal/knowledge/workforce workspaces, bot threads, outside
+MCP clients, and threads started through a linked environment are refused
+before the native helper is started. Preview browser and device panel tools
+keep their existing **computerUse** capability behavior unchanged. macOS also
+requires **Accessibility** and **Screen Recording** permission for the app
+hosting T3 Code. Without Accessibility the agent can do nothing; without Screen
+Recording it can still read the accessibility tree but cannot return a
+screenshot or map pixel coordinates.
+
+The agent can act with the same authority as the person at the keyboard, so use
+it only in threads you trust, keep an eye on the app it drives, and stop the run
+if it does something unexpected. Each call is written to a bounded audit log in
+the T3 Code logs directory without typed text, field values or key names.
+
 ## Skills
 
 `"disabledSkills": ["grill-me"]` hides those skills from agents on the environment. Use each skill's

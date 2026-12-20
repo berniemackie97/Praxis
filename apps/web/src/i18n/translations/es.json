@@ -1882,6 +1882,26 @@
       }
     ]
   ],
+  "84b62d969ad8102a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Used computer controls ", ["count"], " time"],
+        "other": ["Used computer controls ", ["count"], " times"]
+      }
+    ]
+  ],
+  "3367ba3a1439e17b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to use computer controls ", ["count"], " time"],
+        "other": ["Tried to use computer controls ", ["count"], " times"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",
@@ -5924,6 +5944,16 @@
   "e302d19ce54a659b": "Abrir un dispositivo en el panel Dispositivo",
   "23556f5bd5185c9e": "Hacer una captura de pantalla del dispositivo",
   "0cc9f1ce3cd262ed": "Cerrar un dispositivo",
+  "8e8af3d972b90d70": "List apps",
+  "5cedc9b0d50de768": "Read app state",
+  "8cfbda214ec1bd78": "Click an element",
+  "4dbda3aa6c0597e5": "Perform a secondary action",
+  "cf199b3f22997078": "Set an element value",
+  "bbb646ab4aec078f": "Select text",
+  "553db4095d48c334": "Scroll an element",
+  "8044ebf7571563a9": "Drag between points",
+  "15d7b485a3b804fa": "Press a key",
+  "72597d12002c3c85": "Type text",
   "db33e42cde6e999b": "Ejecutar una tarea programada",
   "98523561eba124b7": "Gestionar mensajes en cola",
   "d2979ed0d123c217": "Gestionar preguntas pendientes",

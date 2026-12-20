@@ -1827,6 +1827,29 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "computer-use": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Used computer controls ${{ count }} time`,
+                other: part`Used computer controls ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to use computer controls ${{ count }} time`,
+                other: part`Tried to use computer controls ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "capabilities": {
       const count = selected.length;
       label = done

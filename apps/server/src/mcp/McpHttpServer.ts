@@ -23,6 +23,7 @@ import { AiError, McpProtocol, McpSchema, McpServer, Tool, Toolkit } from "effec
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
   AuthSessionId,
+  ComputerUseError,
   DeviceToolError,
   managedCapabilityDenial,
   OrchestratorMcpFailure,
@@ -41,6 +42,8 @@ import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DeviceService from "../device/DeviceService.ts";
+import * as ComputerUse from "../computerUse/ComputerUse.ts";
+import * as ComputerUseAudit from "../computerUse/ComputerUseAudit.ts";
 import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
@@ -124,6 +127,12 @@ import {
   DeviceScreenshotToolkit,
   DeviceStandardToolkit,
 } from "./toolkits/device/tools.ts";
+import * as ComputerUseHandlers from "./toolkits/computerUse/handlers.ts";
+import {
+  ComputerUseStandardToolkit,
+  ComputerUseStateToolkit,
+  GetAppStateTool,
+} from "./toolkits/computerUse/tools.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
@@ -937,7 +946,7 @@ interface ImageToolResult {
     readonly data: string;
     readonly width: number;
     readonly height: number;
-  };
+  } | null;
   readonly [key: string]: unknown;
 }
 
@@ -1039,11 +1048,14 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
               const { screenshot, ...rest } = encodedResult as ImageToolResult;
               const metadata = {
                 ...rest,
-                screenshot: {
-                  mimeType: screenshot.mimeType,
-                  width: screenshot.width,
-                  height: screenshot.height,
-                },
+                screenshot:
+                  screenshot === null
+                    ? null
+                    : {
+                        mimeType: screenshot.mimeType,
+                        width: screenshot.width,
+                        height: screenshot.height,
+                      },
               };
               return Effect.succeed(
                 new McpSchema.CallToolResult({
@@ -1051,11 +1063,15 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
                   structuredContent: metadata,
                   content: [
                     { type: "text", text: JSON.stringify(metadata) },
-                    {
-                      type: "image" as const,
-                      data: new Uint8Array(Buffer.from(screenshot.data, "base64")),
-                      mimeType: screenshot.mimeType,
-                    },
+                    ...(screenshot === null
+                      ? []
+                      : [
+                          {
+                            type: "image" as const,
+                            data: new Uint8Array(Buffer.from(screenshot.data, "base64")),
+                            mimeType: screenshot.mimeType,
+                          },
+                        ]),
                   ],
                 }),
               );
@@ -1092,6 +1108,33 @@ const registerDeviceScreenshot = Effect.fn("McpHttpServer.registerDeviceScreensh
         ? `${error.message} Call device_list to check the device state, and device_open if it needs to be reopened.`
         : error.message;
     },
+  );
+});
+
+const isComputerUseError = Schema.is(ComputerUseError);
+
+const registerComputerUseState = Effect.fn("McpHttpServer.registerComputerUseState")(function* () {
+  const computer = yield* ComputerUse.ComputerUse;
+  const audit = yield* ComputerUseAudit.ComputerUseAudit;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const built = yield* decodeAsAdvertised(ComputerUseStateToolkit);
+  yield* registerImageTool(
+    GetAppStateTool,
+    (payload) =>
+      built
+        .handle("get_app_state", payload)
+        .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
+    (effect) =>
+      effect.pipe(
+        Effect.provideService(ComputerUse.ComputerUse, computer),
+        Effect.provideService(ComputerUseAudit.ComputerUseAudit, audit),
+        Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
+      ),
+    "get_app_state",
+    (error) =>
+      isComputerUseError(error) || isOrchestratorMcpFailure(error)
+        ? error.message
+        : (parameterValidationMessage(error) ?? "Computer use failed."),
   );
 });
 
@@ -1708,6 +1751,15 @@ export const layerDeviceToolkit = Layer.mergeAll(
   layerDeviceScreenshotRegistration,
 );
 
+export const layerComputerUseRegistrations = Layer.mergeAll(
+  servedToolkitRegistration(ComputerUseStandardToolkit, ComputerUseHandlers.layerStandard),
+  imageToolRegistration(registerComputerUseState(), ComputerUseHandlers.layerState),
+);
+
+const layerComputerUseToolkit = layerComputerUseRegistrations.pipe(
+  Layer.provide(Layer.mergeAll(ComputerUse.layer, ComputerUseAudit.layer)),
+);
+
 /**
  * `McpServer` for in-process calls, which provide `McpInvocationContext`
  * around `callTool` as the auth middleware does for each /mcp request.
@@ -1754,6 +1806,7 @@ export const layerTools = Layer.mergeAll(
   layerPullRequestsToolkit,
   layerIssuesToolkit,
   layerDeviceToolkit,
+  layerComputerUseToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
 );

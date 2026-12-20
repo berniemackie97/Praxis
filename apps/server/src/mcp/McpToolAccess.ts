@@ -267,6 +267,59 @@ export const actsAsCaller = <P, A, E, R>(
   );
 
 /**
+ * Local OS-user actions (such as desktop computer use) require a live local non-bot thread
+ * running in full-access/default mode with no narrower administrator ceiling or peer-link
+ * origin. All checks run before the handler executes so denied calls never spawn helpers or
+ * touch OS APIs.
+ */
+export const actsAsFullAccessLocalCaller = <P, A, E, R>(
+  handle: (params: P, activeRunId: RunId | null) => Effect.Effect<A, E, R>,
+  options: ThreadCapabilityAccessOptions & {
+    /** Plain-English action phrase used in refusal messages (after "cannot" / "to"). */
+    readonly what: string;
+  },
+) =>
+  declare(
+    (params: P) =>
+      requireThreadCaller.pipe(
+        Effect.andThen(writingCaller),
+        Effect.tap((context) =>
+          Effect.gen(function* () {
+            if (
+              !hasThreadCapability(context.caller?.capabilities, options.requiredThreadCapability)
+            ) {
+              return yield* new OrchestratorMcpFailure({
+                code: "capability_denied",
+                message: `This thread does not hold the '${options.requiredThreadCapability}' capability required by this tool.`,
+              });
+            }
+            const linkOrigin = callerLinkOrigin(context);
+            if (linkOrigin !== undefined) {
+              return yield* new OrchestratorMcpFailure({
+                code: "capability_denied",
+                message: `This work was started from ${linkOrigin.label} through a linked environment, so it cannot ${options.what}.`,
+              });
+            }
+            yield* assertNotBot(context.caller ?? {}, options.what);
+            const ceiling = context.scope.runtimeModeCeiling;
+            if (ceiling !== undefined && ceiling !== "full-access") {
+              return yield* new OrchestratorMcpFailure({
+                code: "capability_denied",
+                message: `Full-access/default mode is required to ${options.what}, which is blocked by this environment's ${ceiling} runtime-mode ceiling.`,
+              });
+            }
+            yield* assertFullAccess(
+              context,
+              `Full-access/default mode is required to ${options.what}. This thread runs in ${context.limits.runtimeMode}/${context.limits.interactionMode} mode.`,
+            );
+          }),
+        ),
+        Effect.flatMap(({ caller }) => handle(params, caller?.activeRunId ?? null)),
+      ),
+    undefined,
+  );
+
+/**
  * Changes something that belongs to no thread, such as a pending upload or a
  * scheduled task. Work a linked environment started may not: none of it
  * carries the link's origin, so none of it is that link's.
