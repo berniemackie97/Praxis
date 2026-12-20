@@ -1,5 +1,6 @@
 import {
   AuthOrchestrationOperateScope,
+  type AgentProfileBinding,
   type EnvironmentId,
   resolveProjectKind,
   type ScopedThreadRef,
@@ -17,7 +18,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { T, useGT, Var } from "gt-react";
+import { part, plural, T, useGT, Var } from "gt-react";
 import { BookOpenTextIcon, ChevronDownIcon } from "lucide-react";
 import {
   memo,
@@ -54,6 +55,8 @@ import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
+import { useAgentProfilesList } from "../../agentProfiles/useAgentProfilesList";
+import { BotAvatar } from "../../agentProfiles/BotAvatar";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -65,6 +68,8 @@ interface ChatHeaderProps {
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
   threadCapabilities?: ThreadCapabilities | undefined;
+  /** The Argos profile this thread runs as, fixed at launch. */
+  bot?: AgentProfileBinding | null | undefined;
   parentThreadLink: { threadId: ThreadId; title: string } | null;
   onOpenThread: (threadId: ThreadId) => void;
   rightPanelOpen: boolean;
@@ -93,6 +98,7 @@ export const ChatHeader = memo(function ChatHeader({
   isServerThread,
   activeProject,
   threadCapabilities,
+  bot,
   parentThreadLink,
   onOpenThread,
   rightPanelOpen,
@@ -110,6 +116,14 @@ export const ChatHeader = memo(function ChatHeader({
     !threadCapabilities.filesystem &&
     !threadCapabilities.terminal;
   const iconFallbacks = useProjectIconFallbacks(activeProject, projectGroupingSettings);
+  // A bot's helpers are the profiles whose parent it is; only a bot thread reads them.
+  const botProfiles = useAgentProfilesList(bot == null ? null : activeThreadEnvironmentId);
+  const botChildCount =
+    bot == null
+      ? 0
+      : botProfiles.filter(
+          (profile) => profile.parentProfileId === bot.profileId && profile.archivedAt == null,
+        ).length;
   const activeProjectName = activeProject
     ? activeProject.isScratch
       ? gt`No project`
@@ -389,6 +403,42 @@ export const ChatHeader = memo(function ChatHeader({
           </>
         ) : null}
         <WorkspaceBreadcrumbItem current className="min-w-10 flex-1">
+          {bot == null ? null : (
+            <span
+              data-bot-identity
+              className="flex min-w-0 shrink items-center gap-1.5 text-foreground"
+            >
+              <BotAvatar profile={{ id: bot.profileId, name: bot.name }} size="sm" />
+              <span className="min-w-0 truncate font-medium">{bot.name}</span>
+              <Badge variant="outline" size="sm">
+                {gt`Depth ${{ number: bot.depth }}`}
+              </Badge>
+              <span className="hidden sm:inline-flex">
+                <Badge variant="outline" size="sm">
+                  {bot.toolAccess === undefined
+                    ? gt`All tools`
+                    : gt`${plural(
+                        { count: bot.toolAccess.tools.length },
+                        {
+                          one: part`${{ count: bot.toolAccess.tools.length }} tool`,
+                          other: part`${{ count: bot.toolAccess.tools.length }} tools`,
+                        },
+                      )}`}
+                </Badge>
+              </span>
+              <span className="hidden sm:inline-flex">
+                <Badge variant="outline" size="sm">
+                  {gt`${plural(
+                    { count: botChildCount },
+                    {
+                      one: part`${{ count: botChildCount }} child`,
+                      other: part`${{ count: botChildCount }} children`,
+                    },
+                  )}`}
+                </Badge>
+              </span>
+            </span>
+          )}
           {renamingTitle !== null ? (
             <input
               autoFocus

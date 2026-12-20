@@ -11,13 +11,16 @@ import type {
   AgentProfilesUpdateInput,
   EnvironmentId,
 } from "@t3tools/contracts";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 import {
   agentProfilesArchiveCommand,
   agentProfilesCreateCommand,
   agentProfilesListCommand,
+  agentProfilesListVersion,
   agentProfilesUpdateCommand,
+  refreshAgentProfiles,
+  subscribeToAgentProfiles,
 } from "../state/agentProfiles";
 
 /**
@@ -28,6 +31,9 @@ export function useAgentProfiles(environmentId: EnvironmentId | null) {
   const registry = useContext(RegistryContext);
   const [profiles, setProfiles] = useState<ReadonlyArray<AgentProfile>>([]);
   const [error, setError] = useState<string | null>(null);
+  const version = useSyncExternalStore(subscribeToAgentProfiles, () =>
+    agentProfilesListVersion(environmentId),
+  );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads server state; there is no render-time source for it
   useEffect(() => {
@@ -54,7 +60,7 @@ export function useAgentProfiles(environmentId: EnvironmentId | null) {
     return () => {
       cancelled = true;
     };
-  }, [environmentId, registry]);
+  }, [environmentId, registry, version]); // oxlint-disable-line react/exhaustive-effect-dependencies -- version is the refetch trigger after a profile write
 
   const run = async <W, A, E>(command: AtomCommand<W, A, E>, input: W) => {
     const result = await runAtomCommand(registry, command, input, {
@@ -80,13 +86,19 @@ export function useAgentProfiles(environmentId: EnvironmentId | null) {
   const create = async (input: AgentProfilesCreateInput) => {
     if (environmentId === null) return undefined;
     const created = await run(agentProfilesCreateCommand, { environmentId, input });
-    if (created !== undefined) upsert(created);
+    if (created !== undefined) {
+      upsert(created);
+      refreshAgentProfiles(environmentId);
+    }
     return created;
   };
   const update = async (input: AgentProfilesUpdateInput) => {
     if (environmentId === null) return undefined;
     const updated = await run(agentProfilesUpdateCommand, { environmentId, input });
-    if (updated !== undefined) upsert(updated);
+    if (updated !== undefined) {
+      upsert(updated);
+      refreshAgentProfiles(environmentId);
+    }
     return updated;
   };
   const archive = async (profileId: AgentProfile["id"]) => {
@@ -95,7 +107,10 @@ export function useAgentProfiles(environmentId: EnvironmentId | null) {
       environmentId,
       input: { profileId },
     });
-    if (archived !== undefined) upsert(archived);
+    if (archived !== undefined) {
+      upsert(archived);
+      refreshAgentProfiles(environmentId);
+    }
     return archived;
   };
 

@@ -460,6 +460,39 @@ it.live("a launch binds the resolved profile, narrowed, and later edits leave it
   }),
 );
 
+it.live("a launch as a bot runs the bot's preferred model and keeps its conversation", () =>
+  withGitRepo("launch-agent-profile-model-", ({ repo }) => {
+    const fixture = makeLaunchFixture({ workspaceRoot: repo });
+    return Effect.gen(function* () {
+      const profiles = yield* AgentProfileService.AgentProfileService;
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const profile = yield* profiles.create({
+        name: "Pinned",
+        instructions: "Use the pinned model.",
+        modelPreference: { instanceId: modelSelection.instanceId, model: "gpt-5" },
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 3 },
+        createdBy: { kind: "owner" },
+      });
+      const created = yield* launches.launch({
+        ...launchInput({
+          command: "command:launch:profile-model",
+          thread: "thread:profile-model",
+          message: "Start",
+        }),
+        agentProfileId: profile.id,
+      });
+      // The draft's model selection loses to the bot's own preference.
+      assert.equal(created.projection.thread.modelSelection.model, "gpt-5");
+      const live = yield* threads.getThreadProjection(created.threadId);
+      assert.equal(live.thread.modelSelection.model, "gpt-5");
+      assert.equal(live.runs[0]?.modelSelection.model, "gpt-5");
+      // A bot's conversation never settles away from the list.
+      assert.isNotNull(live.thread.autoSettleDisabledAt);
+    }).pipe(Effect.provide(fixture.layer));
+  }),
+);
+
 it.live("a launch never exceeds the bound profile's runtime-mode ceiling", () =>
   withGitRepo("launch-agent-profile-ceiling-", ({ repo }) => {
     const fixture = makeLaunchFixture({ workspaceRoot: repo });

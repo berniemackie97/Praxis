@@ -4726,6 +4726,8 @@ export const OrchestrationV2GetOlderSettledThreadsInput = Schema.Struct({
   before: OrchestrationV2OlderSettledCursor,
   /** Every project when absent. */
   projectIds: Schema.optionalKey(Schema.Array(ProjectId)),
+  /** Only threads launched as this Argos profile, for a bot's conversation. */
+  agentProfileId: Schema.optionalKey(AgentProfileId),
   /** 0 reads only the counts. */
   limit: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 50 })),
   compactShell: Schema.optionalKey(Schema.Boolean),

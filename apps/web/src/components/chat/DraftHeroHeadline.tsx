@@ -3,6 +3,7 @@ import type { DraftId } from "~/composerDraftStore";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import {
   resolveEnvironmentMachineKind,
+  AGENT_PROFILE_NAME_MAX_LENGTH,
   type EnvironmentId,
   type EnvironmentMachineKind,
   type ResolvedKeybindingsConfig,
@@ -57,6 +58,7 @@ import {
 import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { InlineButton } from "../ui/button";
+import { Input } from "../ui/input";
 import { DraftProjectName } from "./DraftProjectName";
 import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 import { TriageDraftHero } from "./TriageDraftHero";
@@ -92,6 +94,12 @@ export function DraftHeroHeadline({
   );
   const groupName = useComposerDraftStore((store) =>
     draftId ? (store.getDraftSession(draftId)?.group?.name ?? null) : null,
+  );
+  const newBotName = useComposerDraftStore((store) =>
+    draftId ? store.getComposerDraft(draftId)?.newBotName : undefined,
+  );
+  const botError = useComposerDraftStore((store) =>
+    draftId ? store.getComposerDraft(draftId)?.botError : undefined,
   );
   // A machine with Thread groups off starts the thread ungrouped, so the draft names no group.
   const sendsToGroup =
@@ -277,6 +285,28 @@ export function DraftHeroHeadline({
           <ListTreeIcon aria-hidden className="size-4 shrink-0" />
           <span className="min-w-0 truncate">{gt`In group ${{ name: groupName }}`}</span>
         </p>
+      )}
+      {newBotName === undefined || draftId === null ? null : (
+        <div className="mt-3 flex w-full max-w-sm flex-col gap-1">
+          <Input
+            autoFocus
+            aria-label={gt`Bot name`}
+            placeholder={gt`Name your bot`}
+            maxLength={AGENT_PROFILE_NAME_MAX_LENGTH}
+            value={newBotName}
+            onChange={(event) => {
+              useComposerDraftStore
+                .getState()
+                .setDraftBot(draftId, { newBotName: event.target.value });
+            }}
+          />
+          {botError === undefined ? null : (
+            <p role="alert" className="text-destructive text-xs">
+              {botError}
+            </p>
+          )}
+          <p className="text-muted-foreground text-xs">{gt`Its first message becomes its job.`}</p>
+        </div>
       )}
     </div>
   );

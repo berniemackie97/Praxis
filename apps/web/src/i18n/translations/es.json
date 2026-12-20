@@ -6705,6 +6705,7 @@
   "5480cdeb9795f7a1": "Ningún entorno conectado puede añadir un proyecto",
   "abd95723403df0ca": ["Nuevo hilo en ", ["project"]],
   "7ad1ff3a368cfe88": "Nuevo hilo en...",
+  "8d7f717587d4fea0": "Open bot",
   "22a552a185ea4ea0": "New personal conversation",
   "571ffaa4bc0b1432": "Nuevo hilo sin proyecto",
   "9a9813c9ac981d18": "Analizar un problema",
@@ -9538,6 +9539,28 @@
   "5c0eb4217bb673bd": "Usando el plan de ChatGPT",
   "5ccdfad88d67abce": "Ruta de navegación del hilo",
   "e250dd3ecc9f364a": ["Abrir el hilo principal: ", ["title"]],
+  "a32c924fba1128c9": ["Depth ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " child"],
+        "other": [["count"], " children"]
+      }
+    ]
+  ],
   "8db02b98d4297404": ["Acciones del hilo ", ["title"]],
   "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
   "ce06666d9510bde4": "Conversation only",
@@ -11572,6 +11595,8 @@
   "6a9c2e98a1163321": "Reintenta o quita las subidas fallidas antes de enviar.",
   "95954cda3130bded": "Envía los comentarios de aprobación sin adjuntos ni contexto añadido.",
   "71ee8b6390cd3633": "Vuelve a enviar cuando esté listo.",
+  "58a4aaffd3f46326": "Name the bot before sending.",
+  "239722377c94380d": "Could not create the bot.",
   "a5437760533707ed": "No se pudo abrir un cuadro de mensaje nuevo",
   "27b3fb9f9f6222c1": "Iniciado en segundo plano",
   "8165e9cbb12d15bc": "Abrir",
@@ -21639,6 +21664,9 @@
   "67f766e89d72d0c8": "Desagrupar hilos",
   "fff4e0dabbb7668d": "Nuevo hilo en el grupo",
   "3054a3b9fe618eeb": ["En el grupo ", ["name"]],
+  "70c4276eea57cad1": "Bot name",
+  "c10f1299dc010e34": "Name your bot",
+  "ce2be74cbde1dcd0": "Its first message becomes its job.",
   "689aaab6a2ebc383": ["Nuevo hilo (", ["shortcut"], ")"],
   "ec7b0cdfbad3781b": "Búsquedas recientes",
   "864ca44018ff0359": "Borrar historial de búsqueda",
@@ -23886,9 +23914,6 @@
   "4b0d04596075e4c8": "Todos los repositorios usan la cuenta predeterminada. Añade una anulación para usar otro inicio de sesión en un propietario o repositorio.",
   "1c62629150f90c20": "Todos los repositorios de este propietario",
   "d474542c17ada902": "Añadir anulación",
-  "f0015721213b560c": "No agent profile",
-  "734a900d49ef893f": ["Agent profile: ", ["name"]],
-  "113651396e0cf785": "No agent profile",
   "2c19a7bf61a8be5e": [
     "Can create agents: ",
     ["number"],
@@ -23911,6 +23936,21 @@
   "d6f17990ff6c0213": "Max child depth",
   "3343aa865332afdb": "Max children",
   "8c30ddf6dd76a319": "Save profile",
+  "6eff0e0f4ee7ad85": "Looking for its conversation…",
+  "cc694b0d1e54b3ba": "No messages yet",
+  "9f83d68c2b760a94": ["You: ", ["message"]],
+  "39ca429594006f6c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " helper"],
+        "other": [["count"], " helpers"]
+      }
+    ]
+  ],
+  "03027d58fe8e299a": "Bots",
+  "22bce906cfb793b2": "New bot",
   "c6e1d4f94545dc5a": "Archive",
   "0eca67867baff532": "Server error",
   "30ad9c4576fd957b": "New agent profile",

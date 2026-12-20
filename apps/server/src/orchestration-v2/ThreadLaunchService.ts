@@ -1623,11 +1623,6 @@ const make = Effect.gen(function* () {
       }
 
       const launchReceipt = yield* readReceipt(input, input.commandId);
-      yield* threads.assertProviderInstanceEnabled({
-        projectId: input.projectId,
-        commandId: input.commandId,
-        instanceId: input.modelSelection.instanceId,
-      });
       // An accepted launch replays its committed thread; resolving the profile again could
       // refuse a retry whose profile was archived after it started.
       const launchAuthority = input.agentAuthority ?? AGENT_AUTHORITY_OWNER;
@@ -1677,6 +1672,13 @@ const make = Effect.gen(function* () {
         agentProfileBinding === undefined
           ? input.runtimeMode
           : narrowRuntimeMode(input.runtimeMode, agentProfileBinding.runtimeModeCeiling);
+      // A launch as a bot runs the model the bot prefers; the caller's choice is the fallback.
+      const launchModelSelection = agentProfileBinding?.modelPreference ?? input.modelSelection;
+      yield* threads.assertProviderInstanceEnabled({
+        projectId: input.projectId,
+        commandId: input.commandId,
+        instanceId: launchModelSelection.instanceId,
+      });
       // Recover ids from accepted launch receipts before allocating; retries have no client id and new ids collide with receipts.
       const reusableLaunchReceipt =
         input.threadId === undefined &&
@@ -1774,7 +1776,7 @@ const make = Effect.gen(function* () {
               projectId: input.projectId,
               title: input.title,
               ...(input.titleRenamed === true ? { titleRenamed: true } : {}),
-              modelSelection: input.modelSelection,
+              modelSelection: launchModelSelection,
               runtimeMode: launchRuntimeMode,
               interactionMode: input.interactionMode,
               branch: initialBranch,
@@ -1815,6 +1817,26 @@ const make = Effect.gen(function* () {
       if (committedThread?.projectId !== input.projectId) {
         return yield* mapError(input, "resolve-project", threadId)("Project identity changed.");
       }
+      // A bot's conversation is its memory: it must not fall off the list by settling. Helpers
+      // are delegated work, not conversations, so they keep settling normally. The command
+      // retries idempotently, so a replayed launch leaves it as it was.
+      if (agentProfileBinding !== undefined && input.agentProfileId !== undefined) {
+        yield* threads
+          .dispatch({
+            type: "thread.auto-settle.set",
+            commandId: CommandId.make(`${input.commandId}:bot-auto-settle`),
+            threadId,
+            enabled: false,
+          })
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Could not turn off auto-settle for a bot conversation", {
+                threadId,
+                cause,
+              }),
+            ),
+          );
+      }
       let runId: RunId | null = null;
       let messageSequence: number | undefined;
       let messageWasAlreadyAccepted = false;
@@ -1832,7 +1854,7 @@ const make = Effect.gen(function* () {
               type: "message.dispatch",
               commandId: messageCommandId,
               threadId,
-              modelSelection: input.modelSelection,
+              modelSelection: launchModelSelection,
               dispatchMode: { type: "defer_start", workspaceStrategy },
               createdBy: input.createdBy,
               creationSource: input.creationSource,

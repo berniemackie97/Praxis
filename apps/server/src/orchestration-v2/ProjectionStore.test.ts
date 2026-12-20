@@ -2,6 +2,7 @@ import * as NodeSqlite from "node:sqlite";
 
 import { assert, it, vi } from "@effect/vitest";
 import {
+  AgentProfileId,
   EnvironmentId,
   EventId,
   GuestShareId,
@@ -3734,6 +3735,7 @@ it.effect("SQL list older settled threads below a cursor", () =>
       readonly delegatedFrom?: OrchestrationV2DelegatedFrom;
       readonly archived?: boolean;
       readonly snoozedUntilDay?: number;
+      readonly profile?: string;
     }) =>
       store.apply({
         id: EventId.make(`event:older:${input.name}`),
@@ -3760,6 +3762,18 @@ it.effect("SQL list older settled threads below a cursor", () =>
           },
           delegatedFrom: input.delegatedFrom,
           forkedFrom: null,
+          ...(input.profile === undefined
+            ? {}
+            : {
+                agentProfile: {
+                  profileId: AgentProfileId.make(input.profile),
+                  name: input.profile,
+                  instructions: "x",
+                  spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+                  depth: 0,
+                  runtimeModeCeiling: "full-access",
+                },
+              }),
           createdAt: now,
           updatedAt: now,
           archivedAt: input.archived === true ? now : null,
@@ -3770,9 +3784,9 @@ it.effect("SQL list older settled threads below a cursor", () =>
           deletedAt: null,
         },
       });
-    yield* createThread({ name: "a", settledDay: 5 });
+    yield* createThread({ name: "a", settledDay: 5, profile: "profile:iris" });
     yield* createThread({ name: "b", settledDay: 4 });
-    yield* createThread({ name: "c", settledDay: 4 });
+    yield* createThread({ name: "c", settledDay: 4, profile: "profile:iris" });
     yield* createThread({ name: "d", settledDay: 3, project: "project:b" });
     yield* createThread({ name: "snoozed", settledDay: 2, snoozedUntilDay: 30 });
     yield* createThread({ name: "recent", settledDay: 20 });
@@ -3833,6 +3847,23 @@ it.effect("SQL list older settled threads below a cursor", () =>
       threadIds: [],
       counts: [{ projectId: ProjectId.make("project:b"), count: 1 }],
     });
+    // A bot's conversation is found by profile id, not by paging the whole shelf.
+    assert.deepEqual(
+      (yield* store.listOlderSettledThreads({
+        before,
+        agentProfileId: AgentProfileId.make("profile:iris"),
+        limit: 10,
+      })).threadIds,
+      [id("a"), id("c")],
+    );
+    assert.deepEqual(
+      yield* store.listOlderSettledThreads({
+        before,
+        agentProfileId: AgentProfileId.make("profile:unknown"),
+        limit: 10,
+      }),
+      { threadIds: [], counts: [] },
+    );
   }).pipe(Effect.provide(layerTest)),
 );
 

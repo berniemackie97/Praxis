@@ -5,6 +5,8 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   DEFAULT_SERVER_SETTINGS,
+  type AgentProfileId,
+  type ModelSelection,
   type ScopedProjectRef,
   type T3ProjectFile,
   type ThreadGroup,
@@ -120,6 +122,16 @@ export function createNewThreadHandler(router: AnyRouter) {
        * never the project's ordinary draft, and an ordinary call never opens or changes it.
        */
       group?: ThreadGroup;
+      /**
+       * Opens the draft for this bot (or for a new bot, when `newBot`). It is never the project's
+       * ordinary draft, so a bot draft and a plain draft can wait side by side.
+       */
+      bot?: {
+        profileId?: AgentProfileId;
+        newBot?: boolean;
+        /** The bot's preferred model, copied into a draft that has no explicit pick. */
+        modelSelection?: ModelSelection;
+      };
     },
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
     const projects = readProjects();
@@ -134,6 +146,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       getDraftSession,
       getDraftThread,
       applyStickyState,
+      setDraftBot,
       setDraftThreadContext,
       setLogicalProjectDraftThreadId,
       setModelSelection,
@@ -277,7 +290,33 @@ export function createNewThreadHandler(router: AnyRouter) {
     const hasEnvModeOption = options?.envMode !== undefined;
     const hasStartFromOriginOption = options?.startFromOrigin !== undefined;
     const group = options?.group;
-    const storedDraftThread = getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id);
+    const bot = options?.bot;
+    // A bot draft is keyed apart from the project's ordinary draft and from other bots'.
+    const botId = bot === undefined ? undefined : (bot.profileId ?? "new");
+    const routeDraft =
+      currentRouteTarget?.kind === "draft" ? getComposerDraft(currentRouteTarget.draftId) : null;
+    const routeBotId =
+      routeDraft?.agentProfileId ?? (routeDraft?.newBotName === undefined ? undefined : "new");
+    const bindBot = (draftId: DraftId) => {
+      if (bot === undefined) return;
+      const draft = getComposerDraft(draftId);
+      // The bot's own model shows before the launch, which applies it server-side anyway.
+      if (bot.modelSelection !== undefined && !hasExplicitComposerModelSelection(draft)) {
+        setModelSelection(draftId, bot.modelSelection, { replaceOptions: true });
+      }
+      if (bot.profileId !== undefined) {
+        if (draft?.agentProfileId !== bot.profileId) {
+          setDraftBot(draftId, { agentProfileId: bot.profileId });
+        }
+        return;
+      }
+      if (draft?.newBotName !== undefined || draft?.agentProfileId !== undefined) return;
+      setDraftBot(draftId, { newBotName: "" });
+    };
+    const storedDraftThread =
+      botId === undefined
+        ? getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id)
+        : getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id, botId);
     const storedDraftThreadRef = storedDraftThread
       ? scopeThreadRef(storedDraftThread.environmentId, storedDraftThread.threadId)
       : null;
@@ -355,8 +394,10 @@ export function createNewThreadHandler(router: AnyRouter) {
             ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
             // Also takes the group's current name.
             ...(group ? { group } : {}),
+            ...(botId === undefined ? {} : { botId }),
           },
         );
+        bindBot(emptyStoredDraftThread.draftId);
         const opened = {
           draftId: emptyStoredDraftThread.draftId,
           threadId: emptyStoredDraftThread.threadId,
@@ -385,6 +426,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       latestActiveDraftThread.logicalProjectKey === logicalProjectKey &&
       // An open group draft stays that group's draft; an ordinary draft does not become one.
       latestActiveDraftThread.group?.id === group?.id &&
+      routeBotId === botId &&
       latestActiveDraftThread.promotedTo == null &&
       !hasContent(currentRouteTarget.draftId)
     ) {
@@ -402,7 +444,9 @@ export function createNewThreadHandler(router: AnyRouter) {
         runtimeMode: latestActiveDraftThread.runtimeMode,
         interactionMode: latestActiveDraftThread.interactionMode,
         ...pickExplicitWorkspaceOptions(options),
+        ...(botId === undefined ? {} : { botId }),
       });
+      bindBot(currentRouteTarget.draftId);
       seedPrompt(currentRouteTarget.draftId);
       return Promise.resolve({
         draftId: currentRouteTarget.draftId,
@@ -429,12 +473,14 @@ export function createNewThreadHandler(router: AnyRouter) {
         runtimeMode: defaultRuntimeMode,
         ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
         ...(group ? { group } : {}),
+        ...(botId === undefined ? {} : { botId }),
       });
       applyStickyState(draftId);
       const modelSelectionOverride = resolveModelSelectionOverride(draftId);
       if (modelSelectionOverride) {
         setModelSelection(draftId, modelSelectionOverride, { replaceOptions: true });
       }
+      bindBot(draftId);
       seedPrompt(draftId);
       defaultEnvMode?.applyProjectFile(draftId);
       await router.navigate({
