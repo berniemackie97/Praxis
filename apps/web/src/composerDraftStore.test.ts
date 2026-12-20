@@ -826,6 +826,30 @@ describe("composerDraftStore thread contexts", () => {
   });
 });
 
+describe("composerDraftStore bot mentions", () => {
+  const threadId = ThreadId.make("thread-with-bot");
+  const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, threadId);
+
+  beforeEach(resetComposerDraftStore);
+
+  it("keeps a bot mention in the draft through persistence and hydration", () => {
+    const store = useComposerDraftStore.getState();
+    store.setPrompt(threadRef, "Ask @bot:profile:iris to review this");
+
+    const draft = draftFor(threadId, TEST_ENVIRONMENT_ID);
+    expect(draft?.prompt).toBe("Ask @bot:profile:iris to review this");
+
+    const merge = useComposerDraftStore.persist.getOptions().merge!;
+    const hydrated = merge(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    );
+    expect(hydrated.draftsByThreadKey[scopedThreadKey(threadRef)]?.prompt).toBe(draft?.prompt);
+  });
+});
+
 describe("composerDraftStore environment contexts", () => {
   const threadId = ThreadId.make("thread-with-machine");
   const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, threadId);

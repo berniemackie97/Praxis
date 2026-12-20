@@ -1,6 +1,6 @@
 import "../../composer-markdown-math";
 import { isProviderSkillUserInvocable } from "@t3tools/client-runtime/providerSkills";
-import type { ServerProviderSkill } from "@t3tools/contracts";
+import type { AgentProfile, ServerProviderSkill } from "@t3tools/contracts";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -29,6 +29,7 @@ import { ContextChipShell } from "../contextChipParts";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { SavedSecretChip } from "./SavedSecretChip";
 import { SkillChipIcon } from "./SkillInlineText";
+import { BotAvatar } from "~/agentProfiles/BotAvatar";
 
 type Theme = "light" | "dark";
 
@@ -65,6 +66,7 @@ function resolvedContextRecord(
 export function CollapsedComposerPromptPreview(props: {
   prompt: string;
   skills: ReadonlyArray<ServerProviderSkill>;
+  bots?: ReadonlyArray<AgentProfile>;
   contextRecords: ComposerDraftContextRecords;
   theme: Theme;
 }) {
@@ -105,6 +107,18 @@ function renderSegments(
             label={fileDisplayName(segment.path)}
           />
         );
+      case "bot": {
+        const bot = props.bots?.find((candidate) => candidate.id === segment.profileId);
+        return (
+          <ContextChip key={key} kind="bot">
+            <BotAvatar
+              profile={{ id: segment.profileId, name: bot?.name ?? segment.profileId }}
+              size="xs"
+            />
+            <ContextChipLabel>{bot?.name ?? segment.profileId}</ContextChipLabel>
+          </ContextChip>
+        );
+      }
       case "context-reference": {
         const entry = resolvedContextRecord(props.contextRecords, segment.kind, segment.contextId);
         return entry ? (

@@ -11287,7 +11287,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
       if (
         parentRun === undefined ||
-        !(isActiveRun(parentRun) || (yield* backgroundSubagentOutlivesRun(parentRun)))
+        // A user's call-in can arrive before the worker starts the run its message created.
+        !(
+          isActiveRun(parentRun) ||
+          parentRun.status === "queued" ||
+          (yield* backgroundSubagentOutlivesRun(parentRun))
+        )
       ) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,

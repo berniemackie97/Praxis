@@ -32,6 +32,20 @@ describe("splitPromptIntoComposerSegments", () => {
     ]);
   });
 
+  it("splits bot, file and skill tokens by kind", () => {
+    expect(
+      splitPromptIntoComposerSegments("Ask @bot:profile:iris about @AGENTS.md and $review please"),
+    ).toEqual([
+      { type: "text", text: "Ask " },
+      { type: "bot", profileId: "profile:iris", source: "@bot:profile:iris" },
+      { type: "text", text: " about " },
+      { type: "mention", path: "AGENTS.md", source: "@AGENTS.md" },
+      { type: "text", text: " and " },
+      { type: "skill", name: "review", source: "$review" },
+      { type: "text", text: " please" },
+    ]);
+  });
+
   it("splits quoted mention tokens containing whitespace", () => {
     expect(splitPromptIntoComposerSegments('Inspect @"My File.md" please')).toEqual([
       { type: "text", text: "Inspect " },

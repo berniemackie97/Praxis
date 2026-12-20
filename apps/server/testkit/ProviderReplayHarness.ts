@@ -27,6 +27,8 @@ import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSour
 import * as CheckpointStore from "../src/checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../src/config.ts";
 import * as McpSessionRegistryTestkit from "../src/mcp/McpSessionRegistry.testkit.ts";
+import * as AgentProfileService from "../src/argos/agentProfiles/AgentProfileService.ts";
+import * as AgentProfileStore from "../src/argos/agentProfiles/AgentProfileStore.ts";
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
 import * as ManagedPolicy from "../src/policy/ManagedPolicy.ts";
 import * as PreviewAgentActivity from "../src/preview/PreviewAgentActivity.ts";
@@ -353,6 +355,8 @@ export function layerWithRegistry<Error>(
   const layerContinuationRequests =
     options.continuationRequests ?? ProviderContinuationRequests.layer;
   const layerLeaves = Layer.mergeAll(
+    // Argos agent profiles: the launch and call-in paths resolve through them.
+    AgentProfileService.layer.pipe(Layer.provide(AgentProfileStore.layer)),
     registryLayer.pipe(
       Layer.provide(Layer.merge(layerContinuationRequests, layerMcpProviderSessions)),
     ),

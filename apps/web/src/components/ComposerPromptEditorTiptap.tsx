@@ -40,6 +40,8 @@ import {
 } from "@tiptap/pm/model";
 import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
+  AgentProfileId,
+  type AgentProfile,
   type AssistantCitation,
   type ComposerContextClipboardFragment,
   type ServerProviderSkill,
@@ -164,7 +166,8 @@ import {
   isTimelineScrollKey,
   type TimelineScrollKey,
 } from "./chat/pageScrollController";
-import { ContextChip } from "./ContextChip";
+import { ContextChip, ContextChipLabel } from "./ContextChip";
+import { BotAvatar } from "~/agentProfiles/BotAvatar";
 import {
   ComposerContextActionsContext,
   ComposerContextReferenceChip,
@@ -229,6 +232,8 @@ export interface ComposerPromptEditorProps {
     | ((fragment: ComposerContextClipboardFragment) => ReadonlyMap<string, string>)
     | undefined;
   skills: ReadonlyArray<ServerProviderSkill>;
+  /** The environment's live bot profiles, for `@bot` chips. */
+  bots?: ReadonlyArray<AgentProfile>;
   disabled: boolean;
   workspaceUnavailable?: boolean;
   placeholder: string;
@@ -351,6 +356,7 @@ function resolveAssistantCitationOccurrence(
 }
 
 const RichComposerSkillsContext = createContext<ReadonlyArray<ServerProviderSkill>>([]);
+const RichComposerBotsContext = createContext<ReadonlyArray<AgentProfile>>([]);
 
 const SURROUND_CLOSE: Record<string, string> = {
   "(": ")",
@@ -529,6 +535,52 @@ const ComposerModelExtension = Node.create({
     return ReactNodeViewRenderer(ComposerModelNodeView);
   },
 });
+
+/** A called-in bot: `@bot:<profileId>`, shown by its current profile name. */
+const ComposerBotExtension = Node.create({
+  name: "composer-bot",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      profileId: { default: "" },
+      source: { default: "" },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "span[data-composer-bot]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", { "data-composer-bot": "", ...HTMLAttributes }];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(ComposerBotNodeView);
+  },
+});
+
+function ComposerBotNodeView({ node }: NodeViewProps) {
+  const bots = use(RichComposerBotsContext);
+  const profileId = String(node.attrs.profileId ?? "");
+  const profile = bots.find((candidate) => candidate.id === profileId);
+  const name = profile?.name ?? profileId.replace(/^profile:/, "");
+  return (
+    <NodeViewWrapper as="span" className={CHIP_NODE_SELECTION_CLASS_NAME}>
+      <ContextChip
+        kind="bot"
+        dir="ltr"
+        contentEditable={false}
+        spellCheck={false}
+        data-composer-bot-chip="true"
+        title={profile?.instructions}
+      >
+        <BotAvatar profile={{ id: AgentProfileId.make(profileId), name }} size="xs" />
+        <ContextChipLabel>{name}</ContextChipLabel>
+      </ContextChip>
+    </NodeViewWrapper>
+  );
+}
 
 /** Chip presentation for `$name`, or null when the provider does not offer it to users. */
 function composerSkillMeta(
@@ -1264,6 +1316,7 @@ function createComposerExtensions(richText: boolean) {
     ComposerMentionExtension,
     ComposerSecretExtension,
     ComposerSkillExtension,
+    ComposerBotExtension,
     ComposerModelExtension,
     ComposerCitationExtension,
     ComposerContextReferenceExtension,
@@ -1368,6 +1421,7 @@ function ComposerPromptEditorTiptapInner(
     buildContextClipboardFragment,
     importContextFragment,
     skills,
+    bots = [],
     disabled,
     workspaceUnavailable = false,
     placeholder,
@@ -2690,48 +2744,50 @@ function ComposerPromptEditorTiptapInner(
 
   return (
     <RichComposerSkillsContext value={skills}>
-      <ComposerContextRecordsContext value={contextRecords}>
-        <ComposerCitationCommentContext value={citationCommentActions}>
-          <div
-            className={cn(
-              "relative grid grid-cols-[minmax(0,1fr)] font-(family-name:--font-composer,var(--font-sans)) text-(length:--font-size-prompt,var(--text-sm)) max-sm:pointer-coarse:text-(length:--font-size-prompt-touch)",
-              containerClassName,
-            )}
-          >
-            <EditorContent
-              editor={editor}
-              className="col-start-1 row-start-1"
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Control" ||
-                  event.key === "Meta" ||
-                  event.key === "Alt" ||
-                  event.key === "Shift"
-                ) {
-                  onPageScrollRelease?.();
-                }
-              }}
-              onKeyUp={(event) => onPageScrollKeyUp?.(event.key)}
-              onBlur={onPageScrollRelease}
-              onPasteCapture={onClipboardPasteCaptureStable}
-              onCopyCapture={(event) => handleCopyCut(event, false)}
-              onCutCapture={(event) => handleCopyCut(event, true)}
-            />
-            {isEmpty && contextRecords.size === 0 && placeholder ? (
-              <div
-                dir="auto"
-                className={cn(
-                  "pointer-events-none relative col-start-1 row-start-1 text-start leading-relaxed wrap-break-word text-placeholder",
-                  placeholderClassName,
-                )}
-              >
-                {placeholder}
-                {placeholderSuffix}
-              </div>
-            ) : null}
-          </div>
-        </ComposerCitationCommentContext>
-      </ComposerContextRecordsContext>
+      <RichComposerBotsContext value={bots}>
+        <ComposerContextRecordsContext value={contextRecords}>
+          <ComposerCitationCommentContext value={citationCommentActions}>
+            <div
+              className={cn(
+                "relative grid grid-cols-[minmax(0,1fr)] font-(family-name:--font-composer,var(--font-sans)) text-(length:--font-size-prompt,var(--text-sm)) max-sm:pointer-coarse:text-(length:--font-size-prompt-touch)",
+                containerClassName,
+              )}
+            >
+              <EditorContent
+                editor={editor}
+                className="col-start-1 row-start-1"
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Control" ||
+                    event.key === "Meta" ||
+                    event.key === "Alt" ||
+                    event.key === "Shift"
+                  ) {
+                    onPageScrollRelease?.();
+                  }
+                }}
+                onKeyUp={(event) => onPageScrollKeyUp?.(event.key)}
+                onBlur={onPageScrollRelease}
+                onPasteCapture={onClipboardPasteCaptureStable}
+                onCopyCapture={(event) => handleCopyCut(event, false)}
+                onCutCapture={(event) => handleCopyCut(event, true)}
+              />
+              {isEmpty && contextRecords.size === 0 && placeholder ? (
+                <div
+                  dir="auto"
+                  className={cn(
+                    "pointer-events-none relative col-start-1 row-start-1 text-start leading-relaxed wrap-break-word text-placeholder",
+                    placeholderClassName,
+                  )}
+                >
+                  {placeholder}
+                  {placeholderSuffix}
+                </div>
+              ) : null}
+            </div>
+          </ComposerCitationCommentContext>
+        </ComposerContextRecordsContext>
+      </RichComposerBotsContext>
     </RichComposerSkillsContext>
   );
 }

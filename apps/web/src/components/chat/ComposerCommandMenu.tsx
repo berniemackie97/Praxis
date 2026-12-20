@@ -5,6 +5,7 @@ import {
   type ProviderSkillSourceKind,
 } from "@t3tools/client-runtime/providerSkills";
 import {
+  type AgentProfileId,
   type EnvironmentId,
   type EnvironmentMachineKind,
   type ProjectEntry,
@@ -28,6 +29,7 @@ import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
+import { BotAvatar } from "~/agentProfiles/BotAvatar";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
@@ -46,6 +48,13 @@ export type ComposerCommandItem =
       path: string;
       pathKind: ProjectEntry["kind"];
       searchTarget: ComposerPathSearchTarget;
+      label: string;
+      description: string;
+    }
+  | {
+      id: string;
+      type: "bot";
+      profileId: AgentProfileId;
       label: string;
       description: string;
     }
@@ -347,6 +356,9 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           kind={props.item.pathKind}
           theme={props.resolvedTheme}
         />
+      ) : null}
+      {props.item.type === "bot" ? (
+        <BotAvatar profile={{ id: props.item.profileId, name: props.item.label }} size="xs" />
       ) : null}
       {props.item.type === "thread" ? (
         <MessagesSquareIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />

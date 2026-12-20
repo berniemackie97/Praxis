@@ -11,6 +11,7 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import type {
+  AgentProfile,
   EnvironmentId,
   ProjectId,
   ProviderDriverKind,
@@ -36,6 +37,7 @@ import {
   getProviderSlashCommandsForSlashMenu,
 } from "@t3tools/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
+import { matchComposerBotItems } from "./composerBotMentions";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
@@ -94,8 +96,11 @@ export function useComposerMenuItems({
   workspaceSkillsScanning,
   questionAttachmentTarget,
   modelMentions,
+  botProfiles,
 }: {
   readonly composerTrigger: ComposerTrigger | null;
+  /** This environment's live bots, listed first in the @ menu. */
+  readonly botProfiles: ReadonlyArray<AgentProfile>;
   readonly environmentId: EnvironmentId;
   readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
   readonly gitCwd: string | null;
@@ -227,6 +232,10 @@ export function useComposerMenuItems({
     if (!composerTrigger) return [];
     if (composerTrigger.kind === "path") {
       return [
+        // Bots come first: calling one in is the reason to type @ in a thread.
+        ...(questionAttachmentTarget === null
+          ? matchComposerBotItems({ profiles: botProfiles, query: composerTrigger.query })
+          : []),
         ...matchComposerThreadItems(
           {
             shells: environmentThreadShells,

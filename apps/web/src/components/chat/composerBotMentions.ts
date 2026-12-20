@@ -1,0 +1,101 @@
+import {
+  collectBotMentions,
+  type AgentProfile,
+  type AgentProfileId,
+  type BotMention,
+} from "@t3tools/contracts";
+import { markdownLinkExclusionRanges } from "@t3tools/shared/composerContextReferences";
+
+import type { ComposerCommandItem } from "./ComposerCommandMenu";
+
+const BOT_MENTION_RESULT_LIMIT = 6;
+const BOT_DESCRIPTION_MAX_CHARS = 90;
+
+export type ComposerBotItem = Extract<ComposerCommandItem, { type: "bot" }>;
+
+function botDescription(profile: AgentProfile): string {
+  const text = (profile.description ?? profile.instructions).replace(/\s+/g, " ").trim();
+  return text.length <= BOT_DESCRIPTION_MAX_CHARS
+    ? text
+    : `${text.slice(0, BOT_DESCRIPTION_MAX_CHARS - 1).trimEnd()}…`;
+}
+
+/** Bot mentions outside Markdown code: an example in a code sample is not a call-in. */
+export function botCallInMentions(text: string): BotMention[] {
+  const code = markdownLinkExclusionRanges(text);
+  const mentions = collectBotMentions(text);
+  if (code.length === 0) return mentions;
+  return mentions.filter(
+    (mention) => !code.some((range) => mention.start < range.end && mention.end > range.start),
+  );
+}
+
+/** One call-in per mentioned bot, in first-mention order. */
+export function botCallInProfileIds(text: string): AgentProfileId[] {
+  return [...new Set(botCallInMentions(text).map((mention) => mention.profileId))];
+}
+
+/**
+ * The text the thread's own agent reads: a bot mention becomes the bot's current name (or
+ * nothing when the profile is gone from this client's list). Text without mentions is returned
+ * exactly as written.
+ */
+export function parentTextForBotCallIns(
+  text: string,
+  nameFor: (profileId: AgentProfileId) => string | undefined,
+): string {
+  const mentions = botCallInMentions(text);
+  if (mentions.length === 0) return text;
+  // Only the mention spans change: the rest of the message, code indentation included, stays.
+  let result = "";
+  let cursor = 0;
+  for (const mention of mentions) {
+    result += text.slice(cursor, mention.start);
+    const name = nameFor(mention.profileId);
+    if (name !== undefined) result += `@${name}`;
+    cursor = mention.end;
+  }
+  return (result + text.slice(cursor)).trim();
+}
+
+/**
+ * The bots the `@` menu offers for a query, best first: an exact name, then a name that starts
+ * with the query, then any other name or job that contains it. Archived bots never reach here;
+ * the list already drops them, and the server refuses one by id anyway.
+ */
+export function matchComposerBotItems(input: {
+  readonly profiles: ReadonlyArray<AgentProfile>;
+  readonly query: string;
+  readonly limit?: number;
+}): ComposerBotItem[] {
+  const query = input.query.trim().toLowerCase();
+  const ranked: Array<{ profile: AgentProfile; rank: number }> = [];
+  for (const profile of input.profiles) {
+    const name = profile.name.toLowerCase();
+    const job = `${profile.description ?? ""} ${profile.instructions}`.toLowerCase();
+    const rank =
+      name === query
+        ? 0
+        : name.startsWith(query)
+          ? 1
+          : name.includes(query)
+            ? 2
+            : job.includes(query)
+              ? 3
+              : -1;
+    if (rank >= 0) ranked.push({ profile, rank });
+  }
+  return ranked
+    .sort(
+      (left, right) =>
+        left.rank - right.rank || left.profile.name.localeCompare(right.profile.name),
+    )
+    .slice(0, input.limit ?? BOT_MENTION_RESULT_LIMIT)
+    .map(({ profile }) => ({
+      id: `bot:${profile.id}`,
+      type: "bot",
+      profileId: profile.id,
+      label: profile.name,
+      description: botDescription(profile),
+    }));
+}
