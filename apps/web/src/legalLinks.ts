@@ -1,1 +1,3 @@
-export const PRIVACY_POLICY_URL = "https://t3.codes/privacy-policy";
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
+
+export const PRIVACY_POLICY_URL = PRAXIS_BRAND.urls.legal;

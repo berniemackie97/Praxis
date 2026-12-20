@@ -108,20 +108,20 @@ describe("Pi orchestration prompt section", () => {
       assert.isTrue(result!.systemPrompt.startsWith(`${event.systemPrompt}\n\n`));
       assert.include(result!.systemPrompt, "orchestrator_capabilities");
       assert.include(result!.systemPrompt, PULL_REQUEST_LINKING_INSTRUCTIONS);
-      assert.include(result!.systemPrompt, "## T3 Code browser");
+      assert.include(result!.systemPrompt, "## Praxis browser");
       const withoutBrowser = await loadMcpBridge();
       assert.notInclude(
         (await withoutBrowser.handlers.get("before_agent_start")!(event, {
           ui: { notify: assert.fail },
         }))!.systemPrompt,
-        "## T3 Code browser",
+        "## Praxis browser",
       );
       const sections = {};
       await hook(
         { systemPrompt: "base", systemPromptOptions: { sections } },
         { ui: { notify: assert.fail } },
       );
-      assert.include(JSON.stringify(sections), "## T3 Code browser");
+      assert.include(JSON.stringify(sections), "## Praxis browser");
     }
   });
 
@@ -457,7 +457,7 @@ describe("Pi MCP tool schemas", () => {
     },
   );
 
-  it("records each T3 schema once on Pi, which keeps hidden alias declarations in the transcript", async () => {
+  it("records each Praxis schema once on Pi, which keeps hidden alias declarations in the transcript", async () => {
     const inputSchema = {
       type: "object",
       properties: { depth: { type: "number", description: "Snapshot depth" } },
@@ -548,7 +548,7 @@ describe("Pi tool discovery permissions", () => {
   });
 
   it.each(["approval-required", "auto-accept-edits"])(
-    "allows annotated T3 reads in %s while gating mutations and replacements",
+    "allows annotated Praxis reads in %s while gating mutations and replacements",
     async (runtimeMode) => {
       const bridge = await loadMcpBridge({ modern: true, runtimeMode });
       const hook = bridge.handlers.get("tool_call") as unknown as (

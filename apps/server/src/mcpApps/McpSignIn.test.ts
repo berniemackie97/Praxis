@@ -400,7 +400,7 @@ const withHarness = <A, E>(
 
 const callbackUrl = "http://127.0.0.1:4000/callback?code=c";
 
-it.effect("signs a gateway server in through T3, then reopens the idle agent through it", () =>
+it.effect("signs a gateway server in through Praxis, then reopens the idle agent through it", () =>
   Effect.gen(function* () {
     // Routed when the session started, or added after it and so not routed yet.
     for (const unrouted of [false, true]) {
@@ -418,7 +418,7 @@ it.effect("signs a gateway server in through T3, then reopens the idle agent thr
   }),
 );
 
-it.effect("keeps the agent's own sign-in when Labs is off or T3 can't sign the server in", () =>
+it.effect("keeps the agent's own sign-in when Labs is off or Praxis can't sign the server in", () =>
   Effect.gen(function* () {
     for (const options of [{ enabled: false }, { enabled: true, t3CantSignIn: true }]) {
       yield* withHarness(options, ({ service, calls }) =>
@@ -447,7 +447,7 @@ it.effect("finishes a sign-in only with the owner that started it", () =>
   ),
 );
 
-it.effect("keeps the active T3 sign-in owner when a second start fails", () =>
+it.effect("keeps the active Praxis sign-in owner when a second start fails", () =>
   withHarness({ enabled: true, untrustedAfterFirst: true }, ({ service, calls }) =>
     Effect.gen(function* () {
       yield* service.start(input);
@@ -460,7 +460,7 @@ it.effect("keeps the active T3 sign-in owner when a second start fails", () =>
   ),
 );
 
-it.effect("never falls back to the agent when T3 refused to trust the sign-in server", () =>
+it.effect("never falls back to the agent when Praxis refused to trust the sign-in server", () =>
   withHarness({ enabled: true, untrusted: true }, ({ service, calls }) =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(service.start(input));
@@ -718,7 +718,7 @@ it.effect("lists the environment's servers for the gateway without a secret", ()
   ),
 );
 
-it.effect("signs a server in and out from Settings, and only while T3 can serve it", () =>
+it.effect("signs a server in and out from Settings, and only while Praxis can serve it", () =>
   Effect.gen(function* () {
     const logs = { server: McpServerName.make("logs") };
     yield* withToolsHarness(true, {}, ({ service, calls }) =>

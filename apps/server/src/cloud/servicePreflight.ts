@@ -1,3 +1,4 @@
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -88,7 +89,7 @@ export function runServicePreflight(input: {
       // reinstall itself and report success, so name the exact install and the path check.
       reason: [
         `The installed service launcher speaks protocol ${launcherProtocol}, but t3@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
-        `On the server machine, install this exact CLI: \`curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION=${version} sh\`.`,
+        `On the server machine, install this exact CLI: \`curl -fsSL ${PRAXIS_BRAND.urls.installScript} | T3CODE_VERSION=${version} sh\`.`,
         `Check that \`t3 --version\` prints ${version} and that \`which -a t3\` lists no older t3 (such as an npm or nvm install) first, then run \`~/.local/bin/t3 service install\` (the installer's default path).`,
         "Updating the desktop app does not update this CLI, and `t3 service update` only repairs the service with whichever CLI runs it.",
       ].join(" "),
@@ -114,7 +115,7 @@ export function runServicePreflight(input: {
   const { launcherVersion, lastUpdate, liveBytes } = trial;
   const runLocally = [
     "Nothing was stopped or changed.",
-    `On the server machine, in a terminal outside T3 Code, stop the service, copy ${input.databasePath} and any -wal and -shm files beside it (this way makes no backup), then run \`${trial.updateCommand}\`.`,
+    `On the server machine, in a terminal outside Praxis, stop the service, copy ${input.databasePath} and any -wal and -shm files beside it (this way makes no backup), then run \`${trial.updateCommand}\`.`,
     "It has no time limit, and the server is down until the upgrade ends.",
     "It also starts a current launcher, which waits while the database upgrades, so later updates can run from the app.",
   ];

@@ -7427,7 +7427,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                         context,
                         `mcp-approval-save-failed:${artifacts.request.id}`,
                         "Tool approval not saved",
-                        `Approved ${projectApproval.tool} for this call only. T3 Code couldn't save the project approval and will ask again next time.`,
+                        `Approved ${projectApproval.tool} for this call only. Praxis couldn't save the project approval and will ask again next time.`,
                         "warning",
                       ),
                   }),
@@ -10926,7 +10926,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   catch: () =>
                     new ProviderMcpSignInError({
                       server,
-                      detail: `Codex returned a sign-in page for ${server} that T3 Code can't open.`,
+                      detail: `Codex returned a sign-in page for ${server} that Praxis can't open.`,
                     }),
                 });
                 const redirectUri = params.get("redirect_uri");

@@ -1,3 +1,4 @@
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react";
@@ -97,7 +98,7 @@ const workflowReasonsAtom = Atom.family((_environmentId: EnvironmentId) =>
 const EVERY_KIND = "*";
 const EVERY_WORKFLOW = "";
 const SKELETON_ROWS = Array.from({ length: 14 }, (_, index) => index);
-const WORKFLOWS_GUIDE_URL = "https://github.com/pingdotgg/t3code/blob/main/docs/user/workflows.md";
+const WORKFLOWS_GUIDE_URL = `${PRAXIS_BRAND.urls.userDocs}/workflows.md`;
 
 const isEditable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&

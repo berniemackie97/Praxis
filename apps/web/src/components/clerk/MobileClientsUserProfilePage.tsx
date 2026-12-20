@@ -111,7 +111,7 @@ function EmptyMobileClients() {
         </EmptyTitle>
         <EmptyDescription>
           <T>
-            Install T3 Code on your phone and sign in to T3 Connect to get push notifications and
+            Install Praxis on your phone and sign in to Praxis Connect to get push notifications and
             Live Activities.
           </T>
         </EmptyDescription>

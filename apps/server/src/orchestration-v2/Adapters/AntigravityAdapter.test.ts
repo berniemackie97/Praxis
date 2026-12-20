@@ -1359,10 +1359,10 @@ describe("AntigravityAdapter silent prompts", () => {
             yield* ctrl.emitSessionUpdate(
               normalizeAntigravitySessionUpdate({
                 sessionId: SESSION_ID,
-                update: u.msg("The README describes T3 Code."),
+                update: u.msg("The README describes Praxis."),
               }).update,
             );
-            yield* profile.appendStep(15, 3, "The README describes T3 Code.");
+            yield* profile.appendStep(15, 3, "The README describes Praxis.");
             yield* Deferred.succeed(replied, undefined);
             return yield* Effect.never;
           }),
@@ -1558,7 +1558,7 @@ describe("AntigravityAdapter html_render pages", () => {
   );
 
   it.effect(
-    "recovers T3 MCP tool results across omitted outputs, replays, errors, and turn boundaries",
+    "recovers Praxis MCP tool results across omitted outputs, replays, errors, and turn boundaries",
     () =>
       Effect.gen(function* () {
         const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
@@ -3114,7 +3114,10 @@ describe("AntigravityAdapter executed model", () => {
       const profile = yield* makeAgyProfile("t3-agy-model-");
       yield* profile.writeTranscript(SESSION_ID, [
         tStep(0, "USER_INPUT", undefined, { source: "USER_EXPLICIT" }),
-        tStep(1, "PLANNER_RESPONSE", "T3 READY", { source: "MODEL", model: "gemini-test-high" }),
+        tStep(1, "PLANNER_RESPONSE", "Praxis READY", {
+          source: "MODEL",
+          model: "gemini-test-high",
+        }),
       ]);
       const agy = yield* openRunningCommand(
         {},

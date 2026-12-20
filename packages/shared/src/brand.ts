@@ -1,6 +1,10 @@
 /** Single source of truth for Praxis user-facing identity, distinct from internal pillar names. */
 export type MobileAppVariant = "development" | "preview" | "production";
 
+/** Where Praxis releases, issues and docs live. Nothing in the app may send users to upstream's. */
+const REPOSITORY = "berniemackie97/Praxis";
+const REPOSITORY_URL = `https://github.com/${REPOSITORY}`;
+
 export const PRAXIS_BRAND = {
   productName: "Praxis",
   shortName: "Praxis",
@@ -15,9 +19,17 @@ export const PRAXIS_BRAND = {
     memory: "Logos",
     workforce: "Argos",
   },
+  repository: REPOSITORY,
   urls: {
-    // Non-routable RFC 6761 `.invalid` placeholders until self-hosted endpoints are configured.
-    download: "https://praxis.invalid/download",
+    repository: REPOSITORY_URL,
+    releases: `${REPOSITORY_URL}/releases`,
+    download: `${REPOSITORY_URL}/releases`,
+    issues: `${REPOSITORY_URL}/issues`,
+    userDocs: `${REPOSITORY_URL}/blob/main/docs/user`,
+    legal: `${REPOSITORY_URL}/blob/main/docs/praxis/legal.md`,
+    installScript: `https://raw.githubusercontent.com/${REPOSITORY}/main/scripts/install.sh`,
+    installPowerShell: `https://raw.githubusercontent.com/${REPOSITORY}/main/scripts/install.ps1`,
+    // Non-routable RFC 6761 `.invalid` placeholder until there is a mobile release.
     mobile: "https://praxis.invalid/mobile",
   },
   identifiers: {
@@ -34,6 +46,15 @@ export const PRAXIS_BRAND = {
   i18n: {
     appNameParam: "appName",
   },
+} as const;
+
+/**
+ * For the plain-text "unofficial fork" notice only. TRADEMARK.md allows naming upstream there, and
+ * nowhere else in the product.
+ */
+export const UPSTREAM_ATTRIBUTION = {
+  productName: "T3 Code",
+  owner: "T3 Tools, Inc.",
 } as const;
 
 export const FORBIDDEN_UPSTREAM_BRAND_PATTERNS = [

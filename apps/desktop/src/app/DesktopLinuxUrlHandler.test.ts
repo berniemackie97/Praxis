@@ -26,7 +26,7 @@ interface RecordedRegistration {
 const ICON_BYTES = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 const HANDLER_PATH = "/home/alice/.local/share/com.t3tools.T3Code/open-url";
 const CURRENT_HANDLER = DesktopLinuxUrlHandler.renderAppImageUrlHandler({
-  appImagePath: "/home/alice/Applications/T3-Code.AppImage",
+  appImagePath: "/home/alice/Applications/Praxis.AppImage",
   executablePath: process.execPath,
   pid: process.pid,
   t3Home: Option.none(),
@@ -37,11 +37,11 @@ const makeEnvironment = (path: Path.Path, overrides: Record<string, unknown> = {
     platform: "linux",
     isPackaged: true,
     isDevelopment: false,
-    displayName: "T3 Code (Alpha)",
+    displayName: "Praxis (Alpha)",
     linuxDesktopEntryName: "com.t3tools.T3Code.desktop",
     linuxApplicationsDir: "/home/alice/.local/share/applications",
     desktopLauncherPath: Option.none(),
-    appImagePath: Option.some("/home/alice/Applications/T3-Code.AppImage"),
+    appImagePath: Option.some("/home/alice/Applications/Praxis.AppImage"),
     configuredT3Home: Option.none(),
     path,
     ...overrides,
@@ -201,13 +201,13 @@ const emptyRecording = (): RecordedRegistration => ({
 
 describe("DesktopLinuxUrlHandler", () => {
   it.each([
-    { from: "T3-Code-0.1.8-x86_64.AppImage", to: "T3-Code-x86_64.AppImage", restored: true },
-    { from: "T3-Code-x86_64.AppImage", to: "T3-Code-x86_64.AppImage", restored: false },
+    { from: "Praxis-0.1.8-x86_64.AppImage", to: "Praxis-x86_64.AppImage", restored: true },
+    { from: "Praxis-x86_64.AppImage", to: "Praxis-x86_64.AppImage", restored: false },
   ])("finds the launch path an update from $from to $to removed", ({ from, to, restored }) => {
     for (const dir of ["/home/alice/Applications", '/home/al ice/My "100%" $Apps\\x']) {
       const previous = dir + "/" + from;
       const previousEntry = DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-        displayName: "T3 Code (Beta)",
+        displayName: "Praxis (Beta)",
         execTarget: previous,
         scheme: "t3code",
       });
@@ -265,11 +265,11 @@ describe("DesktopLinuxUrlHandler", () => {
       const refreshed = emptyRecording();
       yield* runRegister(refreshed, {
         existingHandler: CURRENT_HANDLER,
-        environment: { configuredT3Home: Option.some("/home/alice/T3's $HOME") },
+        environment: { configuredT3Home: Option.some("/home/alice/Praxis's $HOME") },
       });
       assert.include(
         refreshed.files[0]?.content,
-        `[ -n "$T3CODE_HOME" ] || export T3CODE_HOME='/home/alice/T3'"'"'s $HOME'`,
+        `[ -n "$T3CODE_HOME" ] || export T3CODE_HOME='/home/alice/Praxis'"'"'s $HOME'`,
       );
       assert.deepEqual(refreshed.renames, [{ from: refreshed.files[0]?.path, to: HANDLER_PATH }]);
     });
@@ -284,7 +284,7 @@ describe("DesktopLinuxUrlHandler", () => {
       assert.include(
         recorded.files[0]?.content,
         DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-          displayName: "T3 Code (Alpha)",
+          displayName: "Praxis (Alpha)",
           execTarget: process.execPath,
           scheme: "t3code",
           iconPath: "/home/alice/.local/share/icons/com.t3tools.T3Code.desktop.png",

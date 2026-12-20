@@ -1,6 +1,6 @@
 {
-  "eb8939d7f18bd058": "O T3 Code não conseguiu iniciar",
-  "eb7a98801da6a8d7": "Este T3 home não está disponível",
+  "d17b2032a741f0c4": "O Praxis não conseguiu iniciar",
+  "83393db87776f108": "Este Praxis home não está disponível",
   "a296e790f9a214aa": ["Mudar para ", ["requestedApp"], "?"],
   "0ce4afa127b42905": [
     "Ao mudar, ",
@@ -17,7 +17,7 @@
     ["requestedApp"],
     " manualmente para continuar."
   ],
-  "64e0499bb84f2dbc": "Digite a URL raiz de um servidor de desenvolvimento do T3 Code ativo neste dispositivo, na sua rede local ou na sua tailnet.",
+  "d89943cfd9dc60a0": "Digite a URL raiz de um servidor de desenvolvimento do Praxis ativo neste dispositivo, na sua rede local ou na sua tailnet.",
   "be9c862bf6362cf6": "Digite o caminho completo de uma pasta de compilação com index.html.",
   "2fcf62b16083c240": "Não foi possível salvar a preferência da interface",
   "e65bbe9fcd576a10": "OK",
@@ -28,31 +28,31 @@
   "c94fd55a1205c79a": ["Baixando ", ["version"], " (", ["percent"], "%)."],
   "542df728e6d87def": "Confira se há atualizações na página de versões.",
   "c53bda742e62e95f": "Abrir versões",
-  "d9798df2bfdb7606": "A política gerenciada da sua organização impediu o T3 Code de iniciar. Envie os detalhes abaixo para o administrador de TI.",
-  "1b72f23fba113a64": "Esta versão do T3 Code não é compatível com o histórico de migrações do banco de dados. Use a versão que gravou dados nele pela última vez ou instale uma atualização compatível.",
-  "c92718b6fe31d19d": "O T3 Code não pôde iniciar",
+  "ca794c3f2b2df849": "A política gerenciada da sua organização impediu o Praxis de iniciar. Envie os detalhes abaixo para o administrador de TI.",
   "2a1bb6d6e945a5e9": "Copiar detalhes",
   "36376190a4b2e0fa": "Sair",
   "8ac85f6f6b935f15": "O servidor não gerou saída.",
+  "903eb94cf9975a04": "Esta versão do Praxis não é compatível com o histórico de migrações do banco de dados. Use a versão que gravou dados nele pela última vez ou instale uma atualização compatível.",
   "4b99117c06a10209": ["Versão ", ["version"], ". Logs: ", ["logDir"]],
-  "c7854618856ecd2f": [
+  "520453abb3064015": [
     "Versão ",
     ["version"],
-    ". O T3 Code tenta novamente em segundo plano. Logs: ",
+    ". O Praxis tenta novamente em segundo plano. Logs: ",
     ["logDir"]
   ],
+  "a3764196e03b52b2": "O Praxis não pôde iniciar",
   "4f12f349194f1c68": "O backend do WSL continua indisponível",
-  "1f0546c43b56fda7": "O T3 Code vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
+  "a90a4b189fa19af4": "O Praxis vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",
-  "c3833e8fb4e7d79b": "Usando o backend do Windows para que o T3 Code possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
-  "f2fcf18e12c0e62e": "Outro servidor do T3 Code, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `--base-dir` com o T3 home do serviço em cada comando. Depois, reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução.",
-  "f0c0472d40ded9c8": [
-    "Outro servidor do T3 Code, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `",
+  "2888d3877b1ef0f3": "Usando o backend do Windows para que o Praxis possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
+  "804131aeec939090": "Outro servidor do Praxis, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use https://github.com/berniemackie97/Praxis/releases se o `t3` estiver ausente ou desatualizado e passe `--base-dir` com o Praxis home do serviço em cada comando. Depois, reabra o Praxis. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução.",
+  "c1a68dde96a60fe4": [
+    "Outro servidor do Praxis, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use https://github.com/berniemackie97/Praxis/releases se o `t3` estiver ausente ou desatualizado e passe `",
     ["flag"],
-    "` em cada comando. Depois, reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+    "` em cada comando. Depois, reabra o Praxis. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
-  "da633553704329ef": [
-    "O serviço em segundo plano do T3 Code está usando este T3 home (PID ",
+  "d6ab958bdfedfa01": [
+    "O serviço em segundo plano do Praxis está usando este Praxis home (PID ",
     ["pid"],
     ", porta ",
     ["port"],
@@ -60,32 +60,32 @@
     ["version"],
     "). Pare-o com `",
     ["command"],
-    "` e reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+    "` e reabra o Praxis. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
-  "8d2a42527fff502b": [
-    "O serviço em segundo plano do T3 Code está usando este T3 home (PID ",
+  "6727ce86b9b645e8": [
+    "O serviço em segundo plano do Praxis está usando este Praxis home (PID ",
     ["pid"],
     ", porta ",
     ["port"],
     "). Pare-o com `",
     ["command"],
-    "` e reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+    "` e reabra o Praxis. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
-  "57a607f86f2e172e": [
-    "Outro servidor do T3 Code (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este T3 home (PID ",
+  "7f6890f4b42805f6": [
+    "Outro servidor do Praxis (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este Praxis home (PID ",
     ["pid"],
     ", porta ",
     ["port"],
     ", versão ",
     ["version"],
-    "). Se um app do T3 Code em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+    "). Se um app do Praxis em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o Praxis. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
-  "ced465c680b76749": [
-    "Outro servidor do T3 Code (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este T3 home (PID ",
+  "ffc5742141c277a8": [
+    "Outro servidor do Praxis (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este Praxis home (PID ",
     ["pid"],
     ", porta ",
     ["port"],
-    "). Se um app do T3 Code em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+    "). Se um app do Praxis em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o Praxis. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
   "8d0e24a49eef1cd1": "Verifique o servidor de desenvolvimento e tente novamente.",
   "84da4a267b180590": "Compile o app web nesta pasta. A janela recarrega quando o index.html aparecer.",
@@ -96,17 +96,17 @@
   "bec9cd92b8557fb9": "Configurar Acessibilidade",
   "b4083a48aa3b4572": "Configurar Acesso Total ao Disco",
   "399c67c8d01fcfa7": "Fechar o assistente de permissões",
-  "66f4021184b218f3": "↑ Arraste o T3 Code para a lista acima",
-  "0ba0dfc92fae4ea6": "Arraste o T3 Code para os Ajustes do Sistema ou clique para mostrar no Finder",
+  "60b2b0035ca15d14": "↑ Arraste o Praxis para a lista acima",
+  "b6ced1fccc41fd21": "Arraste o Praxis para os Ajustes do Sistema ou clique para mostrar no Finder",
   "8930286b4c6e67d8": "Nenhuma autoridade confiável emitiu este certificado.",
   "fafa28a9a0c86ad8": "Este certificado não é para este endereço.",
   "534feb3050ddeb82": "Este certificado expirou ou ainda não é válido.",
   "b5c3a0e2519a5be0": [["origin"], " quer usar sua câmera e seu microfone"],
   "b1ae3d5ae4066f18": [["origin"], " quer usar seu microfone"],
   "fae6dfa023d0a4a4": [["origin"], " quer usar sua câmera"],
-  "30a8ef3bc97aaaae": "O macOS impediu o T3 Code de usar sua câmera e seu microfone",
-  "124158efd50f261b": "O macOS impediu o T3 Code de usar seu microfone",
-  "f000bce73720651f": "O macOS impediu o T3 Code de usar sua câmera",
+  "246a1e10ad14ba46": "O macOS impediu o Praxis de usar sua câmera e seu microfone",
+  "20d9c45a6cd5999f": "O macOS impediu o Praxis de usar seu microfone",
+  "4de2838f7bc3874f": "O macOS impediu o Praxis de usar sua câmera",
   "c345d00924a92be1": "Abrir",
   "744985ab3a0d1e4e": "Cancelar",
   "7fbe6d61df6b59b8": ["Abrir este link ", ["protocol"], "?"],
@@ -119,7 +119,7 @@
   "b6885e2f5a4dda1a": ["Impressão digital: ", ["fingerprint"]],
   "adb80c5e0028772a": "Confie nele só se você souber que este certificado pertence ao site. Limpar os cookies deste perfil do navegador faz com que ele seja esquecido.",
   "08b5d738539b7463": ["Não foi possível confiar no certificado de ", ["host"]],
-  "ee00a5e4bf95c9bf": "O T3 Code não conseguiu salvar esta aprovação, então a página continua bloqueada. Verifique se o disco não está cheio e se a pasta de dados permite gravação e tente novamente.",
+  "4adbd5ad36a0feab": "O Praxis não conseguiu salvar esta aprovação, então a página continua bloqueada. Verifique se o disco não está cheio e se a pasta de dados permite gravação e tente novamente.",
   "68efd8afc5acda41": "Permitir",
   "b99b41c2bbd45a69": "Bloquear",
   "50f30c68d9047924": [["origin"], " quer saber sua localização"],
@@ -127,7 +127,7 @@
     ["origin"],
     " quer ver textos e imagens copiados para a área de transferência"
   ],
-  "3e5d36d1fd7f2bf4": "Permita o T3 Code em Ajustes do Sistema › Privacidade e Segurança e reinicie o T3 Code.",
+  "82de18aeff2af296": "Permita o Praxis em Ajustes do Sistema › Privacidade e Segurança e reinicie o Praxis.",
   "3dc72d36f773ee32": "Sair",
   "21da1557b49dac2b": "Permanecer",
   "91e43e48467582a4": "Sair desta página?",
@@ -221,13 +221,13 @@
   "212f81a832f97856": "Trazer tudo para a frente",
   "b6cdad5a66a21f36": "Ajuda",
   "cfbdf75fdb0c8102": "Interface personalizada",
-  "a2177e063575e325": "O T3 Code carregará esta interface ao iniciar. Você pode voltar à anterior em Exibir.",
+  "8ad8776fe9029c35": "O Praxis carregará esta interface ao iniciar. Você pode voltar à anterior em Exibir.",
   "8186594f19285dea": "URL do servidor de desenvolvimento ou pasta de compilação",
   "d0e24bc088b596e9": "Procurar…",
   "823f1de841139edb": "Use apenas código em que você confia.",
   "bcc8af7701664bbc": "Esta interface e futuras alterações podem acessar seus ambientes conectados e executar comandos com suas permissões.",
-  "913be9aaf7c9ef7c": "Use por sua conta e risco. A responsabilidade da T3 Tools é limitada.",
-  "5b9857a9cd0e7a6f": "Termos de Serviço",
+  "e0c9d02154d4a745": "Use por sua conta e risco. O Praxis é fornecido sem nenhuma garantia.",
+  "4caaafb5bd6e5556": "Informações legais",
   "da5fddb339325f89": "Guia de interfaces personalizadas",
   "cb27bf7770f47446": "Confiar e usar",
   "0b5b18ce5695dd0c": "A identidade do servidor da interface mudou",

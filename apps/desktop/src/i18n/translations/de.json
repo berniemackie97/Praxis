@@ -1,6 +1,6 @@
 {
-  "eb8939d7f18bd058": "T3 Code konnte nicht gestartet werden",
-  "eb7a98801da6a8d7": "Dieses T3-Home ist nicht verfügbar",
+  "d17b2032a741f0c4": "Praxis konnte nicht gestartet werden",
+  "83393db87776f108": "Dieses Praxis-Home ist nicht verfügbar",
   "a296e790f9a214aa": ["Zu ", ["requestedApp"], " wechseln?"],
   "0ce4afa127b42905": [
     "Beim Wechsel wird ",
@@ -17,7 +17,7 @@
     ["requestedApp"],
     " selbst, um fortzufahren."
   ],
-  "64e0499bb84f2dbc": "Gib die Basis-URL eines laufenden T3 Code-Entwicklungsservers auf diesem Gerät, im LAN oder im Tailnet ein.",
+  "d89943cfd9dc60a0": "Gib die Basis-URL eines laufenden Praxis-Entwicklungsservers auf diesem Gerät, im LAN oder im Tailnet ein.",
   "be9c862bf6362cf6": "Gib den vollständigen Pfad zu einem Build-Ordner mit index.html ein.",
   "2fcf62b16083c240": "Die Frontend-Einstellung konnte nicht gespeichert werden",
   "e65bbe9fcd576a10": "OK",
@@ -32,31 +32,31 @@
   "c94fd55a1205c79a": [["version"], " wird heruntergeladen (", ["percent"], " %)."],
   "542df728e6d87def": "Auf der Releases-Seite findest du Updates.",
   "c53bda742e62e95f": "Releases öffnen",
-  "d9798df2bfdb7606": "Die verwaltete Richtlinie deiner Organisation hat den Start von T3 Code verhindert. Sende die folgenden Details an deinen IT-Administrator.",
-  "1b72f23fba113a64": "Diese Version von T3 Code unterstützt den Migrationsverlauf der Datenbank nicht. Verwende den Build, der zuletzt in die Datenbank geschrieben hat, oder installiere ein kompatibles Update.",
-  "c92718b6fe31d19d": "T3 Code konnte nicht starten",
+  "ca794c3f2b2df849": "Die verwaltete Richtlinie deiner Organisation hat den Start von Praxis verhindert. Sende die folgenden Details an deinen IT-Administrator.",
   "2a1bb6d6e945a5e9": "Details kopieren",
   "36376190a4b2e0fa": "Beenden",
   "8ac85f6f6b935f15": "Der Server hat keine Ausgabe geschrieben.",
+  "903eb94cf9975a04": "Diese Version von Praxis unterstützt den Migrationsverlauf der Datenbank nicht. Verwende den Build, der zuletzt in die Datenbank geschrieben hat, oder installiere ein kompatibles Update.",
   "4b99117c06a10209": ["Version ", ["version"], ". Logs: ", ["logDir"]],
-  "c7854618856ecd2f": [
+  "520453abb3064015": [
     "Version ",
     ["version"],
-    ". T3 Code versucht es im Hintergrund erneut. Logs: ",
+    ". Praxis versucht es im Hintergrund erneut. Logs: ",
     ["logDir"]
   ],
+  "a3764196e03b52b2": "Praxis konnte nicht starten",
   "4f12f349194f1c68": "Das WSL-Backend ist weiterhin nicht verfügbar",
-  "1f0546c43b56fda7": "T3 Code verwendet für diesen Start das Windows-Backend und versucht es beim nächsten App-Start erneut mit WSL.",
+  "a90a4b189fa19af4": "Praxis verwendet für diesen Start das Windows-Backend und versucht es beim nächsten App-Start erneut mit WSL.",
   "1d2cdba7f33a334f": "Das WSL-Backend konnte nicht starten",
-  "c3833e8fb4e7d79b": "Es wird auf das Windows-Backend ausgewichen, damit T3 Code sich öffnen kann. Aktiviere das WSL-Backend unter Einstellungen > Freigabe & Zugriff wieder, sobald die WSL-Distribution repariert ist.",
-  "f2fcf18e12c0e62e": "Ein anderer T3-Code-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `t3 update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `t3 service uninstall` aus und installiere ihn optional mit `t3 service install` aus einer aktuellen CLI neu. Verwende `npx t3@latest`, wenn `t3` fehlt oder veraltet ist, und übergib jedem Befehl `--base-dir` mit dem T3-Home des Dienstes. Öffne T3 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln.",
-  "f0c0472d40ded9c8": [
-    "Ein anderer T3-Code-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `t3 update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `t3 service uninstall` aus und installiere ihn optional mit `t3 service install` aus einer aktuellen CLI neu. Verwende `npx t3@latest`, wenn `t3` fehlt oder veraltet ist, und übergib jedem Befehl `",
+  "2888d3877b1ef0f3": "Es wird auf das Windows-Backend ausgewichen, damit Praxis sich öffnen kann. Aktiviere das WSL-Backend unter Einstellungen > Freigabe & Zugriff wieder, sobald die WSL-Distribution repariert ist.",
+  "804131aeec939090": "Ein anderer Praxis-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `t3 update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `t3 service uninstall` aus und installiere ihn optional mit `t3 service install` aus einer aktuellen CLI neu. Verwende https://github.com/berniemackie97/Praxis/releases, wenn `t3` fehlt oder veraltet ist, und übergib jedem Befehl `--base-dir` mit dem Praxis-Home des Dienstes. Öffne Praxis dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln.",
+  "c1a68dde96a60fe4": [
+    "Ein anderer Praxis-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `t3 update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `t3 service uninstall` aus und installiere ihn optional mit `t3 service install` aus einer aktuellen CLI neu. Verwende https://github.com/berniemackie97/Praxis/releases, wenn `t3` fehlt oder veraltet ist, und übergib jedem Befehl `",
     ["flag"],
-    "`. Öffne T3 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "`. Öffne Praxis dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "da633553704329ef": [
-    "Der T3-Code-Hintergrunddienst verwendet dieses T3-Home (PID ",
+  "d6ab958bdfedfa01": [
+    "Der Praxis-Hintergrunddienst verwendet dieses Praxis-Home (PID ",
     ["pid"],
     ", Port ",
     ["port"],
@@ -64,32 +64,32 @@
     ["version"],
     "). Stoppe ihn mit `",
     ["command"],
-    "` und öffne T3 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "` und öffne Praxis dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "8d2a42527fff502b": [
-    "Der T3-Code-Hintergrunddienst verwendet dieses T3-Home (PID ",
+  "6727ce86b9b645e8": [
+    "Der Praxis-Hintergrunddienst verwendet dieses Praxis-Home (PID ",
     ["pid"],
     ", Port ",
     ["port"],
     "). Stoppe ihn mit `",
     ["command"],
-    "` und öffne T3 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "` und öffne Praxis dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "57a607f86f2e172e": [
-    "Ein anderer T3-Code-Server (zum Beispiel `t3 serve` oder einer, der über SSH gestartet wurde) verwendet dieses T3-Home (PID ",
+  "7f6890f4b42805f6": [
+    "Ein anderer Praxis-Server (zum Beispiel `t3 serve` oder einer, der über SSH gestartet wurde) verwendet dieses Praxis-Home (PID ",
     ["pid"],
     ", Port ",
     ["port"],
     ", Version ",
     ["version"],
-    "). Wenn eine T3-Code-App auf einem anderen Rechner ihn über SSH gestartet hat, startet diese App ihn neu: Entferne oder trenne dort diese SSH-Umgebung oder beende diese App. Stoppe dann den Server und öffne T3 Code erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "). Wenn eine Praxis-App auf einem anderen Rechner ihn über SSH gestartet hat, startet diese App ihn neu: Entferne oder trenne dort diese SSH-Umgebung oder beende diese App. Stoppe dann den Server und öffne Praxis erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "ced465c680b76749": [
-    "Ein anderer T3-Code-Server (zum Beispiel `t3 serve` oder einer, der über SSH gestartet wurde) verwendet dieses T3-Home (PID ",
+  "ffc5742141c277a8": [
+    "Ein anderer Praxis-Server (zum Beispiel `t3 serve` oder einer, der über SSH gestartet wurde) verwendet dieses Praxis-Home (PID ",
     ["pid"],
     ", Port ",
     ["port"],
-    "). Wenn eine T3-Code-App auf einem anderen Rechner ihn über SSH gestartet hat, startet diese App ihn neu: Entferne oder trenne dort diese SSH-Umgebung oder beende diese App. Stoppe dann den Server und öffne T3 Code erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "). Wenn eine Praxis-App auf einem anderen Rechner ihn über SSH gestartet hat, startet diese App ihn neu: Entferne oder trenne dort diese SSH-Umgebung oder beende diese App. Stoppe dann den Server und öffne Praxis erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
   "8d0e24a49eef1cd1": "Prüfe den Entwicklungsserver und versuche es erneut.",
   "84da4a267b180590": "Baue die Web-App in diesen Ordner. Das Fenster lädt neu, sobald index.html erscheint.",
@@ -100,17 +100,17 @@
   "bec9cd92b8557fb9": "Bedienungshilfen einrichten",
   "b4083a48aa3b4572": "Festplattenvollzugriff einrichten",
   "399c67c8d01fcfa7": "Berechtigungshilfe schließen",
-  "66f4021184b218f3": "↑ Ziehe T3 Code in die Liste oben",
-  "0ba0dfc92fae4ea6": "Ziehe T3 Code in die Systemeinstellungen oder klicke, um es im Finder anzuzeigen",
+  "60b2b0035ca15d14": "↑ Ziehe Praxis in die Liste oben",
+  "b6ced1fccc41fd21": "Ziehe Praxis in die Systemeinstellungen oder klicke, um es im Finder anzuzeigen",
   "8930286b4c6e67d8": "Keine vertrauenswürdige Stelle hat dieses Zertifikat ausgestellt.",
   "fafa28a9a0c86ad8": "Dieses Zertifikat gilt nicht für diese Adresse.",
   "534feb3050ddeb82": "Dieses Zertifikat ist abgelaufen oder noch nicht gültig.",
   "b5c3a0e2519a5be0": [["origin"], " möchte deine Kamera und dein Mikrofon verwenden"],
   "b1ae3d5ae4066f18": [["origin"], " möchte dein Mikrofon verwenden"],
   "fae6dfa023d0a4a4": [["origin"], " möchte deine Kamera verwenden"],
-  "30a8ef3bc97aaaae": "macOS hat T3 Code den Zugriff auf deine Kamera und dein Mikrofon verweigert",
-  "124158efd50f261b": "macOS hat T3 Code den Zugriff auf dein Mikrofon verweigert",
-  "f000bce73720651f": "macOS hat T3 Code den Zugriff auf deine Kamera verweigert",
+  "246a1e10ad14ba46": "macOS hat Praxis den Zugriff auf deine Kamera und dein Mikrofon verweigert",
+  "20d9c45a6cd5999f": "macOS hat Praxis den Zugriff auf dein Mikrofon verweigert",
+  "4de2838f7bc3874f": "macOS hat Praxis den Zugriff auf deine Kamera verweigert",
   "c345d00924a92be1": "Öffnen",
   "744985ab3a0d1e4e": "Abbrechen",
   "7fbe6d61df6b59b8": ["Diesen ", ["protocol"], "-Link öffnen?"],
@@ -123,12 +123,12 @@
   "b6885e2f5a4dda1a": ["Fingerabdruck: ", ["fingerprint"]],
   "adb80c5e0028772a": "Vertraue ihm nur, wenn du weißt, dass dieses Zertifikat zur Website gehört. Beim Löschen der Cookies dieses Browserprofils wird es vergessen.",
   "08b5d738539b7463": ["Dem Zertifikat für ", ["host"], " konnte nicht vertraut werden"],
-  "ee00a5e4bf95c9bf": "T3 Code konnte diese Genehmigung nicht speichern, daher bleibt die Seite blockiert. Prüfe, ob die Festplatte voll ist und ob ihr Datenordner beschreibbar ist, und versuche es dann erneut.",
+  "4adbd5ad36a0feab": "Praxis konnte diese Genehmigung nicht speichern, daher bleibt die Seite blockiert. Prüfe, ob die Festplatte voll ist und ob ihr Datenordner beschreibbar ist, und versuche es dann erneut.",
   "68efd8afc5acda41": "Erlauben",
   "b99b41c2bbd45a69": "Blockieren",
   "50f30c68d9047924": [["origin"], " möchte deinen Standort erfahren"],
   "d2531b5fc19c58b3": [["origin"], " möchte in die Zwischenablage kopierte Texte und Bilder sehen"],
-  "3e5d36d1fd7f2bf4": "Erlaube T3 Code unter Systemeinstellungen › Datenschutz & Sicherheit und starte T3 Code dann neu.",
+  "82de18aeff2af296": "Erlaube Praxis unter Systemeinstellungen › Datenschutz & Sicherheit und starte Praxis dann neu.",
   "3dc72d36f773ee32": "Verlassen",
   "21da1557b49dac2b": "Bleiben",
   "91e43e48467582a4": "Diese Seite verlassen?",
@@ -222,13 +222,13 @@
   "212f81a832f97856": "Alle nach vorne bringen",
   "b6cdad5a66a21f36": "Hilfe",
   "cfbdf75fdb0c8102": "Eigenes Frontend",
-  "a2177e063575e325": "T3 Code lädt dieses Frontend beim Start. Über „Ansicht“ kannst du jederzeit zurückwechseln.",
+  "8ad8776fe9029c35": "Praxis lädt dieses Frontend beim Start. Über „Ansicht“ kannst du jederzeit zurückwechseln.",
   "8186594f19285dea": "Entwicklungsserver-URL oder Build-Ordner",
   "d0e24bc088b596e9": "Durchsuchen…",
   "823f1de841139edb": "Verwende nur Code, dem du vertraust.",
   "bcc8af7701664bbc": "Dieses Frontend und künftige Änderungen können auf deine verbundenen Umgebungen zugreifen und Befehle mit deinen Berechtigungen ausführen.",
-  "913be9aaf7c9ef7c": "Nutzung auf eigene Gefahr. Die Haftung von T3 Tools ist beschränkt.",
-  "5b9857a9cd0e7a6f": "Nutzungsbedingungen",
+  "e0c9d02154d4a745": "Nutzung auf eigene Gefahr. Praxis wird ohne Gewährleistung bereitgestellt.",
+  "4caaafb5bd6e5556": "Rechtliches",
   "da5fddb339325f89": "Anleitung für eigene Frontends",
   "cb27bf7770f47446": "Vertrauen und verwenden",
   "0b5b18ce5695dd0c": "Die Identität des Frontend-Servers hat sich geändert",

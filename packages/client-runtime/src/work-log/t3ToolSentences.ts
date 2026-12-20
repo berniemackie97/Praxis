@@ -598,103 +598,103 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Create\nCreating\nCreated\nT3 threads",
+    "Create\nCreating\nCreated\nPraxis threads",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Creating T3 threads",
-            completed: "Created T3 threads",
-            failed: "Failed to create T3 threads",
-            declined: "Declined to create T3 threads",
-            stopped: "Stopped creating T3 threads",
-            other: "Creating T3 threads",
+            inProgress: "Creating Praxis threads",
+            completed: "Created Praxis threads",
+            failed: "Failed to create Praxis threads",
+            declined: "Declined to create Praxis threads",
+            stopped: "Stopped creating Praxis threads",
+            other: "Creating Praxis threads",
           },
         )}`,
     },
   ],
   [
-    "Start\nStarting\nStarted\na T3 thread",
+    "Start\nStarting\nStarted\na Praxis thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Starting a T3 thread",
-            completed: "Started a T3 thread",
-            failed: "Failed to start a T3 thread",
-            declined: "Declined to start a T3 thread",
-            stopped: "Stopped starting a T3 thread",
-            other: "Starting a T3 thread",
+            inProgress: "Starting a Praxis thread",
+            completed: "Started a Praxis thread",
+            failed: "Failed to start a Praxis thread",
+            declined: "Declined to start a Praxis thread",
+            stopped: "Stopped starting a Praxis thread",
+            other: "Starting a Praxis thread",
           },
         )}`,
     },
   ],
   [
-    "List\nListing\nListed\nT3 threads",
+    "List\nListing\nListed\nPraxis threads",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Listing T3 threads",
-            completed: "Listed T3 threads",
-            failed: "Failed to list T3 threads",
-            declined: "Declined to list T3 threads",
-            stopped: "Stopped listing T3 threads",
-            other: "Listing T3 threads",
+            inProgress: "Listing Praxis threads",
+            completed: "Listed Praxis threads",
+            failed: "Failed to list Praxis threads",
+            declined: "Declined to list Praxis threads",
+            stopped: "Stopped listing Praxis threads",
+            other: "Listing Praxis threads",
           },
         )}`,
     },
   ],
   [
-    "Read\nReading\nRead\na T3 thread",
+    "Read\nReading\nRead\na Praxis thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Reading a T3 thread",
-            completed: "Read a T3 thread",
-            failed: "Failed to read a T3 thread",
-            declined: "Declined to read a T3 thread",
-            stopped: "Stopped reading a T3 thread",
-            other: "Reading a T3 thread",
+            inProgress: "Reading a Praxis thread",
+            completed: "Read a Praxis thread",
+            failed: "Failed to read a Praxis thread",
+            declined: "Declined to read a Praxis thread",
+            stopped: "Stopped reading a Praxis thread",
+            other: "Reading a Praxis thread",
           },
         )}`,
     },
   ],
   [
-    "Send\nSending\nSent\nto a T3 thread",
+    "Send\nSending\nSent\nto a Praxis thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Sending to a T3 thread",
-            completed: "Sent to a T3 thread",
-            failed: "Failed to send to a T3 thread",
-            declined: "Declined to send to a T3 thread",
-            stopped: "Stopped sending to a T3 thread",
-            other: "Sending to a T3 thread",
+            inProgress: "Sending to a Praxis thread",
+            completed: "Sent to a Praxis thread",
+            failed: "Failed to send to a Praxis thread",
+            declined: "Declined to send to a Praxis thread",
+            stopped: "Stopped sending to a Praxis thread",
+            other: "Sending to a Praxis thread",
           },
         )}`,
     },
   ],
   [
-    "Wait\nWaiting\nWaited\nfor a T3 thread",
+    "Wait\nWaiting\nWaited\nfor a Praxis thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Waiting for a T3 thread",
-            completed: "Waited for a T3 thread",
-            failed: "Failed to wait for a T3 thread",
-            declined: "Declined to wait for a T3 thread",
-            stopped: "Stopped waiting for a T3 thread",
-            other: "Waiting for a T3 thread",
+            inProgress: "Waiting for a Praxis thread",
+            completed: "Waited for a Praxis thread",
+            failed: "Failed to wait for a Praxis thread",
+            declined: "Declined to wait for a Praxis thread",
+            stopped: "Stopped waiting for a Praxis thread",
+            other: "Waiting for a Praxis thread",
           },
         )}`,
     },
@@ -734,18 +734,18 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Interrupt\nInterrupting\nRequested an interrupt of\na T3 thread",
+    "Interrupt\nInterrupting\nRequested an interrupt of\na Praxis thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Interrupting a T3 thread",
-            completed: "Requested an interrupt of a T3 thread",
-            failed: "Failed to interrupt a T3 thread",
-            declined: "Declined to interrupt a T3 thread",
-            stopped: "Stopped interrupting a T3 thread",
-            other: "Interrupting a T3 thread",
+            inProgress: "Interrupting a Praxis thread",
+            completed: "Requested an interrupt of a Praxis thread",
+            failed: "Failed to interrupt a Praxis thread",
+            declined: "Declined to interrupt a Praxis thread",
+            stopped: "Stopped interrupting a Praxis thread",
+            other: "Interrupting a Praxis thread",
           },
         )}`,
     },
@@ -1533,18 +1533,18 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Update\nUpdating\nUpdated\nT3 thread metadata",
+    "Update\nUpdating\nUpdated\nPraxis thread metadata",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Updating T3 thread metadata",
-            completed: "Updated T3 thread metadata",
-            failed: "Failed to update T3 thread metadata",
-            declined: "Declined to update T3 thread metadata",
-            stopped: "Stopped updating T3 thread metadata",
-            other: "Updating T3 thread metadata",
+            inProgress: "Updating Praxis thread metadata",
+            completed: "Updated Praxis thread metadata",
+            failed: "Failed to update Praxis thread metadata",
+            declined: "Declined to update Praxis thread metadata",
+            stopped: "Stopped updating Praxis thread metadata",
+            other: "Updating Praxis thread metadata",
           },
         )}`,
     },
@@ -1992,35 +1992,35 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Write\nWriting\nWrote\nT3 feedback",
+    "Write\nWriting\nWrote\nPraxis feedback",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Writing T3 feedback",
-            completed: "Wrote T3 feedback",
-            failed: "Failed to write T3 feedback",
-            declined: "Declined to write T3 feedback",
-            stopped: "Stopped writing T3 feedback",
-            other: "Writing T3 feedback",
+            inProgress: "Writing Praxis feedback",
+            completed: "Wrote Praxis feedback",
+            failed: "Failed to write Praxis feedback",
+            declined: "Declined to write Praxis feedback",
+            stopped: "Stopped writing Praxis feedback",
+            other: "Writing Praxis feedback",
           },
         )}`,
     },
   ],
   [
-    "Search\nSearching\nSearched\nT3 tools",
+    "Search\nSearching\nSearched\nPraxis tools",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Searching T3 tools",
-            completed: "Searched T3 tools",
-            failed: "Failed to search T3 tools",
-            declined: "Declined to search T3 tools",
-            stopped: "Stopped searching T3 tools",
-            other: "Searching T3 tools",
+            inProgress: "Searching Praxis tools",
+            completed: "Searched Praxis tools",
+            failed: "Failed to search Praxis tools",
+            declined: "Declined to search Praxis tools",
+            stopped: "Stopped searching Praxis tools",
+            other: "Searching Praxis tools",
           },
         )}`,
     },

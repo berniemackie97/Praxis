@@ -1,9 +1,10 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { PRAXIS_BRAND } from "./brand.ts";
 import { compareSemverVersions } from "./semver.ts";
 
-const CLI_RELEASE_REPOSITORY = "pingdotgg/t3code";
+const CLI_RELEASE_REPOSITORY = PRAXIS_BRAND.repository;
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
@@ -103,10 +104,9 @@ export function desktopUpdateChannelOf(version: string): "latest" | "nightly" {
   return cliReleaseChannelOf(version) === "nightly" ? "nightly" : "latest";
 }
 
-export function desktopDownloadPage(channel: "latest" | "nightly"): string {
-  return channel === "nightly"
-    ? "https://t3.codes/download?channel=nightly"
-    : "https://t3.codes/download";
+/** GitHub lists every channel's releases on one page. */
+export function desktopDownloadPage(_channel: "latest" | "nightly"): string {
+  return PRAXIS_BRAND.urls.releases;
 }
 
 /**

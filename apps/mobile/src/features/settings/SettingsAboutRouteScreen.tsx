@@ -1,3 +1,4 @@
+import { PRAXIS_BRAND, UPSTREAM_ATTRIBUTION } from "@t3tools/shared/brand";
 import { T, useGT } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -35,6 +36,9 @@ export function SettingsAboutRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <AppSettingsSection />
+        <Text className="px-4 text-sm text-foreground-muted">
+          {gt`${{ product: PRAXIS_BRAND.productName }} is an unofficial fork based on the ${{ upstream: UPSTREAM_ATTRIBUTION.productName }} source code. It is not affiliated with, endorsed by, or maintained by ${{ owner: UPSTREAM_ATTRIBUTION.owner }}`}
+        </Text>
       </ScrollView>
     </SettingsScreen>
   );

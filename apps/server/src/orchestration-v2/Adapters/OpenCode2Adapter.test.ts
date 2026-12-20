@@ -1704,7 +1704,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  it.effect("moves session on worktree change and forgets thread when deleted outside T3", () =>
+  it.effect("moves session on worktree change and forgets thread when deleted outside Praxis", () =>
     Effect.gen(function* () {
       const target = "/work/opencode2-feature";
       const h = yield* openHarness(
@@ -1780,7 +1780,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       assert.equal(ended.status, "failed");
       assert.equal(
         ended.failure?.message,
-        "OpenCode is waiting on a request T3 Code couldn't answer.",
+        "OpenCode is waiting on a request Praxis couldn't answer.",
       );
       assert.equal(response._tag, s.outcome);
     }),
@@ -2899,7 +2899,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
   );
 
   it.effect(
-    "re-registers T3 MCP each turn, drops instructions on failure, and names servers within limits",
+    "re-registers Praxis MCP each turn, drops instructions on failure, and names servers within limits",
     () =>
       Effect.gen(function* () {
         const mcp = yield* McpProviderSessions.McpProviderSessions;

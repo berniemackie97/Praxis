@@ -160,7 +160,7 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
       {},
     ],
     [
-      "`t3 update` in a T3 terminal, after an older launcher timed out",
+      "`t3 update` in a Praxis terminal, after an older launcher timed out",
       "ready",
       { ...launcher, update: timedOut },
       { T3CODE_THREAD_ID: "thread-1" },

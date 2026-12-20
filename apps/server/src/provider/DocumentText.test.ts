@@ -262,11 +262,11 @@ describe("DocumentText", () => {
           '<office:font-face-decls><style:font-face style:name="Symbol1" svg:font-family="Symbol" style:font-charset="x-symbol"/><style:font-face style:name="Sym Q" svg:font-family="&apos;Symbol&apos;"/><style:font-face style:name="Symbol2" svg:font-family="Arial"/></office:font-face-decls><office:automatic-styles>' +
           '<style:style style:name="T1" style:family="text"><style:text-properties fo:font-family="Symbol" style:font-pitch="variable" style:font-charset="x-symbol"/></style:style>' +
           '<style:style style:name="T2" style:family="text"><style:text-properties style:font-name="Symbol"/></style:style>' +
-          '<style:style style:name="T3" style:family="text"><style:text-properties style:font-name="Wingdings"/></style:style>' +
+          '<style:style style:name="Praxis" style:family="text"><style:text-properties style:font-name="Wingdings"/></style:style>' +
           '<style:style style:name="T4" style:family="text"><style:text-properties style:font-name="Symbol1"/></style:style>' +
           '<style:style style:name="T5" style:family="text"><style:text-properties style:font-name="Sym Q"/></style:style>' +
           '<style:style style:name="T6" style:family="text"><style:text-properties style:font-name="Symbol2"/></style:style>' +
-          '</office:automatic-styles><office:body><office:text><text:p text:style-name="Standard">Angle <text:span text:style-name="T1">\uf061</text:span> = 5<text:span text:style-name="T2">\uf0b1</text:span>2 <text:span text:style-name="T2"><text:span text:style-name="T3">\uf061</text:span>\uf0ae</text:span> \uf061<text:span text:style-name="T4">\uf0a3</text:span><text:span text:style-name="T5">\uf0b3</text:span><text:span text:style-name="T6">\uf0b1</text:span> <text:span text:style-name="T2"><text:ruby><text:ruby-base>\uf0ae</text:ruby-base><text:ruby-text text:style-name="T3">\uf061</text:ruby-text></text:ruby></text:span></text:p></office:text></office:body></office:document-content>',
+          '</office:automatic-styles><office:body><office:text><text:p text:style-name="Standard">Angle <text:span text:style-name="T1">\uf061</text:span> = 5<text:span text:style-name="T2">\uf0b1</text:span>2 <text:span text:style-name="T2"><text:span text:style-name="Praxis">\uf061</text:span>\uf0ae</text:span> \uf061<text:span text:style-name="T4">\uf0a3</text:span><text:span text:style-name="T5">\uf0b3</text:span><text:span text:style-name="T6">\uf0b1</text:span> <text:span text:style-name="T2"><text:ruby><text:ruby-base>\uf0ae</text:ruby-base><text:ruby-text text:style-name="Praxis">\uf061</text:ruby-text></text:ruby></text:span></text:p></office:text></office:body></office:document-content>',
       });
       NodeFS.writeFileSync(path, Buffer.concat([...local, ...central, end]));
       const stale = path + "-v11.txt";
@@ -1050,7 +1050,7 @@ describe("DocumentText", () => {
               "<w:p><w:r><w:drawing><wps:wsp><wps:txbx><w:txbxContent><w:p><w:r><w:t>Callout box</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></w:drawing></w:r></w:p>" +
               "<w:p><w:r><w:t>Before </w:t><w:drawing><wps:wsp><wps:txbx><w:txbxContent><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Item</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Q1</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:txbxContent></wps:txbx></wps:wsp></w:drawing></w:r></w:p>" +
               "<w:p><w:r><w:t>Open</w:t>" +
-              picture('<wp:docPr name="Picture" descr="T3 &amp; Co"/>') +
+              picture('<wp:docPr name="Picture" descr="Praxis &amp; Co"/>') +
               picture('<wp:docPr descr="./icon.png"/>') +
               picture('<wp:docPr hidden="1" descr="Hidden"/>') +
               picture(
@@ -1101,7 +1101,7 @@ describe("DocumentText", () => {
             "Fee $700",
             "Callout box",
             "Before \nItem\tQ1",
-            "Open T3 & Co first.\n\nLogo",
+            "Open Praxis & Co first.\n\nLogo",
             "Yield 1/2; scale by (a+b)/(2c)\nAdd 2 1/2 cups\n(1/2)/3; stack (n, k)\n1/x y vs 1/xy\n12",
             "2 sqrt(1/2)",
             "10^3 vs 103",

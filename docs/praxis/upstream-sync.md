@@ -5,30 +5,30 @@ Status: inventory and plan. Nothing here has been merged. Analysed on 2026-12-19
 ## Summary
 
 - `main` is 49 commits ahead of upstream (31 changes and 18 merges) and 3,963 commits behind, after 11 days of upstream work.
-- **The Praxis rebrand has not happened yet.** The fork has development isolation, a Logos knowledge feature and workspace capabilities. The product name, package names, icons, app IDs and URL schemes are still T3 Code. A sync therefore cannot undo a rebrand, but it can undo the isolation.
+- **The product name, links, mark and icons are Praxis since the sync to `v0.1.18-nightly.20261220.6533`.** Each merge brings new T3 text, so every sync ends with [the rebrand step](#rebrand). Package names, `T3CODE_*` variables, the `t3` command, app IDs and URL schemes are still upstream's. The inventory in section 3 predates this.
 - Merge two upstream release tags in order: `v0.1.16`, then `v0.1.17`. Do not cherry-pick thousands of commits, and do not track upstream's moving `main`.
 - **Migration 134 blocks the first merge.** The fork and upstream use the same number for different migrations, and both release tags refuse to open a database whose history differs. See [risk 1](#top-risks).
 - Fork `main` is the right sync base. No unmerged branch contains product work.
 
 ## 1. Current state
 
-| Item | Value |
-| --- | --- |
-| `origin` | `https://github.com/berniemackie97/Techne.git` (private) |
-| `upstream` | `https://github.com/pingdotgg/t3code.git` |
-| Default branch | `main` |
-| `HEAD`, `main` and `origin/main` before this doc | `fb9cf369dd391b6e960615d0f94ea022b1df5f75` |
-| `upstream/main` | `3f3a6d140b9a7f7ae79273099c4bea88d47c8e50` |
-| Merge base | `4a68c84103da3859d8b363a009216590b1b795ed` (upstream v0.1.15, 2026-12-07) |
-| Upstream `v0.1.16` | `64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff` |
-| Upstream `v0.1.17` | `7d83e0cad934e53da313b1e4e410695d9706669d` |
-| Audited archive commit | `fb9cf369`, identical to `origin/main`; the fork has not advanced |
+| Item                                             | Value                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------- |
+| `origin`                                         | `https://github.com/berniemackie97/Techne.git` (private)                  |
+| `upstream`                                       | `https://github.com/pingdotgg/t3code.git`                                 |
+| Default branch                                   | `main`                                                                    |
+| `HEAD`, `main` and `origin/main` before this doc | `fb9cf369dd391b6e960615d0f94ea022b1df5f75`                                |
+| `upstream/main`                                  | `3f3a6d140b9a7f7ae79273099c4bea88d47c8e50`                                |
+| Merge base                                       | `4a68c84103da3859d8b363a009216590b1b795ed` (upstream v0.1.15, 2026-12-07) |
+| Upstream `v0.1.16`                               | `64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff`                                |
+| Upstream `v0.1.17`                               | `7d83e0cad934e53da313b1e4e410695d9706669d`                                |
+| Audited archive commit                           | `fb9cf369`, identical to `origin/main`; the fork has not advanced         |
 
-| Target | Commits behind | Simulated conflicts |
-| --- | --- | --- |
-| `v0.1.16` | 1,360 | 35 (13 code, 22 translation catalogs) |
-| `v0.1.17` | 3,922 | 52 (30 code, 22 translation catalogs) |
-| `upstream/main` | 3,963 | 52 (the same files) |
+| Target          | Commits behind | Simulated conflicts                   |
+| --------------- | -------------- | ------------------------------------- |
+| `v0.1.16`       | 1,360          | 35 (13 code, 22 translation catalogs) |
+| `v0.1.17`       | 3,922          | 52 (30 code, 22 translation catalogs) |
+| `upstream/main` | 3,963          | 52 (the same files)                   |
 
 Each row is a separate merge into today's `main`. After `v0.1.16` is merged, the second step will have a different, smaller delta.
 
@@ -48,19 +48,19 @@ git -c merge.renameLimit=200000 merge-tree --write-tree --name-only --messages m
 
 Only one branch is ahead of `main`.
 
-| Branch | Ahead | Behind | Last commit | Subject |
-| --- | --- | --- | --- | --- |
-| `chore/techne-bootstrap` | **1** | 49 | `7ff8a6ab8c`, 2026-12-10 | docs: establish Techne product identity |
-| `chore/isolate-dev-runtime` | 0 | 43 | `495d956a48`, 2026-12-11 | fix(scripts): reject unsafe Praxis dev isolation paths canonically |
-| `docs/praxis-rebaseline` | 0 | 46 | `3a079a229a`, 2026-12-11 | docs: record Slice 0 baseline and link implementation issues |
-| `feat/knowledge-desktop-ui` | 0 | 4 | `dcc7662ece`, 2026-12-11 | feat(web): knowledge search dialog over the transient surface |
-| `feat/knowledge-rpc-surface` | 0 | 6 | `98e96675f7`, 2026-12-11 | fix(server): require desktop-bootstrap provenance for knowledge RPC |
-| `feat/knowledge-surface-prep` | 0 | 9 | `6633c1b76e`, 2026-12-11 | Merge main (knowledge client) into knowledge surface prep |
-| `feat/logos-knowledge-client` | 0 | 17 | `e6c25e949b`, 2026-12-11 | fix(server): always complete owned renewal flight; shared transport bounds |
-| `feat/workspace-context-capabilities` | 0 | 35 | `ee8f4c8489`, 2026-12-11 | fix(server): consistent archived/deleted authorization and verified replay binding |
-| `fix/knowledge-surface-acceptance` | 0 | 1 | `56911910c4`, 2026-12-11 | fix(web): gate knowledge content synchronously; stale poll cannot block polling |
-| `fix/workspace-baseline-regressions` | 0 | 30 | `c98c5b7ccc`, 2026-12-11 | test(server): cover deleted-project refusal and receipt replay |
-| `test/workspace-compatibility-baseline` | 0 | 40 | `425ba160a2`, 2026-12-11 | Merge main into test/workspace-compatibility-baseline after #9 |
+| Branch                                  | Ahead | Behind | Last commit              | Subject                                                                            |
+| --------------------------------------- | ----- | ------ | ------------------------ | ---------------------------------------------------------------------------------- |
+| `chore/techne-bootstrap`                | **1** | 49     | `7ff8a6ab8c`, 2026-12-10 | docs: establish Techne product identity                                            |
+| `chore/isolate-dev-runtime`             | 0     | 43     | `495d956a48`, 2026-12-11 | fix(scripts): reject unsafe Praxis dev isolation paths canonically                 |
+| `docs/praxis-rebaseline`                | 0     | 46     | `3a079a229a`, 2026-12-11 | docs: record Slice 0 baseline and link implementation issues                       |
+| `feat/knowledge-desktop-ui`             | 0     | 4      | `dcc7662ece`, 2026-12-11 | feat(web): knowledge search dialog over the transient surface                      |
+| `feat/knowledge-rpc-surface`            | 0     | 6      | `98e96675f7`, 2026-12-11 | fix(server): require desktop-bootstrap provenance for knowledge RPC                |
+| `feat/knowledge-surface-prep`           | 0     | 9      | `6633c1b76e`, 2026-12-11 | Merge main (knowledge client) into knowledge surface prep                          |
+| `feat/logos-knowledge-client`           | 0     | 17     | `e6c25e949b`, 2026-12-11 | fix(server): always complete owned renewal flight; shared transport bounds         |
+| `feat/workspace-context-capabilities`   | 0     | 35     | `ee8f4c8489`, 2026-12-11 | fix(server): consistent archived/deleted authorization and verified replay binding |
+| `fix/knowledge-surface-acceptance`      | 0     | 1      | `56911910c4`, 2026-12-11 | fix(web): gate knowledge content synchronously; stale poll cannot block polling    |
+| `fix/workspace-baseline-regressions`    | 0     | 30     | `c98c5b7ccc`, 2026-12-11 | test(server): cover deleted-project refusal and receipt replay                     |
+| `test/workspace-compatibility-baseline` | 0     | 40     | `425ba160a2`, 2026-12-11 | Merge main into test/workspace-compatibility-baseline after #9                     |
 
 `chore/techne-bootstrap` is open PR #1. It replaces the 121-line `README.md` with a short Techne identity page and changes nothing else. It is Praxis work, but it is **not needed before the sync**. It also calls the product Techne, while owner decision 12 says the user-facing name is Praxis, so it needs an edit before it merges.
 
@@ -153,39 +153,39 @@ Counts are over `main`, excluding `.repos/` and `pnpm-lock.yaml`.
 
 ### T3 identity still present
 
-| Pattern | Files | Lines | Class |
-| --- | --- | --- | --- |
-| `@t3tools/` package scope | 5,111 | 12,773 | Load-bearing: module resolution for 47 workspace packages |
-| `T3 Code` | 814 | 4,758 | Mostly cosmetic; load-bearing where it names a profile directory or app |
-| `T3CODE_*` (174 distinct variables) | 280 | 1,206 | Load-bearing: runtime configuration |
-| `pingdotgg` | 170 | 672 | Mixed: model manifest, triage playbook, release sources, links |
-| `t3.codes` | 141 | 291 | Mixed: service hosts and links |
-| `.t3` paths | 119 | 306 | Load-bearing: live data root |
-| `com.t3tools` | 117 | 217 | Load-bearing: OS identity |
-| `t3code://` schemes | 40 | 117 | Load-bearing: deep links and sign-in return |
-| `t3.chat` | 19 | 36 | Mostly cosmetic; default host in the relay |
+| Pattern                             | Files | Lines  | Class                                                                   |
+| ----------------------------------- | ----- | ------ | ----------------------------------------------------------------------- |
+| `@t3tools/` package scope           | 5,111 | 12,773 | Load-bearing: module resolution for 47 workspace packages               |
+| `T3 Code`                           | 814   | 4,758  | Mostly cosmetic; load-bearing where it names a profile directory or app |
+| `T3CODE_*` (174 distinct variables) | 280   | 1,206  | Load-bearing: runtime configuration                                     |
+| `pingdotgg`                         | 170   | 672    | Mixed: model manifest, triage playbook, release sources, links          |
+| `t3.codes`                          | 141   | 291    | Mixed: service hosts and links                                          |
+| `.t3` paths                         | 119   | 306    | Load-bearing: live data root                                            |
+| `com.t3tools`                       | 117   | 217    | Load-bearing: OS identity                                               |
+| `t3code://` schemes                 | 40    | 117    | Load-bearing: deep links and sign-in return                             |
+| `t3.chat`                           | 19    | 36     | Mostly cosmetic; default host in the relay                              |
 
 ### Praxis and Techne identity added
 
 `praxis` or `techne`, ignoring case, appears on 339 lines in 53 files. Upstream had none at the merge base, so the fork added all of them.
 
-| Name | Where | Class |
-| --- | --- | --- |
-| `<repoRoot>/.praxis-dev` dev data root | `scripts/dev-runner.ts`, `scripts/lib/praxis-dev-isolation.ts`, `.gitignore` | **Load-bearing** (runtime) |
-| `PRAXIS_DEV_ISOLATED` | dev runner, `public-config.ts`, `ModelManifest.ts`, `electron-launcher.mjs` | **Load-bearing** (runtime) |
-| `T3CODE_DESKTOP_USER_DATA_DIR` | desktop config and user-data resolution | **Load-bearing** (identity); upstream now has the same variable |
-| `T3CODE_DESKTOP_RUNTIME_NAME` = `Praxis Techne Dev` | desktop identity | **Load-bearing** (Keychain namespace) |
-| `dev.praxis.techne.<repo folder>` bundle ID | `praxis-dev-isolation.ts` | **Load-bearing** (OS identity) |
-| `dev.praxis.techne.logos-knowledge` Keychain service | `LogosKnowledgeClient.ts` | **Load-bearing** (credentials) |
-| `T3CODE_SKIP_PROTOCOL_REGISTRATION`, `T3CODE_DISABLE_REMOTE_MODEL_MANIFEST` | desktop launcher, model manifest | **Load-bearing** (runtime) |
-| `X-Praxis-Contract` header and `https://praxis.local/problems/*` | Logos client, `contracts/knowledge.ts` | **Load-bearing** (wire contract) |
-| `@t3tools/shared/praxisIsolation` export | `packages/shared/package.json` | **Load-bearing** (build) |
-| Empty telemetry key and host defaults | `AnalyticsService.ts` | **Load-bearing** (no upstream telemetry) |
-| Commented-out upstream services | `.env.example` | **Load-bearing** when copied to `.env` |
-| `PRAXIS_DEV_HOME`, `PRAXIS_KEYCHAIN_EVIDENCE`, `PRAXIS_KNOWLEDGE_FIXTURES`, `PRAXIS_LOGOS_FIXTURE_ROOT`, `PRAXIS_LOGOS_SYNTHETIC` | tests and scripts | Test only |
-| "Pair Techne with Logos…" | `KnowledgeDialog.tsx`, 11 catalogs | Cosmetic; owner decision 12 says this should read Praxis |
-| `docs/architecture/praxis-rebaseline/` and `docs/README.md` | docs | Cosmetic |
-| Wordmarks and icons | none changed | Not started |
+| Name                                                                                                                              | Where                                                                        | Class                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `<repoRoot>/.praxis-dev` dev data root                                                                                            | `scripts/dev-runner.ts`, `scripts/lib/praxis-dev-isolation.ts`, `.gitignore` | **Load-bearing** (runtime)                                      |
+| `PRAXIS_DEV_ISOLATED`                                                                                                             | dev runner, `public-config.ts`, `ModelManifest.ts`, `electron-launcher.mjs`  | **Load-bearing** (runtime)                                      |
+| `T3CODE_DESKTOP_USER_DATA_DIR`                                                                                                    | desktop config and user-data resolution                                      | **Load-bearing** (identity); upstream now has the same variable |
+| `T3CODE_DESKTOP_RUNTIME_NAME` = `Praxis Techne Dev`                                                                               | desktop identity                                                             | **Load-bearing** (Keychain namespace)                           |
+| `dev.praxis.techne.<repo folder>` bundle ID                                                                                       | `praxis-dev-isolation.ts`                                                    | **Load-bearing** (OS identity)                                  |
+| `dev.praxis.techne.logos-knowledge` Keychain service                                                                              | `LogosKnowledgeClient.ts`                                                    | **Load-bearing** (credentials)                                  |
+| `T3CODE_SKIP_PROTOCOL_REGISTRATION`, `T3CODE_DISABLE_REMOTE_MODEL_MANIFEST`                                                       | desktop launcher, model manifest                                             | **Load-bearing** (runtime)                                      |
+| `X-Praxis-Contract` header and `https://praxis.local/problems/*`                                                                  | Logos client, `contracts/knowledge.ts`                                       | **Load-bearing** (wire contract)                                |
+| `@t3tools/shared/praxisIsolation` export                                                                                          | `packages/shared/package.json`                                               | **Load-bearing** (build)                                        |
+| Empty telemetry key and host defaults                                                                                             | `AnalyticsService.ts`                                                        | **Load-bearing** (no upstream telemetry)                        |
+| Commented-out upstream services                                                                                                   | `.env.example`                                                               | **Load-bearing** when copied to `.env`                          |
+| `PRAXIS_DEV_HOME`, `PRAXIS_KEYCHAIN_EVIDENCE`, `PRAXIS_KNOWLEDGE_FIXTURES`, `PRAXIS_LOGOS_FIXTURE_ROOT`, `PRAXIS_LOGOS_SYNTHETIC` | tests and scripts                                                            | Test only                                                       |
+| "Pair Techne with Logos…"                                                                                                         | `KnowledgeDialog.tsx`, 11 catalogs                                           | Cosmetic; owner decision 12 says this should read Praxis        |
+| `docs/architecture/praxis-rebaseline/` and `docs/README.md`                                                                       | docs                                                                         | Cosmetic                                                        |
+| Wordmarks and icons                                                                                                               | none changed                                                                 | Not started                                                     |
 
 Two corrections to common assumptions:
 
@@ -194,18 +194,18 @@ Two corrections to common assumptions:
 
 ### T3 identity that a rebrand must replace
 
-| Surface | Source |
-| --- | --- |
-| App ID, Linux desktop files, window class | `scripts/build-desktop-artifact.ts`, `DesktopEnvironment.ts`, `DesktopEarlyElectronStartup.ts` |
-| `t3code` and `t3code-dev` schemes | `ElectronProtocol.ts`, `electron-launcher.mjs`, `apps/mobile/app.config.ts` |
-| `~/.t3` root and `t3code-v2` profile | `DesktopStatePaths.ts`, `DesktopUserData.ts`, `scripts/dev-runner.ts` |
-| `com.t3tools.t3code.service` launchd label | `apps/server/src/cloud/bootService.ts` |
-| Managed policy identifiers | `policyTemplates.ts`, `managedPolicyFile.ts` |
-| Default hosted app `app.t3.codes` | `packages/shared/src/connectAuth.ts`, `cloud/publicConfig.ts`, `providerAuthReturnUrl.ts` |
-| Remote model manifest on upstream GitHub | `ModelManifest.ts` |
-| Triage playbook fetched from upstream GitHub | `triage/triagePrompt.ts` |
-| Install scripts and CLI text | `cli/install.ts`, `servicePreflight.ts`, `InstallT3Commands.tsx` |
-| Mobile bundle IDs, Expo project, app links | `apps/mobile/app.config.ts`, `apps/web/public/.well-known/` |
+| Surface                                      | Source                                                                                         |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| App ID, Linux desktop files, window class    | `scripts/build-desktop-artifact.ts`, `DesktopEnvironment.ts`, `DesktopEarlyElectronStartup.ts` |
+| `t3code` and `t3code-dev` schemes            | `ElectronProtocol.ts`, `electron-launcher.mjs`, `apps/mobile/app.config.ts`                    |
+| `~/.t3` root and `t3code-v2` profile         | `DesktopStatePaths.ts`, `DesktopUserData.ts`, `scripts/dev-runner.ts`                          |
+| `com.t3tools.t3code.service` launchd label   | `apps/server/src/cloud/bootService.ts`                                                         |
+| Managed policy identifiers                   | `policyTemplates.ts`, `managedPolicyFile.ts`                                                   |
+| Default hosted app `app.t3.codes`            | `packages/shared/src/connectAuth.ts`, `cloud/publicConfig.ts`, `providerAuthReturnUrl.ts`      |
+| Remote model manifest on upstream GitHub     | `ModelManifest.ts`                                                                             |
+| Triage playbook fetched from upstream GitHub | `triage/triagePrompt.ts`                                                                       |
+| Install scripts and CLI text                 | `cli/install.ts`, `servicePreflight.ts`, `InstallT3Commands.tsx`                               |
+| Mobile bundle IDs, Expo project, app links   | `apps/mobile/app.config.ts`, `apps/web/public/.well-known/`                                    |
 
 The isolation that disables auto-update and the remote manifest is applied only by `scripts/dev-runner.ts`. A packaged build of this fork does not get it.
 
@@ -213,25 +213,25 @@ The isolation that disables auto-update and the remote manifest is applied only 
 
 Grouped by commit scope, or by the directory with the most changed files when there is no scope. `fix` is the correctness column.
 
-| Area | fix | perf | feat | refactor | test | chore | ci | docs | revert | other | Total |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| server/shared | 1136 | 308 | 36 | 6 | 27 | 6 | 0 | 0 | 0 | 2 | 1521 |
-| web/client | 1476 | 248 | 53 | 4 | 20 | 0 | 1 | 0 | 5 | 0 | 1807 |
-| mobile | 247 | 12 | 37 | 2 | 4 | 3 | 2 | 0 | 2 | 0 | 309 |
-| desktop | 76 | 9 | 5 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 91 |
-| providers | 129 | 6 | 5 | 2 | 10 | 0 | 0 | 0 | 0 | 0 | 152 |
-| deps | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 1 |
-| infra/relay/ci | 31 | 25 | 5 | 1 | 1 | 9 | 3 | 0 | 0 | 1 | 76 |
-| docs | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 6 |
-| **Total** | 3096 | 608 | 142 | 15 | 63 | 19 | 6 | 4 | 7 | 3 | 3963 |
+| Area           | fix  | perf | feat | refactor | test | chore | ci  | docs | revert | other | Total |
+| -------------- | ---- | ---- | ---- | -------- | ---- | ----- | --- | ---- | ------ | ----- | ----- |
+| server/shared  | 1136 | 308  | 36   | 6        | 27   | 6     | 0   | 0    | 0      | 2     | 1521  |
+| web/client     | 1476 | 248  | 53   | 4        | 20   | 0     | 1   | 0    | 5      | 0     | 1807  |
+| mobile         | 247  | 12   | 37   | 2        | 4    | 3     | 2   | 0    | 2      | 0     | 309   |
+| desktop        | 76   | 9    | 5    | 0        | 1    | 0     | 0   | 0    | 0      | 0     | 91    |
+| providers      | 129  | 6    | 5    | 2        | 10   | 0     | 0   | 0    | 0      | 0     | 152   |
+| deps           | 0    | 0    | 0    | 0        | 0    | 1     | 0   | 0    | 0      | 0     | 1     |
+| infra/relay/ci | 31   | 25   | 5    | 1        | 1    | 9     | 3   | 0    | 0      | 1     | 76    |
+| docs           | 1    | 0    | 1    | 0        | 0    | 0     | 0   | 4    | 0      | 0     | 6     |
+| **Total**      | 3096 | 608  | 142  | 15       | 63   | 19    | 6   | 4    | 7      | 3     | 3963  |
 
-| Requested class | Where to look |
-| --- | --- |
-| Security | No upstream commit is labelled as a security fix. The relevant ones are listed below; this was a subject and path search, not an audit of every diff |
-| Correctness | The `fix` column |
-| Server, web, mobile, providers | The matching rows |
-| Deps | 35 commits change `pnpm-workspace.yaml` or `patches/`; see [appendix C](#appendix-c-dependency-infrastructure-and-docs-commits) |
-| Infra and docs | 76 and 6 commits; see appendix C |
+| Requested class                | Where to look                                                                                                                                        |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Security                       | No upstream commit is labelled as a security fix. The relevant ones are listed below; this was a subject and path search, not an audit of every diff |
+| Correctness                    | The `fix` column                                                                                                                                     |
+| Server, web, mobile, providers | The matching rows                                                                                                                                    |
+| Deps                           | 35 commits change `pnpm-workspace.yaml` or `patches/`; see [appendix C](#appendix-c-dependency-infrastructure-and-docs-commits)                      |
+| Infra and docs                 | 76 and 6 commits; see appendix C                                                                                                                     |
 
 Security-relevant commits:
 
@@ -261,89 +261,89 @@ The full list is not copied here. Use `git log --oneline main..v0.1.17`.
 
 Everything not listed has a group disposition:
 
-| Group | Disposition |
-| --- | --- |
-| Other server, web, desktop and provider fixes and performance work | Nice: take through the tag merges, never one by one |
-| Mobile and mobile Nitro | Nice: take through the merge; no separate effort until Praxis ships mobile |
-| Relay, marketing, release and CI | Skip: leave the code in place, do not deploy or enable it |
-| 41 commits after `v0.1.17` | Skip for now: they arrive with the next tag |
+| Group                                                              | Disposition                                                                |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Other server, web, desktop and provider fixes and performance work | Nice: take through the tag merges, never one by one                        |
+| Mobile and mobile Nitro                                            | Nice: take through the merge; no separate effort until Praxis ships mobile |
+| Relay, marketing, release and CI                                   | Skip: leave the code in place, do not deploy or enable it                  |
+| 41 commits after `v0.1.17`                                         | Skip for now: they arrive with the next tag                                |
 
 ### Must-have (24)
 
-| Commit | Release | Alone on fork main | Subject | Reason |
-| --- | --- | --- | --- | --- |
-| `4cca992e4f` | v0.1.17 | 1 code conflict | perf(desktop): skip unchanged SQLite expression index writes with Electron 44.12.2 (#56066) | Electron 44.10.1 to 44.12.2; the fork otherwise ships an older Chromium. Not checked against advisories |
-| `200e36b997` | v0.1.16 | 2 code conflicts | fix: close races and validation gaps found by tear simulation testing (#53062) | Closes races and validation gaps in pairing, sessions, OAuth and checkpoint restore; overlaps the fork's `PairingGrantStore.ts` |
-| `2a747b3af6` | v0.1.17 | clean | fix(provider-core): Windows provider update commands escape every PowerShell single-quote character (#57926) | One-line quoting fix for generated PowerShell update commands (injection hardening) |
-| `af6f625d28` | v0.1.16 | clean | fix(acp): show file paths and commands in approval cards instead of generic summaries (#49833) | Approval cards show the real path and command, so the user approves what will run |
-| `586c0fcf58` | v0.1.17 | 3 code conflicts | fix(server): Stop clears approvals when the provider turn ends (#54073) | Stop clears approvals left pending by an ended provider turn |
-| `c2c02575a1` | v0.1.16 | clean | fix(server): deleting a thread keeps a worktree another thread uses inside it (#50790) | Data loss: deleting a thread removed a worktree another thread was using |
-| `8308bf4e07` | v0.1.16 | 2 code conflicts | fix(server): deleting a thread keeps a worktree another thread uses through a symlink (#53454) | Same data-loss class, through a symlink |
-| `ebfda207d7` | v0.1.16 | 1 code conflict | fix(server): deleting a thread keeps a worktree a linked project folder still uses (#52116) | Same data-loss class, for linked project folders |
-| `563a6821b7` | v0.1.16 | 3 code conflicts | fix(server): a worktree removal that fails partway loses nothing (#53508) | A worktree removal that fails partway no longer loses files |
-| `4d3880a8d5` | v0.1.17 | 3 code conflicts | fix(server): project delete refuses threads its confirm did not count (#56181) | Project delete refuses threads the confirmation did not count |
-| `335a33ed70` | v0.1.17 | clean | fix(server): refuse unsupported databases before writing to them (#54688) | Refuses unsupported databases before writing to them. See the migration 134 risk |
-| `f307d7f133` | v0.1.17 | 3 code conflicts | fix(server): keep rollback backups and reduce migration memory use (#57965) | Keeps rollback backups during migration and lowers memory use |
-| `45b14b7014` | v0.1.17 | 1 code conflict | fix(server): prevent out-of-memory crashes when switching providers on long threads (#59133) | Out-of-memory crash when switching providers on long threads |
-| `103f22442c` | v0.1.17 | clean | fix(shared): long runs of "]" no longer freeze the server during Find in thread (#54811) | Long runs of `]` froze the server in Find in thread |
-| `9856991e89` | v0.1.16 | clean | fix(shared): stop unclosed bracket math from crashing at whitespace EOF (#52925) | Crash on unclosed bracket math at end of input |
-| `645bb86932` | v0.1.16 | clean | fix(server): content search during index warmup no longer loads huge files into memory (#52888) | Content search loaded huge files into memory during index warmup |
-| `34b5f5711e` | v0.1.16 | clean | fix(server): worktree checkout no longer hangs on large diffs (#51904) | Worktree checkout hung on large diffs |
-| `e9eb84cf3f` | v0.1.17 | clean | fix(server): a process that survives SIGKILL no longer hangs its timeout (#54384) | A process that survives SIGKILL hung its own timeout |
-| `194c4ca3c9` | v0.1.16 | clean | fix(codex): a stray stdout line no longer kills the shared app-server connection (#52479) | A stray stdout line killed the shared Codex connection |
-| `dd711edf82` | v0.1.17 | 4 code conflicts | fix(server): Claude turns start without an MCP server that never finishes connecting (#56283) | Claude turns never started when an MCP server did not finish connecting |
-| `82509d4f59` | v0.1.17 | 1 code conflict | fix(server): closing a desktop Browser tab during a window reload no longer crashes the backend (#56292) | Closing a desktop Browser tab during reload crashed the backend |
-| `1235b0cbba` | v0.1.16 | clean | fix(server): stop killing LaunchServices macOS apps when a Claude CLI exits (#53073) | Exiting a Claude CLI killed unrelated macOS apps |
-| `f69601c98b` | v0.1.16 | 1 code conflict | fix(client-runtime): reconnecting with thousands of threads no longer freezes the app (#51628) | Reconnecting with thousands of threads froze the client |
-| `77c017e93c` | v0.1.16 | clean | fix(contracts): images in deeply nested workspace folders open instead of crashing the thread (#52403) | Images in deeply nested folders crashed the thread view |
+| Commit       | Release | Alone on fork main | Subject                                                                                                      | Reason                                                                                                                          |
+| ------------ | ------- | ------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `4cca992e4f` | v0.1.17 | 1 code conflict    | perf(desktop): skip unchanged SQLite expression index writes with Electron 44.12.2 (#56066)                  | Electron 44.10.1 to 44.12.2; the fork otherwise ships an older Chromium. Not checked against advisories                         |
+| `200e36b997` | v0.1.16 | 2 code conflicts   | fix: close races and validation gaps found by tear simulation testing (#53062)                               | Closes races and validation gaps in pairing, sessions, OAuth and checkpoint restore; overlaps the fork's `PairingGrantStore.ts` |
+| `2a747b3af6` | v0.1.17 | clean              | fix(provider-core): Windows provider update commands escape every PowerShell single-quote character (#57926) | One-line quoting fix for generated PowerShell update commands (injection hardening)                                             |
+| `af6f625d28` | v0.1.16 | clean              | fix(acp): show file paths and commands in approval cards instead of generic summaries (#49833)               | Approval cards show the real path and command, so the user approves what will run                                               |
+| `586c0fcf58` | v0.1.17 | 3 code conflicts   | fix(server): Stop clears approvals when the provider turn ends (#54073)                                      | Stop clears approvals left pending by an ended provider turn                                                                    |
+| `c2c02575a1` | v0.1.16 | clean              | fix(server): deleting a thread keeps a worktree another thread uses inside it (#50790)                       | Data loss: deleting a thread removed a worktree another thread was using                                                        |
+| `8308bf4e07` | v0.1.16 | 2 code conflicts   | fix(server): deleting a thread keeps a worktree another thread uses through a symlink (#53454)               | Same data-loss class, through a symlink                                                                                         |
+| `ebfda207d7` | v0.1.16 | 1 code conflict    | fix(server): deleting a thread keeps a worktree a linked project folder still uses (#52116)                  | Same data-loss class, for linked project folders                                                                                |
+| `563a6821b7` | v0.1.16 | 3 code conflicts   | fix(server): a worktree removal that fails partway loses nothing (#53508)                                    | A worktree removal that fails partway no longer loses files                                                                     |
+| `4d3880a8d5` | v0.1.17 | 3 code conflicts   | fix(server): project delete refuses threads its confirm did not count (#56181)                               | Project delete refuses threads the confirmation did not count                                                                   |
+| `335a33ed70` | v0.1.17 | clean              | fix(server): refuse unsupported databases before writing to them (#54688)                                    | Refuses unsupported databases before writing to them. See the migration 134 risk                                                |
+| `f307d7f133` | v0.1.17 | 3 code conflicts   | fix(server): keep rollback backups and reduce migration memory use (#57965)                                  | Keeps rollback backups during migration and lowers memory use                                                                   |
+| `45b14b7014` | v0.1.17 | 1 code conflict    | fix(server): prevent out-of-memory crashes when switching providers on long threads (#59133)                 | Out-of-memory crash when switching providers on long threads                                                                    |
+| `103f22442c` | v0.1.17 | clean              | fix(shared): long runs of "]" no longer freeze the server during Find in thread (#54811)                     | Long runs of `]` froze the server in Find in thread                                                                             |
+| `9856991e89` | v0.1.16 | clean              | fix(shared): stop unclosed bracket math from crashing at whitespace EOF (#52925)                             | Crash on unclosed bracket math at end of input                                                                                  |
+| `645bb86932` | v0.1.16 | clean              | fix(server): content search during index warmup no longer loads huge files into memory (#52888)              | Content search loaded huge files into memory during index warmup                                                                |
+| `34b5f5711e` | v0.1.16 | clean              | fix(server): worktree checkout no longer hangs on large diffs (#51904)                                       | Worktree checkout hung on large diffs                                                                                           |
+| `e9eb84cf3f` | v0.1.17 | clean              | fix(server): a process that survives SIGKILL no longer hangs its timeout (#54384)                            | A process that survives SIGKILL hung its own timeout                                                                            |
+| `194c4ca3c9` | v0.1.16 | clean              | fix(codex): a stray stdout line no longer kills the shared app-server connection (#52479)                    | A stray stdout line killed the shared Codex connection                                                                          |
+| `dd711edf82` | v0.1.17 | 4 code conflicts   | fix(server): Claude turns start without an MCP server that never finishes connecting (#56283)                | Claude turns never started when an MCP server did not finish connecting                                                         |
+| `82509d4f59` | v0.1.17 | 1 code conflict    | fix(server): closing a desktop Browser tab during a window reload no longer crashes the backend (#56292)     | Closing a desktop Browser tab during reload crashed the backend                                                                 |
+| `1235b0cbba` | v0.1.16 | clean              | fix(server): stop killing LaunchServices macOS apps when a Claude CLI exits (#53073)                         | Exiting a Claude CLI killed unrelated macOS apps                                                                                |
+| `f69601c98b` | v0.1.16 | 1 code conflict    | fix(client-runtime): reconnecting with thousands of threads no longer freezes the app (#51628)               | Reconnecting with thousands of threads froze the client                                                                         |
+| `77c017e93c` | v0.1.16 | clean              | fix(contracts): images in deeply nested workspace folders open instead of crashing the thread (#52403)       | Images in deeply nested folders crashed the thread view                                                                         |
 
 ### Nice (22)
 
-| Commit | Release | Alone on fork main | Subject | Reason |
-| --- | --- | --- | --- | --- |
-| `68e94006ff` | v0.1.17 | 100 code conflicts | refactor(providers): drop the obsolete V2 suffix from adapters (#55591) | Structural: drops the V2 suffix from adapters. Merge only |
-| `63e468df07` | v0.1.17 | 112 code conflicts | test(server): lift stories/, replays/, testkit/, and benchmarks/ to apps/server root (#55708) | Structural: moves stories, replays, testkit and benchmarks to the server root. Merge only |
-| `da1c492a3c` | v0.1.17 | 60 code + 11 i18n conflicts | refactor: move shared client code into packages and adopt it in apps/web (#58484) | Structural: moves shared client code into packages; adds upstream's own user-data override. Merge only |
-| `67f96926f1` | v0.1.16 | 35 code conflicts | chore(lint): Effect rules in Oxlint, one suppression syntax, and no warnings (#53486) | Structural: Effect lint rules across 610 files. Merge only |
-| `109b4f4f89` | v0.1.17 | 24 code conflicts | perf(server): lazily load migrations, CLI subcommands, markdown, YAML, and Intl on cold boot (#57461) | Faster cold boot; makes migrations lazy, so the fork's entry must change shape. Merge only |
-| `9da412e92e` | v0.1.17 | 87 code conflicts | perf(server): load provider adapters and SDKs on first use (#50768) | Loads provider SDKs on first use. Merge only |
-| `41b0bcbbe1` | v0.1.17 | 5 code conflicts | fix(agents): use the repository GitHub account in provider sessions (#21583) | Passes a repository's GitHub token to provider sessions; accept only with the no-access guard in section 6 |
-| `226618c998` | v0.1.17 | clean | fix(server): refuse updates whose database backup cannot fit in btrfs metadata (#59121) | Refuses updates whose database backup cannot fit on btrfs |
-| `3794f6820d` | v0.1.16 | clean | fix(server): rolling back a Claude thread forgets auto-memory notes from removed turns (#51298) | Rolling back a Claude thread forgets auto-memory from removed turns |
-| `a8448eff49` | v0.1.17 | 12 code conflicts | fix(codex): remember approvals for built-in T3 tools across project threads (#56425) | Remembers approvals for built-in tools; check it against restricted threads first |
-| `0c45b40c47` | v0.1.17 | 1 code conflict | fix(server): apply device settings live and repair device folder permissions (#57306) | Device settings apply live and folder permissions are repaired |
-| `ed2fccbf22` | v0.1.16 | 1 code conflict | fix(server): on Windows, ending an agent session also ends the processes it left running (#52705) | Windows only: ends processes an agent session left running |
-| `919deb0185` | v0.1.16 | 22 i18n conflicts | fix(auth): report why environment access failed instead of "did not accept this device" (#49759) | Explains why environment access failed |
-| `272152df31` | v0.1.17 | 1 code + 22 i18n conflicts | fix(secrets): secret request cards support optional fields (#55648) | Secret request cards support optional fields |
-| `b8c023b5be` | v0.1.17 | 14 code + 11 i18n conflicts | feat(web): review pasted API keys inline and secure them together (#57906) | Detects pasted API keys and stores them as secrets; new RPC `secretsStorePasted` |
-| `755b2db10f` | v0.1.16 | clean | feat(server): let external MCP clients force stop stuck runs (#50935) | Adds `t3_thread_force_stop` for external MCP clients; needs a capability decision |
-| `54795a9af0` | v0.1.17 | clean | fix(docs): pin Blume's MDX so lockfile-free installs pass the peer check (#54344) | Upstream's own Blume/MDX pin; should replace the fork's two Astro overrides |
-| `04c911946d` | v0.1.17 | clean | fix(mobile-nitro): URL fragments no longer inject query parameters into deep links (#54338) | Mobile Nitro deep links no longer accept injected query parameters; must-have if Praxis ships mobile |
-| `b3afee6948` | v0.1.16 | 1 code conflict | feat(server): dictation cleans English transcripts with the Hex cleanup tagger (#53104) | Better English dictation cleanup |
-| `cbbafdc59c` | v0.1.17 | 11 code + 22 i18n conflicts | feat: open threads at your last message (opt-in) (#54974) | Opt-in: open threads at the last message |
-| `f301016c74` | v0.1.16 | 35 code + 11 i18n conflicts | feat(web): thread pop-outs open files, diffs and the terminal in their own window (#51939) | Thread pop-outs open files, diffs and the terminal in their own window |
-| `5828375cee` | v0.1.17 | 13 code conflicts | feat(pr): view GitHub artifacts alongside pull request changes (#56933) | GitHub artifacts beside pull request changes |
+| Commit       | Release | Alone on fork main          | Subject                                                                                               | Reason                                                                                                     |
+| ------------ | ------- | --------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `68e94006ff` | v0.1.17 | 100 code conflicts          | refactor(providers): drop the obsolete V2 suffix from adapters (#55591)                               | Structural: drops the V2 suffix from adapters. Merge only                                                  |
+| `63e468df07` | v0.1.17 | 112 code conflicts          | test(server): lift stories/, replays/, testkit/, and benchmarks/ to apps/server root (#55708)         | Structural: moves stories, replays, testkit and benchmarks to the server root. Merge only                  |
+| `da1c492a3c` | v0.1.17 | 60 code + 11 i18n conflicts | refactor: move shared client code into packages and adopt it in apps/web (#58484)                     | Structural: moves shared client code into packages; adds upstream's own user-data override. Merge only     |
+| `67f96926f1` | v0.1.16 | 35 code conflicts           | chore(lint): Effect rules in Oxlint, one suppression syntax, and no warnings (#53486)                 | Structural: Effect lint rules across 610 files. Merge only                                                 |
+| `109b4f4f89` | v0.1.17 | 24 code conflicts           | perf(server): lazily load migrations, CLI subcommands, markdown, YAML, and Intl on cold boot (#57461) | Faster cold boot; makes migrations lazy, so the fork's entry must change shape. Merge only                 |
+| `9da412e92e` | v0.1.17 | 87 code conflicts           | perf(server): load provider adapters and SDKs on first use (#50768)                                   | Loads provider SDKs on first use. Merge only                                                               |
+| `41b0bcbbe1` | v0.1.17 | 5 code conflicts            | fix(agents): use the repository GitHub account in provider sessions (#21583)                          | Passes a repository's GitHub token to provider sessions; accept only with the no-access guard in section 6 |
+| `226618c998` | v0.1.17 | clean                       | fix(server): refuse updates whose database backup cannot fit in btrfs metadata (#59121)               | Refuses updates whose database backup cannot fit on btrfs                                                  |
+| `3794f6820d` | v0.1.16 | clean                       | fix(server): rolling back a Claude thread forgets auto-memory notes from removed turns (#51298)       | Rolling back a Claude thread forgets auto-memory from removed turns                                        |
+| `a8448eff49` | v0.1.17 | 12 code conflicts           | fix(codex): remember approvals for built-in T3 tools across project threads (#56425)                  | Remembers approvals for built-in tools; check it against restricted threads first                          |
+| `0c45b40c47` | v0.1.17 | 1 code conflict             | fix(server): apply device settings live and repair device folder permissions (#57306)                 | Device settings apply live and folder permissions are repaired                                             |
+| `ed2fccbf22` | v0.1.16 | 1 code conflict             | fix(server): on Windows, ending an agent session also ends the processes it left running (#52705)     | Windows only: ends processes an agent session left running                                                 |
+| `919deb0185` | v0.1.16 | 22 i18n conflicts           | fix(auth): report why environment access failed instead of "did not accept this device" (#49759)      | Explains why environment access failed                                                                     |
+| `272152df31` | v0.1.17 | 1 code + 22 i18n conflicts  | fix(secrets): secret request cards support optional fields (#55648)                                   | Secret request cards support optional fields                                                               |
+| `b8c023b5be` | v0.1.17 | 14 code + 11 i18n conflicts | feat(web): review pasted API keys inline and secure them together (#57906)                            | Detects pasted API keys and stores them as secrets; new RPC `secretsStorePasted`                           |
+| `755b2db10f` | v0.1.16 | clean                       | feat(server): let external MCP clients force stop stuck runs (#50935)                                 | Adds `t3_thread_force_stop` for external MCP clients; needs a capability decision                          |
+| `54795a9af0` | v0.1.17 | clean                       | fix(docs): pin Blume's MDX so lockfile-free installs pass the peer check (#54344)                     | Upstream's own Blume/MDX pin; should replace the fork's two Astro overrides                                |
+| `04c911946d` | v0.1.17 | clean                       | fix(mobile-nitro): URL fragments no longer inject query parameters into deep links (#54338)           | Mobile Nitro deep links no longer accept injected query parameters; must-have if Praxis ships mobile       |
+| `b3afee6948` | v0.1.16 | 1 code conflict             | feat(server): dictation cleans English transcripts with the Hex cleanup tagger (#53104)               | Better English dictation cleanup                                                                           |
+| `cbbafdc59c` | v0.1.17 | 11 code + 22 i18n conflicts | feat: open threads at your last message (opt-in) (#54974)                                             | Opt-in: open threads at the last message                                                                   |
+| `f301016c74` | v0.1.16 | 35 code + 11 i18n conflicts | feat(web): thread pop-outs open files, diffs and the terminal in their own window (#51939)            | Thread pop-outs open files, diffs and the terminal in their own window                                     |
+| `5828375cee` | v0.1.17 | 13 code conflicts           | feat(pr): view GitHub artifacts alongside pull request changes (#56933)                               | GitHub artifacts beside pull request changes                                                               |
 
 ### Skip or keep disabled (16)
 
-| Commit | Release | Alone on fork main | Subject | Reason |
-| --- | --- | --- | --- | --- |
-| `6209a302bb` | v0.1.17 | 12 code + 22 i18n conflicts | feat: agents can make phone Home Screen widgets (#56206) | Phone Home Screen widgets: depends on an upstream-branded mobile app and adds three ungated MCP tools |
-| `f74c481588` | v0.1.17 | 26 code conflicts | feat: interactive Home Screen widgets (buttons, checklists, counters) (#56238) | Interactive widgets: same reason |
-| `c03c95b240` | v0.1.17 | 10 code + 22 i18n conflicts | feat: Add to Home Screen card for agent-made widgets (#56597) | Add-to-Home-Screen card: same reason |
-| `6b9b8460a3` | v0.1.17 | not simulated | feat(mobile-nitro): App Intents for Siri, Shortcuts and Spotlight on iOS (#56237) | Siri and Shortcuts intents: T3-named and store-app only |
-| `b99374db6e` | v0.1.17 | not simulated | ci(mobile-nitro): attach a signed Nitro Android APK to nightly releases (#57005) | Signed Nitro APK on nightly releases: upstream signing and distribution |
-| `3520bf5c44` | v0.1.16 | 22 i18n conflicts | feat(connect): pair directly over T3 Connect so found routes survive relay outages (#51174) | Pairing over T3 Connect: depends on upstream's hosted relay |
-| `337024ecfd` | v0.1.16 | not simulated | feat(web): new desktop installs can sign in to T3 Connect first (#53061) | Offers T3 Connect sign-in on new desktop installs when cloud settings are configured |
-| `0eba1f173c` | v0.1.16 | not simulated | feat(mobile): put T3 Connect sign-in on the welcome screen (#53908) | T3 Connect sign-in on the mobile welcome screen |
-| `7eb91c3ad8` | v0.1.16 | 6 code conflicts | feat: linked environments are always on, out of Labs (#52140) | Linked environments change from an off-by-default Labs setting to always on; disable by managed policy until reviewed |
-| `d81faae746` | v0.1.17 | not simulated | feat: make agent feedback available by default when requested (#59791) | Agent feedback to the T3 team becomes available by default |
-| `7198bdf27e` | v0.1.16 | not simulated | feat(desktop): load a custom frontend from a build folder or Vite (#51214) | Custom desktop frontends: hold until the owner decides (section 8) |
-| `2f622116cc` | v0.1.17 | 3 code conflicts | chore(deps): bump Clerk, and every Clerk screen uses the iPhone Duo's side rail (#55499) | Clerk upgrade: only matters with hosted identity |
-| `321ae585f7` | v0.1.16 | clean | fix(release): pick newest nightly by version and block stale release rollbacks (#49411) | Upstream release and nightly selection |
-| `ee98fdcf3c` | v0.1.17 | not simulated | feat(infra): seal Alchemy state secrets with AWS KMS (#56763) | Upstream relay state secrets on AWS KMS |
-| `b41e5d67f2` | v0.1.17 | not simulated | feat(marketing): link the web app from the site header (#55267) | Marketing header link |
-| `3c490b591e` | v0.1.16 | not simulated | feat(docs): simpler docs site layout, sidebar show more, and a redrawn diagram (#53154) | T3 docs site layout and branding |
+| Commit       | Release | Alone on fork main          | Subject                                                                                     | Reason                                                                                                                |
+| ------------ | ------- | --------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `6209a302bb` | v0.1.17 | 12 code + 22 i18n conflicts | feat: agents can make phone Home Screen widgets (#56206)                                    | Phone Home Screen widgets: depends on an upstream-branded mobile app and adds three ungated MCP tools                 |
+| `f74c481588` | v0.1.17 | 26 code conflicts           | feat: interactive Home Screen widgets (buttons, checklists, counters) (#56238)              | Interactive widgets: same reason                                                                                      |
+| `c03c95b240` | v0.1.17 | 10 code + 22 i18n conflicts | feat: Add to Home Screen card for agent-made widgets (#56597)                               | Add-to-Home-Screen card: same reason                                                                                  |
+| `6b9b8460a3` | v0.1.17 | not simulated               | feat(mobile-nitro): App Intents for Siri, Shortcuts and Spotlight on iOS (#56237)           | Siri and Shortcuts intents: T3-named and store-app only                                                               |
+| `b99374db6e` | v0.1.17 | not simulated               | ci(mobile-nitro): attach a signed Nitro Android APK to nightly releases (#57005)            | Signed Nitro APK on nightly releases: upstream signing and distribution                                               |
+| `3520bf5c44` | v0.1.16 | 22 i18n conflicts           | feat(connect): pair directly over T3 Connect so found routes survive relay outages (#51174) | Pairing over T3 Connect: depends on upstream's hosted relay                                                           |
+| `337024ecfd` | v0.1.16 | not simulated               | feat(web): new desktop installs can sign in to T3 Connect first (#53061)                    | Offers T3 Connect sign-in on new desktop installs when cloud settings are configured                                  |
+| `0eba1f173c` | v0.1.16 | not simulated               | feat(mobile): put T3 Connect sign-in on the welcome screen (#53908)                         | T3 Connect sign-in on the mobile welcome screen                                                                       |
+| `7eb91c3ad8` | v0.1.16 | 6 code conflicts            | feat: linked environments are always on, out of Labs (#52140)                               | Linked environments change from an off-by-default Labs setting to always on; disable by managed policy until reviewed |
+| `d81faae746` | v0.1.17 | not simulated               | feat: make agent feedback available by default when requested (#59791)                      | Agent feedback to the T3 team becomes available by default                                                            |
+| `7198bdf27e` | v0.1.16 | not simulated               | feat(desktop): load a custom frontend from a build folder or Vite (#51214)                  | Custom desktop frontends: hold until the owner decides (section 8)                                                    |
+| `2f622116cc` | v0.1.17 | 3 code conflicts            | chore(deps): bump Clerk, and every Clerk screen uses the iPhone Duo's side rail (#55499)    | Clerk upgrade: only matters with hosted identity                                                                      |
+| `321ae585f7` | v0.1.16 | clean                       | fix(release): pick newest nightly by version and block stale release rollbacks (#49411)     | Upstream release and nightly selection                                                                                |
+| `ee98fdcf3c` | v0.1.17 | not simulated               | feat(infra): seal Alchemy state secrets with AWS KMS (#56763)                               | Upstream relay state secrets on AWS KMS                                                                               |
+| `b41e5d67f2` | v0.1.17 | not simulated               | feat(marketing): link the web app from the site header (#55267)                             | Marketing header link                                                                                                 |
+| `3c490b591e` | v0.1.16 | not simulated               | feat(docs): simpler docs site layout, sidebar show more, and a redrawn diagram (#53154)     | T3 docs site layout and branding                                                                                      |
 
 ## 6. Conflicts
 
@@ -367,86 +367,86 @@ Everything not listed has a group disposition:
 
 Upstream changed 98 of the 110 upstream files the fork modified. 52 conflict in the simulated `v0.1.17` merge. None of the 39 files the fork added exists upstream.
 
-| Fork-modified file | Upstream commits | Merge result | Resolution |
-| --- | --- | --- | --- |
-| `apps/web/src/i18n/translations/*.json` (11) | generated | **conflict** | Take upstream, regenerate, then restore the 25 fork strings per locale from fork main. |
-| `apps/mobile/src/i18n/translations/*.json` (11) | generated | **conflict** | Take upstream, regenerate, then restore the 1 fork string per locale. |
-| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` | 55 | **conflict** | Renamed to `ClaudeAdapter.ts`. Keep capability-derived disallowed tools and permission mode, keep the new upstream fields, and also gate the new `browserToolsAvailable` by `computerUse`. |
-| `apps/web/src/components/ChatView.tsx` | 49 | **conflict** | One hunk: keep `effectiveCapabilities.computerUse` on `deviceAvailable` and add the upstream subagent props. |
-| `pnpm-lock.yaml` | 44 | **conflict** | Take upstream, then regenerate with the package manager so only `@napi-rs/keyring` is added. |
-| `apps/web/src/components/Sidebar.tsx` | 43 | **conflict** | Import-only; keep `usePersonalProject`, drop `useOrderWhileOpen` if unused. |
-| `apps/server/src/persistence/Migrations.ts` | 37 | **conflict** | **Blocking.** Take upstream, then renumber the fork migration. See section 6, risk 1. |
-| `apps/server/src/ws.ts` | 33 | **conflict** | **Security-sensitive.** 1,201 conflicting lines. Take upstream, then re-apply all 28 capability gates and the six fork methods. Review the seven new upstream methods. |
-| `apps/server/src/orchestration-v2/runtimeLayer.test.ts` | 26 | **conflict** | Largest textual conflict (14 hunks, 6,738 lines). Upstream moved cases to stories and pruned the file (`9f49fdc79b`, 13,027 to 5,951 lines). Take upstream, then port only the fork capability cases. |
-| `packages/provider-core/src/server/ProviderAdapter.ts` | 26 | **conflict** | Keep `capabilities` and the upstream `environment`. Use the renamed `ProviderAdapterRuntimeWorkspace`. |
-| `apps/server/src/orchestration-v2/ThreadManagementService.ts` | 23 | **conflict** | Import-only conflict; keep both lists. |
-| `apps/server/src/provider/agentContextBudget.json` | 21 | **conflict** | Generated budget. Take upstream, then re-measure; do not sum by hand. |
-| `apps/server/src/orchestration-v2/ThreadLaunchService.test.ts` | 17 | **conflict** | Take upstream, re-add fork project seeding. |
-| `apps/server/src/orchestration-v2/ThreadLaunchService.ts` | 14 | **conflict** | Import-only conflict; keep both lists. |
-| `apps/server/src/ws.test.ts` | 13 | **conflict** | Keep both sides; `SecretResolver` is no longer exported under the name the fork test uses. |
-| `apps/server/src/mcp/toolkits/pullRequests/handlers.ts` | 10 | **conflict** | Mostly re-indentation by the fork. Take upstream, re-wrap each handler with the `pullRequests` capability. |
-| `apps/server/src/orchestration-v2/runtimeLayer.ts` | 10 | **conflict** | Take upstream composition (`layerCore`), then re-add `layerThreadCapabilitiesService`. |
-| `apps/server/src/workspace/WorkspaceFolders.test.ts` | 8 | **conflict** | Take upstream, re-add `kind: "repository"` to the fixture. |
-| `apps/server/integration/wireTransferBenchmark.integration.test.ts` | 7 | **conflict** | Moved to `apps/server/benchmarks/`. Take upstream, re-add the Logos client mock. |
-| `apps/server/src/orchestration-v2/ThreadTitleRegenerationService.test.ts` | 5 | **conflict** | Take upstream, re-add `kind: "repository"` to the fixture. |
-| `apps/server/src/orchestration-v2/testkit/ProviderReplayHarness.ts` | 4 | **conflict** | Deleted upstream (modify/delete). Accept the deletion; move the two fork lines to its replacement under `apps/server/testkit/`. |
-| `apps/web/src/components/chat/ChatHeader.tsx` | 4 | **conflict** | Keep both declarations. |
-| `apps/desktop/src/app/DesktopEnvironment.ts` | 3 | **conflict** | Same: upstream user-data field plus the fork `runtimeNameOverride`. |
-| `apps/server/src/orchestration-v2/RuntimePolicy.test.ts` | 3 | **conflict** | Keep both sides; rename the V2 identifiers. |
-| `apps/server/src/orchestration-v2/RuntimePolicy.ts` | 3 | **conflict** | **Security-sensitive.** Return the no-access policy before upstream resolves `environment`, so a restricted thread never receives `GH_TOKEN`. Apply to both `resolve` and `layerWithOverride`. |
-| `apps/web/src/components/sidebar/SidebarThreadHeader.tsx` | 3 | **conflict** | Import-only; keep `MessageSquareIcon`, drop `HistoryIcon` if unused. |
-| `apps/desktop/scripts/electron-launcher.mjs` | 2 | **conflict** | Keep the fork bundle-id override and protocol skip. Take upstream `LAUNCHER_VERSION = 22`, then bump it because the fork changes launcher output. |
-| `apps/server/src/mcp/McpToolAccess.ts` | 2 | **conflict** | Combine: upstream passes `activeRunId` to the handler, the fork adds the capability check. Run the check first, then `handle(params, activeRunId)`. |
-| `packages/client-runtime/src/state/projectCommands.ts` | 2 | **conflict** | Both sides added code at one spot; keep both. |
-| `apps/desktop/src/app/DesktopConfig.ts` | 1 | **conflict** | Both sides read `T3CODE_DESKTOP_USER_DATA_DIR`. Use upstream `userDataDirectoryOverride`, drop the fork duplicate, keep `runtimeNameOverride`. |
-| `apps/desktop/src/app/DesktopUserData.ts` | 1 | **conflict** | Take upstream. It honours the override only in development, which is how the fork uses it. Update the fork test to the new field name. |
-| `apps/server/src/mcp/toolkits/worktree/handlers.ts` | 1 | **conflict** | Take the upstream `activeRunId` signature, keep the `worktrees` capability argument. |
-| `apps/server/src/orchestration-v2/Orchestrator.ts` | 72 | auto | Auto-merges over 72 upstream commits. Confirm `thread.create` still requires an existing project. |
-| `packages/provider-acp/src/server/adapter.ts` | 43 | auto | Confirm both no-access file-system denials remain. |
-| `packages/contracts/src/orchestrationV2.ts` | 40 | auto | Keep `kind` and capability fields optional on the wire. |
-| `apps/server/src/server.ts` | 19 | auto | Keep the Logos and capability layers. |
-| `apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts` | 15 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `apps/web/src/components/CommandPalette.tsx` | 15 | auto | Keep the knowledge and personal-conversation commands. |
-| `packages/shared/package.json` | 15 | auto | Keep the `./praxisIsolation` export. |
-| `pnpm-workspace.yaml` | 14 | auto | Upstream now pins `blume@2.2.7>@astrojs/mdx`, so the two fork Astro overrides should be removable. Confirm with an install. |
-| `packages/contracts/src/rpc.ts` | 10 | auto | Keep the five knowledge methods and `projectsEnsurePersonal`. |
-| `apps/server/package.json` | 7 | auto | Keep `@napi-rs/keyring`. |
-| `apps/server/src/observability/RpcInstrumentation.ts` | 7 | auto | Keep the knowledge method entries. |
-| `apps/server/src/project/ProjectService.ts` | 6 | auto | Keep project `kind` handling alongside the upstream delete guard. |
-| `apps/server/src/auth/RpcAuthorization.ts` | 5 | auto | Keep `isKnowledgeAuthorizedSession` and knowledge scopes; confirm every new RPC has a scope. |
-| `apps/web/src/components/BranchToolbar.logic.ts` | 5 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `packages/client-runtime/src/state/models.ts` | 5 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `apps/server/src/orchestration-v2/http.ts` | 4 | auto | Confirm the capability checks remain on every route. |
-| `apps/server/src/workspace/TaskFolders.testkit.ts` | 4 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `packages/contracts/src/orchestrationV2ShellWire.ts` | 4 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `packages/contracts/src/project.ts` | 4 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `apps/server/src/auth/RpcAuthorization.test.ts` | 3 | auto | Keep both sides. |
-| `apps/server/src/mcp/McpToolAccess.test.ts` | 3 | auto | Keep both sides. |
-| `apps/server/src/mcp/toolkits/device/handlers.ts` | 3 | auto | Confirm the `computerUse` gates remain. |
-| `apps/server/src/orchestration-v2/Orchestrator.receipt-race.test.ts` | 3 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `apps/web/tsconfig.json` | 3 | auto | Keep the isolation script entry. |
-| `packages/contracts/src/clientRpcPermissions.ts` | 3 | auto | Keep knowledge permissions; review the new upstream methods. |
-| `apps/server/src/project/ManagedProjectFolders.ts` | 2 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `apps/web/src/components/BranchToolbar.logic.test.ts` | 2 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `apps/web/src/components/chat/useChatTerminalActions.ts` | 2 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `packages/provider-acp/src/server/clientPolicy.test.ts` | 2 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `packages/provider-acp/src/server/clientPolicy.ts` | 2 | auto | Confirm the no-access check is still first in `acpOperationDisposition`. |
-| `scripts/dev-runner.test.ts` | 2 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `apps/desktop/src/app/DesktopAppIdentity.test.ts` | 1 | auto | Keep both sides. |
-| `apps/server/src/auth/PairingGrantStore.ts` | 1 | auto | Overlaps `200e36b997`. Re-check desktop-bootstrap provenance, which authorizes knowledge RPC. |
-| `apps/server/src/mcp/McpToolAccess.testkit.ts` | 1 | auto | Keep both sides. |
-| `apps/server/src/orchestration-v2/CheckpointCaptureService.ts` | 1 | auto | Confirm the fork capability check still runs before capture. |
-| `apps/server/src/orchestration-v2/ProjectCommands.ts` | 1 | auto | Keep the personal-project command. |
-| `apps/server/src/project/ProjectMutation.ts` | 1 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `packages/client-runtime/src/state/projects.ts` | 1 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `packages/contracts/src/applicationEvent.ts` | 1 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `packages/contracts/src/auth.ts` | 1 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `packages/contracts/src/index.ts` | 1 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `packages/contracts/src/orchestrationProject.ts` | 1 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `packages/contracts/src/orchestrationV2ShellWire.test.ts` | 1 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `scripts/dev-runner.ts` | 1 | auto | Confirm `applyPraxisDevIsolation` still runs last and seeding stays opt-in. |
-| `scripts/lib/public-config.test.ts` | 1 | auto | Auto-merges. Review the result; keep the fork addition. |
-| `scripts/lib/public-config.ts` | 1 | auto | Confirm upstream service values are still stripped. |
+| Fork-modified file                                                        | Upstream commits | Merge result | Resolution                                                                                                                                                                                            |
+| ------------------------------------------------------------------------- | ---------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/i18n/translations/*.json` (11)                              | generated        | **conflict** | Take upstream, regenerate, then restore the 25 fork strings per locale from fork main.                                                                                                                |
+| `apps/mobile/src/i18n/translations/*.json` (11)                           | generated        | **conflict** | Take upstream, regenerate, then restore the 1 fork string per locale.                                                                                                                                 |
+| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`            | 55               | **conflict** | Renamed to `ClaudeAdapter.ts`. Keep capability-derived disallowed tools and permission mode, keep the new upstream fields, and also gate the new `browserToolsAvailable` by `computerUse`.            |
+| `apps/web/src/components/ChatView.tsx`                                    | 49               | **conflict** | One hunk: keep `effectiveCapabilities.computerUse` on `deviceAvailable` and add the upstream subagent props.                                                                                          |
+| `pnpm-lock.yaml`                                                          | 44               | **conflict** | Take upstream, then regenerate with the package manager so only `@napi-rs/keyring` is added.                                                                                                          |
+| `apps/web/src/components/Sidebar.tsx`                                     | 43               | **conflict** | Import-only; keep `usePersonalProject`, drop `useOrderWhileOpen` if unused.                                                                                                                           |
+| `apps/server/src/persistence/Migrations.ts`                               | 37               | **conflict** | **Blocking.** Take upstream, then renumber the fork migration. See section 6, risk 1.                                                                                                                 |
+| `apps/server/src/ws.ts`                                                   | 33               | **conflict** | **Security-sensitive.** 1,201 conflicting lines. Take upstream, then re-apply all 28 capability gates and the six fork methods. Review the seven new upstream methods.                                |
+| `apps/server/src/orchestration-v2/runtimeLayer.test.ts`                   | 26               | **conflict** | Largest textual conflict (14 hunks, 6,738 lines). Upstream moved cases to stories and pruned the file (`9f49fdc79b`, 13,027 to 5,951 lines). Take upstream, then port only the fork capability cases. |
+| `packages/provider-core/src/server/ProviderAdapter.ts`                    | 26               | **conflict** | Keep `capabilities` and the upstream `environment`. Use the renamed `ProviderAdapterRuntimeWorkspace`.                                                                                                |
+| `apps/server/src/orchestration-v2/ThreadManagementService.ts`             | 23               | **conflict** | Import-only conflict; keep both lists.                                                                                                                                                                |
+| `apps/server/src/provider/agentContextBudget.json`                        | 21               | **conflict** | Generated budget. Take upstream, then re-measure; do not sum by hand.                                                                                                                                 |
+| `apps/server/src/orchestration-v2/ThreadLaunchService.test.ts`            | 17               | **conflict** | Take upstream, re-add fork project seeding.                                                                                                                                                           |
+| `apps/server/src/orchestration-v2/ThreadLaunchService.ts`                 | 14               | **conflict** | Import-only conflict; keep both lists.                                                                                                                                                                |
+| `apps/server/src/ws.test.ts`                                              | 13               | **conflict** | Keep both sides; `SecretResolver` is no longer exported under the name the fork test uses.                                                                                                            |
+| `apps/server/src/mcp/toolkits/pullRequests/handlers.ts`                   | 10               | **conflict** | Mostly re-indentation by the fork. Take upstream, re-wrap each handler with the `pullRequests` capability.                                                                                            |
+| `apps/server/src/orchestration-v2/runtimeLayer.ts`                        | 10               | **conflict** | Take upstream composition (`layerCore`), then re-add `layerThreadCapabilitiesService`.                                                                                                                |
+| `apps/server/src/workspace/WorkspaceFolders.test.ts`                      | 8                | **conflict** | Take upstream, re-add `kind: "repository"` to the fixture.                                                                                                                                            |
+| `apps/server/integration/wireTransferBenchmark.integration.test.ts`       | 7                | **conflict** | Moved to `apps/server/benchmarks/`. Take upstream, re-add the Logos client mock.                                                                                                                      |
+| `apps/server/src/orchestration-v2/ThreadTitleRegenerationService.test.ts` | 5                | **conflict** | Take upstream, re-add `kind: "repository"` to the fixture.                                                                                                                                            |
+| `apps/server/src/orchestration-v2/testkit/ProviderReplayHarness.ts`       | 4                | **conflict** | Deleted upstream (modify/delete). Accept the deletion; move the two fork lines to its replacement under `apps/server/testkit/`.                                                                       |
+| `apps/web/src/components/chat/ChatHeader.tsx`                             | 4                | **conflict** | Keep both declarations.                                                                                                                                                                               |
+| `apps/desktop/src/app/DesktopEnvironment.ts`                              | 3                | **conflict** | Same: upstream user-data field plus the fork `runtimeNameOverride`.                                                                                                                                   |
+| `apps/server/src/orchestration-v2/RuntimePolicy.test.ts`                  | 3                | **conflict** | Keep both sides; rename the V2 identifiers.                                                                                                                                                           |
+| `apps/server/src/orchestration-v2/RuntimePolicy.ts`                       | 3                | **conflict** | **Security-sensitive.** Return the no-access policy before upstream resolves `environment`, so a restricted thread never receives `GH_TOKEN`. Apply to both `resolve` and `layerWithOverride`.        |
+| `apps/web/src/components/sidebar/SidebarThreadHeader.tsx`                 | 3                | **conflict** | Import-only; keep `MessageSquareIcon`, drop `HistoryIcon` if unused.                                                                                                                                  |
+| `apps/desktop/scripts/electron-launcher.mjs`                              | 2                | **conflict** | Keep the fork bundle-id override and protocol skip. Take upstream `LAUNCHER_VERSION = 22`, then bump it because the fork changes launcher output.                                                     |
+| `apps/server/src/mcp/McpToolAccess.ts`                                    | 2                | **conflict** | Combine: upstream passes `activeRunId` to the handler, the fork adds the capability check. Run the check first, then `handle(params, activeRunId)`.                                                   |
+| `packages/client-runtime/src/state/projectCommands.ts`                    | 2                | **conflict** | Both sides added code at one spot; keep both.                                                                                                                                                         |
+| `apps/desktop/src/app/DesktopConfig.ts`                                   | 1                | **conflict** | Both sides read `T3CODE_DESKTOP_USER_DATA_DIR`. Use upstream `userDataDirectoryOverride`, drop the fork duplicate, keep `runtimeNameOverride`.                                                        |
+| `apps/desktop/src/app/DesktopUserData.ts`                                 | 1                | **conflict** | Take upstream. It honours the override only in development, which is how the fork uses it. Update the fork test to the new field name.                                                                |
+| `apps/server/src/mcp/toolkits/worktree/handlers.ts`                       | 1                | **conflict** | Take the upstream `activeRunId` signature, keep the `worktrees` capability argument.                                                                                                                  |
+| `apps/server/src/orchestration-v2/Orchestrator.ts`                        | 72               | auto         | Auto-merges over 72 upstream commits. Confirm `thread.create` still requires an existing project.                                                                                                     |
+| `packages/provider-acp/src/server/adapter.ts`                             | 43               | auto         | Confirm both no-access file-system denials remain.                                                                                                                                                    |
+| `packages/contracts/src/orchestrationV2.ts`                               | 40               | auto         | Keep `kind` and capability fields optional on the wire.                                                                                                                                               |
+| `apps/server/src/server.ts`                                               | 19               | auto         | Keep the Logos and capability layers.                                                                                                                                                                 |
+| `apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts`     | 15               | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `apps/web/src/components/CommandPalette.tsx`                              | 15               | auto         | Keep the knowledge and personal-conversation commands.                                                                                                                                                |
+| `packages/shared/package.json`                                            | 15               | auto         | Keep the `./praxisIsolation` export.                                                                                                                                                                  |
+| `pnpm-workspace.yaml`                                                     | 14               | auto         | Upstream now pins `blume@2.2.7>@astrojs/mdx`, so the two fork Astro overrides should be removable. Confirm with an install.                                                                           |
+| `packages/contracts/src/rpc.ts`                                           | 10               | auto         | Keep the five knowledge methods and `projectsEnsurePersonal`.                                                                                                                                         |
+| `apps/server/package.json`                                                | 7                | auto         | Keep `@napi-rs/keyring`.                                                                                                                                                                              |
+| `apps/server/src/observability/RpcInstrumentation.ts`                     | 7                | auto         | Keep the knowledge method entries.                                                                                                                                                                    |
+| `apps/server/src/project/ProjectService.ts`                               | 6                | auto         | Keep project `kind` handling alongside the upstream delete guard.                                                                                                                                     |
+| `apps/server/src/auth/RpcAuthorization.ts`                                | 5                | auto         | Keep `isKnowledgeAuthorizedSession` and knowledge scopes; confirm every new RPC has a scope.                                                                                                          |
+| `apps/web/src/components/BranchToolbar.logic.ts`                          | 5                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `packages/client-runtime/src/state/models.ts`                             | 5                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `apps/server/src/orchestration-v2/http.ts`                                | 4                | auto         | Confirm the capability checks remain on every route.                                                                                                                                                  |
+| `apps/server/src/workspace/TaskFolders.testkit.ts`                        | 4                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `packages/contracts/src/orchestrationV2ShellWire.ts`                      | 4                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `packages/contracts/src/project.ts`                                       | 4                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `apps/server/src/auth/RpcAuthorization.test.ts`                           | 3                | auto         | Keep both sides.                                                                                                                                                                                      |
+| `apps/server/src/mcp/McpToolAccess.test.ts`                               | 3                | auto         | Keep both sides.                                                                                                                                                                                      |
+| `apps/server/src/mcp/toolkits/device/handlers.ts`                         | 3                | auto         | Confirm the `computerUse` gates remain.                                                                                                                                                               |
+| `apps/server/src/orchestration-v2/Orchestrator.receipt-race.test.ts`      | 3                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `apps/web/tsconfig.json`                                                  | 3                | auto         | Keep the isolation script entry.                                                                                                                                                                      |
+| `packages/contracts/src/clientRpcPermissions.ts`                          | 3                | auto         | Keep knowledge permissions; review the new upstream methods.                                                                                                                                          |
+| `apps/server/src/project/ManagedProjectFolders.ts`                        | 2                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `apps/web/src/components/BranchToolbar.logic.test.ts`                     | 2                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `apps/web/src/components/chat/useChatTerminalActions.ts`                  | 2                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `packages/provider-acp/src/server/clientPolicy.test.ts`                   | 2                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `packages/provider-acp/src/server/clientPolicy.ts`                        | 2                | auto         | Confirm the no-access check is still first in `acpOperationDisposition`.                                                                                                                              |
+| `scripts/dev-runner.test.ts`                                              | 2                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `apps/desktop/src/app/DesktopAppIdentity.test.ts`                         | 1                | auto         | Keep both sides.                                                                                                                                                                                      |
+| `apps/server/src/auth/PairingGrantStore.ts`                               | 1                | auto         | Overlaps `200e36b997`. Re-check desktop-bootstrap provenance, which authorizes knowledge RPC.                                                                                                         |
+| `apps/server/src/mcp/McpToolAccess.testkit.ts`                            | 1                | auto         | Keep both sides.                                                                                                                                                                                      |
+| `apps/server/src/orchestration-v2/CheckpointCaptureService.ts`            | 1                | auto         | Confirm the fork capability check still runs before capture.                                                                                                                                          |
+| `apps/server/src/orchestration-v2/ProjectCommands.ts`                     | 1                | auto         | Keep the personal-project command.                                                                                                                                                                    |
+| `apps/server/src/project/ProjectMutation.ts`                              | 1                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `packages/client-runtime/src/state/projects.ts`                           | 1                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `packages/contracts/src/applicationEvent.ts`                              | 1                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `packages/contracts/src/auth.ts`                                          | 1                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `packages/contracts/src/index.ts`                                         | 1                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `packages/contracts/src/orchestrationProject.ts`                          | 1                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `packages/contracts/src/orchestrationV2ShellWire.test.ts`                 | 1                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `scripts/dev-runner.ts`                                                   | 1                | auto         | Confirm `applyPraxisDevIsolation` still runs last and seeding stays opt-in.                                                                                                                           |
+| `scripts/lib/public-config.test.ts`                                       | 1                | auto         | Auto-merges. Review the result; keep the fork addition.                                                                                                                                               |
+| `scripts/lib/public-config.ts`                                            | 1                | auto         | Confirm upstream service values are still stripped.                                                                                                                                                   |
 
 Twelve fork-modified files are untouched upstream, including `AnalyticsService.ts`, `ModelManifest.ts`, `DesktopAppIdentity.ts`, `.env.example` and the preview tool handlers.
 
@@ -493,6 +493,27 @@ Do the steps once for `v0.1.16` and again for `v0.1.17`, each on its own branch 
 3. For translation catalogs, take upstream's files, run the generator, then restore the fork's 25 web strings and 1 mobile string in every locale from the rollback tag. Do not merge the JSON by hand.
 4. Compare each new upstream RPC method and MCP tool with the capability list and gate it or record why not.
 
+### Rebrand
+
+Upstream's text arrives as T3 Code in every merge. Put it back to Praxis before committing:
+
+1. Where a conflict is only about the product name, take upstream's side. The next step renames it.
+2. Run `node scripts/rebrand.ts`. It renames text people read in apps, packages and scripts, replaces
+   upstream's mark in vector files, regenerates the translation catalogs and carries existing
+   translations over to the reworded strings. It leaves comments, identifiers, recorded fixtures and
+   other products such as T3 Chat alone. `scripts/lib/rebrand.ts` lists the exceptions with reasons.
+3. If the merge touched an icon or a welcome image, run `vp run icons:render`, which draws them all
+   from the Praxis mark.
+4. Look for new links to upstream's repository or sites and point them at `PRAXIS_BRAND.urls` in
+   `packages/shared/src/brand.ts`:
+
+   ```bash
+   git diff praxis/pre-sync-<version> -- apps packages scripts | grep -E '^\+.*(pingdotgg/t3code|t3\.codes)'
+   ```
+
+`scripts/lib/rebrand.test.ts` fails while any upstream name or mark is left. The plain-text
+"unofficial fork" notice in About stays: [TRADEMARK.md](../../TRADEMARK.md) requires forks to say it.
+
 ### Branding and isolation guard
 
 Run this against the staged result before committing. It uses git only. It passes on current `main`, fails on plain `v0.1.17`, and reports the conflict markers in the simulated merge.
@@ -532,7 +553,7 @@ git diff -U0 "$B" "$T" -- apps packages scripts infra .env.example ':!*.test.*' 
 git add -A && bash /path/to/guard.sh "$(git write-tree)" praxis/pre-sync-v0.1.16
 ```
 
-Check each file in its review list. New user-visible T3 text is expected until the rebrand, but nothing new may contact a T3 service by default. A pass proves only that the named safeguards exist, not that they work.
+Check each file in its review list. Nothing new may contact a T3 service by default. A pass proves only that the named safeguards exist, not that they work.
 
 ### Verify
 

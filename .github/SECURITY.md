@@ -1,8 +1,9 @@
 # Security policy
 
-Report security vulnerabilities affecting T3 Code or T3 Tools-operated infrastructure to
-[security@t3.codes](mailto:security@t3.codes). Please do not disclose them publicly until we have had
-a reasonable opportunity to investigate and remediate them.
+Report a vulnerability in Praxis through a
+[private security advisory](https://github.com/berniemackie97/Praxis/security/advisories/new). If
+that form is not available, open an issue that only asks for a private contact. Please do not
+disclose the problem publicly until there has been a reasonable opportunity to fix it.
 
-See the [full security policy](https://t3.codes/security-policy) for reporting details, scope,
-and safe harbor terms for good-faith research.
+Praxis is an unofficial fork. If the same problem exists in the original project, report it there
+too, under [its own policy](https://github.com/pingdotgg/t3code/security/policy).
