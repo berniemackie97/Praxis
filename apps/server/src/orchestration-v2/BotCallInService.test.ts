@@ -134,7 +134,6 @@ it.effect("calls a mentioned bot in as a narrowed delegated task", () => {
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 4, maxChildren: 8 },
       modelPreference: { instanceId, model: "gpt-5.5" },
       runtimeModeCeiling: "full-access",
-      toolAccess: { tools: ["delegate_task", "bot_create"], skills: ["review"] },
       createdBy: { kind: "owner" },
     });
     yield* createThread({
@@ -143,7 +142,6 @@ it.effect("calls a mentioned bot in as a narrowed delegated task", () => {
       messageId,
       agentProfile: parentBinding({
         modelPreference: modelSelection,
-        toolAccess: { tools: ["delegate_task"], skills: [] },
       }),
     });
 
@@ -167,10 +165,9 @@ it.effect("calls a mentioned bot in as a narrowed delegated task", () => {
       profileId: iris.id,
       // The parent's pin wins over the bot's preference...
       modelPreference: modelSelection,
-      // ...its mode caps the child's ceiling, and its tools are the intersection.
+      // ...its mode caps the child's ceiling.
       runtimeModeCeiling: "auto",
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 3 },
-      toolAccess: { tools: ["delegate_task"], skills: [] },
     });
     expect(child.thread.lineage).toMatchObject({
       parentThreadId: threadId,

@@ -10530,17 +10530,6 @@
   "5ccdfad88d67abce": "Ścieżka nawigacyjna wątku",
   "e250dd3ecc9f364a": ["Otwórz nadrzędny wątek: ", ["title"]],
   "a32c924fba1128c9": ["Depth ", ["number"]],
-  "11b906cd11bd1e93": "All tools",
-  "fdc1d111c1e2d0b6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tool"],
-        "other": [["count"], " tools"]
-      }
-    ]
-  ],
   "8501e93faa145ee7": [
     [
       "count",

@@ -26,7 +26,7 @@ import * as ThreadManagementService from "./ThreadManagementService.ts";
  * Calls a bot mentioned in a composer message into that message's thread as an ordinary
  * app-owned delegated task, so its answer returns through the existing subagent delivery and
  * presentation. The profile is resolved under the thread's own authority (runtime mode, spawn
- * policy, model pin, tool access), and an archived one is refused before anything is dispatched.
+ * policy, model pin), and an archived one is refused before anything is dispatched.
  */
 export class BotCallInService extends Context.Service<
   BotCallInService,
@@ -96,9 +96,6 @@ const make = Effect.gen(function* () {
         ...(parentBinding?.modelPreference === undefined
           ? {}
           : { modelPreference: parentBinding.modelPreference }),
-        ...(parentBinding?.toolAccess === undefined
-          ? {}
-          : { toolAccess: parentBinding.toolAccess }),
       };
       const refusal = agentSpawnRefusal(authority.spawnPolicy);
       if (refusal !== null) {

@@ -694,14 +694,11 @@ const launchesThread = McpToolAccess.startsThreads(
           : {
               agentAuthority: {
                 runtimeMode: caller.runtimeMode,
-                // A profiled caller's thread carries its narrowed budget, model pin and tools.
+                // A profiled caller's thread carries its narrowed budget and model pin.
                 spawnPolicy: callerProfile?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY,
                 ...(callerProfile?.modelPreference === undefined
                   ? {}
                   : { modelPreference: callerProfile.modelPreference }),
-                ...(callerProfile?.toolAccess === undefined
-                  ? {}
-                  : { toolAccess: callerProfile.toolAccess }),
               },
               ...(callerProfile === undefined ? {} : { agentInheritedProfile: callerProfile }),
             }),

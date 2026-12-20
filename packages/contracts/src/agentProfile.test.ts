@@ -5,7 +5,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   AGENT_AUTHORITY_OWNER,
   AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH,
-  AGENT_PROFILE_MAX_ACCESS_ENTRIES,
   AgentAuthority,
   AgentProfile,
   AgentProfileBinding,
@@ -13,14 +12,11 @@ import {
   AgentProfileId,
   AgentProfileInstructions,
   AgentProfileName,
-  AgentProfileToolAccess,
   AgentSpawnPolicy,
   agentProfileNameKey,
   agentProfilePromptBlock,
   agentSpawnRefusal,
-  isAgentToolAccessSubset,
   narrowAgentSpawnPolicy,
-  narrowAgentToolAccess,
   resolveAgentProfile,
   resolveChildAgentProfile,
   sameModelSelection,
@@ -48,7 +44,6 @@ const decodeSpawnPolicy = Schema.decodeUnknownOption(AgentSpawnPolicy);
 const decodeInstructions = Schema.decodeUnknownOption(AgentProfileInstructions);
 const decodeName = Schema.decodeUnknownOption(AgentProfileName);
 const decodeDescription = Schema.decodeUnknownOption(AgentProfileDescription);
-const decodeToolAccess = Schema.decodeUnknownOption(AgentProfileToolAccess);
 const decodeAuthority = Schema.decodeUnknownOption(AgentAuthority);
 const decodeBinding = Schema.decodeUnknownOption(AgentProfileBinding);
 
@@ -87,18 +82,15 @@ describe("AgentProfile contract", () => {
     ).toBe("None");
   });
 
-  it("bounds the description and tool access", () => {
+  it("bounds the description", () => {
     expect(decodeDescription("a".repeat(500))._tag).toBe("Some");
     expect(decodeDescription("a".repeat(501))._tag).toBe("None");
-    const fullAccess = {
-      tools: Array.from({ length: AGENT_PROFILE_MAX_ACCESS_ENTRIES }, (_, i) => `tool-${i}`),
-      skills: [],
-    };
-    expect(decodeToolAccess(fullAccess)._tag).toBe("Some");
-    expect(
-      decodeToolAccess({ ...fullAccess, tools: [...fullAccess.tools, "one-too-many"] })._tag,
-    ).toBe("None");
-    expect(decodeToolAccess({ tools: ["a"], skills: [""] })._tag).toBe("None");
+  });
+
+  it("drops a tool list an unreleased build stored, since nothing ever enforced one", () => {
+    const decoded = decodeProfile({ ...profile(), toolAccess: { tools: [], skills: [] } });
+    expect(decoded._tag === "Some" && "toolAccess" in decoded.value).toBe(false);
+    expect(decoded._tag).toBe("Some");
   });
 
   it("keeps lineage fields, and decodes a profile written before them", () => {
@@ -109,7 +101,6 @@ describe("AgentProfile contract", () => {
         depth: 3,
         createdByThreadId: "thread:1" as never,
         runtimeModeCeiling: "auto",
-        toolAccess: { tools: ["delegate_task"], skills: ["research"] },
       }),
     );
     expect(decoded._tag).toBe("Some");
@@ -149,40 +140,6 @@ describe("AgentProfile contract", () => {
       }),
     );
     expect(legacy._tag === "Some" && legacy.value.frontDesk).toBeUndefined();
-  });
-});
-
-describe("tool access attenuation table", () => {
-  const access = (tools: ReadonlyArray<string>, skills: ReadonlyArray<string> = []) => ({
-    tools,
-    skills,
-  });
-
-  it("an unconstrained parent accepts any child access", () => {
-    expect(isAgentToolAccessSubset(access(["delegate_task"]), undefined)).toBe(true);
-    expect(isAgentToolAccessSubset(undefined, undefined)).toBe(true);
-  });
-
-  it("a constrained parent refuses an absent or wider child", () => {
-    const parent = access(["delegate_task", "t3_thread_read"], ["research"]);
-    expect(isAgentToolAccessSubset(undefined, parent)).toBe(false);
-    expect(isAgentToolAccessSubset(parent, parent)).toBe(true);
-    expect(isAgentToolAccessSubset(access(["delegate_task"]), parent)).toBe(true);
-    // One added tool or skill is a widening.
-    expect(isAgentToolAccessSubset(access(["delegate_task", "bot_create"]), parent)).toBe(false);
-    expect(isAgentToolAccessSubset(access(["delegate_task"], ["research", "deploy"]), parent)).toBe(
-      false,
-    );
-  });
-
-  it("narrowing intersects, and inherits the parent when the child says nothing", () => {
-    const parent = access(["a", "b"], ["x"]);
-    expect(narrowAgentToolAccess(parent, access(["b", "c"], ["x", "y"]))).toEqual({
-      tools: ["b"],
-      skills: ["x"],
-    });
-    expect(narrowAgentToolAccess(parent, undefined)).toEqual(parent);
-    expect(narrowAgentToolAccess(undefined, access(["c"]))).toEqual(access(["c"]));
   });
 });
 
@@ -377,7 +334,6 @@ describe("resolveAgentProfile narrowing table", () => {
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 3, maxChildren: 4 },
       depth: 1,
       runtimeModeCeiling: "auto" as const,
-      toolAccess: { tools: ["delegate_task", "t3_thread_read"], skills: ["research"] },
     };
     const parent = {
       ...AGENT_AUTHORITY_OWNER,
@@ -391,7 +347,6 @@ describe("resolveAgentProfile narrowing table", () => {
       // Lineage is kept, and the ceiling never rises above the parent's current mode.
       depth: 1,
       runtimeModeCeiling: "auto",
-      toolAccess: parentBinding.toolAccess,
     });
   });
 
@@ -420,7 +375,7 @@ describe("resolveAgentProfile narrowing table", () => {
     });
   });
 
-  it("a lead delegating to an owner-created bot keeps its own mode, tools and model", () => {
+  it("a lead delegating to an owner-created bot keeps its own mode and model", () => {
     const leadModel = { instanceId: "codex" as never, model: "gpt-5" };
     const leadBinding: AgentProfileBinding = {
       profileId: AgentProfileId.make("profile:lead"),
@@ -430,14 +385,12 @@ describe("resolveAgentProfile narrowing table", () => {
       depth: 0,
       runtimeModeCeiling: "auto",
       modelPreference: leadModel,
-      toolAccess: { tools: ["delegate_task", "bot_list"], skills: [] },
     };
     const resolved = resolveChildAgentProfile({
       parent: {
         runtimeMode: "auto",
         spawnPolicy: leadBinding.spawnPolicy,
         modelPreference: leadModel,
-        toolAccess: leadBinding.toolAccess,
       },
       parentBinding: leadBinding,
       // The owner made this bot at the root with nothing narrowed.
@@ -446,17 +399,15 @@ describe("resolveAgentProfile narrowing table", () => {
         name: "Owner Root",
         runtimeModeCeiling: "full-access",
         modelPreference: { instanceId: "claudeAgent" as never, model: "opus" },
-        toolAccess: { tools: ["deploy", "delegate_task"], skills: ["research"] },
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 8, maxChildren: 32 },
       }),
     });
     expect(resolved.ok && resolved.runtimeMode).toBe("auto");
     expect(resolved.ok && resolved.binding).toMatchObject({
       profileId: "profile:owner-root",
-      // The lead's ceiling, pin and allow-list win over the broader root bot.
+      // The lead's ceiling and pin win over the broader root bot.
       runtimeModeCeiling: "auto",
       modelPreference: leadModel,
-      toolAccess: { tools: ["delegate_task"], skills: [] },
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
     });
   });

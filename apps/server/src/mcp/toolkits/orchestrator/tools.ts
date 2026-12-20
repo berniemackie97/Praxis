@@ -250,7 +250,7 @@ const CreateThreadsTool = Tool.make("create_threads", {
 
 const BotCreateTool = Tool.make("bot_create", {
   description:
-    "Create a child bot under yours. It inherits your limits and can only narrow them: tools, skills, model, runtime-mode ceiling and spawn budget. A bot never exceeds its creator. Keep `clientRequestId` to retry safely.",
+    "Create a child bot under yours. It inherits your limits and can only narrow them: model, runtime-mode ceiling and spawn budget. A bot never exceeds its creator. Keep `clientRequestId` to retry safely.",
   parameters: OrchestratorMcpBotCreateInput,
   success: OrchestratorMcpBotCreateResult,
   failure: OrchestratorMcpFailure,

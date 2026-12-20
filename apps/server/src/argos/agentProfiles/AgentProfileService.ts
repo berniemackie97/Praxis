@@ -18,9 +18,7 @@ import {
   agentSpawnRefusal,
   childSpawnPolicyWithin,
   inheritedChildSpawnPolicy,
-  isAgentToolAccessSubset,
   isRuntimeModeAbove,
-  narrowAgentToolAccess,
   narrowRuntimeMode,
   resolveAgentProfile,
   sameModelSelection,
@@ -58,11 +56,6 @@ const canonicalModel = (selection: AgentProfileChildCreateInput["modelPreference
           .toSorted(([left], [right]) => left.localeCompare(right)),
       ];
 
-const canonicalAccess = (access: AgentProfileChildCreateInput["toolAccess"]) =>
-  access === undefined
-    ? null
-    : { tools: [...access.tools].sort(), skills: [...access.skills].sort() };
-
 /**
  * The request a spawn receipt replays: every field that decides the child, in a fixed order, so
  * an unchanged retry matches and a changed one conflicts. The parent and caller are included so
@@ -82,7 +75,6 @@ const agentProfileSpawnFingerprint = (input: {
     input.request.spawnPolicy ?? null,
     input.request.runtimeModeCeiling ?? null,
     canonicalModel(input.request.modelPreference),
-    canonicalAccess(input.request.toolAccess),
   ]);
 
 /** The stored parent as its calling thread may use it: the narrower of the two in every limit. */
@@ -92,7 +84,6 @@ const withinCallerAuthority = (
 ): AgentProfile => {
   if (caller === undefined) return parent;
   const modelPreference = caller.modelPreference ?? parent.modelPreference;
-  const toolAccess = narrowAgentToolAccess(caller.toolAccess, parent.toolAccess);
   return {
     ...parent,
     spawnPolicy: {
@@ -102,7 +93,6 @@ const withinCallerAuthority = (
     },
     runtimeModeCeiling: narrowRuntimeMode(parent.runtimeModeCeiling, caller.runtimeMode),
     ...(modelPreference === undefined ? {} : { modelPreference }),
-    ...(toolAccess === undefined ? {} : { toolAccess }),
   };
 };
 
@@ -217,7 +207,6 @@ const make = Effect.gen(function* () {
         spawnPolicy: input.spawnPolicy,
         depth: 0,
         runtimeModeCeiling: input.runtimeModeCeiling ?? "full-access",
-        ...(input.toolAccess === undefined ? {} : { toolAccess: input.toolAccess }),
         createdBy: input.createdBy,
         createdAt: now,
         updatedAt: now,
@@ -358,18 +347,7 @@ const make = Effect.gen(function* () {
                 `Agent profile ${parentProfileId} is pinned to ${parent.modelPreference.model}; a child may inherit it but not pick another.`,
               );
             }
-            if (
-              input.toolAccess !== undefined &&
-              !isAgentToolAccessSubset(input.toolAccess, parent.toolAccess)
-            ) {
-              return yield* denied(
-                parentProfileId,
-                "tool-access",
-                `The requested tool or skill access is not a subset of ${parentProfileId}'s.`,
-              );
-            }
             const modelPreference = input.modelPreference ?? parent.modelPreference;
-            const toolAccess = input.toolAccess ?? parent.toolAccess;
             const child: AgentProfile = {
               id: childId,
               name: input.name,
@@ -381,7 +359,6 @@ const make = Effect.gen(function* () {
               depth: parent.depth + 1,
               createdByThreadId: callerThreadId,
               runtimeModeCeiling,
-              ...(toolAccess === undefined ? {} : { toolAccess }),
               createdBy: { kind: "agent", profileId: parent.id, threadId: callerThreadId },
               createdAt: now,
               updatedAt: now,
@@ -397,7 +374,6 @@ const make = Effect.gen(function* () {
               depth: child.depth,
               spawnPolicy,
               runtimeModeCeiling,
-              ...(toolAccess === undefined ? {} : { toolAccess }),
               createdAt: now,
             };
             return { child, auditEvent, idempotencyKey, requestFingerprint };

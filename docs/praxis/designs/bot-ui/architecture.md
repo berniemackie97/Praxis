@@ -45,18 +45,17 @@ wants a "why does this helper exist" view later, that is one read-only RPC over 
 
 ## Limits to design around
 
-| Limit today                                                                                  | What A does                                                                                              |
-| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Profiles have no subscription. The client learns about changes only by asking.               | Refresh the shared list on connect, after its own writes, and when a `bot_create` call completes.        |
-| `bot_create` works only in a thread started with a profile.                                  | Only bots can make helpers. The first bot is always made by a person.                                    |
-| Launching with a profile ignores `modelPreference`; only delegation applies it.              | The client copies it into the draft's model selection.                                                   |
-| A bot with a pinned model pins its helpers to it.                                            | Save `modelPreference` only when a person picks a model for the bot.                                     |
-| Helpers hold a place in the bot's budget until archived, and no tool archives them.          | **Let go** in the popover. See the owner questions.                                                      |
-| `agentProfiles.update` cannot change the runtime-mode ceiling or tool access.                | Neither is shown. The thread's own permission control still applies.                                     |
-| `toolAccess` is stored and narrowed, but no check was found where a tool is actually called. | Never present a tool list as a safety boundary. Confirm this on the server before anything relies on it. |
-| Names are unique per environment, counting helpers and archived bots.                        | Show the server's conflict error beside the name field.                                                  |
-| Profiles belong to one environment.                                                          | List the primary environment's bots. Others are deferred.                                                |
-| A thread in the Personal project has no file or terminal access.                             | A bot's conversation opens in the current project, not in Personal.                                      |
+| Limit today                                                                         | What A does                                                                                       |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Profiles have no subscription. The client learns about changes only by asking.      | Refresh the shared list on connect, after its own writes, and when a `bot_create` call completes. |
+| `bot_create` works only in a thread started with a profile.                         | Only bots can make helpers. The first bot is always made by a person.                             |
+| Launching with a profile ignores `modelPreference`; only delegation applies it.     | The client copies it into the draft's model selection.                                            |
+| A bot with a pinned model pins its helpers to it.                                   | Save `modelPreference` only when a person picks a model for the bot.                              |
+| Helpers hold a place in the bot's budget until archived, and no tool archives them. | **Let go** in the popover. See the owner questions.                                               |
+| `agentProfiles.update` cannot change the runtime-mode ceiling or tool access.       | Neither is shown. The thread's own permission control still applies.                              |
+| Names are unique per environment, counting helpers and archived bots.               | Show the server's conflict error beside the name field.                                           |
+| Profiles belong to one environment.                                                 | List the primary environment's bots. Others are deferred.                                         |
+| A thread in the Personal project has no file or terminal access.                    | A bot's conversation opens in the current project, not in Personal.                               |
 
 ## Ownership
 

@@ -569,7 +569,7 @@ it.effect("a worker launched by a thread starts with that thread's tool override
   ),
 );
 
-it.effect("a bot's launch is narrowed under its model pin, tools and budget", () =>
+it.effect("a bot's launch is narrowed under its model pin and budget", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
@@ -580,7 +580,6 @@ it.effect("a bot's launch is narrowed under its model pin, tools and budget", ()
         instructions: "Coordinate.",
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
         modelPreference: { instanceId, model: "claude-opus" },
-        toolAccess: { tools: ["t3_thread_launch"], skills: [] },
         depth: 0,
         runtimeModeCeiling: "full-access",
       };
@@ -609,7 +608,6 @@ it.effect("a bot's launch is narrowed under its model pin, tools and budget", ()
           runtimeMode: "full-access",
           spawnPolicy: callerProfile.spawnPolicy,
           modelPreference: callerProfile.modelPreference,
-          toolAccess: callerProfile.toolAccess,
         },
         agentInheritedProfile: callerProfile,
       });

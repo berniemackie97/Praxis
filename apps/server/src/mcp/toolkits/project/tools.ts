@@ -205,7 +205,7 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
     agentProfileId: Schema.optional(
       AgentProfileId.annotate({
         description:
-          "Optional Argos agent profile for the new thread. It only narrows your mode, tools and spawn budget; a missing or archived profile is refused.",
+          "Optional Argos agent profile for the new thread. It only narrows your mode and spawn budget; a missing or archived profile is refused.",
       }),
     ),
     notifyOnCompletion: Schema.optional(

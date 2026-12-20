@@ -232,7 +232,7 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   agentProfileId: Schema.optional(
     AgentProfileId.annotate({
       description:
-        "Optional Argos agent profile for the child. It only narrows your mode, tools and spawn budget; a missing or archived profile is refused.",
+        "Optional Argos agent profile for the child. It only narrows your mode and spawn budget; a missing or archived profile is refused.",
     }),
   ),
 });

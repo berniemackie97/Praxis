@@ -274,7 +274,6 @@ describe("AgentProfile bot spawning", () => {
         name: "Parent",
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 3, maxChildren: 3 },
         runtimeModeCeiling: "auto",
-        toolAccess: { tools: ["delegate_task", "t3_thread_read"], skills: ["research"] },
       });
 
       const spawned = yield* service.createChild(
@@ -291,53 +290,18 @@ describe("AgentProfile bot spawning", () => {
         profileId: parent.id,
         threadId: callerThreadId,
       });
-      // Inherited: one level less deep, the parent's ceiling, tools and model.
+      // Inherited: one level less deep, the parent's ceiling and model.
       expect(spawned.child.spawnPolicy).toEqual({
         canCreateAgents: true,
         maxChildDepth: 2,
         maxChildren: 3,
       });
       expect(spawned.child.runtimeModeCeiling).toBe("auto");
-      expect(spawned.child.toolAccess).toEqual(parent.toolAccess);
 
       const lineage = yield* service.lineage(spawned.child.id);
       expect(lineage.parent?.id).toBe(parent.id);
       expect(lineage.auditEvents.map((event) => event.type)).toContain("profile.spawned");
       expect(lineage.auditEvents[0]?.threadId).toBe(callerThreadId);
-    }).pipe(Effect.provide(spawnLayer)),
-  );
-
-  it.effect("refuses a child that adds a tool or skill", () =>
-    Effect.gen(function* () {
-      yield* AgentProfilesMigration;
-      yield* AgentProfileLineageMigration;
-      const service = yield* AgentProfileService.AgentProfileService;
-      const parent = yield* service.create({
-        ...createInput,
-        name: "Limited Parent",
-        toolAccess: { tools: ["delegate_task"], skills: ["research"] },
-      });
-      const addedTool = yield* service
-        .createChild(
-          parent.id,
-          callerThreadId,
-          childInput({ toolAccess: { tools: ["delegate_task", "bot_create"], skills: [] } }),
-          "request-2",
-        )
-        .pipe(Effect.flip);
-      expect(addedTool._tag).toBe("AgentProfileSpawnDeniedError");
-      expect(addedTool._tag === "AgentProfileSpawnDeniedError" && addedTool.reason).toBe(
-        "tool-access",
-      );
-      const addedSkill = yield* service
-        .createChild(
-          parent.id,
-          callerThreadId,
-          childInput({ toolAccess: { tools: [], skills: ["research", "deploy"] } }),
-          "request-3",
-        )
-        .pipe(Effect.flip);
-      expect(addedSkill._tag).toBe("AgentProfileSpawnDeniedError");
     }).pipe(Effect.provide(spawnLayer)),
   );
 
@@ -414,7 +378,6 @@ describe("AgentProfile bot spawning", () => {
       const limited = {
         runtimeMode: "approval-required" as const,
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
-        toolAccess: { tools: ["delegate_task"], skills: [] },
       };
       const raised = yield* service
         .createChild(
@@ -437,7 +400,6 @@ describe("AgentProfile bot spawning", () => {
       expect(child).toMatchObject({
         runtimeModeCeiling: "approval-required",
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
-        toolAccess: { tools: ["delegate_task"], skills: [] },
       });
     }).pipe(Effect.provide(spawnLayer)),
   );

@@ -21,7 +21,6 @@ export const AGENT_PROFILE_DESCRIPTION_MAX_LENGTH = 500;
 export const AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH = 8 * 1024;
 export const AGENT_PROFILE_MAX_CHILD_DEPTH = 8;
 export const AGENT_PROFILE_MAX_CHILDREN = 32;
-export const AGENT_PROFILE_MAX_ACCESS_ENTRIES = 64;
 
 export const AgentProfileName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(AGENT_PROFILE_NAME_MAX_LENGTH),
@@ -37,21 +36,6 @@ export const AgentProfileInstructions = Schema.String.check(
   Schema.isMaxLength(AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH),
 );
 export type AgentProfileInstructions = typeof AgentProfileInstructions.Type;
-
-/**
- * Allow-lists of MCP tools and skills a profile may use. Absent on a profile means
- * unconstrained (the parent's access, or the environment's ordinary access at the root);
- * a present list is the complete set, so `[]` allows none.
- */
-export const AgentProfileToolAccess = Schema.Struct({
-  tools: Schema.Array(TrimmedNonEmptyString).check(
-    Schema.isMaxLength(AGENT_PROFILE_MAX_ACCESS_ENTRIES),
-  ),
-  skills: Schema.Array(TrimmedNonEmptyString).check(
-    Schema.isMaxLength(AGENT_PROFILE_MAX_ACCESS_ENTRIES),
-  ),
-});
-export type AgentProfileToolAccess = typeof AgentProfileToolAccess.Type;
 
 /**
  * What an agent may start. `maxChildDepth` counts levels below this agent (1 = children but no
@@ -105,7 +89,6 @@ export const AgentProfile = Schema.Struct({
   runtimeModeCeiling: RuntimeMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("full-access" as const)),
   ),
-  toolAccess: Schema.optional(AgentProfileToolAccess),
   /**
    * The owner's lead bot: the one the sidebar's Front desk entry opens. At most one profile is
    * flagged; it is only meaningful on a live root bot. Optional so payloads written before it
@@ -136,7 +119,6 @@ export const AgentProfileBinding = Schema.Struct({
   runtimeModeCeiling: RuntimeMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("full-access" as const)),
   ),
-  toolAccess: Schema.optional(AgentProfileToolAccess),
 });
 export type AgentProfileBinding = typeof AgentProfileBinding.Type;
 
@@ -162,8 +144,6 @@ export const AgentAuthority = Schema.Struct({
   spawnPolicy: AgentSpawnPolicy,
   /** The parent's own model pin, if any: a child may not pick a different one. */
   modelPreference: Schema.optional(ModelSelection),
-  /** The parent's own tool/skill allow-list, if any: a child may not widen it. */
-  toolAccess: Schema.optional(AgentProfileToolAccess),
 });
 export type AgentAuthority = typeof AgentAuthority.Type;
 
@@ -255,32 +235,6 @@ export function agentSpawnRefusal(policy: AgentSpawnPolicy): string | null {
   return null;
 }
 
-/** Whether `child` access stays inside `parent`; an absent parent is unconstrained. */
-export function isAgentToolAccessSubset(
-  child: AgentProfileToolAccess | undefined,
-  parent: AgentProfileToolAccess | undefined,
-): boolean {
-  if (parent === undefined) return true;
-  if (child === undefined) return false;
-  return (
-    child.tools.every((tool) => parent.tools.includes(tool)) &&
-    child.skills.every((skill) => parent.skills.includes(skill))
-  );
-}
-
-/** The intersection: a child never holds a tool or skill its parent lacks. */
-export function narrowAgentToolAccess(
-  parent: AgentProfileToolAccess | undefined,
-  requested: AgentProfileToolAccess | undefined,
-): AgentProfileToolAccess | undefined {
-  if (parent === undefined) return requested;
-  if (requested === undefined) return parent;
-  return {
-    tools: requested.tools.filter((tool) => parent.tools.includes(tool)),
-    skills: requested.skills.filter((skill) => parent.skills.includes(skill)),
-  };
-}
-
 /** Options in a stable order, so equal selections compare equal whatever their array order. */
 const modelSelectionKey = (selection: ModelSelection): string =>
   JSON.stringify([
@@ -307,8 +261,7 @@ function narrowModelPreference(
 
 /**
  * The profile a launch may run as, narrowed under its parent. Pure: the store lookup and the
- * archived check happen before it (see `AgentProfileService`). It never adds a tool, never
- * raises a runtime mode, never exceeds the managed ceiling, and its instructions are text only,
+ * archived check happen before it (see `AgentProfileService`). It never raises a runtime mode, never exceeds the managed ceiling, and its instructions are text only,
  * never authority.
  */
 export function resolveAgentProfile(input: {
@@ -325,7 +278,6 @@ export function resolveAgentProfile(input: {
   const runtimeMode = narrowRuntimeMode(parentMode, requested.runtimeModeCeiling);
   const spawnPolicy = narrowAgentSpawnPolicy(parent.spawnPolicy, requested.spawnPolicy);
   const modelPreference = narrowModelPreference(parent.modelPreference, requested.modelPreference);
-  const toolAccess = narrowAgentToolAccess(parent.toolAccess, requested.toolAccess);
   return {
     ok: true,
     runtimeMode,
@@ -342,7 +294,6 @@ export function resolveAgentProfile(input: {
       // The effective ceiling, already narrowed by the parent's mode and the managed cap.
       runtimeModeCeiling: runtimeMode,
       ...(modelPreference === undefined ? {} : { modelPreference }),
-      ...(toolAccess === undefined ? {} : { toolAccess }),
     },
   };
 }
@@ -365,7 +316,6 @@ export function resolveChildAgentProfile(input: {
   if (!resolved.ok || resolved.binding !== null || input.parentBinding === undefined) {
     return resolved;
   }
-  const toolAccess = narrowAgentToolAccess(input.parent.toolAccess, input.parentBinding.toolAccess);
   return {
     ...resolved,
     binding: {
@@ -379,7 +329,6 @@ export function resolveChildAgentProfile(input: {
         input.parentBinding.runtimeModeCeiling,
         input.parent.runtimeMode,
       ),
-      ...(toolAccess === undefined ? {} : { toolAccess }),
     },
   };
 }
@@ -422,7 +371,6 @@ export const AgentProfileChildCreateInput = Schema.Struct({
   spawnPolicy: Schema.optional(AgentSpawnPolicy),
   runtimeModeCeiling: Schema.optional(RuntimeMode),
   modelPreference: Schema.optional(ModelSelection),
-  toolAccess: Schema.optional(AgentProfileToolAccess),
 });
 export type AgentProfileChildCreateInput = typeof AgentProfileChildCreateInput.Type;
 
@@ -474,7 +422,6 @@ export const AgentProfileAuditEvent = Schema.Struct({
   depth: Schema.Int,
   spawnPolicy: AgentSpawnPolicy,
   runtimeModeCeiling: RuntimeMode,
-  toolAccess: Schema.optional(AgentProfileToolAccess),
   createdAt: Schema.DateTimeUtc,
 });
 export type AgentProfileAuditEvent = typeof AgentProfileAuditEvent.Type;
@@ -501,7 +448,6 @@ export const AgentProfilesCreateInput = Schema.Struct({
   modelPreference: Schema.optional(ModelSelection),
   spawnPolicy: AgentSpawnPolicy,
   runtimeModeCeiling: Schema.optional(RuntimeMode),
-  toolAccess: Schema.optional(AgentProfileToolAccess),
 });
 export type AgentProfilesCreateInput = typeof AgentProfilesCreateInput.Type;
 
@@ -556,7 +502,6 @@ export const AgentProfileSpawnDenialReason = Schema.Literals([
   "ancestor-archived",
   "spawn-policy",
   "model-not-allowed",
-  "tool-access",
   "runtime-mode",
 ]);
 export type AgentProfileSpawnDenialReason = typeof AgentProfileSpawnDenialReason.Type;

@@ -336,7 +336,6 @@ const make = Effect.gen(function* () {
               depth: profile.depth,
               spawnPolicy: profile.spawnPolicy,
               runtimeModeCeiling: profile.runtimeModeCeiling,
-              ...(profile.toolAccess === undefined ? {} : { toolAccess: profile.toolAccess }),
               createdAt: decodeTimestamp(archivedAt),
             });
             return Option.some(archived);
