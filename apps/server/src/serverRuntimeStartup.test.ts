@@ -33,6 +33,8 @@ import * as Ref from "effect/Ref";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ProviderTurnStartServiceTestkit from "../testkit/ProviderTurnStartFixtures.ts";
+import * as AgentProfileService from "./argos/agentProfiles/AgentProfileService.ts";
+import * as AgentProfileStore from "./argos/agentProfiles/AgentProfileStore.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
@@ -269,6 +271,8 @@ const layerStartupDependencies = (options: {
     Layer.provideMerge(
       Layer.mergeAll(
         ProjectionStore.layer,
+        // Bot call-in reads profiles, so the orchestration core needs this like production does.
+        AgentProfileService.layer.pipe(Layer.provide(AgentProfileStore.layer)),
         ProviderAdapterRegistry.layerFromAdapters([]),
         ProviderContinuationRequests.layer,
         McpProviderSessions.layer,

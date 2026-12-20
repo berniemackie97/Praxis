@@ -21,7 +21,7 @@ function botDescription(profile: AgentProfile): string {
 }
 
 /** Bot mentions outside Markdown code: an example in a code sample is not a call-in. */
-export function botCallInMentions(text: string): BotMention[] {
+function botCallInMentions(text: string): BotMention[] {
   const code = markdownLinkExclusionRanges(text);
   const mentions = collectBotMentions(text);
   if (code.length === 0) return mentions;

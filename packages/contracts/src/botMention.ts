@@ -8,7 +8,7 @@ import { MessageId, NodeId, ThreadId } from "./baseSchemas.ts";
  * renamed bot keeps its mention; the name is read from the profile list for display only.
  * The token is ordinary draft text, so it survives draft persistence like a file link does.
  */
-export const BOT_MENTION_PREFIX = "bot:";
+const BOT_MENTION_PREFIX = "bot:";
 
 export const botMentionSource = (profileId: AgentProfileId): string =>
   `@${BOT_MENTION_PREFIX}${profileId}`;
