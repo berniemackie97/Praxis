@@ -48,7 +48,7 @@ public enum KeyParser {
     "kp_insert": "help", "kp_delete": "kp_decimal", "cmd": "super", "command": "super",
     "control": "ctrl", "option": "alt", "opt": "alt", "meta": "super", "hyper": "super",
     "spacebar": "space", "back_space": "backspace", "page_up": "pageup",
-    "page_down": "pagedown", "print": "printscreen",
+    "page_down": "pagedown",
   ]
 
   private static let shiftedSymbols: [Character: (String, CGEventFlags)] = [
@@ -80,18 +80,32 @@ public enum KeyParser {
     guard !trimmed.isEmpty else {
       throw ComputerUseFailure("invalid_argument", "The key is empty.")
     }
-    let parts = trimmed.split(separator: "+", omittingEmptySubsequences: false).map(String.init)
-    guard let rawKey = parts.last, !rawKey.isEmpty else {
-      throw ComputerUseFailure("invalid_argument", "The key combination ends with '+'.")
+    let modifierParts: [String]
+    let rawKey: String
+    if trimmed == "+" {
+      modifierParts = []
+      rawKey = "+"
+    } else if trimmed.hasSuffix("++") {
+      let prefix = String(trimmed.dropLast(2))
+      modifierParts = prefix.split(separator: "+", omittingEmptySubsequences: false).map(String.init)
+      rawKey = "+"
+    } else {
+      let parts = trimmed.split(separator: "+", omittingEmptySubsequences: false).map(String.init)
+      guard let last = parts.last, !last.isEmpty else {
+        throw ComputerUseFailure("invalid_argument", "The key combination ends with '+'.")
+      }
+      modifierParts = Array(parts.dropLast())
+      rawKey = last
     }
 
     var flags: CGEventFlags = []
     var modifierCodes: [CGKeyCode] = []
-    for raw in parts.dropLast() {
-      let name = raw.lowercased()
-      guard !name.isEmpty else {
+    for raw in modifierParts {
+      let lowered = raw.lowercased()
+      guard !lowered.isEmpty else {
         throw ComputerUseFailure("invalid_argument", "The key combination has an empty modifier.")
       }
+      let name = aliases[lowered] ?? lowered
       let (flag, code) = try modifier(name)
       if !flags.contains(flag) {
         flags.insert(flag)

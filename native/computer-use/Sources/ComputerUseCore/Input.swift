@@ -117,60 +117,99 @@ public enum Input {
     event.post(tap: .cghidEventTap)
   }
 
-  public static func press(_ parsed: ParsedKey) {
-    let source = CGEventSource(stateID: .hidSystemState)
-    var active: CGEventFlags = []
-    for code in parsed.modifierKeyCodes {
-      active.insert(flag(for: code))
-      let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true)
-      event?.flags = active
-      event?.post(tap: .cghidEventTap)
-    }
-    let down = CGEvent(keyboardEventSource: source, virtualKey: parsed.keyCode, keyDown: true)
-    down?.flags = parsed.flags
-    down?.post(tap: .cghidEventTap)
-    let up = CGEvent(keyboardEventSource: source, virtualKey: parsed.keyCode, keyDown: false)
-    up?.flags = parsed.flags
-    up?.post(tap: .cghidEventTap)
-    for code in parsed.modifierKeyCodes.reversed() {
-      active.remove(flag(for: code))
-      let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)
-      event?.flags = active
-      event?.post(tap: .cghidEventTap)
-    }
+  public enum TypeSegment: Equatable, Sendable {
+    case unicode([UniChar])
+    case returnKey
+    case tabKey
   }
 
-  public static func type(_ text: String) throws {
+  public static func typeSegments(for text: String, maxCodeUnits: Int = 20) -> [TypeSegment] {
+    let limit = max(2, maxCodeUnits)
     let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
+    var segments: [TypeSegment] = []
     var chunk: [UniChar] = []
     func flush() {
       guard !chunk.isEmpty else { return }
-      let source = CGEventSource(stateID: .hidSystemState)
-      let down = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true)
-      down?.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: chunk)
-      down?.post(tap: .cghidEventTap)
-      let up = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false)
-      up?.post(tap: .cghidEventTap)
+      segments.append(.unicode(chunk))
       chunk.removeAll(keepingCapacity: true)
-      usleep(2_000)
     }
     for scalar in normalized.unicodeScalars {
       if scalar == "\n" {
         flush()
-        press(try KeyParser.parse("Return"))
+        segments.append(.returnKey)
         continue
       }
       if scalar == "\t" {
         flush()
-        press(try KeyParser.parse("Tab"))
+        segments.append(.tabKey)
         continue
       }
-      for unit in String(scalar).utf16 {
-        chunk.append(unit)
-        if chunk.count >= 20 { flush() }
+      let units = Array(scalar.utf16)
+      if !chunk.isEmpty, chunk.count + units.count > limit {
+        flush()
+      }
+      chunk.append(contentsOf: units)
+      if chunk.count >= limit {
+        flush()
       }
     }
     flush()
+    return segments
+  }
+
+  public static func press(_ parsed: ParsedKey) throws {
+    let source = CGEventSource(stateID: .hidSystemState)
+    var active: CGEventFlags = []
+    for code in parsed.modifierKeyCodes {
+      active.insert(flag(for: code))
+      guard let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true) else {
+        throw ComputerUseFailure("internal_error", "Could not create a modifier key event.")
+      }
+      event.flags = active
+      event.post(tap: .cghidEventTap)
+    }
+    guard
+      let down = CGEvent(keyboardEventSource: source, virtualKey: parsed.keyCode, keyDown: true),
+      let up = CGEvent(keyboardEventSource: source, virtualKey: parsed.keyCode, keyDown: false)
+    else {
+      throw ComputerUseFailure("internal_error", "Could not create a keyboard event.")
+    }
+    down.flags = parsed.flags
+    down.post(tap: .cghidEventTap)
+    up.flags = parsed.flags
+    up.post(tap: .cghidEventTap)
+    for code in parsed.modifierKeyCodes.reversed() {
+      active.remove(flag(for: code))
+      guard let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)
+      else {
+        throw ComputerUseFailure("internal_error", "Could not create a modifier release event.")
+      }
+      event.flags = active
+      event.post(tap: .cghidEventTap)
+    }
+  }
+
+  public static func type(_ text: String) throws {
+    for segment in typeSegments(for: text) {
+      switch segment {
+      case .returnKey:
+        try press(try KeyParser.parse("Return"))
+      case .tabKey:
+        try press(try KeyParser.parse("Tab"))
+      case let .unicode(chunk):
+        let source = CGEventSource(stateID: .hidSystemState)
+        guard
+          let down = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
+          let up = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false)
+        else {
+          throw ComputerUseFailure("internal_error", "Could not create a Unicode keyboard event.")
+        }
+        down.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: chunk)
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+        usleep(2_000)
+      }
+    }
   }
 
   private struct MouseDefinition {

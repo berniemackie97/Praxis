@@ -29,6 +29,38 @@ final class KeyParserTests: XCTestCase {
     XCTAssertEqual(try KeyParser.parse("Up").keyCode, 126)
   }
 
+  func testModifierAliases() throws {
+    let cmdC = try KeyParser.parse("cmd+c")
+    XCTAssertEqual(cmdC.keyCode, 8)
+    XCTAssertEqual(cmdC.flags, .maskCommand)
+    XCTAssertEqual(cmdC.modifierKeyCodes, [55])
+
+    let optTab = try KeyParser.parse("option+Tab")
+    XCTAssertEqual(optTab.keyCode, 48)
+    XCTAssertEqual(optTab.flags, .maskAlternate)
+    XCTAssertEqual(optTab.modifierKeyCodes, [58])
+
+    let ctrlShiftA = try KeyParser.parse("control+shift+a")
+    XCTAssertEqual(ctrlShiftA.keyCode, 0)
+    XCTAssertEqual(ctrlShiftA.flags, [.maskControl, .maskShift])
+    XCTAssertEqual(ctrlShiftA.modifierKeyCodes, [59, 56])
+  }
+
+  func testPlusKeyAndChord() throws {
+    let plus = try KeyParser.parse("+")
+    XCTAssertEqual(plus.keyCode, 24)
+    XCTAssertEqual(plus.flags, .maskShift)
+    XCTAssertEqual(plus.modifierKeyCodes, [56])
+
+    let zoomIn = try KeyParser.parse("super++")
+    XCTAssertEqual(zoomIn.keyCode, 24)
+    XCTAssertEqual(zoomIn.flags, [.maskCommand, .maskShift])
+    XCTAssertEqual(zoomIn.modifierKeyCodes, [55, 56])
+
+    XCTAssertThrowsError(try KeyParser.parse("super+"))
+    XCTAssertThrowsError(try KeyParser.parse("++"))
+  }
+
   func testUnknownKeyFailsClosed() {
     XCTAssertThrowsError(try KeyParser.parse("ctrl+not-a-key"))
   }

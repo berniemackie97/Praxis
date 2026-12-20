@@ -75,9 +75,4 @@ public enum TextSelection {
       return NSRange(location: match.location + match.length, length: 0)
     }
   }
-
-  public static func contains(_ range: NSRange, in value: String) -> Bool {
-    let length = (value as NSString).length
-    return range.location >= 0 && range.length >= 0 && range.location + range.length <= length
-  }
 }

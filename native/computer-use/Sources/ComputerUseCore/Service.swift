@@ -85,10 +85,100 @@ private final class AppSession {
   }
 }
 
+public struct DisplayBounds: Equatable, Sendable {
+  public let cocoaFrame: CGRect
+  public let scaleFactor: CGFloat
+
+  public init(cocoaFrame: CGRect, scaleFactor: CGFloat) {
+    self.cocoaFrame = cocoaFrame
+    self.scaleFactor = scaleFactor
+  }
+}
+
+public enum DisplayScale {
+  public static func backingScaleFactor(
+    for quartzFrame: CGRect,
+    screens: [DisplayBounds],
+    fallback: CGFloat = 2
+  ) -> CGFloat {
+    guard let primary = screens.first else { return fallback }
+    let cocoaRect = CGRect(
+      x: quartzFrame.origin.x,
+      y: primary.cocoaFrame.height - quartzFrame.maxY,
+      width: quartzFrame.width,
+      height: quartzFrame.height
+    )
+    let center = CGPoint(x: cocoaRect.midX, y: cocoaRect.midY)
+    var best: (scale: CGFloat, area: CGFloat)?
+    for screen in screens {
+      let intersection = screen.cocoaFrame.intersection(cocoaRect)
+      if !intersection.isNull, !intersection.isEmpty {
+        let area = intersection.width * intersection.height
+        if best == nil || area > best!.area {
+          best = (screen.scaleFactor, area)
+        }
+      }
+    }
+    if let best { return best.scale }
+    if let containing = screens.first(where: { $0.cocoaFrame.contains(center) }) {
+      return containing.scaleFactor
+    }
+    return fallback
+  }
+
+  static func currentScale(for quartzFrame: CGRect) -> CGFloat {
+    let screens = NSScreen.screens.map {
+      DisplayBounds(cocoaFrame: $0.frame, scaleFactor: $0.backingScaleFactor)
+    }
+    return backingScaleFactor(
+      for: quartzFrame,
+      screens: screens,
+      fallback: NSScreen.main?.backingScaleFactor ?? 2
+    )
+  }
+}
+
+public enum CoordinateMapper {
+  public static func screenPoint(
+    windowFrame: CGRect,
+    screenshotSize: CGSize,
+    x: Double,
+    y: Double
+  ) throws -> CGPoint {
+    guard screenshotSize.width > 0, screenshotSize.height > 0 else {
+      throw ComputerUseFailure(
+        "stale_element",
+        "No screenshot is available for coordinate mapping. Call get_app_state first."
+      )
+    }
+    guard windowFrame.width > 0, windowFrame.height > 0 else {
+      throw ComputerUseFailure(
+        "window_unavailable",
+        "The app's key window has no on-screen bounds. Call get_app_state again."
+      )
+    }
+    guard x >= 0, y >= 0, x <= screenshotSize.width, y <= screenshotSize.height else {
+      throw ComputerUseFailure(
+        "invalid_coordinates",
+        "The point is outside the last screenshot (\(Int(screenshotSize.width))x\(Int(screenshotSize.height)))."
+      )
+    }
+    let scaleX = windowFrame.width / screenshotSize.width
+    let scaleY = windowFrame.height / screenshotSize.height
+    return CGPoint(
+      x: windowFrame.origin.x + x * scaleX,
+      y: windowFrame.origin.y + y * scaleY
+    )
+  }
+}
+
 public final class ComputerUseService {
   private var sessions: [pid_t: AppSession] = [:]
+  private let accessibilityTrusted: () -> Bool
 
-  public init() {}
+  public init(accessibilityTrusted: @escaping () -> Bool = Accessibility.trusted) {
+    self.accessibilityTrusted = accessibilityTrusted
+  }
 
   public func run() async {
     while let line = readLine(strippingNewline: true) {
@@ -103,7 +193,7 @@ public final class ComputerUseService {
     }
   }
 
-  private func handle(line: String) async -> HelperResponse {
+  func handle(line: String) async -> HelperResponse {
     let request: HelperRequest
     do {
       request = try JSONDecoder().decode(HelperRequest.self, from: Data(line.utf8))
@@ -136,7 +226,7 @@ public final class ComputerUseService {
       return .object([
         "version": .string("1"),
         "platform": .string("macOS"),
-        "accessibility": .bool(Accessibility.trusted()),
+        "accessibility": .bool(accessibilityTrusted()),
         "screenRecording": .bool(Screenshot.hasPermission()),
       ])
     case "list_apps":
@@ -205,7 +295,7 @@ public final class ComputerUseService {
       }
       candidateURL = url
       bundleIdentifier = Bundle(url: url)?.bundleIdentifier
-    } else if trimmed.contains("."), !trimmed.contains(" ") {
+    } else if trimmed.contains("."), !trimmed.contains(" "), !trimmed.hasSuffix(".app") {
       bundleIdentifier = trimmed
       candidateURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: trimmed)
     } else {
@@ -268,22 +358,45 @@ public final class ComputerUseService {
     }
   }
 
-  private func session(for app: NSRunningApplication) throws -> AppSession {
-    if let existing = sessions[app.processIdentifier], !app.isTerminated {
-      existing.lastUsed = Date()
-      return existing
-    }
-    sessions.removeValue(forKey: app.processIdentifier)
-    while sessions.count >= 4, let oldest = sessions.min(by: { $0.value.lastUsed < $1.value.lastUsed }) {
-      sessions.removeValue(forKey: oldest.key)
-    }
-    guard Accessibility.trusted() else {
+  private func requireAccessibility() throws {
+    guard accessibilityTrusted() else {
       throw ComputerUseFailure(
         "permission_denied",
         "Accessibility permission is required to read or control another app.",
         remediation:
           "Enable Accessibility for the T3 Code host in System Settings > Privacy & Security > Accessibility."
       )
+    }
+  }
+
+  private func refreshWindow(for session: AppSession) throws {
+    guard let window = Accessibility.keyWindow(session.application) else {
+      throw ComputerUseFailure(
+        "window_unavailable",
+        "\(session.running.localizedName ?? "The app") has no key window. Bring a window forward and retry."
+      )
+    }
+    let frame = Accessibility.frame(window) ?? .zero
+    session.window = window
+    session.windowFrame = frame
+    session.windowTitle = Accessibility.stringAttribute(window, kAXTitleAttribute as String) ?? ""
+    session.scale = DisplayScale.currentScale(for: frame)
+  }
+
+  private func session(for app: NSRunningApplication, refreshWindow shouldRefresh: Bool = false)
+    throws -> AppSession
+  {
+    try requireAccessibility()
+    if let existing = sessions[app.processIdentifier], !app.isTerminated {
+      if shouldRefresh {
+        try refreshWindow(for: existing)
+      }
+      existing.lastUsed = Date()
+      return existing
+    }
+    sessions.removeValue(forKey: app.processIdentifier)
+    while sessions.count >= 4, let oldest = sessions.min(by: { $0.value.lastUsed < $1.value.lastUsed }) {
+      sessions.removeValue(forKey: oldest.key)
     }
     let axApplication = Accessibility.application(pid: app.processIdentifier)
     guard let window = Accessibility.keyWindow(axApplication) else {
@@ -293,7 +406,7 @@ public final class ComputerUseService {
       )
     }
     let frame = Accessibility.frame(window) ?? .zero
-    let scale = NSScreen.main?.backingScaleFactor ?? 2
+    let scale = DisplayScale.currentScale(for: frame)
     let session = AppSession(
       running: app,
       application: axApplication,
@@ -310,8 +423,10 @@ public final class ComputerUseService {
     guard let query = params["app"]?.stringValue else {
       throw ComputerUseFailure("invalid_argument", "get_app_state needs an app.")
     }
+    try requireAccessibility()
     let app = try await resolveApp(query, launch: true)
-    let session = try session(for: app)
+    let session = try session(for: app, refreshWindow: true)
+    session.screenshotSize = .zero
     let snapshot = Accessibility.snapshot(
       window: session.window,
       maxNodes: 2_500,
@@ -322,7 +437,7 @@ public final class ComputerUseService {
     session.lastUsed = Date()
 
     let permissions = ComputerUsePermissions(
-      accessibility: Accessibility.trusted(),
+      accessibility: accessibilityTrusted(),
       screenRecording: Screenshot.hasPermission()
     )
     var screenshot: ScreenshotPayload?
@@ -386,23 +501,11 @@ public final class ComputerUseService {
   }
 
   private func screenPoint(session: AppSession, x: Double, y: Double) throws -> CGPoint {
-    guard session.screenshotSize.width > 0, session.screenshotSize.height > 0 else {
-      throw ComputerUseFailure(
-        "stale_element",
-        "No screenshot is available for coordinate mapping. Call get_app_state first."
-      )
-    }
-    guard x >= 0, y >= 0, x <= session.screenshotSize.width, y <= session.screenshotSize.height else {
-      throw ComputerUseFailure(
-        "invalid_coordinates",
-        "The point is outside the last screenshot (\(Int(session.screenshotSize.width))x\(Int(session.screenshotSize.height)))."
-      )
-    }
-    let scaleX = session.windowFrame.width / session.screenshotSize.width
-    let scaleY = session.windowFrame.height / session.screenshotSize.height
-    return CGPoint(
-      x: session.windowFrame.origin.x + x * scaleX,
-      y: session.windowFrame.origin.y + y * scaleY
+    try CoordinateMapper.screenPoint(
+      windowFrame: session.windowFrame,
+      screenshotSize: session.screenshotSize,
+      x: x,
+      y: y
     )
   }
 
@@ -439,6 +542,9 @@ public final class ComputerUseService {
     let session = try session(for: app)
     let button = params["mouseButton"]?.stringValue ?? "left"
     let count = params["clickCount"]?.intValue ?? 1
+    guard count >= 1, count <= 3 else {
+      throw ComputerUseFailure("invalid_argument", "clickCount must be between 1 and 3.")
+    }
     var dispatch = "mouse"
     let point: CGPoint
     if let index = params["elementIndex"]?.stringValue {
@@ -524,6 +630,9 @@ public final class ComputerUseService {
     else {
       throw ComputerUseFailure("invalid_argument", "set_value needs elementIndex and value.")
     }
+    guard value.count <= 16_000 else {
+      throw ComputerUseFailure("invalid_argument", "value exceeds the 16000-character limit.")
+    }
     let target = try element(index, in: session)
     guard Accessibility.isSettable(target, kAXValueAttribute as String) else {
       throw ComputerUseFailure(
@@ -564,7 +673,13 @@ public final class ComputerUseService {
         "Element \(index) exposes no text value to select within."
       )
     }
-    let mode = SelectionMode(rawValue: params["selection"]?.stringValue ?? "text") ?? .text
+    let rawSelection = params["selection"]?.stringValue ?? "text"
+    guard let mode = SelectionMode(rawValue: rawSelection) else {
+      throw ComputerUseFailure(
+        "invalid_argument",
+        "selection must be text, cursor_before or cursor_after."
+      )
+    }
     let range = try TextSelection.resolve(
       value: value,
       target: targetText,
@@ -669,13 +784,14 @@ public final class ComputerUseService {
   }
 
   private func pressKey(_ params: JSONValue) throws -> JSONValue {
+    try requireAccessibility()
     let app = try runningApp(params)
     guard let key = params["key"]?.stringValue else {
       throw ComputerUseFailure("invalid_argument", "press_key needs key.")
     }
     let parsed = try KeyParser.parse(key)
     try Input.activate(app)
-    Input.press(parsed)
+    try Input.press(parsed)
     return try JSONBridge.value(
       actionPayload(
         app: app,
@@ -687,9 +803,13 @@ public final class ComputerUseService {
   }
 
   private func typeText(_ params: JSONValue) throws -> JSONValue {
+    try requireAccessibility()
     let app = try runningApp(params)
     guard let text = params["text"]?.stringValue else {
       throw ComputerUseFailure("invalid_argument", "type_text needs text.")
+    }
+    guard text.count <= 4_000 else {
+      throw ComputerUseFailure("invalid_argument", "text exceeds the 4000-character limit.")
     }
     try Input.activate(app)
     try Input.type(text)

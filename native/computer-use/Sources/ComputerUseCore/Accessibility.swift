@@ -37,13 +37,10 @@ public enum Accessibility {
     AXIsProcessTrusted()
   }
 
-  public static func requestTrust() -> Bool {
-    let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-    return AXIsProcessTrustedWithOptions(options)
-  }
-
   public static func application(pid: pid_t) -> AXUIElement {
-    AXUIElementCreateApplication(pid)
+    let element = AXUIElementCreateApplication(pid)
+    _ = AXUIElementSetMessagingTimeout(element, 2.0)
+    return element
   }
 
   public static func copyAttribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
@@ -82,8 +79,11 @@ public enum Accessibility {
   }
 
   public static func children(_ element: AXUIElement) -> [AXUIElement] {
-    if let ordered = copyAttribute(element, "AXChildrenInNavigationOrder"), !elementArray(ordered).isEmpty {
-      return elementArray(ordered)
+    if let ordered = copyAttribute(element, "AXChildrenInNavigationOrder") {
+      let orderedElements = elementArray(ordered)
+      if !orderedElements.isEmpty {
+        return orderedElements
+      }
     }
     return elementArray(copyAttribute(element, kAXChildrenAttribute as String))
   }
@@ -140,16 +140,6 @@ public enum Accessibility {
 
   public static func value(_ element: AXUIElement) -> String? {
     stringAttribute(element, kAXValueAttribute as String)
-  }
-
-  public static func selectedRange(_ element: AXUIElement) -> NSRange? {
-    guard let raw = copyAttribute(element, kAXSelectedTextRangeAttribute as String),
-      CFGetTypeID(raw) == AXValueGetTypeID()
-    else { return nil }
-    let value = unsafeBitCast(raw, to: AXValue.self)
-    var range = CFRange()
-    guard AXValueGetValue(value, .cfRange, &range) else { return nil }
-    return NSRange(location: range.location, length: range.length)
   }
 
   public static func setSelectedRange(_ element: AXUIElement, _ range: NSRange) -> AXError {

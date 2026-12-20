@@ -14,10 +14,6 @@ public enum Screenshot {
     CGPreflightScreenCaptureAccess()
   }
 
-  public static func requestPermission() -> Bool {
-    CGRequestScreenCaptureAccess()
-  }
-
   public static func windowID(pid: pid_t, matching frame: CGRect) -> CGWindowID? {
     guard
       let rows = CGWindowListCopyWindowInfo(
