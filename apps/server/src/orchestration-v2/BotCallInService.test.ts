@@ -5,6 +5,7 @@ import {
   AgentProfileArchivedError,
   AgentProfileId,
   BotCallInDeniedError,
+  BotCallInNoTurnError,
   CommandId,
   EventId,
   MessageId,
@@ -175,6 +176,36 @@ it.effect("calls a mentioned bot in as a narrowed delegated task", () => {
       parentThreadId: threadId,
       relationshipToParent: "subagent",
     });
+  }).pipe(Effect.provide(makeLayer()));
+});
+
+it.effect("refuses a message the thread does not hold, whatever else is running", () => {
+  const projectId = ProjectId.make("project:bot-unknown-message");
+  const threadId = ThreadId.make("thread:bot-unknown-message");
+  const messageId = MessageId.make("message:bot-known");
+  return Effect.gen(function* () {
+    const profiles = yield* AgentProfileService.AgentProfileService;
+    const callIn = yield* BotCallInService.BotCallInService;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+
+    yield* seedProject(projectId);
+    const fern = yield* profiles.create({
+      name: "Fern",
+      instructions: "Watch the build.",
+      spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
+      createdBy: { kind: "owner" },
+    });
+    yield* createThread({ threadId, projectId, messageId });
+
+    const refused = yield* Effect.flip(
+      callIn.callIn({
+        threadId,
+        messageId: MessageId.make("message:from-another-thread"),
+        profileId: fern.id,
+      }),
+    );
+    expect(refused).toBeInstanceOf(BotCallInNoTurnError);
+    expect((yield* orchestrator.getThreadProjection(threadId)).subagents).toEqual([]);
   }).pipe(Effect.provide(makeLayer()));
 });
 

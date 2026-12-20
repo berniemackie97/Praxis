@@ -71,7 +71,7 @@ const make = Effect.gen(function* () {
       const { thread } = records;
       const message = records.messages.find((candidate) => candidate.id === input.messageId);
       let parentRun = records.runs.find((run) => run.userMessageId === input.messageId);
-      if (parentRun === undefined) {
+      if (parentRun === undefined && message !== undefined) {
         // A steer joins an existing run, which the message-id filter leaves out.
         const { runs } = yield* readThread(undefined);
         parentRun = ThreadManagementService.latestActiveRun({ runs });
