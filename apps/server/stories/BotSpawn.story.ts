@@ -38,6 +38,8 @@ const childProfile = (parentThreadId: AgentProfile["createdByThreadId"]): AgentP
   depth: 2,
   ...(parentThreadId === undefined ? {} : { createdByThreadId: parentThreadId }),
   runtimeModeCeiling: "full-access",
+  projectIds: [],
+  orchestration: "capable",
   createdBy: { kind: "agent", profileId: parentProfileId, threadId: "thread:parent-bot" as never },
   createdAt: now,
   updatedAt: now,

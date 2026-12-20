@@ -175,10 +175,22 @@ const run = Effect.fn("Story.run")(function* (
     .pipe(Effect.orDie);
   yield* Effect.forEach(
     agentProfiles,
-    (profile) => sql`
-      INSERT INTO agent_profiles (profile_id, name_key, created_at, updated_at, payload_json)
-      VALUES (${profile.id}, ${profile.name}, ${seededAt}, ${seededAt}, ${encodeAgentProfile(profile)})
-    `,
+    (profile) =>
+      Effect.gen(function* () {
+        yield* sql`
+          INSERT INTO agent_profiles (profile_id, name_key, created_at, updated_at, payload_json)
+          VALUES (${profile.id}, ${profile.name}, ${seededAt}, ${seededAt}, ${encodeAgentProfile({ ...profile, projectIds: [] })})
+        `;
+        // Membership lives in its own table, the one authority the store hydrates from.
+        yield* Effect.forEach(
+          profile.projectIds,
+          (projectId) => sql`
+            INSERT INTO agent_profile_projects (profile_id, project_id, created_at)
+            VALUES (${profile.id}, ${projectId}, ${seededAt})
+          `,
+          { discard: true },
+        );
+      }),
     { discard: true },
   ).pipe(Effect.orDie);
 

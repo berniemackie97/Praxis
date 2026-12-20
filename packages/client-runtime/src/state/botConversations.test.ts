@@ -15,11 +15,16 @@ import {
   botConversationThread,
   botLaunchProjectId,
   botMonogram,
+  botOrchestrationLabel,
+  botProjectChoices,
   botRowMeta,
   currentBotConversationIds,
-  frontDeskBot,
-  orderedBots,
+  filterSidebarBotsForProjects,
+  groupBotsByProject,
+  groupedSidebarBots,
+  nextBotOrchestrationHint,
   sidebarBots,
+  toggleBotProjectId,
 } from "./botConversations.ts";
 import { presentThreadShell } from "./models.ts";
 import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
@@ -43,6 +48,8 @@ const profile = (
   spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
   depth: 0,
   runtimeModeCeiling: "full-access",
+  projectIds: [],
+  orchestration: "capable",
   createdBy: { kind: "owner" },
   createdAt: at("2026-01-01T00:00:00.000Z"),
   updatedAt: at("2026-01-01T00:00:00.000Z"),
@@ -94,33 +101,91 @@ describe("sidebarBots", () => {
   });
 });
 
-describe("frontDeskBot", () => {
-  it("is the live root bot pinned as lead, never a helper or an archived bot", () => {
-    expect(frontDeskBot([])).toBeNull();
-    expect(frontDeskBot([profile(iris, "Iris", { frontDesk: true })])?.id).toBe(iris);
-    // A helper is not a front desk, even if a client pins it.
-    expect(
-      frontDeskBot([
-        profile(helper, "Helper", { depth: 1, parentProfileId: iris, frontDesk: true }),
-      ]),
-    ).toBeNull();
-    // An archived lead is retired: the entry disappears, and the next pinned root is not implied.
-    expect(
-      frontDeskBot([
-        profile(iris, "Iris", {
-          frontDesk: true,
-          archivedAt: at("2026-02-01T00:00:00Z"),
-        }),
-        profile(moss, "Moss"),
-      ]),
-    ).toBeNull();
-    // Legacy data with two pins stays deterministic: the first by name wins.
-    expect(
-      frontDeskBot([
-        profile(moss, "Moss", { frontDesk: true }),
-        profile(iris, "Iris", { frontDesk: true }),
-      ])?.id,
-    ).toBe(iris);
+describe("groupBotsByProject", () => {
+  it("groups by membership, unassigned first, and repeats a bot in each of its projects", () => {
+    const profiles = [
+      profile(iris, "Iris", { projectIds: [projectB] }),
+      profile(moss, "Moss", { projectIds: [projectA, projectB] }),
+      profile(helper, "Helper"),
+    ];
+    const groups = groupBotsByProject({
+      bots: profiles,
+      projects: [
+        { id: projectB, name: "Beta" },
+        { id: projectA, name: "Alpha" },
+      ],
+    });
+    expect(groups.map((group) => group.projectId)).toEqual([null, projectA, projectB]);
+    expect(groups[0]?.bots.map((bot) => bot.id)).toEqual([helper]);
+    expect(groups[1]?.bots.map((bot) => bot.id)).toEqual([moss]);
+    expect(groups[2]?.bots.map((bot) => bot.id)).toEqual([iris, moss]);
+  });
+
+  it("orders each group by the orchestration hint, then name", () => {
+    const profiles = [
+      profile(moss, "Moss", { orchestration: "never" }),
+      profile(iris, "Iris", { orchestration: "preferred" }),
+      profile(helper, "Helper"),
+    ];
+    const groups = groupedSidebarBots(profiles, []);
+    expect(groups[0]?.bots.map((bot) => bot.id)).toEqual([iris, helper, moss]);
+  });
+
+  it("keeps a membership whose project this client does not know", () => {
+    const groups = groupBotsByProject({
+      bots: [profile(iris, "Iris", { projectIds: [projectA] })],
+      projects: [],
+    });
+    expect(groups.map((group) => group.projectId)).toEqual([projectA]);
+  });
+
+  it("filters sidebar groups when a project filter is active, keeping unassigned bots", () => {
+    const profiles = [
+      profile(iris, "Iris", { projectIds: [projectA] }),
+      profile(moss, "Moss", { projectIds: [projectB] }),
+      profile(helper, "Global"),
+    ];
+    const filter = new Set([projectA]);
+    expect(filterSidebarBotsForProjects(profiles, filter).map((bot) => bot.id)).toEqual([
+      iris,
+      helper,
+    ]);
+    const groups = groupedSidebarBots(
+      profiles,
+      [
+        { id: projectA, name: "Alpha" },
+        { id: projectB, name: "Beta" },
+      ],
+      filter,
+    );
+    expect(groups.map((group) => group.projectId)).toEqual([null, projectA]);
+    expect(groups[0]?.bots.map((bot) => bot.id)).toEqual([helper]);
+    expect(groups[1]?.bots.map((bot) => bot.id)).toEqual([iris]);
+  });
+
+  it("surfaces removed/unknown assigned projects so users can unassign them, and cycles hints", () => {
+    const removed = ProjectId.make("project:deleted");
+    const choices = botProjectChoices({
+      assignedProjectIds: [projectA, removed],
+      projects: [
+        { id: projectA, name: "Alpha" },
+        { id: projectB, name: "Beta" },
+      ],
+    });
+    expect(choices).toEqual([
+      { id: projectA, name: "Alpha", assigned: true, missing: false },
+      { id: projectB, name: "Beta", assigned: false, missing: false },
+      { id: removed, name: removed, assigned: true, missing: true },
+    ]);
+    expect(toggleBotProjectId([projectA, removed], removed)).toEqual([projectA]);
+    expect(toggleBotProjectId([projectA], projectB, true)).toEqual([projectA, projectB]);
+    expect(toggleBotProjectId([projectA], projectA, false)).toEqual([]);
+    expect(nextBotOrchestrationHint("preferred")).toBe("capable");
+    expect(nextBotOrchestrationHint("capable")).toBe("never");
+    expect(nextBotOrchestrationHint("never")).toBe("preferred");
+    expect(botOrchestrationLabel("preferred")).toBe("Preferred orchestrator");
+    expect(botOrchestrationLabel("capable")).toBe("Can orchestrate");
+    expect(botOrchestrationLabel("never")).toBe("Never orchestrates");
   });
 });
 
@@ -320,12 +385,13 @@ describe("bot identity", () => {
     expect(meta.updatedAt).toBe("2026-02-01T00:00:00.000Z");
   });
 
-  it("places the pinned Front desk bot first and filters conversations by environment", () => {
+  it("groups the sidebar by project and filters conversations by environment", () => {
     const otherEnv = EnvironmentId.make("other-env");
-    const profiles = [profile(iris, "Iris"), profile(moss, "Moss", { frontDesk: true })];
-    const ordered = orderedBots(profiles);
-    expect(ordered.lead?.id).toBe(moss);
-    expect(ordered.bots.map((bot) => bot.id)).toEqual([moss, iris]);
+    const profiles = [profile(iris, "Iris", { projectIds: [projectA] }), profile(moss, "Moss")];
+    const groups = groupedSidebarBots(profiles, [{ id: projectA, name: "Alpha" }]);
+    expect(groups.map((group) => group.projectId)).toEqual([null, projectA]);
+    expect(groups[0]?.bots.map((bot) => bot.id)).toEqual([moss]);
+    expect(groups[1]?.bots.map((bot) => bot.id)).toEqual([iris]);
 
     const otherThread = presentThreadShell(otherEnv, {
       ...v2ThreadShell,
@@ -388,5 +454,16 @@ describe("bot identity", () => {
         scratchWorkspaceRoot: "/tmp/scratch",
       }),
     ).toBe(scratch);
+    // A bot assigned to a project never gets a launch in another one.
+    expect(
+      botLaunchProjectId({
+        environmentId,
+        projects,
+        threads: [],
+        preferredProjectId: projectB,
+        eligibleProjectIds: [projectA],
+        scratchWorkspaceRoot: "/tmp/scratch",
+      }),
+    ).toBe(projectA);
   });
 });

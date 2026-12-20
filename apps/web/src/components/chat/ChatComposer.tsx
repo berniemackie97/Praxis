@@ -62,6 +62,7 @@ import {
   AuthProvidersManageScope,
   botMentionSource,
   clampManagedRuntimeMode,
+  isAgentProfileEligibleInProject,
   ProviderDriverKind,
   ProviderInstanceId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
@@ -1440,7 +1441,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isDragOverComposer, setIsDragOverComposer] = useState(false);
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
-  const botProfiles = useAgentProfilesList(environmentId);
+  const liveBotProfiles = useAgentProfilesList(environmentId);
+  // Only bots that may work in this project are offered; a project-less draft sees global bots
+  // only, and the server enforces the same rule.
+  const botProfiles = liveBotProfiles.filter((profile) =>
+    isAgentProfileEligibleInProject(profile, activeProjectId),
+  );
   const isMobileViewport = useMediaQuery("max-sm");
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const hasSoftwareKeyboard = useHasSoftwareKeyboard();

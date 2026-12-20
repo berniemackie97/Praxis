@@ -2,7 +2,8 @@ import {
   botActivity,
   botLaunchProjectId,
   botRowMeta,
-  orderedBots,
+  groupedSidebarBots,
+  type BotProjectGroup,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import type {
   EnvironmentProject,
@@ -33,14 +34,16 @@ export type BotRowAction =
       readonly modelPreference: ModelSelection | undefined;
     };
 
-/** Visible bots for one environment: active root bots with the pinned Front desk lead first. */
-export function visibleEnvironmentBots(profiles: ReadonlyArray<AgentProfileSummary>): {
+/** Active root bots for one environment, grouped by project with unassigned first. */
+export function visibleEnvironmentBots(
+  profiles: ReadonlyArray<AgentProfileSummary>,
+  projects: ReadonlyArray<{ readonly id: ProjectId; readonly name: string }>,
+): {
   readonly active: ReadonlyArray<AgentProfileSummary>;
-  readonly lead: AgentProfileSummary | null;
-  readonly bots: ReadonlyArray<AgentProfileSummary>;
+  readonly groups: ReadonlyArray<BotProjectGroup>;
 } {
   const active = profiles.filter((profile) => profile.archivedAt == null);
-  return { active, ...orderedBots(active) };
+  return { active, groups: groupedSidebarBots(active, projects) };
 }
 
 /** Subtitle and helper-count detail for one bot row in the Nitro Settings → Bots list. */
@@ -48,7 +51,6 @@ export function botRowPresentation(
   input: {
     readonly bot: AgentProfileSummary;
     readonly profiles: ReadonlyArray<AgentProfileSummary>;
-    readonly lead: AgentProfileSummary | null;
     readonly thread: EnvironmentThreadShell | null;
   },
   resolve: MessageResolver,
@@ -60,16 +62,15 @@ export function botRowPresentation(
   });
   const activity = botActivity(input.thread);
   const subtitle =
-    input.lead?.id === input.bot.id
-      ? resolve(msg("Front desk"))
-      : activity === "working"
-        ? resolve(msg("Working"))
-        : activity === "needs"
-          ? resolve(msg("Needs you"))
-          : input.thread === null
-            ? resolve(msg("Start a conversation"))
-            : (meta.lastMessage?.text ?? meta.title ?? resolve(msg("Conversation")));
-  const detail =
+    activity === "working"
+      ? resolve(msg("Working"))
+      : activity === "needs"
+        ? resolve(msg("Needs you"))
+        : input.thread === null
+          ? resolve(msg("Start a conversation"))
+          : (meta.lastMessage?.text ?? meta.title ?? resolve(msg("Conversation")));
+  const details = [
+    input.bot.orchestration === "preferred" ? resolve(msg("Prefers orchestration")) : undefined,
     meta.helperCount === 0
       ? undefined
       : resolve(
@@ -80,8 +81,9 @@ export function botRowPresentation(
               other: part`${{ count: meta.helperCount }} helpers`,
             },
           )}`,
-        );
-  return { subtitle, detail };
+        ),
+  ].filter((detail): detail is string => detail !== undefined);
+  return { subtitle, detail: details.length === 0 ? undefined : details.join(" · ") };
 }
 
 /** What tapping a bot row does: open its latest conversation, or start a new bot draft. */
@@ -109,6 +111,7 @@ export function botRowPressAction(input: {
       projects: input.projects,
       threads: input.threads,
       preferredProjectId: input.preferredProjectId,
+      eligibleProjectIds: input.bot.projectIds,
       scratchWorkspaceRoot: input.scratchWorkspaceRoot,
     }),
     agentProfileId: input.bot.id,

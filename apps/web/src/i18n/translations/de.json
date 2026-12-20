@@ -3221,6 +3221,9 @@
     ]
   ],
   "5906e2d9c2a37c35": ["„", ["name"], "“ überschreitet das Anhanglimit von ", ["size"], "."],
+  "cc3d010d1b665183": "Bevorzugter Orchestrator",
+  "eb4ad484128f1064": "Orchestriert nie",
+  "2e14079611245fdb": "Kann orchestrieren",
   "b4761d662bed1fc9": "Ab der letzten Antwort kann kein Fork erstellt werden.",
   "57751c18098ce5bc": "Diese Umgebung war mit diesem Konto über Praxis Connect nicht erreichbar.",
   "2cab5cc58b8bf952": "Die Versionen der Geräte-Tools wurden nicht geprüft.",
@@ -23989,17 +23992,24 @@
   "c10f1299dc010e34": "Gib deinem Bot einen Namen",
   "ce2be74cbde1dcd0": "Die erste Nachricht wird zu seiner Aufgabe.",
   "c5623e1ef596410a": "Kann keine Agenten erstellen.",
+  "f4fa201a40f2c1c8": "Überall (nicht zugewiesen)",
   "8718b284b012dc55": "Agentenprofile",
-  "9393faa702857584": "Benannte Agentenidentitäten: was ein Agent tun soll und was er starten darf. Ein Thread behält das Profil, mit dem er gestartet wurde, auch wenn sich das Profil später ändert.",
+  "db991ec4fd316c04": "Benannte Agentenidentitäten: was ein Agent tun soll, wo er arbeiten darf und was er starten darf. Ein Thread behält das Profil, mit dem er gestartet wurde, auch wenn sich das Profil später ändert.",
   "f256d224089a7086": "Neues Profil",
   "a9a2220a7676e90e": "Keine Umgebung verbunden",
   "eba25578557cb3fd": "Verbinde dich mit einer Umgebung, um ihre Agentenprofile zu verwalten.",
   "d7616a55c1686f5f": "Noch keine Agentenprofile",
   "f60e00db8880219a": "Erstelle eines, um einem Thread eine benannte Rolle und ein Startbudget für weitere Agenten zu geben.",
+  "d27f13e1e62caffb": "Nicht zugewiesen",
   "bed793b908aebe65": "· archiviert",
   "4f10e7a23b9185ea": "Aus dem Archiv holen",
   "d4b3fe97dd0501a8": "Anweisungen",
   "214592ce56c66efb": "Wird als Konfiguration für die Rolle des Agenten gesendet. Setzt niemals System- oder Sicherheitsanweisungen außer Kraft und gewährt keine Tools.",
+  "3a16e63273d7d383": "Projekte",
+  "81198102b891d72c": "Noch keine Projekte in dieser Umgebung.",
+  "d0e832e4044a81cc": "Lass alle Projekte deaktiviert, damit der Bot global verfügbar ist. Die Zugehörigkeit bestimmt, wo ein Bot gewählt werden darf; sie erweitert niemals seine Rechte.",
+  "47870f4ef5fc4eec": "Orchestrierung",
+  "a8f1d1d73e912071": "Nur ein Hinweis für Sortierung und Standards. Jeder Bot kann eine Aufgabe orchestrieren; seine Startrichtlinie ist das eigentliche Limit.",
   "8518bde38555e25e": "Höchster Berechtigungsmodus",
   "4d98e0502cda9238": "Neue Threads mit diesem Bot starten höchstens in diesem Modus. Nur du kannst ihn anheben, ein Bot kann das nicht.",
   "006d3338ab2ecdb2": "Kann Agenten erstellen",
@@ -24009,6 +24019,7 @@
   "6eff0e0f4ee7ad85": "Unterhaltung wird gesucht…",
   "cc694b0d1e54b3ba": "Noch keine Nachrichten",
   "9f83d68c2b760a94": ["Du: ", ["message"]],
+  "5be217b11e481774": "Bevorzugt Orchestrierung",
   "39ca429594006f6c": [
     [
       "count",
@@ -24029,7 +24040,5 @@
   "14314076c320215c": ["Wurzel-Bot · Tiefe ", ["number"]],
   "b17016af35d91d2a": ["Kind von ", ["name"], " · Tiefe ", ["number"]],
   "20a7382c69cbb085": [" · Kinder: ", ["names"]],
-  "cb0eed094ef20609": "Empfang",
-  "6141b064a8d896f1": [["name"], " nicht mehr als Empfang verwenden"],
-  "ad275e64d112df38": [["name"], " als Empfang verwenden"]
+  "513e3734f1686563": [["project"], " (entfernt)"]
 }

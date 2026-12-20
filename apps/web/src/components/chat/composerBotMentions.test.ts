@@ -15,6 +15,8 @@ const profile = (id: string, name: string, description = "Help out."): AgentProf
   spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
   depth: 0,
   runtimeModeCeiling: "full-access",
+  projectIds: [],
+  orchestration: "capable",
   createdAt: DateTime.makeUnsafe("2026-12-19T00:00:00.000Z"),
   updatedAt: DateTime.makeUnsafe("2026-12-19T00:00:00.000Z"),
   archivedAt: null,

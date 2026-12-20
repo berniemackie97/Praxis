@@ -164,6 +164,7 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
     yield* agentProfiles.assertCallable({
       callerPolicy: thread.agentProfile?.spawnPolicy,
       profileIds: command.botCallIns,
+      projectId: thread.projectId,
     });
   }
   if (command.type === "runtime-request.respond" && command.attachmentsByQuestionId) {

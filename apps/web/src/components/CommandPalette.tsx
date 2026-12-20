@@ -146,6 +146,7 @@ import { useStartTriage } from "../hooks/useStartTriage";
 import { useAgentProfilesList } from "../agentProfiles/useAgentProfilesList";
 import {
   botConversationThread,
+  botLaunchProjectId,
   sidebarBots,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import { BotAvatar } from "../agentProfiles/BotAvatar";
@@ -1685,6 +1686,7 @@ function OpenCommandPaletteDialog(props: {
             label: gt`Bots`,
             items: paletteBots.map((bot) => {
               const thread = botConversationThread({
+                environmentId: primaryEnvironmentId,
                 profileId: bot.id,
                 threads: paletteThreads,
               });
@@ -1696,7 +1698,23 @@ function OpenCommandPaletteDialog(props: {
                 icon: <BotAvatar profile={bot} size="xs" />,
                 run: async () => {
                   if (thread === null) {
-                    await handleNewThread(botProjectRef, { bot: { profileId: bot.id } });
+                    const launchProjectId = botLaunchProjectId({
+                      environmentId: primaryEnvironmentId,
+                      projects,
+                      threads: paletteThreads,
+                      preferredProjectId: botProjectRef.projectId,
+                      eligibleProjectIds: bot.projectIds,
+                      scratchWorkspaceRoot: scratchWorkspaceRootFor(primaryEnvironmentId),
+                    });
+                    if (launchProjectId === null) return;
+                    await handleNewThread(scopeProjectRef(primaryEnvironmentId, launchProjectId), {
+                      bot: {
+                        profileId: bot.id,
+                        ...(bot.modelPreference === undefined
+                          ? {}
+                          : { modelSelection: bot.modelPreference }),
+                      },
+                    });
                     return;
                   }
                   await navigate({

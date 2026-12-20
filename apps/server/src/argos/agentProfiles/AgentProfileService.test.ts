@@ -5,6 +5,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import {
   AgentProfileId,
   OWNER_AGENT_SPAWN_POLICY,
+  ProjectId,
   ThreadId,
   type AgentProfileChildCreateInput,
 } from "@t3tools/contracts";
@@ -19,6 +20,7 @@ import * as Stream from "effect/Stream";
 import AgentProfilesMigration from "../../persistence/PraxisMigrations/002_AgentProfiles.ts";
 import AgentProfileLineageMigration from "../../persistence/PraxisMigrations/003_AgentProfileLineage.ts";
 import AgentProfileLiveNamesMigration from "../../persistence/PraxisMigrations/004_AgentProfileLiveNames.ts";
+import AgentProfileProjectsMigration from "../../persistence/PraxisMigrations/006_AgentProfileProjects.ts";
 import * as AgentProfileService from "./AgentProfileService.ts";
 import * as AgentProfileStore from "./AgentProfileStore.ts";
 
@@ -69,9 +71,11 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
 
       const service = yield* AgentProfileService.AgentProfileService;
       const created = yield* service.create(createInput);
@@ -96,6 +100,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       yield* service.create(createInput);
       const error = yield* service
@@ -110,6 +115,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const first = yield* service.create(createInput);
       const second = yield* service.create({ ...createInput, name: "Builder" });
@@ -149,6 +155,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const first = yield* service.create(createInput);
       yield* service.archive(first.id);
@@ -174,14 +181,16 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const bot = yield* service.create(createInput);
       const owner = { runtimeMode: "full-access" as const, spawnPolicy: OWNER_AGENT_SPAWN_POLICY };
       for (const runtimeModeCeiling of ["approval-required", "full-access"] as const) {
         yield* service.update({ profileId: bot.id, runtimeModeCeiling });
-        expect((yield* service.resolve({ parent: owner, profileId: bot.id })).runtimeMode).toBe(
-          runtimeModeCeiling,
-        );
+        expect(
+          (yield* service.resolve({ parent: owner, profileId: bot.id, projectId: null }))
+            .runtimeMode,
+        ).toBe(runtimeModeCeiling);
       }
     }).pipe(Effect.provide(serviceLayer)),
   );
@@ -191,10 +200,11 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const profile = yield* service.create(createInput);
 
-      const plain = yield* service.resolve({ parent });
+      const plain = yield* service.resolve({ parent, projectId: null });
       expect(plain).toEqual({
         ok: true,
         runtimeMode: "approval-required",
@@ -202,7 +212,7 @@ describe("AgentProfile store and service", () => {
         binding: null,
       });
 
-      const resolved = yield* service.resolve({ parent, profileId: profile.id });
+      const resolved = yield* service.resolve({ parent, profileId: profile.id, projectId: null });
       expect(resolved.binding?.profileId).toBe(profile.id);
       expect(resolved.binding?.spawnPolicy).toEqual({
         canCreateAgents: true,
@@ -214,81 +224,293 @@ describe("AgentProfile store and service", () => {
       const taken = resolved.binding!;
       yield* service.update({ profileId: profile.id, instructions: "Edited later." });
       expect(
-        (yield* service.resolve({ parent, profileId: profile.id })).binding?.instructions,
+        (yield* service.resolve({ parent, profileId: profile.id, projectId: null })).binding
+          ?.instructions,
       ).toBe("Edited later.");
       expect(taken.instructions).toBe("Review carefully.");
 
       const unknown = yield* service
-        .resolve({ parent, profileId: AgentProfileId.make("profile:missing") })
+        .resolve({ parent, profileId: AgentProfileId.make("profile:missing"), projectId: null })
         .pipe(Effect.flip);
       expect(unknown._tag).toBe("AgentProfileNotFoundError");
 
       yield* service.archive(profile.id);
-      const archived = yield* service.resolve({ parent, profileId: profile.id }).pipe(Effect.flip);
+      const archived = yield* service
+        .resolve({ parent, profileId: profile.id, projectId: null })
+        .pipe(Effect.flip);
       expect(archived._tag).toBe("AgentProfileArchivedError");
     }).pipe(Effect.provide(serviceLayer)),
   );
 
-  it.effect("keeps one front desk and clears it when the lead is archived or unpinned", () =>
+  it.effect("a bot works in many projects, or everywhere when unassigned", () =>
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
-      const first = yield* service.create({ ...createInput, name: "First" });
-      const second = yield* service.create({ ...createInput, name: "Second" });
+      const projectA = ProjectId.make("project:a");
+      const projectB = ProjectId.make("project:b");
+      const bot = yield* service.create({ ...createInput, projectIds: [projectA, projectB] });
 
-      expect((yield* service.update({ profileId: first.id, frontDesk: true })).frontDesk).toBe(
-        true,
-      );
-      // Pinning another root moves the front desk; the old one is cleared in the same write.
-      yield* service.update({ profileId: second.id, frontDesk: true });
-      expect((yield* service.get(first.id)).frontDesk).toBe(false);
-      expect((yield* service.get(second.id)).frontDesk).toBe(true);
-
-      // Reversible: unpinning leaves no front desk.
-      yield* service.update({ profileId: second.id, frontDesk: false });
-      expect((yield* service.get(second.id)).frontDesk).toBe(false);
-
-      // An archived lead stays out of every live list, whatever its stored flag says.
-      yield* service.update({ profileId: first.id, frontDesk: true });
-      yield* service.archive(first.id);
-      expect((yield* service.list({ includeArchived: false })).map((p) => p.id)).toEqual([
-        second.id,
+      expect((yield* service.get(bot.id)).projectIds).toEqual([projectA, projectB]);
+      expect((yield* service.list({ includeArchived: false }))[0]?.projectIds).toEqual([
+        projectA,
+        projectB,
       ]);
+
+      // The update replaces the whole set, and an empty one makes the bot global again.
       expect(
-        (yield* service.list({ includeArchived: true })).find((p) => p.id === first.id),
-      ).toMatchObject({ frontDesk: true });
+        (yield* service.update({ profileId: bot.id, projectIds: [projectB] })).projectIds,
+      ).toEqual([projectB]);
+      expect((yield* service.update({ profileId: bot.id, projectIds: [] })).projectIds).toEqual([]);
+
+      // Archive and restore keep the membership they read, not an empty default.
+      yield* service.update({ profileId: bot.id, projectIds: [projectA] });
+      expect((yield* service.archive(bot.id)).projectIds).toEqual([projectA]);
+      expect((yield* service.unarchive(bot.id)).projectIds).toEqual([projectA]);
+
+      // A helper belongs where its parent belongs.
+      const child = yield* service.createChild(
+        bot.id,
+        ThreadId.make("thread:caller"),
+        { name: "Scoped Helper", instructions: "Help." },
+        "scoped-helper",
+      );
+      expect(child.child.projectIds).toEqual([projectA]);
     }).pipe(Effect.provide(serviceLayer)),
   );
 
-  it.effect("an edit racing an archive or another pin never undoes it", () =>
+  it.effect("refuses a bot outside its projects, and lets any eligible bot orchestrate", () =>
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
-      const names = ["A", "B", "C"];
-      const bots = yield* Effect.forEach(names, (name) => service.create({ ...createInput, name }));
-
-      yield* Effect.forEach(bots, (bot) => service.update({ profileId: bot.id, frontDesk: true }), {
-        concurrency: "unbounded",
+      const projectA = ProjectId.make("project:a");
+      const projectB = ProjectId.make("project:b");
+      const scoped = yield* service.create({
+        ...createInput,
+        name: "Scoped",
+        projectIds: [projectA],
       });
-      const pinned = (yield* service.list({ includeArchived: true })).filter(
-        (bot) => bot.frontDesk === true,
+      const global = yield* service.create({ ...createInput, name: "Global" });
+
+      // Empty means everywhere; a non-empty set must contain the thread's project.
+      expect(
+        (yield* service.resolve({ parent, profileId: global.id, projectId: projectB })).binding
+          ?.profileId,
+      ).toBe(global.id);
+      expect(
+        (yield* service.resolve({ parent, profileId: scoped.id, projectId: projectA })).binding
+          ?.profileId,
+      ).toBe(scoped.id);
+      const refused = yield* service
+        .resolve({ parent, profileId: scoped.id, projectId: projectB })
+        .pipe(Effect.flip);
+      expect(refused._tag).toBe("AgentProfileSpawnDeniedError");
+      expect(refused._tag === "AgentProfileSpawnDeniedError" && refused.reason).toBe(
+        "project-scope",
       );
-      expect(pinned).toHaveLength(1);
+
+      yield* service.assertCallable({
+        callerPolicy: undefined,
+        profileIds: [scoped.id],
+        projectId: projectA,
+      });
+      const callRefused = yield* service
+        .assertCallable({ callerPolicy: undefined, profileIds: [scoped.id], projectId: projectB })
+        .pipe(Effect.flip);
+      expect(callRefused._tag).toBe("AgentProfileSpawnDeniedError");
+
+      // Orchestration is a hint only: a "never" bot still resolves and can orchestrate its task.
+      yield* service.update({ profileId: scoped.id, orchestration: "never" });
+      expect(
+        (yield* service.resolve({ parent, profileId: scoped.id, projectId: projectA })).binding
+          ?.profileId,
+      ).toBe(scoped.id);
+
+      // Project-less contexts (`projectId: null`) fail closed for project-scoped bots while
+      // still allowing unassigned/global bots.
+      expect(
+        (yield* service.resolve({ parent, profileId: global.id, projectId: null })).binding
+          ?.profileId,
+      ).toBe(global.id);
+      const projectLessResolve = yield* service
+        .resolve({ parent, profileId: scoped.id, projectId: null })
+        .pipe(Effect.flip);
+      expect(projectLessResolve._tag).toBe("AgentProfileSpawnDeniedError");
+      expect(
+        projectLessResolve._tag === "AgentProfileSpawnDeniedError" && projectLessResolve.reason,
+      ).toBe("project-scope");
+      const projectLessCall = yield* service
+        .assertCallable({ callerPolicy: undefined, profileIds: [scoped.id], projectId: null })
+        .pipe(Effect.flip);
+      expect(projectLessCall._tag).toBe("AgentProfileSpawnDeniedError");
+
+      // A parent reassigned out of the calling thread's project cannot create a child bot.
+      const childRefused = yield* service
+        .createChild(
+          scoped.id,
+          ThreadId.make("thread:wrong-project"),
+          { name: "Cross-Project Child", instructions: "Help." },
+          "cross-project-child",
+          undefined,
+          projectB,
+        )
+        .pipe(Effect.flip);
+      expect(childRefused._tag).toBe("AgentProfileSpawnDeniedError");
+      expect(childRefused._tag === "AgentProfileSpawnDeniedError" && childRefused.reason).toBe(
+        "project-scope",
+      );
+    }).pipe(Effect.provide(serviceLayer)),
+  );
+
+  it.effect("insert is transactional: a failed project write never leaves a global profile", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
+      const sql = yield* SqlClient.SqlClient;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const badProject = ProjectId.make("project:abort-insert");
+      yield* sql`
+        CREATE TRIGGER abort_project_insert
+        BEFORE INSERT ON agent_profile_projects
+        WHEN NEW.project_id = 'project:abort-insert'
+        BEGIN
+          SELECT RAISE(ABORT, 'simulated project insert failure');
+        END
+      `;
+      const error = yield* service
+        .create({ ...createInput, name: "ScopedRollback", projectIds: [badProject] })
+        .pipe(Effect.flip);
+      expect(error._tag).toBe("AgentProfileStoreError");
+      expect(error._tag === "AgentProfileStoreError" && error.operation).toBe("create");
+      // Neither table may hold a partial row (which would silently make the bot global).
+      expect(yield* service.list({ includeArchived: true })).toEqual([]);
+      const links = yield* sql`SELECT * FROM agent_profile_projects`;
+      expect(links).toEqual([]);
+    }).pipe(Effect.provide(serviceLayer)),
+  );
+
+  it.effect(
+    "hydrates membership solely from agent_profile_projects and ignores legacy or stale payload fields",
+    () =>
+      Effect.gen(function* () {
+        yield* AgentProfilesMigration;
+        yield* AgentProfileLineageMigration;
+        yield* AgentProfileLiveNamesMigration;
+        yield* AgentProfileProjectsMigration;
+        const sql = yield* SqlClient.SqlClient;
+        const service = yield* AgentProfileService.AgentProfileService;
+        const staleProject = ProjectId.make("project:stale");
+        const realProject = ProjectId.make("project:real");
+        const legacyId = AgentProfileId.make("profile:legacy");
+        const legacyPayload = JSON.stringify({
+          id: legacyId,
+          name: "Legacy",
+          instructions: "Keep working.",
+          spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+          frontDesk: true,
+          projectIds: [staleProject],
+          createdBy: { kind: "owner" },
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          archivedAt: null,
+        });
+        yield* sql`
+          INSERT INTO agent_profiles (profile_id, name_key, created_at, updated_at, payload_json)
+          VALUES (${legacyId}, 'legacy', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', ${legacyPayload})
+        `;
+        yield* sql`
+          INSERT INTO agent_profile_projects (profile_id, project_id, created_at)
+          VALUES (${legacyId}, ${realProject}, '2026-01-01T00:00:00.000Z')
+        `;
+
+        const loaded = yield* service.get(legacyId);
+        expect(loaded.projectIds).toEqual([realProject]);
+        expect(loaded.orchestration).toBe("capable");
+        expect("frontDesk" in loaded).toBe(false);
+        expect((yield* service.list({ includeArchived: false }))[0]?.projectIds).toEqual([
+          realProject,
+        ]);
+        // Stale project in payload_json is never accepted; realProject in join table is enforced.
+        const staleRefused = yield* service
+          .resolve({ parent, profileId: legacyId, projectId: staleProject })
+          .pipe(Effect.flip);
+        expect(staleRefused._tag).toBe("AgentProfileSpawnDeniedError");
+        expect(
+          (yield* service.resolve({ parent, profileId: legacyId, projectId: realProject })).binding
+            ?.profileId,
+        ).toBe(legacyId);
+      }).pipe(Effect.provide(serviceLayer)),
+  );
+
+  it.effect("concurrent membership edits settle cleanly on one complete set", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const projectA = ProjectId.make("project:a");
+      const projectB = ProjectId.make("project:b");
+      const projectC = ProjectId.make("project:c");
+      const bot = yield* service.create({ ...createInput, name: "Concurrent" });
+
+      const sets: ReadonlyArray<ReadonlyArray<ProjectId>> = [
+        [projectA],
+        [projectB, projectC],
+        [],
+        [projectA, projectC],
+      ];
+      yield* Effect.forEach(
+        sets,
+        (projectIds) => service.update({ profileId: bot.id, projectIds }),
+        { concurrency: "unbounded" },
+      );
+      const finalSet = [...(yield* service.get(bot.id)).projectIds].sort();
+      expect(sets.map((candidate) => [...candidate].sort())).toContainEqual(finalSet);
+    }).pipe(Effect.provide(fileServiceLayer)),
+  );
+
+  it.effect("the orchestration hint defaults to capable and is owner-editable", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const bot = yield* service.create(createInput);
+      expect(bot.orchestration).toBe("capable");
+      expect(
+        (yield* service.update({ profileId: bot.id, orchestration: "preferred" })).orchestration,
+      ).toBe("preferred");
+      expect((yield* service.get(bot.id)).orchestration).toBe("preferred");
+    }).pipe(Effect.provide(serviceLayer)),
+  );
+
+  it.effect("an edit racing an archive never undoes it", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const bot = yield* service.create({ ...createInput, name: "Racing" });
 
       // The edit may land first or be refused, but the bot stays archived.
-      const target = bots[0]!;
       yield* Effect.all(
         [
-          service.update({ profileId: target.id, instructions: "Late edit." }).pipe(Effect.result),
-          service.archive(target.id),
+          service.update({ profileId: bot.id, instructions: "Late edit." }).pipe(Effect.result),
+          service.archive(bot.id),
         ],
         { concurrency: "unbounded" },
       );
-      expect((yield* service.get(target.id)).archivedAt).not.toBeNull();
+      expect((yield* service.get(bot.id)).archivedAt).not.toBeNull();
     }).pipe(Effect.provide(fileServiceLayer)),
   );
 
@@ -321,6 +543,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -363,6 +586,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -389,6 +613,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -417,6 +642,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const broad = yield* service.create({
         ...createInput,
@@ -465,6 +691,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -500,6 +727,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -533,6 +761,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -570,6 +799,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({ ...createInput, name: "Replay Parent" });
       const first = yield* service.createChild(
@@ -603,6 +833,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -629,6 +860,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const seen =
         yield* Queue.unbounded<ReadonlyArray<{ readonly id: string; readonly name: string }>>();
@@ -649,6 +881,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -671,6 +904,7 @@ describe("AgentProfile bot spawning", () => {
       const resolved = yield* service.resolve({
         parent: { runtimeMode: "full-access", spawnPolicy: OWNER_AGENT_SPAWN_POLICY },
         profileId: child.child.id,
+        projectId: null,
       });
       expect(resolved.binding?.profileId).toBe(child.child.id);
 

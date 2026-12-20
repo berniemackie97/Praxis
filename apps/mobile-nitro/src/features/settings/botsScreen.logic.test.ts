@@ -20,6 +20,7 @@ import {
 
 const envId = EnvironmentId.make("env:laptop");
 const projectA = ProjectId.make("project:a");
+const projectB = ProjectId.make("project:b");
 const iris = AgentProfileId.make("profile:iris");
 const moss = AgentProfileId.make("profile:moss");
 const helper = AgentProfileId.make("profile:helper");
@@ -36,6 +37,8 @@ const summary = (
   spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
   depth: 0,
   runtimeModeCeiling: "full-access",
+  projectIds: [],
+  orchestration: "capable",
   createdAt: now,
   updatedAt: now,
   archivedAt: null,
@@ -43,22 +46,45 @@ const summary = (
 });
 
 describe("Nitro BotsScreen logic", () => {
-  it("lists active root bots with the pinned Front desk first and excludes archived or helper bots", () => {
-    const { lead, bots } = visibleEnvironmentBots([
-      summary(iris, "Iris"),
-      summary(moss, "Moss", { frontDesk: true }),
-      summary(helper, "Helper", { depth: 1, parentProfileId: moss }),
-      summary(archived, "Old", { archivedAt: now }),
-    ]);
+  it("groups active root bots by project with unassigned first, excluding archived and helper bots", () => {
+    const { groups } = visibleEnvironmentBots(
+      [
+        summary(iris, "Iris", { projectIds: [projectB] }),
+        summary(moss, "Moss", { projectIds: [projectA, projectB] }),
+        summary(helper, "Helper", { depth: 1, parentProfileId: moss }),
+        summary(archived, "Old", { archivedAt: now }),
+      ],
+      [
+        { id: projectA, name: "Alpha" },
+        { id: projectB, name: "Beta" },
+      ],
+    );
 
-    expect(lead?.id).toBe(moss);
-    expect(bots.map((bot) => bot.id)).toEqual([moss, iris]);
+    expect(groups.map((group) => group.projectId)).toEqual([projectA, projectB]);
+    expect(groups[0]?.bots.map((bot) => bot.id)).toEqual([moss]);
+    // A bot in two projects appears in each group: membership is not a single home.
+    expect(groups[1]?.bots.map((bot) => bot.id)).toEqual([iris, moss]);
+  });
+
+  it("puts unassigned bots first and sorts preferred orchestrators first", () => {
+    const { groups } = visibleEnvironmentBots(
+      [
+        summary(iris, "Iris", { projectIds: [projectA], orchestration: "never" }),
+        summary(moss, "Moss"),
+        summary(helper, "Helper", { orchestration: "preferred" }),
+      ],
+      [{ id: projectA, name: "Alpha" }],
+    );
+
+    expect(groups[0]?.projectId).toBeNull();
+    expect(groups[0]?.bots.map((bot) => bot.id)).toEqual([helper, moss]);
+    expect(groups[1]?.bots.map((bot) => bot.id)).toEqual([iris]);
   });
 
   it("formats helper counts with singular/plural and invites starting a conversation when idle", () => {
     const bot = summary(iris, "Iris");
     const oneHelper = [bot, summary(helper, "Helper", { depth: 1, parentProfileId: iris })];
-    expect(botRowPresentation({ bot, profiles: oneHelper, lead: null, thread: null }, m)).toEqual({
+    expect(botRowPresentation({ bot, profiles: oneHelper, thread: null }, m)).toEqual({
       subtitle: "Start a conversation",
       detail: "1 helper",
     });
@@ -70,9 +96,14 @@ describe("Nitro BotsScreen logic", () => {
         parentProfileId: iris,
       }),
     ];
-    expect(botRowPresentation({ bot, profiles: twoHelpers, lead: bot, thread: null }, m)).toEqual({
-      subtitle: "Front desk",
-      detail: "2 helpers",
+    expect(
+      botRowPresentation(
+        { bot: { ...bot, orchestration: "preferred" }, profiles: twoHelpers, thread: null },
+        m,
+      ),
+    ).toEqual({
+      subtitle: "Start a conversation",
+      detail: "Prefers orchestration · 2 helpers",
     });
   });
 

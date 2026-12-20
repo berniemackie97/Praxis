@@ -5,6 +5,7 @@ import { expect, it } from "@effect/vitest";
 import {
   type AgentProfileBinding,
   AgentProfileId,
+  AgentProfileSpawnDeniedError,
   agentProfileIdentityOf,
   EnvironmentId,
   EventId,
@@ -60,6 +61,8 @@ const clientLaunchHarness = (input: {
   readonly hostedAppUrl?: string;
   /** The orchestrator refuses the new thread's mode, as under a managed ceiling. */
   readonly refusedByCeiling?: true;
+  /** The launch service refuses profile resolution with this cause. */
+  readonly launchProfileError?: unknown;
   /** A thread making the call, instead of a client. */
   readonly callerThread?: OrchestrationV2ThreadShell;
   /** The bot the calling thread runs as. */
@@ -182,6 +185,16 @@ const clientLaunchHarness = (input: {
         checkWorktreeBase: input.checkWorktreeBase ?? (() => Effect.void),
         launch: (launch) => {
           input.launched.push(launch);
+          if (input.launchProfileError !== undefined) {
+            return Effect.fail(
+              new ThreadLaunch.ThreadLaunchError({
+                operation: "resolve-agent-profile",
+                commandId: launch.commandId,
+                projectId: launch.projectId,
+                cause: input.launchProfileError,
+              }),
+            );
+          }
           if (input.refusedByCeiling) {
             return Effect.fail(
               new ThreadLaunch.ThreadLaunchError({
@@ -610,6 +623,37 @@ it.effect("a bot's launch is narrowed under its model pin and budget", () =>
           modelPreference: callerProfile.modelPreference,
         },
         agentInheritedProfile: callerProfile,
+      });
+    }),
+  ),
+);
+
+it.effect("t3_thread_launch maps project-scope profile denial to capability_denied", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      const agentProfileId = AgentProfileId.make("profile:other-project");
+      const { projectId, modelSelection, call } = yield* clientLaunchHarness({
+        runtimeModeCeiling: "full-access",
+        launched,
+        launchProfileError: new AgentProfileSpawnDeniedError({
+          parentProfileId: null,
+          requestedProfileId: agentProfileId,
+          reason: "project-scope",
+          detail: `Agent profile ${agentProfileId} is not assigned to project project:client-target, so it cannot work in this thread.`,
+        }),
+      });
+      const refused = yield* call("t3_thread_launch", {
+        projectId,
+        title: "Worker",
+        modelSelection,
+        agentProfileId,
+      });
+      const finalChunk = refused.at(-1);
+      expect(finalChunk?.isFailure).toBe(true);
+      expect(finalChunk?.result).toMatchObject({
+        code: "capability_denied",
+        message: expect.stringContaining("is not assigned to project"),
       });
     }),
   ),

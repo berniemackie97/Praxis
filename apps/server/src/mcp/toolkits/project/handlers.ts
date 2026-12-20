@@ -16,6 +16,7 @@ import {
   T3_PROJECT_FILE_NAME,
   AgentProfileArchivedError,
   AgentProfileNotFoundError,
+  AgentProfileSpawnDeniedError,
   OWNER_AGENT_SPAWN_POLICY,
 } from "@t3tools/contracts";
 import type { Tool } from "effect/ai";
@@ -73,7 +74,11 @@ import { ThreadToolkit } from "../thread/tools.ts";
 import { ProjectToolkit } from "./tools.ts";
 
 const isAgentProfileRefusal = Schema.is(
-  Schema.Union([AgentProfileNotFoundError, AgentProfileArchivedError]),
+  Schema.Union([
+    AgentProfileNotFoundError,
+    AgentProfileArchivedError,
+    AgentProfileSpawnDeniedError,
+  ]),
 );
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
 
