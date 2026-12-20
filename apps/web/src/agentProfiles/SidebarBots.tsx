@@ -20,10 +20,12 @@ function BotRow(props: {
   readonly profiles: ReadonlyArray<AgentProfileSummary>;
   readonly environmentId: EnvironmentId;
   readonly projectIds: ReadonlySet<ProjectId> | undefined;
+  readonly groupProjectId: ProjectId | null;
   readonly activeThreadKey: string | null;
   readonly onOpenBot: (
     bot: AgentProfileSummary,
     conversation: EnvironmentThreadShell | null,
+    groupProjectId: ProjectId | null,
   ) => void;
 }) {
   const gt = useGT();
@@ -57,7 +59,7 @@ function BotRow(props: {
         data-bot-row={props.bot.id}
         data-bot-activity={activity}
         data-bot-orchestration={props.bot.orchestration}
-        onClick={() => props.onOpenBot(props.bot, conversation.thread)}
+        onClick={() => props.onOpenBot(props.bot, conversation.thread, props.groupProjectId)}
         className="h-auto min-w-0 flex-1 items-center"
       >
         <BotAvatar profile={props.bot} activity={activity} size="lg" />
@@ -111,19 +113,21 @@ export function SidebarBots(props: {
   readonly onOpenBot: (
     bot: AgentProfileSummary,
     conversation: EnvironmentThreadShell | null,
+    groupProjectId: ProjectId | null,
   ) => void;
   readonly onNewBot: () => void;
 }) {
   const gt = useGT();
-  const projects = useProjects();
+  const allProjects = useProjects();
   const environmentId = props.environmentId;
   if (environmentId === null) return null;
-  const groups = groupedSidebarBots(
-    props.profiles,
-    projects.map((project) => ({ id: project.id, name: project.title })),
+  const environmentProjects = allProjects
+    .filter((project) => project.environmentId === environmentId)
+    .map((project) => ({ id: project.id, name: project.title }));
+  const projectNames = new Map(
+    environmentProjects.map((project) => [project.id, project.name] as const),
   );
-  const projectName = (projectId: ProjectId) =>
-    projects.find((project) => project.id === projectId)?.title ?? projectId;
+  const groups = groupedSidebarBots(props.profiles, environmentProjects, props.projectIds);
 
   return (
     <ul aria-label={gt`Bots`} className="mb-3 flex flex-col gap-px">
@@ -134,7 +138,9 @@ export function SidebarBots(props: {
               data-bot-group={group.projectId ?? "unassigned"}
               className="px-2 pt-2 pb-0.5 text-2xs font-medium text-sidebar-muted-foreground"
             >
-              {group.projectId === null ? gt`Unassigned` : projectName(group.projectId)}
+              {group.projectId === null
+                ? gt`Unassigned`
+                : (projectNames.get(group.projectId) ?? group.projectId)}
             </div>
           )}
           <ul className="flex flex-col gap-px">
@@ -145,6 +151,7 @@ export function SidebarBots(props: {
                 profiles={props.profiles}
                 environmentId={environmentId}
                 projectIds={props.projectIds}
+                groupProjectId={group.projectId}
                 activeThreadKey={props.activeThreadKey}
                 onOpenBot={props.onOpenBot}
               />

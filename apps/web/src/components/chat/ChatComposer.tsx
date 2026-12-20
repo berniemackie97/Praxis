@@ -1442,13 +1442,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
   const liveBotProfiles = useAgentProfilesList(environmentId);
-  // Only bots that may work in this project are offered; the server refuses the rest anyway.
-  const botProfiles =
-    activeProjectId === null
-      ? liveBotProfiles
-      : liveBotProfiles.filter((profile) =>
-          isAgentProfileEligibleInProject(profile, activeProjectId),
-        );
+  // Only bots that may work in this project are offered; a project-less draft sees global bots
+  // only, and the server enforces the same rule.
+  const botProfiles = liveBotProfiles.filter((profile) =>
+    isAgentProfileEligibleInProject(profile, activeProjectId),
+  );
   const isMobileViewport = useMediaQuery("max-sm");
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const hasSoftwareKeyboard = useHasSoftwareKeyboard();

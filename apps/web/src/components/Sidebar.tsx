@@ -2,7 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
-import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
+import { type EnvironmentId, type ProjectId, type ScopedProjectRef } from "@t3tools/contracts";
 import {
   dropThreadContext,
   endThreadContextDrag,
@@ -171,7 +171,10 @@ import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/pro
 import { threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
 import { useAgentProfilesList } from "../agentProfiles/useAgentProfilesList";
-import { currentBotConversationIds } from "@t3tools/client-runtime/state/bot-conversations";
+import {
+  botLaunchProjectId,
+  currentBotConversationIds,
+} from "@t3tools/client-runtime/state/bot-conversations";
 import { SidebarBots } from "../agentProfiles/SidebarBots";
 import { useThreadSearch } from "../state/queries";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -1719,14 +1722,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     });
   };
 
-  const openBot = (bot: AgentProfileSummary, conversation: EnvironmentThreadShell | null) => {
+  const openBot = (
+    bot: AgentProfileSummary,
+    conversation: EnvironmentThreadShell | null,
+    groupProjectId: ProjectId | null,
+  ) => {
     if (isMobile) setOpenMobile(false);
     if (conversation !== null) {
       void navigateToThread(scopeThreadRef(conversation.environmentId, conversation.id));
       return;
     }
-    if (botProjectRef === null) return;
-    void handleNewThread(botProjectRef, {
+    if (primaryEnvironmentId === null) return;
+    const launchProjectId = botLaunchProjectId({
+      environmentId: primaryEnvironmentId,
+      projects,
+      threads: listedThreads,
+      preferredProjectId: groupProjectId ?? botProjectRef?.projectId ?? null,
+      eligibleProjectIds: bot.projectIds,
+    });
+    if (launchProjectId === null) return;
+    void handleNewThread(scopeProjectRef(primaryEnvironmentId, launchProjectId), {
       bot: {
         profileId: bot.id,
         ...(bot.modelPreference === undefined ? {} : { modelSelection: bot.modelPreference }),

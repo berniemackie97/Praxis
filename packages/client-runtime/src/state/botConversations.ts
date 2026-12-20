@@ -1,12 +1,15 @@
 import {
+  AGENT_ORCHESTRATION_HINTS,
   agentOrchestrationRank,
   isListedThreadLineage,
+  type AgentOrchestrationHint,
   type AgentProfileId,
   type AgentProfileSummary,
   type EnvironmentId,
   type ProjectId,
   type ThreadId,
 } from "@t3tools/contracts";
+import { msg } from "gt-i18n";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 import { isScratchProject } from "./projects.ts";
@@ -233,6 +236,92 @@ export function botRowMeta(input: {
   };
 }
 
+/** Translatable label for an orchestration hint, shared across web and mobile clients. */
+export function botOrchestrationLabel(hint: AgentOrchestrationHint): string {
+  switch (hint) {
+    case "preferred":
+      return msg("Preferred orchestrator");
+    case "never":
+      return msg("Never orchestrates");
+    case "capable":
+      return msg("Can orchestrate");
+  }
+}
+
+/** Next orchestration hint in picker/cycle order. */
+export function nextBotOrchestrationHint(hint: AgentOrchestrationHint): AgentOrchestrationHint {
+  const index = AGENT_ORCHESTRATION_HINTS.indexOf(hint);
+  return AGENT_ORCHESTRATION_HINTS[(index + 1) % AGENT_ORCHESTRATION_HINTS.length]!;
+}
+
+/** Toggle one project in a bot's membership list; omitting `assigned` flips the current state. */
+export function toggleBotProjectId(
+  projectIds: ReadonlyArray<ProjectId>,
+  projectId: ProjectId,
+  assigned?: boolean,
+): ReadonlyArray<ProjectId> {
+  const currentlyAssigned = projectIds.includes(projectId);
+  const nextAssigned = assigned ?? !currentlyAssigned;
+  const without = projectIds.filter((id) => id !== projectId);
+  return nextAssigned ? [...without, projectId] : without;
+}
+
+export interface BotProjectChoice {
+  readonly id: ProjectId;
+  readonly name: string;
+  readonly assigned: boolean;
+  /** True when the bot is still assigned to a project id this client does not have loaded. */
+  readonly missing: boolean;
+}
+
+/**
+ * Known projects plus any assigned project ids missing from the client (e.g. a removed project),
+ * so a user can always see and unassign a stale membership instead of hitting a one-way door.
+ */
+export function botProjectChoices(input: {
+  readonly assignedProjectIds: ReadonlyArray<ProjectId>;
+  readonly projects: ReadonlyArray<{ readonly id: ProjectId; readonly name: string }>;
+}): ReadonlyArray<BotProjectChoice> {
+  const assigned = new Set(input.assignedProjectIds);
+  const known = new Set<ProjectId>();
+  const choices: BotProjectChoice[] = [];
+  for (const project of input.projects) {
+    known.add(project.id);
+    choices.push({
+      id: project.id,
+      name: project.name,
+      assigned: assigned.has(project.id),
+      missing: false,
+    });
+  }
+  for (const projectId of assigned) {
+    if (known.has(projectId)) continue;
+    choices.push({
+      id: projectId,
+      name: projectId,
+      assigned: true,
+      missing: true,
+    });
+  }
+  return choices;
+}
+
+/**
+ * Narrows a sidebar's bot list when a project filter is active: unassigned bots stay visible,
+ * and project-scoped bots appear only when at least one of their projects is in the filter.
+ */
+export function filterSidebarBotsForProjects(
+  profiles: ReadonlyArray<AgentProfileSummary>,
+  projectIds: ReadonlySet<ProjectId> | undefined,
+): ReadonlyArray<AgentProfileSummary> {
+  if (projectIds === undefined) return profiles;
+  return profiles.filter(
+    (profile) =>
+      profile.projectIds.length === 0 ||
+      profile.projectIds.some((projectId) => projectIds.has(projectId)),
+  );
+}
+
 /**
  * Live root bots grouped for a list: unassigned first, then one group per project, each sorted
  * by orchestration hint and name. Any bot may orchestrate a task; the hint only orders them.
@@ -240,8 +329,15 @@ export function botRowMeta(input: {
 export function groupedSidebarBots(
   profiles: ReadonlyArray<AgentProfileSummary>,
   projects: ReadonlyArray<{ readonly id: ProjectId; readonly name: string }>,
+  filterProjectIds?: ReadonlySet<ProjectId> | undefined,
 ): ReadonlyArray<BotProjectGroup> {
-  return groupBotsByProject({ bots: sidebarBots(profiles), projects });
+  const groups = groupBotsByProject({
+    bots: sidebarBots(filterSidebarBotsForProjects(profiles, filterProjectIds)),
+    projects,
+  });
+  return filterProjectIds === undefined
+    ? groups
+    : groups.filter((group) => group.projectId === null || filterProjectIds.has(group.projectId));
 }
 
 /**

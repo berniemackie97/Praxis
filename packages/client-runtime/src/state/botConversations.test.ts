@@ -15,11 +15,16 @@ import {
   botConversationThread,
   botLaunchProjectId,
   botMonogram,
+  botOrchestrationLabel,
+  botProjectChoices,
   botRowMeta,
   currentBotConversationIds,
+  filterSidebarBotsForProjects,
   groupBotsByProject,
   groupedSidebarBots,
+  nextBotOrchestrationHint,
   sidebarBots,
+  toggleBotProjectId,
 } from "./botConversations.ts";
 import { presentThreadShell } from "./models.ts";
 import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
@@ -132,6 +137,55 @@ describe("groupBotsByProject", () => {
       projects: [],
     });
     expect(groups.map((group) => group.projectId)).toEqual([projectA]);
+  });
+
+  it("filters sidebar groups when a project filter is active, keeping unassigned bots", () => {
+    const profiles = [
+      profile(iris, "Iris", { projectIds: [projectA] }),
+      profile(moss, "Moss", { projectIds: [projectB] }),
+      profile(helper, "Global"),
+    ];
+    const filter = new Set([projectA]);
+    expect(filterSidebarBotsForProjects(profiles, filter).map((bot) => bot.id)).toEqual([
+      iris,
+      helper,
+    ]);
+    const groups = groupedSidebarBots(
+      profiles,
+      [
+        { id: projectA, name: "Alpha" },
+        { id: projectB, name: "Beta" },
+      ],
+      filter,
+    );
+    expect(groups.map((group) => group.projectId)).toEqual([null, projectA]);
+    expect(groups[0]?.bots.map((bot) => bot.id)).toEqual([helper]);
+    expect(groups[1]?.bots.map((bot) => bot.id)).toEqual([iris]);
+  });
+
+  it("surfaces removed/unknown assigned projects so users can unassign them, and cycles hints", () => {
+    const removed = ProjectId.make("project:deleted");
+    const choices = botProjectChoices({
+      assignedProjectIds: [projectA, removed],
+      projects: [
+        { id: projectA, name: "Alpha" },
+        { id: projectB, name: "Beta" },
+      ],
+    });
+    expect(choices).toEqual([
+      { id: projectA, name: "Alpha", assigned: true, missing: false },
+      { id: projectB, name: "Beta", assigned: false, missing: false },
+      { id: removed, name: removed, assigned: true, missing: true },
+    ]);
+    expect(toggleBotProjectId([projectA, removed], removed)).toEqual([projectA]);
+    expect(toggleBotProjectId([projectA], projectB, true)).toEqual([projectA, projectB]);
+    expect(toggleBotProjectId([projectA], projectA, false)).toEqual([]);
+    expect(nextBotOrchestrationHint("preferred")).toBe("capable");
+    expect(nextBotOrchestrationHint("capable")).toBe("never");
+    expect(nextBotOrchestrationHint("never")).toBe("preferred");
+    expect(botOrchestrationLabel("preferred")).toBe("Preferred orchestrator");
+    expect(botOrchestrationLabel("capable")).toBe("Can orchestrate");
+    expect(botOrchestrationLabel("never")).toBe("Never orchestrates");
   });
 });
 

@@ -163,4 +163,23 @@ it("updates rows live from the summary stream and loads full instructions on Edi
       }),
     }),
   );
+
+  // A bot assigned to a removed/unknown project still shows a checkbox so it can be unassigned.
+  const removedProject = ProjectId.make("project:removed");
+  state.get.mockReturnValue(Effect.succeed({ ...irisFull, projectIds: [removedProject] }));
+  state.update.mockClear();
+  state.update.mockReturnValue(Effect.succeed({ ...irisFull, projectIds: [] }));
+  await userEvent.click(screen.getByRole("button", { name: "Edit" }).first());
+  const removedCheckbox = screen.getByRole("checkbox", { name: `${removedProject} (removed)` });
+  await expect.element(removedCheckbox).toBeVisible();
+  (removedCheckbox.element() as HTMLElement).click();
+  await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+  expect(state.update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      input: expect.objectContaining({
+        profileId: iris,
+        projectIds: [],
+      }),
+    }),
+  );
 });

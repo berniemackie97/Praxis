@@ -1,4 +1,9 @@
-import { groupBotsByProject } from "@t3tools/client-runtime/state/bot-conversations";
+import {
+  botOrchestrationLabel,
+  botProjectChoices,
+  groupBotsByProject,
+  toggleBotProjectId,
+} from "@t3tools/client-runtime/state/bot-conversations";
 import {
   AGENT_ORCHESTRATION_HINTS,
   AGENT_PROFILE_DESCRIPTION_MAX_LENGTH,
@@ -6,7 +11,6 @@ import {
   AGENT_PROFILE_MAX_CHILD_DEPTH,
   AGENT_PROFILE_MAX_CHILDREN,
   AGENT_PROFILE_NAME_MAX_LENGTH,
-  type AgentOrchestrationHint,
   type AgentProfileSummary,
   type ProjectId,
 } from "@t3tools/contracts";
@@ -44,12 +48,6 @@ import {
 import { agentProfileLineage } from "./agentProfileLineage";
 import { useAgentProfiles } from "./useAgentProfiles";
 
-const ORCHESTRATION_LABELS: Record<AgentOrchestrationHint, string> = {
-  preferred: "Preferred orchestrator",
-  capable: "Can orchestrate",
-  never: "Never orchestrates",
-};
-
 export function AgentProfilesSettings() {
   const gt = useGT();
   const m = useMessages();
@@ -60,8 +58,8 @@ export function AgentProfilesSettings() {
     .filter((project) => project.environmentId === environmentId)
     .map((project) => ({ id: project.id, name: project.title }))
     .toSorted((left, right) => left.name.localeCompare(right.name));
-  const projectTitle = (projectId: ProjectId) =>
-    projects.find((project) => project.id === projectId)?.name ?? projectId;
+  const projectNames = new Map(projects.map((project) => [project.id, project.name] as const));
+  const projectTitle = (projectId: ProjectId) => projectNames.get(projectId) ?? projectId;
   const [draft, setDraft] = useState<AgentProfileDraft | null>(null);
   const [loadingProfileId, setLoadingProfileId] = useState<AgentProfileSummary["id"] | null>(null);
   const [saving, setSaving] = useState(false);
@@ -105,14 +103,12 @@ export function AgentProfilesSettings() {
 
   const toggleProject = (projectId: ProjectId, assigned: boolean) => {
     if (draft === null) return;
-    updateDraft({
-      projectIds: assigned
-        ? [...draft.projectIds.filter((id) => id !== projectId), projectId]
-        : draft.projectIds.filter((id) => id !== projectId),
-    });
+    updateDraft({ projectIds: toggleBotProjectId(draft.projectIds, projectId, assigned) });
   };
 
   const groups = groupBotsByProject({ bots: profiles, projects });
+  const draftProjectChoices =
+    draft === null ? [] : botProjectChoices({ assignedProjectIds: draft.projectIds, projects });
 
   return (
     <SettingsPageContainer>
@@ -176,7 +172,7 @@ export function AgentProfilesSettings() {
                             ? gt`Everywhere (unassigned)`
                             : gt`Projects: ${{ projects: profile.projectIds.map(projectTitle).join(", ") }}`}
                           {" · "}
-                          {ORCHESTRATION_LABELS[profile.orchestration]}
+                          {m(botOrchestrationLabel(profile.orchestration))}
                         </span>
                         <span className="text-2xs text-muted-foreground">
                           {lineage.parentName === undefined
@@ -290,19 +286,19 @@ export function AgentProfilesSettings() {
               <Label>
                 <T>Projects</T>
               </Label>
-              {projects.length === 0 ? (
+              {draftProjectChoices.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                   <T>No projects in this environment yet.</T>
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-x-5 gap-y-2">
-                  {projects.map((project) => (
+                  {draftProjectChoices.map((project) => (
                     <label key={project.id} className="flex items-center gap-2 text-sm">
                       <Checkbox
-                        checked={draft.projectIds.includes(project.id)}
+                        checked={project.assigned}
                         onCheckedChange={(checked) => toggleProject(project.id, checked === true)}
                       />
-                      {project.name}
+                      {project.missing ? gt`${{ project: project.name }} (removed)` : project.name}
                     </label>
                   ))}
                 </div>
@@ -326,12 +322,12 @@ export function AgentProfilesSettings() {
                 }}
               >
                 <SelectTrigger id="agent-profile-orchestration" size="sm" className="w-fit">
-                  <SelectValue>{ORCHESTRATION_LABELS[draft.orchestration]}</SelectValue>
+                  <SelectValue>{m(botOrchestrationLabel(draft.orchestration))}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="start" alignItemWithTrigger={false}>
                   {AGENT_ORCHESTRATION_HINTS.map((hint) => (
                     <SelectItem key={hint} value={hint}>
-                      {ORCHESTRATION_LABELS[hint]}
+                      {m(botOrchestrationLabel(hint))}
                     </SelectItem>
                   ))}
                 </SelectPopup>

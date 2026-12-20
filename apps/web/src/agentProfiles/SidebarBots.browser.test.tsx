@@ -17,7 +17,11 @@ type ProfilesSnapshot = { readonly profiles: ReadonlyArray<AgentProfileSummary> 
 const state = vi.hoisted(() => ({
   threads: [] as ReadonlyArray<unknown>,
   profilesAtom: undefined as Atom.Writable<AsyncResult.AsyncResult<ProfilesSnapshot>> | undefined,
-  projects: [] as ReadonlyArray<{ readonly id: string; readonly title: string }>,
+  projects: [] as ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly id: string;
+    readonly title: string;
+  }>,
 }));
 
 vi.mock("../state/entities", () => ({
@@ -154,15 +158,17 @@ it("offers a draft for a bot whose conversation this client does not list", asyn
   );
 
   await userEvent.click(screen.getByRole("button", { name: /^Iris/ }));
-  expect(onOpenBot).toHaveBeenCalledWith(expect.objectContaining({ id: iris }), null);
+  expect(onOpenBot).toHaveBeenCalledWith(expect.objectContaining({ id: iris }), null, null);
 });
 
-it("groups bots by project with unassigned first, and has no lead pin", async () => {
+it("groups bots by project with unassigned first, scopes by environment/filter, and passes group project on click", async () => {
   state.threads = [];
   state.projects = [
-    { id: projectB, title: "Beta" },
-    { id: projectA, title: "Alpha" },
+    { environmentId, id: projectB, title: "Beta" },
+    { environmentId, id: projectA, title: "Alpha" },
+    { environmentId: EnvironmentId.make("other"), id: projectB, title: "Wrong Env Beta" },
   ];
+  const onOpenBot = vi.fn();
   await using screen = await render(
     <SidebarProvider>
       <SidebarBots
@@ -174,7 +180,7 @@ it("groups bots by project with unassigned first, and has no lead pin", async ()
         ]}
         projectIds={undefined}
         activeThreadKey={null}
-        onOpenBot={() => {}}
+        onOpenBot={onOpenBot}
         onNewBot={() => {}}
       />
     </SidebarProvider>,
@@ -184,12 +190,38 @@ it("groups bots by project with unassigned first, and has no lead pin", async ()
   await expect.element(screen.getByText("Alpha")).toBeVisible();
   // Two groups name Beta because Moss belongs there too; Iris is the preferred orchestrator.
   await expect.element(screen.getByText("Beta")).toBeVisible();
+  await expect.element(screen.getByText("Wrong Env Beta")).not.toBeInTheDocument();
   await expect.element(screen.getByLabelText("Prefers orchestration")).toBeVisible();
+
+  await userEvent.click(screen.getByRole("button", { name: /^Iris/ }));
+  expect(onOpenBot).toHaveBeenCalledWith(expect.objectContaining({ id: iris }), null, projectB);
+
+  // Filtering the sidebar to Project A hides Project B and Iris (who only belongs to Project B).
+  await screen.rerender(
+    <SidebarProvider>
+      <SidebarBots
+        environmentId={environmentId}
+        profiles={[
+          profile(iris, "Iris", { projectIds: [projectB], orchestration: "preferred" }),
+          profile(moss, "Moss", { projectIds: [projectA, projectB] }),
+          profile(helper, "Global"),
+        ]}
+        projectIds={new Set([projectA])}
+        activeThreadKey={null}
+        onOpenBot={onOpenBot}
+        onNewBot={() => {}}
+      />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByText("Unassigned")).toBeVisible();
+  await expect.element(screen.getByText("Alpha")).toBeVisible();
+  await expect.element(screen.getByText("Beta")).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: /^Iris/ })).not.toBeInTheDocument();
 });
 
 it("updates the sidebar bot list live when the profile stream adds, renames, assigns or archives bots", async () => {
   state.threads = [];
-  state.projects = [{ id: projectA, title: "Alpha" }];
+  state.projects = [{ environmentId, id: projectA, title: "Alpha" }];
   const profilesAtom = Atom.make<AsyncResult.AsyncResult<ProfilesSnapshot>>(
     AsyncResult.success({ profiles: [profile(iris, "Iris")] }),
   );

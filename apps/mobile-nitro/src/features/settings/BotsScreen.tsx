@@ -3,12 +3,14 @@ import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-pro
 import {
   botConversationScope,
   botConversationThread,
+  botOrchestrationLabel,
+  botProjectChoices,
+  nextBotOrchestrationHint,
+  toggleBotProjectId,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
-  AGENT_ORCHESTRATION_HINTS,
-  type AgentOrchestrationHint,
   type AgentProfileSummary,
   type AgentProfilesUpdateInput,
   type EnvironmentId,
@@ -72,18 +74,13 @@ function useBotConversation(input: {
   return local;
 }
 
-const orchestrationLabel = (hint: AgentOrchestrationHint, m: ReturnType<typeof useMessages>) =>
-  hint === "preferred"
-    ? m(msg("Prefers orchestration"))
-    : hint === "never"
-      ? m(msg("Never orchestrates"))
-      : m(msg("Can orchestrate"));
-
 function BotRow(props: {
   readonly environmentId: EnvironmentId;
   readonly bot: AgentProfileSummary;
   readonly profiles: ReadonlyArray<AgentProfileSummary>;
-  readonly projects: ReadonlyArray<{ readonly id: ProjectId; readonly title: string }>;
+  readonly projects: ReadonlyArray<{ readonly id: ProjectId; readonly name: string }>;
+  readonly projectNames: ReadonlyMap<ProjectId, string>;
+  readonly canUpdate: boolean;
   readonly expanded: boolean;
   readonly onToggleExpanded: () => void;
   readonly onPressBot: (bot: AgentProfileSummary, thread: EnvironmentThreadShell | null) => void;
@@ -101,28 +98,18 @@ function BotRow(props: {
     props.bot.projectIds.length === 0
       ? m(msg("Everywhere"))
       : props.bot.projectIds
-          .map(
-            (projectId) =>
-              props.projects.find((project) => project.id === projectId)?.title ?? projectId,
-          )
+          .map((projectId) => props.projectNames.get(projectId) ?? projectId)
           .join(", ");
+  const projectChoices = botProjectChoices({
+    assignedProjectIds: props.bot.projectIds,
+    projects: props.projects,
+  });
   const update = (patch: Omit<AgentProfilesUpdateInput, "profileId">) => {
     void runAtomCommand(appAtomRegistry, agentProfilesUpdateCommand, {
       environmentId: props.environmentId,
       input: { profileId: props.bot.id, ...patch },
     });
   };
-  const toggleProject = (projectId: ProjectId) =>
-    update({
-      projectIds: props.bot.projectIds.includes(projectId)
-        ? props.bot.projectIds.filter((id) => id !== projectId)
-        : [...props.bot.projectIds, projectId],
-    });
-  const nextHint =
-    AGENT_ORCHESTRATION_HINTS[
-      (AGENT_ORCHESTRATION_HINTS.indexOf(props.bot.orchestration) + 1) %
-        AGENT_ORCHESTRATION_HINTS.length
-    ]!;
   return (
     <>
       <GroupedRow
@@ -137,27 +124,34 @@ function BotRow(props: {
         title={m(msg("Projects"))}
         subtitle={projectLabel}
         detail={props.expanded ? "▾" : "▸"}
+        disabled={!props.canUpdate}
         onPress={props.onToggleExpanded}
       />
-      {props.expanded ? (
+      {props.expanded && props.canUpdate ? (
         <>
           <GroupedRow
             title={m(msg("No project (global)"))}
             detail={props.bot.projectIds.length === 0 ? "✓" : undefined}
             onPress={() => update({ projectIds: [] })}
           />
-          {props.projects.map((project) => (
+          {projectChoices.map((project) => (
             <GroupedRow
               key={project.id}
-              title={project.title}
-              detail={props.bot.projectIds.includes(project.id) ? "✓" : undefined}
-              onPress={() => toggleProject(project.id)}
+              title={
+                project.missing ? m(msg`${{ project: project.name }} (removed)`) : project.name
+              }
+              detail={project.assigned ? "✓" : undefined}
+              onPress={() =>
+                update({ projectIds: toggleBotProjectId(props.bot.projectIds, project.id) })
+              }
             />
           ))}
           <GroupedRow
             title={m(msg("Orchestration"))}
-            subtitle={orchestrationLabel(props.bot.orchestration, m)}
-            onPress={() => update({ orchestration: nextHint })}
+            subtitle={m(botOrchestrationLabel(props.bot.orchestration))}
+            onPress={() =>
+              update({ orchestration: nextBotOrchestrationHint(props.bot.orchestration) })
+            }
           />
         </>
       ) : null}
@@ -165,48 +159,61 @@ function BotRow(props: {
   );
 }
 
-function BotRows(props: {
+function EnvironmentBotSections(props: {
   readonly environmentId: EnvironmentId;
-  readonly projects: ReadonlyArray<{ readonly id: ProjectId; readonly title: string }>;
+  readonly environmentLabel: string;
+  readonly prefixEnvironmentLabel: boolean;
+  readonly projects: ReadonlyArray<{ readonly id: ProjectId; readonly name: string }>;
   readonly onPressBot: (bot: AgentProfileSummary, thread: EnvironmentThreadShell | null) => void;
 }) {
   const m = useMessages();
   const live = useAtomValue(agentProfileAtoms.profiles(props.environmentId));
-  const { active, groups } = visibleEnvironmentBots(
-    agentProfileSummariesOf(live),
-    props.projects.map((project) => ({ id: project.id, name: project.title })),
+  const canUpdate = useAtomValue(agentProfilesUpdateCommand.permissionAtom(props.environmentId));
+  const projectNames = new Map(
+    props.projects.map((project) => [project.id, project.name] as const),
   );
+  const { active, groups } = visibleEnvironmentBots(agentProfileSummariesOf(live), props.projects);
   const [expanded, setExpanded] = useState<string | null>(null);
   if (groups.length === 0) {
-    return <GroupedRow title={m(msg("No bots"))} disabled />;
+    return (
+      <GroupedSection title={props.environmentLabel}>
+        <GroupedRow title={m(msg("No bots"))} disabled />
+      </GroupedSection>
+    );
   }
-  return groups.map((group) => (
-    <GroupedSection
-      key={group.projectId ?? "unassigned"}
-      title={
-        group.projectId === null
-          ? m(msg("Unassigned"))
-          : (props.projects.find((project) => project.id === group.projectId)?.title ??
-            group.projectId)
-      }
-    >
-      {group.bots.map((bot) => {
-        const key = `${group.projectId ?? "unassigned"}:${bot.id}`;
-        return (
-          <BotRow
-            key={key}
-            environmentId={props.environmentId}
-            bot={bot}
-            profiles={active}
-            projects={props.projects}
-            expanded={expanded === key}
-            onToggleExpanded={() => setExpanded((current) => (current === key ? null : key))}
-            onPressBot={props.onPressBot}
-          />
-        );
-      })}
-    </GroupedSection>
-  ));
+  return groups.map((group) => {
+    const groupTitle =
+      group.projectId === null
+        ? m(msg("Unassigned"))
+        : (projectNames.get(group.projectId) ?? group.projectId);
+    const title = props.prefixEnvironmentLabel
+      ? `${props.environmentLabel} · ${groupTitle}`
+      : groupTitle;
+    return (
+      <GroupedSection
+        key={`${props.environmentId}:${group.projectId ?? "unassigned"}`}
+        title={title}
+      >
+        {group.bots.map((bot) => {
+          const key = `${group.projectId ?? "unassigned"}:${bot.id}`;
+          return (
+            <BotRow
+              key={key}
+              environmentId={props.environmentId}
+              bot={bot}
+              profiles={active}
+              projects={props.projects}
+              projectNames={projectNames}
+              canUpdate={canUpdate}
+              expanded={expanded === key}
+              onToggleExpanded={() => setExpanded((current) => (current === key ? null : key))}
+              onPressBot={props.onPressBot}
+            />
+          );
+        })}
+      </GroupedSection>
+    );
+  });
 }
 
 /**
@@ -259,16 +266,17 @@ export function BotsScreen() {
   return (
     <SettingsPage>
       {selectedTargets.map((target) => (
-        <GroupedSection key={target.environmentId} title={target.label}>
-          <BotRows
-            environmentId={target.environmentId}
-            projects={projects
-              .filter((project) => project.environmentId === target.environmentId)
-              .map((project) => ({ id: project.id, title: project.title }))
-              .toSorted((left, right) => left.title.localeCompare(right.title))}
-            onPressBot={(bot, thread) => openBot(target.environmentId, bot, thread)}
-          />
-        </GroupedSection>
+        <EnvironmentBotSections
+          key={target.environmentId}
+          environmentId={target.environmentId}
+          environmentLabel={target.label}
+          prefixEnvironmentLabel={selectedTargets.length > 1}
+          projects={projects
+            .filter((project) => project.environmentId === target.environmentId)
+            .map((project) => ({ id: project.id, name: project.title }))
+            .toSorted((left, right) => left.name.localeCompare(right.name))}
+          onPressBot={(bot, thread) => openBot(target.environmentId, bot, thread)}
+        />
       ))}
     </SettingsPage>
   );
