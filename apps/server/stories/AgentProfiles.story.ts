@@ -1,9 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
+  type AgentProfile,
   AgentProfileId,
   type AgentProfileBinding,
   resolveChildAgentProfile,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 
@@ -105,6 +107,34 @@ describe("Spec: Agent Profiles", () => {
         );
       }),
       Story.emit(Provider.turnCompleted(parent)),
+    );
+  });
+
+  it.effect("a steer calls its bot into the turn it joins", () => {
+    const iris: AgentProfile = {
+      id: AgentProfileId.make("profile:iris"),
+      name: "Iris",
+      instructions: "Review changes carefully.",
+      spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+      depth: 0,
+      runtimeModeCeiling: "full-access",
+      createdBy: { kind: "owner" },
+      createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00.000Z"),
+      updatedAt: DateTime.makeUnsafe("2026-01-01T00:00:00.000Z"),
+    };
+    const story = Story.make({ name: "bot-steer-call-in", agentProfiles: [iris] });
+    const parent = Thread.ref("steered");
+    return story(
+      ...Story.runningTurn(parent, "make the change"),
+      Story.when(Thread.steer(parent, "@Iris check it too", { botCallIns: [iris.id] })),
+      Story.call(Provider.steerTurn, { threadId: parent }),
+      Story.succeed(Provider.steerTurn),
+      Story.call(Provider.startTurn, { text: /Review changes carefully[\s\S]*check it too/ }),
+      Story.succeed(Provider.startTurn),
+      Story.projection(parent, (p) => {
+        assert.lengthOf(p.subagents, 1);
+        assert.equal(p.subagents[0]?.title, "Iris");
+      }),
     );
   });
 });

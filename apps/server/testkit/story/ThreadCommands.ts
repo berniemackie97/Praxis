@@ -5,6 +5,7 @@ import {
   type MessageId,
   type ModelSelection,
   type AgentProfileBinding,
+  type AgentProfileId,
   type OrchestrationV2Command,
   type OrchestrationV2LinkedSender,
   type OrchestrationV2Notification,
@@ -114,6 +115,7 @@ interface SendOptions {
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly notification?: OrchestrationV2Notification;
   readonly explicitQueue?: true;
+  readonly botCallIns?: ReadonlyArray<AgentProfileId>;
 }
 
 const dispatchMessage = (
@@ -141,6 +143,7 @@ const dispatchMessage = (
   ...(options.scheduledTaskId === undefined ? {} : { scheduledTaskId: options.scheduledTaskId }),
   ...(options.notification === undefined ? {} : { notification: options.notification }),
   ...(options.explicitQueue === undefined ? {} : { explicitQueue: options.explicitQueue }),
+  ...(options.botCallIns === undefined ? {} : { botCallIns: options.botCallIns }),
   dispatchMode,
   createdBy: options.createdBy ?? "user",
   creationSource: options.creationSource ?? "web",

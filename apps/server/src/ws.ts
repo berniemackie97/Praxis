@@ -161,7 +161,6 @@ import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ThreadManagementService from "./orchestration-v2/ThreadManagementService.ts";
-import * as BotCallInService from "./orchestration-v2/BotCallInService.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
@@ -3170,6 +3169,7 @@ export const layerOrchestrationDispatchWsRpc = (options: {
       const intakeContext = yield* Effect.context<
         | ThreadManagementService.ThreadManagementService
         | ThreadLaunchService.ThreadLaunchService
+        | AgentProfileService.AgentProfileService
         | FileSystem.FileSystem
         | ServerConfig.ServerConfig
         | ServerSettings.ServerSettingsService
@@ -3423,6 +3423,7 @@ const layerWsRpc = (
         const intakeContext = yield* Effect.context<
           | ThreadManagementService.ThreadManagementService
           | ThreadLaunchService.ThreadLaunchService
+          | AgentProfileService.AgentProfileService
           | FileSystem.FileSystem
           | ServerConfig.ServerConfig
           | ServerSettings.ServerSettingsService
@@ -3527,7 +3528,6 @@ const layerWsRpc = (
         const secretCheck = yield* SecretCheck.SecretCheck;
         const logosKnowledge = yield* LogosKnowledge.LogosKnowledgeClient;
         const agentProfiles = yield* AgentProfileService.AgentProfileService;
-        const botCallIn = yield* BotCallInService.BotCallInService;
         const cloudLink = yield* Effect.serviceOption(CloudLink.CloudLink);
         // Knowledge operations are local-owner only: desktop-managed-local policy, a session
         // minted from the desktop bootstrap secret (not any browser-cookie grant), an explicit
@@ -3920,6 +3920,9 @@ const layerWsRpc = (
                                   ? {}
                                   : { messageId: input.initialMessage.messageId }),
                                 text: input.initialMessage.text,
+                                ...(input.initialMessage.botCallIns === undefined
+                                  ? {}
+                                  : { botCallIns: input.initialMessage.botCallIns }),
                                 attachments: input.initialMessage.attachments,
                                 ...(input.initialMessage.context === undefined
                                   ? {}
@@ -3966,7 +3969,11 @@ const layerWsRpc = (
                         new OrchestrationV2ThreadLaunchError({
                           commandId: input.commandId,
                           projectId: input.projectId,
-                          message: "Failed to launch thread",
+                          // A refused bot names its reason, which the user can act on.
+                          message:
+                            (cause.operation === "resolve-agent-profile"
+                              ? userFacingDispatchErrorMessage(cause.cause)
+                              : undefined) ?? "Failed to launch thread",
                           cause,
                           ...(isOrchestratorThreadAlreadyExistsError(cause.cause)
                             ? { threadIdTaken: true as const }
@@ -4519,7 +4526,6 @@ const layerWsRpc = (
           [WS_METHODS.agentProfilesArchive]: ({ profileId }) => agentProfiles.archive(profileId),
           [WS_METHODS.agentProfilesUnarchive]: ({ profileId }) =>
             agentProfiles.unarchive(profileId),
-          [WS_METHODS.botsCallIn]: (input) => botCallIn.callIn(input),
           [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
             TraceDiagnostics.readTraceDiagnostics({
               traceFilePath: config.serverTracePath,

@@ -28,11 +28,6 @@ export const agentProfilesUnarchiveCommand = createEnvironmentRpcCommand(connect
   tag: WS_METHODS.agentProfilesUnarchive,
 });
 
-export const botCallInCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
-  label: "environment-data:bots:call-in",
-  tag: WS_METHODS.botsCallIn,
-});
-
 // Profiles have no subscription, so every mounted list refetches when one changes anywhere.
 const listVersions = new Map<EnvironmentId, number>();
 const listListeners = new Set<() => void>();

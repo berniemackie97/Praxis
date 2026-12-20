@@ -10,6 +10,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
+import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
 import { extractedTextPath } from "../attachmentPaths.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import { rpcAuthorizationError } from "../auth/RpcAuthorization.ts";
@@ -151,6 +152,20 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
         ? yield* withQueuedAttachmentsOnSignOutText(incoming)
         : incoming;
   const threads = yield* ThreadManagement.ThreadManagementService;
+  // A retry of an accepted send replays its receipt, whatever happened to the bots since.
+  if (
+    command.type === "message.dispatch" &&
+    command.botCallIns !== undefined &&
+    command.botCallIns.length > 0 &&
+    !(yield* threads.hasReceipt(command.commandId))
+  ) {
+    const agentProfiles = yield* AgentProfileService.AgentProfileService;
+    const { thread } = yield* threads.getThreadRecords(command.threadId, []);
+    yield* agentProfiles.assertCallable({
+      callerPolicy: thread.agentProfile?.spawnPolicy,
+      profileIds: command.botCallIns,
+    });
+  }
   if (command.type === "runtime-request.respond" && command.attachmentsByQuestionId) {
     const config = yield* ServerConfig.ServerConfig;
     const incomingByQuestionId = command.attachmentsByQuestionId;

@@ -31,6 +31,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as CheckpointRollbackService from "./CheckpointRollbackService.ts";
 import * as CheckpointService from "./CheckpointService.ts";
 import * as DelegateLaunches from "./DelegateLaunches.ts";
+import * as BotCallInService from "./BotCallInService.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
@@ -104,6 +105,7 @@ function makeExecutorLayer(input: {
     ),
   );
   return Layer.fresh(EffectWorker.layerExecutor).pipe(
+    Layer.provide(BotCallInService.layer),
     Layer.provide(Layer.merge(baseRuntime, overrides)),
   );
 }

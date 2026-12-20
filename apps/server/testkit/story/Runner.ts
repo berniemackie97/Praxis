@@ -1,4 +1,5 @@
 import {
+  AgentProfile,
   CommandId,
   EventId,
   MessageId,
@@ -15,6 +16,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as Exit from "effect/Exit";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
@@ -48,6 +50,9 @@ const STEP_TIMEOUT = "5 seconds";
  * after this many scheduler turns pass with no new work.
  */
 const QUIET_TURNS = 16;
+const encodeAgentProfile = Schema.encodeSync(
+  Schema.fromJsonString(Schema.toCodecJson(AgentProfile)),
+);
 
 export interface StoryOptions extends Pick<
   ProviderReplayHarness.ProviderReplayLayerOptions,
@@ -59,6 +64,8 @@ export interface StoryOptions extends Pick<
   readonly name?: string;
   readonly defaultModel?: ModelSelection;
   readonly settings?: { readonly backgroundCompactionEnabled?: boolean };
+  /** Bots that exist before the story starts, with ids its steps can name. */
+  readonly agentProfiles?: ReadonlyArray<AgentProfile>;
 }
 
 export interface StoryRunner<Key extends string> {
@@ -82,6 +89,7 @@ const run = Effect.fn("Story.run")(function* (
     defaultModel,
     providers,
     settings,
+    agentProfiles = [],
     ...harnessOptions
   }: StoryOptions & {
     readonly providers: ReadonlyArray<readonly [string, StubAdapter.StoryProviderConfig]>;
@@ -165,6 +173,14 @@ const run = Effect.fn("Story.run")(function* (
       },
     })
     .pipe(Effect.orDie);
+  yield* Effect.forEach(
+    agentProfiles,
+    (profile) => sql`
+      INSERT INTO agent_profiles (profile_id, name_key, created_at, updated_at, payload_json)
+      VALUES (${profile.id}, ${profile.name}, ${seededAt}, ${seededAt}, ${encodeAgentProfile(profile)})
+    `,
+    { discard: true },
+  ).pipe(Effect.orDie);
 
   const recorded: Array<OrchestrationV2StoredEvent> = [];
   let recordedSignal = Deferred.makeUnsafe<void>();

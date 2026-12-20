@@ -114,11 +114,7 @@ import {
   responseContextReference,
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
-import {
-  agentProfilesCreateCommand,
-  botCallInCommand,
-  refreshAgentProfiles,
-} from "../../state/agentProfiles";
+import { agentProfilesCreateCommand, refreshAgentProfiles } from "../../state/agentProfiles";
 import { useAgentProfilesList } from "~/agentProfiles/useAgentProfilesList";
 import { botCallInProfileIds, parentTextForBotCallIns } from "./composerBotMentions";
 import { botLaunchAfterCreate, planBotSend } from "../../agentProfiles/botDraftSend";
@@ -1233,8 +1229,8 @@ export function useComposerSend(input: ComposerSendInput) {
     );
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
-    // A mentioned bot is called into the thread after this message commits. The parent reads
-    // the mention as a name, not as the chip's profile-id token.
+    // The server calls mentioned bots in with the message. The parent reads each mention as a
+    // name, not as the chip's profile-id token.
     const calledInBots = botCallInProfileIds(messageTextForSend);
     const parentMessageText = parentTextForBotCallIns(
       messageTextForSend,
@@ -1815,6 +1811,7 @@ export function useComposerSend(input: ComposerSendInput) {
           interactionMode: DEFAULT_INTERACTION_MODE,
           dispatchMode: turnDispatchMode,
           ...(agentProfileId === null ? {} : { agentProfileId }),
+          ...(calledInBots.length === 0 ? {} : { botCallIns: calledInBots }),
           ...(freshArm === undefined ? {} : { freshContext: true }),
           ...(bootstrap ? { bootstrap } : {}),
           createdAt: messageCreatedAt,
@@ -1900,27 +1897,6 @@ export function useComposerSend(input: ComposerSendInput) {
         } else if (currentRouteThreadKeyRef.current === routeThreadKey) {
           if (submissionIntent === "background") handleNewThreadInActiveProject();
           else advanceToNextThread?.();
-        }
-        // A mentioned bot joins this message's turn. The message is already sent, so a
-        // refusal (archived profile, no spawn authority) is reported, not rolled back.
-        for (const profileId of calledInBots) {
-          const called = await runAtomCommand(
-            appAtomRegistry,
-            botCallInCommand,
-            {
-              environmentId,
-              input: { threadId: threadIdForSend, messageId: messageIdForSend, profileId },
-            },
-            { reportFailure: false, reportDefect: false },
-          );
-          if (called._tag === "Failure") {
-            toastManager.add({
-              type: "error",
-              title:
-                thrownErrorMessage(squashAtomCommandFailure(called)) ??
-                m(msg("Could not call in the bot.")),
-            });
-          }
         }
         void recordPromptSent(environmentId);
       }

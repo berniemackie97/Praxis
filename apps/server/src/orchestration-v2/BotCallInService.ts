@@ -1,16 +1,14 @@
 import {
   AgentProfileArchivedError,
+  AgentProfileId,
   AgentProfileNotFoundError,
   AgentProfileStoreError,
   type AgentAuthority,
-  BotCallInDeniedError,
-  BotCallInFailedError,
-  type BotCallInInput,
-  BotCallInNoTurnError,
-  type BotCallInResult,
-  BotCallInTurnEndedError,
   CommandId,
+  MessageId,
+  NodeId,
   OWNER_AGENT_SPAWN_POLICY,
+  ThreadId,
   agentSpawnRefusal,
   narrowRuntimeMode,
   stripBotMentions,
@@ -18,25 +16,65 @@ import {
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 
 import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 
+/** The thread can no longer take this bot: its message is gone or its turn is over. */
+export class BotCallInNoTurnError extends Schema.TaggedError<BotCallInNoTurnError>()(
+  "BotCallInNoTurnError",
+  { threadId: ThreadId, messageId: MessageId },
+) {
+  override get message(): string {
+    return `Message ${this.messageId} has no running turn on thread ${this.threadId} to call a bot into.`;
+  }
+}
+
+export class BotCallInDeniedError extends Schema.TaggedError<BotCallInDeniedError>()(
+  "BotCallInDeniedError",
+  { profileId: AgentProfileId, detail: Schema.String },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
+export class BotCallInFailedError extends Schema.TaggedError<BotCallInFailedError>()(
+  "BotCallInFailedError",
+  { threadId: ThreadId, profileId: AgentProfileId, cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return `Could not call bot ${this.profileId} into thread ${this.threadId}.`;
+  }
+}
+
+interface BotCallInInput {
+  readonly threadId: ThreadId;
+  /** The user message whose turn the bot is called into. */
+  readonly messageId: MessageId;
+  readonly profileId: AgentProfileId;
+}
+
+interface BotCallInResult {
+  readonly taskId: NodeId;
+  readonly childThreadId: ThreadId;
+}
+
 /**
- * Calls a bot mentioned in a composer message into that message's thread as an ordinary
- * app-owned delegated task, so its answer returns through the existing subagent delivery and
- * presentation. The profile is resolved under the thread's own authority (runtime mode, spawn
- * policy, model pin), and an archived one is refused before anything is dispatched.
+ * Calls a bot into the thread of the message that mentions it, as an ordinary delegated task
+ * resolved under the thread's own authority. The effect worker runs it from the message's own
+ * commit, so a retry must find nothing left to do.
  */
 export class BotCallInService extends Context.Service<
   BotCallInService,
   {
+    /** Null when an earlier attempt already called this bot in for the message. */
     readonly callIn: (
       input: BotCallInInput,
     ) => Effect.Effect<
-      BotCallInResult,
+      BotCallInResult | null,
       | BotCallInNoTurnError
-      | BotCallInTurnEndedError
       | BotCallInDeniedError
       | BotCallInFailedError
       | AgentProfileNotFoundError
@@ -52,38 +90,42 @@ const make = Effect.gen(function* () {
 
   return BotCallInService.of({
     callIn: Effect.fn("BotCallInService.callIn")(function* (input: BotCallInInput) {
-      const readThread = (filter: Parameters<typeof threads.getThreadRecords>[2]) =>
-        threads.getThreadRecords(input.threadId, ["runs", "messages"], filter).pipe(
-          Effect.mapError(
-            (cause) =>
-              new BotCallInFailedError({
-                profileId: input.profileId,
-                detail: `Could not read thread ${input.threadId}.`,
-                cause,
-              }),
-          ),
-        );
-      const records = yield* readThread({
-        runForMessageId: input.messageId,
-        messageIds: [input.messageId],
-        messageRoles: ["user"],
-      });
+      // One task per message and bot.
+      const commandId = CommandId.make(
+        `command:bot-call-in:${input.threadId}:${input.messageId}:${input.profileId}`,
+      );
+      if (yield* threads.hasReceipt(commandId)) return null;
+      const failed = (cause: unknown) =>
+        new BotCallInFailedError({
+          threadId: input.threadId,
+          profileId: input.profileId,
+          cause,
+        });
+      const records = yield* threads
+        .getThreadRecords(input.threadId, ["runs", "messages"], {
+          runForMessageId: input.messageId,
+          messageIds: [input.messageId],
+          messageRoles: ["user"],
+        })
+        .pipe(Effect.mapError(failed));
       const { thread } = records;
       const message = records.messages.find((candidate) => candidate.id === input.messageId);
       let parentRun = records.runs.find((run) => run.userMessageId === input.messageId);
       if (parentRun === undefined && message !== undefined) {
         // A steer joins an existing run, which the message-id filter leaves out.
-        const { runs } = yield* readThread(undefined);
+        const { runs } = yield* threads
+          .getThreadRecords(input.threadId, ["runs"], {
+            runStatuses: ThreadManagementService.ACTIVE_RUN_STATUSES,
+          })
+          .pipe(Effect.mapError(failed));
         parentRun = ThreadManagementService.latestActiveRun({ runs });
       }
-      if (parentRun === undefined || parentRun.rootNodeId === null) {
+      if (
+        parentRun === undefined ||
+        parentRun.rootNodeId === null ||
+        (parentRun.status !== "queued" && !ThreadManagementService.isActiveRun(parentRun))
+      ) {
         return yield* new BotCallInNoTurnError({
-          threadId: input.threadId,
-          messageId: input.messageId,
-        });
-      }
-      if (parentRun.status !== "queued" && !ThreadManagementService.isActiveRun(parentRun)) {
-        return yield* new BotCallInTurnEndedError({
           threadId: input.threadId,
           messageId: input.messageId,
         });
@@ -101,7 +143,6 @@ const make = Effect.gen(function* () {
       if (refusal !== null) {
         return yield* new BotCallInDeniedError({
           profileId: input.profileId,
-          reason: "spawn-policy",
           detail: refusal,
         });
       }
@@ -114,7 +155,6 @@ const make = Effect.gen(function* () {
       if (binding === null) {
         return yield* new BotCallInDeniedError({
           profileId: input.profileId,
-          reason: "no-profile",
           detail: `Agent profile ${input.profileId} could not be resolved.`,
         });
       }
@@ -125,10 +165,7 @@ const make = Effect.gen(function* () {
           type: "delegated_task.request",
           createdBy: "user",
           creationSource: "web",
-          // One task per message and bot: a retried call replays its receipt.
-          commandId: CommandId.make(
-            `command:bot-call-in:${input.threadId}:${input.messageId}:${input.profileId}`,
-          ),
+          commandId,
           parentThreadId: input.threadId,
           parentRunId: parentRun.id,
           parentNodeId: parentRun.rootNodeId,
@@ -143,15 +180,7 @@ const make = Effect.gen(function* () {
           // The answer must reach the thread even when the mentioned message's turn is over.
           completionWake: "always",
         })
-        .pipe(
-          Effect.mapError(
-            (cause) =>
-              new BotCallInFailedError({
-                profileId: input.profileId,
-                detail: `Could not call ${binding.name} in: ${cause.message}`,
-              }),
-          ),
-        );
+        .pipe(Effect.mapError(failed));
       const taskEvent = result.storedEvents.find(
         (stored) =>
           stored.event.type === "subagent.updated" &&
@@ -162,10 +191,7 @@ const make = Effect.gen(function* () {
         taskEvent?.event.type !== "subagent.updated" ||
         taskEvent.event.payload.childThreadId === null
       ) {
-        return yield* new BotCallInFailedError({
-          profileId: input.profileId,
-          detail: `${binding.name} was called in without a task.`,
-        });
+        return yield* failed("The delegated task was not recorded.");
       }
       return {
         taskId: taskEvent.event.payload.id,

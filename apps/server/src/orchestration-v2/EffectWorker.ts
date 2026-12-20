@@ -24,6 +24,7 @@ import {
 import * as RunFinalizationService from "./RunFinalizationService.ts";
 import * as ResourceCleanupService from "./ResourceCleanupService.ts";
 import { DelegateLaunches, type LaunchSlot } from "./DelegateLaunches.ts";
+import * as BotCallInService from "./BotCallInService.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as ProjectionMaintenance from "./ProjectionMaintenance.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -74,6 +75,13 @@ const ownsStartingRun = (request: EffectOutbox.OrchestrationEffectV2["request"])
   request.type === "provider-turn.restart" ||
   (request.type === "provider-session.detach" && request.handoffRunId !== undefined);
 
+const skipBotCallIn = (effect: EffectOutbox.OrchestrationEffectV2, error: Error) =>
+  Effect.logWarning("Skipped a bot call-in", {
+    effectId: effect.id,
+    threadId: effect.threadId,
+    reason: error.message,
+  });
+
 const cannotSettleRun = (cause: Cause.Cause<unknown>) =>
   Cause.findErrorOption(cause).pipe(
     Option.exists(
@@ -106,6 +114,7 @@ export const layerExecutor: Layer.Layer<
   | RuntimeRequestService.RuntimeRequestServiceV2
   | ThreadTitleRegenerationService.ThreadTitleRegenerationService
   | ThreadManagementService.ThreadManagementService
+  | BotCallInService.BotCallInService
   | ProjectionStore.ProjectionStoreV2
   | ProjectionMaintenance.ProjectionMaintenanceV2
   | ServerSettings.ServerSettingsService
@@ -122,6 +131,7 @@ export const layerExecutor: Layer.Layer<
     const threadTitleRegeneration =
       yield* ThreadTitleRegenerationService.ThreadTitleRegenerationService;
     const threads = yield* ThreadManagementService.ThreadManagementService;
+    const botCallIn = yield* BotCallInService.BotCallInService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
     const projectionMaintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
     const settings = yield* ServerSettings.ServerSettingsService;
@@ -760,6 +770,33 @@ export const layerExecutor: Layer.Layer<
                     }),
                 ),
               );
+          case "bot-call-in": {
+            const { messageId, profileIds } = effect.request;
+            return Effect.forEach(
+              profileIds,
+              (profileId) =>
+                botCallIn.callIn({ threadId: effect.threadId, messageId, profileId }).pipe(
+                  // The send already checked these, so a refusal means the bot or the turn changed
+                  // since. Trying again cannot help, and the other bots still get their call.
+                  Effect.catchTags({
+                    BotCallInNoTurnError: (error) => skipBotCallIn(effect, error),
+                    BotCallInDeniedError: (error) => skipBotCallIn(effect, error),
+                    AgentProfileNotFoundError: (error) => skipBotCallIn(effect, error),
+                    AgentProfileArchivedError: (error) => skipBotCallIn(effect, error),
+                  }),
+                ),
+              { discard: true },
+            ).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new OrchestrationEffectExecutionError({
+                    effectId: effect.id,
+                    effectType: effect.request.type,
+                    cause,
+                  }),
+              ),
+            );
+          }
         }
       }),
     });

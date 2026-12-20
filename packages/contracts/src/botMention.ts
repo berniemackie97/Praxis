@@ -1,7 +1,6 @@
 import * as Schema from "effect/Schema";
 
 import { AgentProfileId } from "./agentProfile.ts";
-import { MessageId, NodeId, ThreadId } from "./baseSchemas.ts";
 
 /**
  * A bot mention in composer text: `@bot:<profileId>`. The profile id is the identity, so a
@@ -64,66 +63,8 @@ export function botMentionProfileIds(text: string): AgentProfileId[] {
   return [...new Set(collectBotMentions(text).map((mention) => mention.profileId))];
 }
 
-// RPC payloads for calling a mentioned bot into an existing thread.
+/** A message calls in a handful of bots, each a full agent run; more is a mistake or abuse. */
+const BOT_CALL_IN_MAX = 8;
 
-export const BotCallInInput = Schema.Struct({
-  threadId: ThreadId,
-  /** The user message whose turn the bot is called into. */
-  messageId: MessageId,
-  profileId: AgentProfileId,
-});
-export type BotCallInInput = typeof BotCallInInput.Type;
-
-export const BotCallInResult = Schema.Struct({
-  taskId: NodeId,
-  childThreadId: ThreadId,
-});
-export type BotCallInResult = typeof BotCallInResult.Type;
-
-export class BotCallInNoTurnError extends Schema.TaggedError<BotCallInNoTurnError>()(
-  "BotCallInNoTurnError",
-  { threadId: ThreadId, messageId: MessageId },
-) {
-  override get message(): string {
-    return `Message ${this.messageId} has no turn on thread ${this.threadId} to call a bot into.`;
-  }
-}
-
-export class BotCallInTurnEndedError extends Schema.TaggedError<BotCallInTurnEndedError>()(
-  "BotCallInTurnEndedError",
-  { threadId: ThreadId, messageId: MessageId },
-) {
-  override get message(): string {
-    return `The turn for ${this.messageId} already ended, so a bot can no longer join it. Send the mention again.`;
-  }
-}
-
-export class BotCallInDeniedError extends Schema.TaggedError<BotCallInDeniedError>()(
-  "BotCallInDeniedError",
-  {
-    profileId: AgentProfileId,
-    reason: Schema.Literals(["spawn-policy", "no-profile"]),
-    detail: Schema.String,
-  },
-) {
-  override get message(): string {
-    return this.detail;
-  }
-}
-
-export class BotCallInFailedError extends Schema.TaggedError<BotCallInFailedError>()(
-  "BotCallInFailedError",
-  { profileId: AgentProfileId, detail: Schema.String, cause: Schema.optional(Schema.Defect()) },
-) {
-  override get message(): string {
-    return this.detail;
-  }
-}
-
-export const BotCallInError = Schema.Union([
-  BotCallInNoTurnError,
-  BotCallInTurnEndedError,
-  BotCallInDeniedError,
-  BotCallInFailedError,
-]);
-export type BotCallInError = typeof BotCallInError.Type;
+/** The bots a message calls into its thread. The server starts them once the message commits. */
+export const BotCallIns = Schema.Array(AgentProfileId).check(Schema.isMaxLength(BOT_CALL_IN_MAX));

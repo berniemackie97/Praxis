@@ -115,6 +115,8 @@ export interface ThreadLaunchInitialMessage {
   readonly senderThreadId?: ThreadId;
   readonly linkedSender?: OrchestrationV2LinkedSender;
   readonly text: string;
+  /** Bots this message calls into the new thread. */
+  readonly botCallIns?: ReadonlyArray<AgentProfileId> | undefined;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly context?: import("@t3tools/contracts").OrchestrationMessageContext | undefined;
   /** Ask the first run for a result as data matching this JSON Schema. */
@@ -381,6 +383,7 @@ const make = Effect.gen(function* () {
   const receipts = yield* CommandReceiptStore.CommandReceiptStoreV2;
   const ids = yield* IdAllocator.IdAllocatorV2;
   const threads = yield* ThreadManagement.ThreadManagementService;
+  const agentProfiles = yield* AgentProfileService.AgentProfileService;
   const eventSink = yield* EventSink.EventSinkV2;
   const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
   const taskFolders = yield* TaskFolders.TaskFolders;
@@ -1630,22 +1633,14 @@ const make = Effect.gen(function* () {
       const wantsProfile =
         input.agentProfileId !== undefined || input.agentInheritedProfile !== undefined;
       let agentProfileBinding: AgentProfileBinding | undefined;
-      if (
-        wantsProfile &&
-        !(Option.isSome(launchReceipt) && launchReceipt.value.status === "accepted")
-      ) {
-        const agentProfiles = yield* Effect.serviceOption(AgentProfileService.AgentProfileService);
-        if (Option.isNone(agentProfiles)) {
-          return yield* mapError(
-            input,
-            "resolve-agent-profile",
-          )("Agent profiles are not available in this runtime.");
-        }
+      const replaysAcceptedLaunch =
+        Option.isSome(launchReceipt) && launchReceipt.value.status === "accepted";
+      if (wantsProfile && !replaysAcceptedLaunch) {
         // As for delegated tasks: an archived bot's lineage keeps working but starts nothing new.
         const archived =
           input.agentInheritedProfile === undefined
             ? null
-            : yield* agentProfiles.value
+            : yield* agentProfiles
                 .archivedInLineage(input.agentInheritedProfile.profileId)
                 .pipe(Effect.mapError(mapError(input, "resolve-agent-profile")));
         if (archived !== null) {
@@ -1654,7 +1649,7 @@ const make = Effect.gen(function* () {
             "resolve-agent-profile",
           )(new AgentProfileArchivedError({ profileId: archived.id }));
         }
-        const resolved = yield* agentProfiles.value
+        const resolved = yield* agentProfiles
           .resolve({ parent: launchAuthority, profileId: input.agentProfileId })
           .pipe(
             Effect.mapError((cause) =>
@@ -1685,6 +1680,15 @@ const make = Effect.gen(function* () {
                   launchAuthority.runtimeMode,
                 ),
               });
+      }
+      const botCallIns = input.initialMessage?.botCallIns ?? [];
+      if (botCallIns.length > 0 && !replaysAcceptedLaunch) {
+        yield* agentProfiles
+          .assertCallable({
+            callerPolicy: agentProfileBinding?.spawnPolicy,
+            profileIds: botCallIns,
+          })
+          .pipe(Effect.mapError(mapError(input, "resolve-agent-profile")));
       }
       // The profile's ceiling is the thread's own cap, below the caller's and the managed one.
       const launchRuntimeMode =
@@ -1774,6 +1778,9 @@ const make = Effect.gen(function* () {
                 ? {}
                 : { linkedSender: input.initialMessage.linkedSender }),
               attachments: input.initialMessage.attachments,
+              ...(input.initialMessage.botCallIns === undefined
+                ? {}
+                : { botCallIns: input.initialMessage.botCallIns }),
               ...(input.initialMessage.context ? { context: input.initialMessage.context } : {}),
               ...(input.initialMessage.outputSchema === undefined
                 ? {}

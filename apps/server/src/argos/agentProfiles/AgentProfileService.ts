@@ -15,6 +15,7 @@ import {
   AgentProfileStoreError,
   AgentProfilesCreateInput,
   AgentProfilesUpdateInput,
+  type AgentSpawnPolicy,
   agentSpawnRefusal,
   childSpawnPolicyWithin,
   inheritedChildSpawnPolicy,
@@ -142,6 +143,20 @@ export class AgentProfileService extends Context.Service<
     }) => Effect.Effect<
       ResolvedAgentProfile,
       AgentProfileNotFoundError | AgentProfileArchivedError | AgentProfileStoreError
+    >;
+    /**
+     * Refuses a message that names a bot its thread may not call in, before anything is sent.
+     * `callerPolicy` is the thread's own spawn budget, absent when no bot runs there.
+     */
+    readonly assertCallable: (input: {
+      readonly callerPolicy: AgentSpawnPolicy | undefined;
+      readonly profileIds: ReadonlyArray<AgentProfileId>;
+    }) => Effect.Effect<
+      void,
+      | AgentProfileNotFoundError
+      | AgentProfileArchivedError
+      | AgentProfileSpawnDeniedError
+      | AgentProfileStoreError
     >;
     /**
      * A bot creating a child bot from `callerThreadId`. Every dimension only narrows, limits are
@@ -292,6 +307,18 @@ const make = Effect.gen(function* () {
         });
       }
       return resolution;
+    }),
+
+    assertCallable: Effect.fn("AgentProfileService.assertCallable")(function* (input) {
+      const refusal =
+        input.callerPolicy === undefined ? null : agentSpawnRefusal(input.callerPolicy);
+      if (refusal !== null) {
+        return yield* new AgentProfileSpawnDeniedError({ parentProfileId: null, detail: refusal });
+      }
+      for (const profileId of input.profileIds) {
+        const profile = yield* mustGet(profileId);
+        if (profile.archivedAt != null) return yield* new AgentProfileArchivedError({ profileId });
+      }
     }),
 
     createChild: Effect.fn("AgentProfileService.createChild")(

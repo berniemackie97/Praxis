@@ -1,16 +1,15 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { expect, it } from "@effect/vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, expect, it } from "@effect/vitest";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import {
-  AgentProfileArchivedError,
   AgentProfileId,
-  BotCallInDeniedError,
-  BotCallInNoTurnError,
   CommandId,
   EventId,
   MessageId,
   type AgentProfileBinding,
   type ModelSelection,
+  type OrchestrationV2Command,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -20,12 +19,16 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
+import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
-import * as BotCallInService from "./BotCallInService.ts";
+import * as EffectWorker from "./EffectWorker.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
+import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 
 const driver = ProviderDriverKind.make("codex");
@@ -70,7 +73,17 @@ const makeLayer = () =>
     { name: "bot-call-in" },
     ProviderAdapterRegistry.layerFromAdapters([makeStubAdapter()]),
     { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false },
-  ).pipe(Layer.provideMerge(NodeCrypto.layer));
+  ).pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        NodeCrypto.layer,
+        ServerSettings.layerTest(),
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-bot-call-in-" }).pipe(
+          Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+        ),
+      ),
+    ),
+  );
 
 const parentBinding = (overrides: Partial<AgentProfileBinding> = {}): AgentProfileBinding => ({
   profileId: AgentProfileId.make("profile:lead"),
@@ -82,11 +95,35 @@ const parentBinding = (overrides: Partial<AgentProfileBinding> = {}): AgentProfi
   ...overrides,
 });
 
+const send = (input: {
+  readonly threadId: ThreadId;
+  readonly messageId: MessageId;
+  readonly botCallIns: ReadonlyArray<AgentProfileId>;
+  readonly dispatchMode?: Extract<
+    OrchestrationV2Command,
+    { readonly type: "message.dispatch" }
+  >["dispatchMode"];
+}) =>
+  ThreadMessageIntake.dispatchCommand(
+    {
+      type: "message.dispatch",
+      commandId: CommandId.make(`command:send:${input.messageId}`),
+      threadId: input.threadId,
+      messageId: input.messageId,
+      text: `Ask @Iris to review this`,
+      attachments: [],
+      botCallIns: input.botCallIns,
+      dispatchMode: input.dispatchMode ?? { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "web",
+    },
+    { managesProviders: true },
+  );
+
 const createThread = (input: {
   readonly threadId: ThreadId;
   readonly projectId: ProjectId;
   readonly agentProfile?: AgentProfileBinding;
-  readonly messageId: MessageId;
 }) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -105,28 +142,33 @@ const createThread = (input: {
       creationSource: "web",
       ...(input.agentProfile === undefined ? {} : { agentProfile: input.agentProfile }),
     });
-    yield* orchestrator.dispatch({
-      type: "message.dispatch",
-      commandId: CommandId.make(`command:send:${input.messageId}`),
-      threadId: input.threadId,
-      messageId: input.messageId,
-      text: `Ask @bot:profile:iris to review this`,
-      attachments: [],
-      dispatchMode: { type: "start_immediately" },
-      createdBy: "user",
-      creationSource: "web",
-    });
   });
 
-it.effect("calls a mentioned bot in as a narrowed delegated task", () => {
+/** Runs the call-in only: it is first in line, ahead of the turn it belongs to. */
+const runCallIn = Effect.gen(function* () {
+  const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+  assert.equal(yield* worker.drain(1), 1);
+});
+
+/** The thread's delegated children, each with the profile it was given. */
+const calledIn = (threadId: ThreadId) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const { subagents } = yield* orchestrator.getThreadProjection(threadId);
+    return yield* Effect.forEach(subagents, (subagent) =>
+      Effect.map(orchestrator.getThreadProjection(subagent.childThreadId!), (child) => ({
+        subagent,
+        child: child.thread,
+      })),
+    );
+  });
+
+it.effect("a sent message calls its bot in as a narrowed delegated task", () => {
   const projectId = ProjectId.make("project:bot-call-in");
   const threadId = ThreadId.make("thread:bot-call-in");
   const messageId = MessageId.make("message:bot-call-in");
   return Effect.gen(function* () {
     const profiles = yield* AgentProfileService.AgentProfileService;
-    const callIn = yield* BotCallInService.BotCallInService;
-    const orchestrator = yield* Orchestrator.OrchestratorV2;
-
     yield* seedProject(projectId);
     const iris = yield* profiles.create({
       name: "Iris",
@@ -136,85 +178,49 @@ it.effect("calls a mentioned bot in as a narrowed delegated task", () => {
       runtimeModeCeiling: "full-access",
       createdBy: { kind: "owner" },
     });
-    yield* createThread({
-      threadId,
-      projectId,
-      messageId,
-      agentProfile: parentBinding({
-        modelPreference: modelSelection,
-      }),
-    });
-
-    const called = yield* callIn.callIn({
-      threadId,
-      messageId,
-      profileId: iris.id,
-    });
-
-    const parent = yield* orchestrator.getThreadProjection(threadId);
-    expect(parent.subagents).toMatchObject([
-      {
-        origin: "app_owned",
-        childThreadId: called.childThreadId,
-        createdBy: "user",
-        status: expect.any(String),
-      },
-    ]);
-    const child = yield* orchestrator.getThreadProjection(called.childThreadId);
-    expect(child.thread.agentProfile).toMatchObject({
-      profileId: iris.id,
-      // The parent's pin wins over the bot's preference...
-      modelPreference: modelSelection,
-      // ...its mode caps the child's ceiling.
-      runtimeModeCeiling: "auto",
-      spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 3 },
-    });
-    expect(child.thread.lineage).toMatchObject({
-      parentThreadId: threadId,
-      relationshipToParent: "subagent",
-    });
-  }).pipe(Effect.provide(makeLayer()));
-});
-
-it.effect("refuses a message the thread does not hold, whatever else is running", () => {
-  const projectId = ProjectId.make("project:bot-unknown-message");
-  const threadId = ThreadId.make("thread:bot-unknown-message");
-  const messageId = MessageId.make("message:bot-known");
-  return Effect.gen(function* () {
-    const profiles = yield* AgentProfileService.AgentProfileService;
-    const callIn = yield* BotCallInService.BotCallInService;
-    const orchestrator = yield* Orchestrator.OrchestratorV2;
-
-    yield* seedProject(projectId);
-    const fern = yield* profiles.create({
-      name: "Fern",
-      instructions: "Watch the build.",
+    const moss = yield* profiles.create({
+      name: "Moss",
+      instructions: "Keep dependencies current.",
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
       createdBy: { kind: "owner" },
     });
-    yield* createThread({ threadId, projectId, messageId });
+    yield* createThread({
+      threadId,
+      projectId,
+      agentProfile: parentBinding({ modelPreference: modelSelection }),
+    });
 
-    const refused = yield* Effect.flip(
-      callIn.callIn({
-        threadId,
-        messageId: MessageId.make("message:from-another-thread"),
-        profileId: fern.id,
-      }),
+    yield* send({ threadId, messageId, botCallIns: [iris.id, moss.id] });
+    yield* runCallIn;
+
+    const called = yield* calledIn(threadId);
+    expect(new Set(called.map(({ child }) => child.agentProfile?.profileId))).toEqual(
+      new Set([iris.id, moss.id]),
     );
-    expect(refused).toBeInstanceOf(BotCallInNoTurnError);
-    expect((yield* orchestrator.getThreadProjection(threadId)).subagents).toEqual([]);
+    const irisCall = called.find(({ child }) => child.agentProfile?.profileId === iris.id);
+    expect(irisCall?.subagent).toMatchObject({ origin: "app_owned", createdBy: "user" });
+    expect(irisCall?.child.agentProfile).toMatchObject({
+      // The parent's pin wins over the bot's preference, and its mode caps the child's ceiling.
+      modelPreference: modelSelection,
+      runtimeModeCeiling: "auto",
+      spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 3 },
+    });
+    expect(irisCall?.child.lineage).toMatchObject({
+      parentThreadId: threadId,
+      relationshipToParent: "subagent",
+    });
+
+    // A resent message, as after a lost socket, replays instead of calling them in again.
+    yield* send({ threadId, messageId, botCallIns: [iris.id, moss.id] });
+    expect(yield* calledIn(threadId)).toHaveLength(2);
   }).pipe(Effect.provide(makeLayer()));
 });
 
 it.effect("uses the bot's own model when the parent pins none", () => {
   const projectId = ProjectId.make("project:bot-model");
   const threadId = ThreadId.make("thread:bot-model");
-  const messageId = MessageId.make("message:bot-model");
   return Effect.gen(function* () {
     const profiles = yield* AgentProfileService.AgentProfileService;
-    const callIn = yield* BotCallInService.BotCallInService;
-    const orchestrator = yield* Orchestrator.OrchestratorV2;
-
     yield* seedProject(projectId);
     const moss = yield* profiles.create({
       name: "Moss",
@@ -223,28 +229,27 @@ it.effect("uses the bot's own model when the parent pins none", () => {
       modelPreference: { instanceId, model: "gpt-5.6" },
       createdBy: { kind: "owner" },
     });
-    yield* createThread({ threadId, projectId, messageId });
-
-    const called = yield* callIn.callIn({
+    yield* createThread({ threadId, projectId });
+    yield* send({
       threadId,
-      messageId,
-      profileId: moss.id,
+      messageId: MessageId.make("message:bot-model"),
+      botCallIns: [moss.id],
     });
-    const child = yield* orchestrator.getThreadProjection(called.childThreadId);
-    expect(child.thread.modelSelection).toEqual({ instanceId, model: "gpt-5.6" });
+    yield* runCallIn;
+    expect((yield* calledIn(threadId))[0]?.child.modelSelection).toEqual({
+      instanceId,
+      model: "gpt-5.6",
+    });
   }).pipe(Effect.provide(makeLayer()));
 });
 
-it.effect("refuses an archived bot and a parent with no spawn authority", () => {
+it.effect("refuses the send, and so loses no message, when its bot cannot be called in", () => {
   const projectId = ProjectId.make("project:bot-refusals");
   const threadId = ThreadId.make("thread:bot-refusals");
-  const messageId = MessageId.make("message:bot-refusals");
   const restrictedThreadId = ThreadId.make("thread:bot-restricted");
-  const restrictedMessageId = MessageId.make("message:bot-restricted");
   return Effect.gen(function* () {
     const profiles = yield* AgentProfileService.AgentProfileService;
-    const callIn = yield* BotCallInService.BotCallInService;
-
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
     yield* seedProject(projectId);
     const quill = yield* profiles.create({
       name: "Quill",
@@ -252,34 +257,56 @@ it.effect("refuses an archived bot and a parent with no spawn authority", () => 
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
       createdBy: { kind: "owner" },
     });
-    yield* createThread({ threadId, projectId, messageId });
-    yield* profiles.archive(quill.id);
-
-    const archived = yield* Effect.flip(
-      callIn.callIn({
-        threadId,
-        messageId,
-        profileId: quill.id,
-      }),
-    );
-    expect(archived).toBeInstanceOf(AgentProfileArchivedError);
-
     yield* createThread({
       threadId: restrictedThreadId,
       projectId,
-      messageId: restrictedMessageId,
       agentProfile: parentBinding({
         spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
       }),
     });
     const denied = yield* Effect.flip(
-      callIn.callIn({
+      send({
         threadId: restrictedThreadId,
-        messageId: restrictedMessageId,
-        profileId: quill.id,
+        messageId: MessageId.make("message:bot-restricted"),
+        botCallIns: [quill.id],
       }),
     );
-    expect(denied).toBeInstanceOf(BotCallInDeniedError);
-    expect(denied).toMatchObject({ reason: "spawn-policy" });
+    expect(denied._tag).toBe("AgentProfileSpawnDeniedError");
+
+    yield* createThread({ threadId, projectId });
+    yield* profiles.archive(quill.id);
+    const archived = yield* Effect.flip(
+      send({ threadId, messageId: MessageId.make("message:bot-refused"), botCallIns: [quill.id] }),
+    );
+    expect(archived._tag).toBe("AgentProfileArchivedError");
+    expect((yield* orchestrator.getThreadProjection(threadId)).messages).toEqual([]);
+  }).pipe(Effect.provide(makeLayer()));
+});
+
+it.effect("a bot archived after the send is skipped, and the others are still called in", () => {
+  const projectId = ProjectId.make("project:bot-race");
+  const threadId = ThreadId.make("thread:bot-race");
+  return Effect.gen(function* () {
+    const profiles = yield* AgentProfileService.AgentProfileService;
+    yield* seedProject(projectId);
+    const [late, kept] = yield* Effect.forEach(["Late", "Kept"], (name) =>
+      profiles.create({
+        name,
+        instructions: "Help.",
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
+        createdBy: { kind: "owner" },
+      }),
+    );
+    yield* createThread({ threadId, projectId });
+    yield* send({
+      threadId,
+      messageId: MessageId.make("message:bot-race"),
+      botCallIns: [late!.id, kept!.id],
+    });
+    yield* profiles.archive(late!.id);
+    yield* runCallIn;
+    expect((yield* calledIn(threadId)).map(({ child }) => child.agentProfile?.profileId)).toEqual([
+      kept!.id,
+    ]);
   }).pipe(Effect.provide(makeLayer()));
 });

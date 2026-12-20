@@ -912,6 +912,27 @@ function delegatedTasksStopEffect(command: {
   };
 }
 
+/** Its id sorts ahead of the turn start's, so even a turn that ends at once has its bots. */
+const queueBotCallIns = (
+  command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
+  effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+) =>
+  command.botCallIns === undefined || command.botCallIns.length === 0
+    ? Effect.void
+    : Ref.update(effects, (existing) => [
+        ...existing,
+        {
+          id: `effect:${command.commandId}:bot-call-in`,
+          commandId: command.commandId,
+          threadId: command.threadId,
+          request: {
+            type: "bot-call-in" as const,
+            messageId: command.messageId,
+            profileIds: command.botCallIns ?? [],
+          },
+        },
+      ]);
+
 const WORKSPACE_PREPARATION_INPUT = "Preparing workspace";
 /** How long automatic settlement waits for a queued turn to start. */
 export const QUEUED_TURN_START_GRACE_MS = 2 * 60 * 1_000;
@@ -18361,6 +18382,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchThreadCreate(command, events);
         const initialMessage = threadCreateInitialMessage(command);
         if (initialMessage !== undefined) {
+          yield* queueBotCallIns(initialMessage, effects);
           cancelUnsettledEffects = yield* dispatchMessage(
             withoutGuestAttribution(initialMessage),
             events,
@@ -18709,6 +18731,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 text: guestSend.text,
                 context: { version: 1 as const, records: [], guest: guestSend.guest },
               };
+        yield* queueBotCallIns(dispatched, effects);
         cancelUnsettledEffects = yield* dispatchMessage(dispatched, events, effects);
         yield* recordSubagentFollowup(dispatched, events).pipe(mapDispatchError(command));
         break;

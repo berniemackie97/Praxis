@@ -357,6 +357,10 @@ const layerProviderContinuationWorkerProvided = ProviderContinuationService.laye
 const layerThreadTitleRegenerationProvided = ThreadTitleRegenerationService.layer.pipe(
   Layer.provide(Layer.merge(layerThreadManagementProvided, ProjectStore.layer)),
 );
+// A user's @bot call-in rides the ordinary delegated-task path, not an agent tool.
+const layerBotCallInProvided = BotCallInService.layer.pipe(
+  Layer.provide(layerThreadManagementProvided),
+);
 const layerEffectExecutorProvided = EffectWorker.layerExecutor.pipe(
   Layer.provide(
     Layer.mergeAll(
@@ -368,6 +372,7 @@ const layerEffectExecutorProvided = EffectWorker.layerExecutor.pipe(
       layerRuntimeRequestServiceProvided,
       layerThreadTitleRegenerationProvided,
       layerThreadManagementProvided,
+      layerBotCallInProvided,
       layerProjectionMaintenanceProvided,
     ),
   ),
@@ -416,8 +421,6 @@ const layerMcpSignInProvided = McpSignIn.layer.pipe(
  */
 export const layerCore = Layer.mergeAll(
   DelegateLaunches.layer,
-  // A user's @bot call-in rides the ordinary delegated-task path, not an agent tool.
-  BotCallInService.layer.pipe(Layer.provide(layerThreadManagementProvided)),
   BackgroundCompactionService.layer,
   layerOrchestratorProvided,
   layerMcpAppRequestsProvided,
