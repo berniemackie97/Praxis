@@ -373,11 +373,12 @@ export function resolveChildAgentProfile(input: {
 const AGENT_PROFILE_INSTRUCTIONS_CLOSE = "</agent_profile_instructions>";
 const AGENT_PROFILE_CONFIGURATION_CLOSE = "</agent_profile_configuration>";
 
-/** Keeps profile text from closing its own delimiters and escaping into the surrounding prompt. */
+/**
+ * Keeps profile text from writing its own delimiters and escaping into the surrounding prompt.
+ * A model reads `</AGENT_PROFILE_CONFIGURATION >` as the same tag, so case and spacing count too.
+ */
 const escapeAgentProfileText = (text: string): string =>
-  text
-    .replaceAll(AGENT_PROFILE_INSTRUCTIONS_CLOSE, "<\\/agent_profile_instructions>")
-    .replaceAll(AGENT_PROFILE_CONFIGURATION_CLOSE, "<\\/agent_profile_configuration>");
+  text.replace(/<(\s*\/?\s*agent_profile_(?:instructions|configuration))/giu, "<\\$1");
 
 /**
  * The provider-neutral configuration block a profiled turn carries ahead of the user's words.

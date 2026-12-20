@@ -20,7 +20,8 @@ export interface BotMention {
   readonly end: number;
 }
 
-const BOT_MENTION_PATTERN = /(^|\s)@bot:([^\s@]+)/gu;
+// Ends on an id character, so "@bot:<id>, please" does not swallow the comma.
+const BOT_MENTION_PATTERN = /(^|\s)@bot:([\w:-]*\w)/gu;
 
 /** Every bot mention in `text`, in order. A mention starts a word, as a file mention does. */
 export function collectBotMentions(text: string): BotMention[] {

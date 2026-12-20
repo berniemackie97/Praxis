@@ -41,6 +41,12 @@ describe("bot mentions", () => {
     expect(collectBotMentions("line\n@bot:profile:iris")).toHaveLength(1);
   });
 
+  it("leaves punctuation after a mention out of the profile id", () => {
+    for (const after of [",", ".", "?", "!", ")", ":", "'s review"]) {
+      expect(botMentionProfileIds(`Ask ${botMentionSource(iris)}${after}`)).toEqual([iris]);
+    }
+  });
+
   it("keeps one call per bot when a message mentions it twice", () => {
     const text = `${botMentionSource(iris)} and ${botMentionSource(moss)} and ${botMentionSource(iris)}`;
     expect(botMentionProfileIds(text)).toEqual([iris, moss]);
