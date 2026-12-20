@@ -8,6 +8,7 @@ import {
   AgentProfileAuditEvent,
   AgentProfileChildCreateInput,
   AgentProfileId,
+  AgentProfileInstructions,
   AgentProfileSummary,
 } from "./agentProfile.ts";
 import {
@@ -390,7 +391,7 @@ export type OrchestratorMcpCreateThreadsResult = typeof OrchestratorMcpCreateThr
 
 // Bots creating bots. Only a thread running a profile may call these: bot_create needs a profile
 // whose spawn policy still allows children, while bot_list and bot_get read every profile in the
-// environment so a lead can discover the owner's bots. Everything a bot starts is narrowed under it.
+// environment. bot_get returns instructions only for the caller's lineage and the Front desk.
 export const OrchestratorMcpBotCreateInput = Schema.Struct({
   ...AgentProfileChildCreateInput.fields,
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
@@ -420,7 +421,12 @@ export const OrchestratorMcpBotGetInput = Schema.Struct({
 export type OrchestratorMcpBotGetInput = typeof OrchestratorMcpBotGetInput.Type;
 
 export const OrchestratorMcpBotGetResult = Schema.Struct({
-  profile: AgentProfile,
+  profile: AgentProfileSummary,
+  /**
+   * The profile's full instructions. Present only for the caller's own lineage (itself, its
+   * ancestors and its descendants) and the Front desk bot; every other bot is a summary.
+   */
+  instructions: Schema.optional(AgentProfileInstructions),
   parent: Schema.NullOr(AgentProfileSummary),
   children: Schema.Array(AgentProfileSummary),
   auditEvents: Schema.Array(AgentProfileAuditEvent),

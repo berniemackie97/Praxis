@@ -277,7 +277,7 @@ const BotListTool = Tool.make("bot_list", {
 
 const BotGetTool = Tool.make("bot_get", {
   description:
-    "Read any bot in this environment by `profileId`, or your own profile. Returns its lineage, children and audit events.",
+    "Read any bot in this environment by `profileId`, or your own profile. Returns its lineage, children and audit events. Full instructions come only for your own lineage and the Front desk; other bots are summaries.",
   parameters: OrchestratorMcpBotGetInput,
   success: OrchestratorMcpBotGetResult,
   failure: OrchestratorMcpFailure,

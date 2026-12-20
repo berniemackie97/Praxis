@@ -4009,20 +4009,25 @@ const make = Effect.gen(function* () {
         );
       }
       const targetProfileId = input.profileId ?? binding.profileId;
+      const profileFailure = (error: { readonly _tag: string; readonly message: string }) =>
+        error._tag === "AgentProfileStoreError"
+          ? failure("orchestration_error", error.message)
+          : failure("capability_denied", error.message);
       // Any bot in this environment is readable, not only the caller's descendants: a lead has
       // to inspect the bots the owner made itself. The profile store is the environment's own,
       // so an id from another environment is simply not found.
       const lineage = yield* agentProfiles
         .lineage(targetProfileId)
-        .pipe(
-          Effect.mapError((error) =>
-            error._tag === "AgentProfileStoreError"
-              ? failure("orchestration_error", error.message)
-              : failure("capability_denied", error.message),
-          ),
-        );
+        .pipe(Effect.mapError(profileFailure));
+      // Full instructions are for the caller's own lineage and the Front desk; every other bot
+      // is a summary, so one bot cannot read another's job text.
+      const inLineage = yield* agentProfiles
+        .sharesLineageWith({ profileId: targetProfileId, callerProfileId: binding.profileId })
+        .pipe(Effect.mapError(profileFailure));
+      const frontDesk = lineage.profile.frontDesk === true && lineage.profile.archivedAt == null;
       return {
-        profile: lineage.profile,
+        profile: agentProfileSummaryOf(lineage.profile),
+        ...(inLineage || frontDesk ? { instructions: lineage.profile.instructions } : {}),
         parent: lineage.parent === null ? null : agentProfileSummaryOf(lineage.parent),
         children: lineage.children.map(agentProfileSummaryOf),
         auditEvents: lineage.auditEvents,

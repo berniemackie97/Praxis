@@ -187,6 +187,14 @@ export class AgentProfileService extends Context.Service<
     readonly archivedInLineage: (
       profileId: AgentProfileId,
     ) => Effect.Effect<AgentProfile | null, AgentProfileNotFoundError | AgentProfileStoreError>;
+    /**
+     * Whether two profiles are on one lineage: equal, or one an ancestor of the other. A bot may
+     * read the full instructions of its own lineage, and only summaries outside it.
+     */
+    readonly sharesLineageWith: (input: {
+      readonly profileId: AgentProfileId;
+      readonly callerProfileId: AgentProfileId;
+    }) => Effect.Effect<boolean, AgentProfileNotFoundError | AgentProfileStoreError>;
   }
 >()("t3/argos/agentProfiles/AgentProfileService") {}
 
@@ -202,6 +210,22 @@ const make = Effect.gen(function* () {
       return yield* new AgentProfileNotFoundError({ profileId });
     }
     return profile.value;
+  });
+
+  // Depth is bounded by the contract, and the seen set stops a corrupt cycle.
+  const isAncestorOf = Effect.fn("AgentProfileService.isAncestorOf")(function* (
+    ancestorId: AgentProfileId,
+    descendantId: AgentProfileId,
+  ) {
+    let current = yield* mustGet(descendantId);
+    const seen = new Set<string>([current.id]);
+    for (;;) {
+      const next = current.parentProfileId;
+      if (next === undefined || seen.has(next)) return false;
+      if (next === ancestorId) return true;
+      seen.add(next);
+      current = yield* mustGet(next);
+    }
   });
 
   const denied = (
@@ -470,6 +494,17 @@ const make = Effect.gen(function* () {
         seen.add(next);
         current = yield* mustGet(next);
       }
+    }),
+
+    sharesLineageWith: Effect.fn("AgentProfileService.sharesLineageWith")(function* ({
+      profileId,
+      callerProfileId,
+    }) {
+      if (profileId === callerProfileId) return true;
+      return (
+        (yield* isAncestorOf(profileId, callerProfileId)) ||
+        (yield* isAncestorOf(callerProfileId, profileId))
+      );
     }),
   });
 });

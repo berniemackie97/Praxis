@@ -164,14 +164,22 @@ describe("bot tools", () => {
           ),
         ).toEqual(new Set([lead.id, root.id, child.child.id]));
 
-        // Any environment bot is readable, including one the caller never made.
+        // Any environment bot is readable, including one the caller never made, but a bot
+        // outside the caller's lineage is a summary: its job instructions stay private.
         const got = yield* service.botGet(callerScope, { profileId: root.id });
         expect(got.profile.id).toBe(root.id);
+        expect(got.instructions).toBeUndefined();
         expect(got.parent).toBeNull();
         expect(got.children.map((profile) => profile.id)).toEqual([child.child.id]);
         // Archived ones stay readable for a lead that is reviewing what happened.
         expect((yield* service.botGet(callerScope, { profileId: child.child.id })).profile.id).toBe(
           child.child.id,
+        );
+        // The caller reads its own instructions, and the Front desk is readable by everyone.
+        expect((yield* service.botGet(callerScope, {})).instructions).toBe(lead.instructions);
+        yield* profiles.update({ profileId: root.id, frontDesk: true });
+        expect((yield* service.botGet(callerScope, { profileId: root.id })).instructions).toBe(
+          root.instructions,
         );
 
         // A child stays within what the caller's thread still holds, not the stored profile.
@@ -187,6 +195,10 @@ describe("bot tools", () => {
         });
         expect(made.profile.runtimeModeCeiling).toBe("approval-required");
         expect(made.profile.spawnPolicy.canCreateAgents).toBe(false);
+        // A child of the caller is in its lineage, so its instructions are readable.
+        expect(
+          (yield* service.botGet(callerScope, { profileId: made.profile.id })).instructions,
+        ).toBe("Help.");
         // Another caller's reuse of the same request id is its own request, not a conflict.
         const other = yield* service.botCreate(
           { ...callerScope, requestNamespace: "another-session" },
