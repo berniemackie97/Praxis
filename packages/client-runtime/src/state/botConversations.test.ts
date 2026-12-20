@@ -71,7 +71,6 @@ const botThread = (
     agentProfile: {
       profileId,
       name: "Iris",
-      instructions: "",
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
       depth: 0,
       runtimeModeCeiling: "full-access",
@@ -181,6 +180,19 @@ describe("botConversationThread", () => {
     );
   });
 
+  it("is never a thread the bot started itself, which inherits its profile", () => {
+    const threads = [
+      botThread("thread:worker", iris, "2026-06-01T00:00:00.000Z", {
+        createdBy: "agent",
+        creationSource: "mcp",
+      }),
+      botThread("thread:talk", iris, "2026-01-01T00:00:00.000Z"),
+    ];
+    expect(botConversationThread({ profileId: iris, threads })?.id).toBe(
+      ThreadId.make("thread:talk"),
+    );
+  });
+
   it("skips archived and deleted threads", () => {
     const threads = [
       botThread("thread:archived", iris, "2026-05-01T00:00:00.000Z", {
@@ -196,8 +208,14 @@ describe("botConversationThread", () => {
 
 describe("currentBotConversationIds", () => {
   it("holds one thread per bot, and older conversations are not in it", () => {
-    const bots = [profile(iris, "Iris"), profile(moss, "Moss")];
+    const bots = [
+      profile(iris, "Iris"),
+      profile(moss, "Moss"),
+      profile(helper, "Helper", { depth: 1, parentProfileId: iris }),
+    ];
     const threads = [
+      // A helper has no sidebar row, so hiding its thread would lose it.
+      botThread("thread:helper", helper, "2026-04-01T00:00:00.000Z"),
       botThread("thread:iris-old", iris, "2026-01-01T00:00:00.000Z"),
       botThread("thread:iris-new", iris, "2026-02-01T00:00:00.000Z"),
       botThread("thread:moss", moss, "2026-03-01T00:00:00.000Z"),

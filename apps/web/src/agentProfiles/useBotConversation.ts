@@ -27,7 +27,7 @@ export function useBotConversation(input: {
 }): BotConversation {
   const threads = useQuietThreadShells();
   const projectIds = input.projectIds;
-  const local = botConversationThread({
+  const thread = botConversationThread({
     profileId: input.profileId,
     threads,
     ...(projectIds === undefined ? {} : { projectIds }),
@@ -48,23 +48,13 @@ export function useBotConversation(input: {
     if (reads === 0) return;
     return threadFamilies.mountRows(appAtomRegistry, input.environmentId, rowsKey, rows);
   }, [reads, rowsKey, rows, input.environmentId]);
-  const server =
-    local === null && reads > 0
-      ? botConversationThread({
-          profileId: input.profileId,
-          threads,
-          ...(projectIds === undefined ? {} : { projectIds }),
-        })
-      : null;
-  const thread = local ?? server;
   return {
     thread,
     pending:
       thread === null &&
-      local === null &&
       pages.reads.length === 0 &&
       pages.frontier !== null &&
       pages.status !== "failed",
-    failed: thread === null && local === null && pages.status === "failed",
+    failed: thread === null && pages.status === "failed",
   };
 }

@@ -10,9 +10,9 @@ import type { EnvironmentThreadShell } from "./models.ts";
 import { resolveThreadListStatus } from "./threadStatus.ts";
 
 /**
- * The rules that turn Argos profiles and ordinary threads into the bot rows of the sidebar and
- * the bot identity of a conversation. A bot's conversation is derived, never stored: it is the
- * newest listed thread whose fixed profile binding names the bot.
+ * The sidebar's bot rows. A bot's conversation is derived, never stored: the newest listed thread
+ * a person started whose profile binding names the bot. Threads the bot starts inherit that
+ * binding, so without the creator check its workers would take over its row.
  */
 
 /** Bots a person made and can still talk to: roots only, never helpers or archived ones. */
@@ -40,6 +40,7 @@ function isConversationThread(thread: EnvironmentThreadShell, scope: BotProjectS
   return (
     thread.archivedAt === null &&
     thread.deletedAt === null &&
+    thread.source.createdBy === "user" &&
     isListedThreadLineage(thread.lineage) &&
     (scope.projectIds === undefined || scope.projectIds.has(thread.projectId))
   );
@@ -69,8 +70,9 @@ export function botConversationThread(
 }
 
 /**
- * Each bot's current conversation. The thread list leaves these out, since the bot row already
- * shows them; a bot's older conversations stay listed.
+ * Each sidebar bot's current conversation. The thread list leaves these out, since the bot row
+ * already shows them; a bot's older conversations stay listed, and so does every thread of a
+ * helper, which has no row.
  */
 export function currentBotConversationIds(
   input: {
@@ -79,7 +81,7 @@ export function currentBotConversationIds(
   } & BotProjectScope,
 ): ReadonlySet<ThreadId> {
   const ids = new Set<ThreadId>();
-  for (const bot of input.bots) {
+  for (const bot of sidebarBots(input.bots)) {
     const thread = botConversationThread({
       profileId: bot.id,
       threads: input.threads,
