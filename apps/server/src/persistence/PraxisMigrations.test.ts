@@ -3,6 +3,9 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import AgentProfilesMigration from "./PraxisMigrations/002_AgentProfiles.ts";
+import AgentProfileLineageMigration from "./PraxisMigrations/003_AgentProfileLineage.ts";
+import AgentProfileLiveNamesMigration from "./PraxisMigrations/004_AgentProfileLiveNames.ts";
 import { praxisMigrationManifest, runMigrations } from "./Migrations.ts";
 
 describe("fork migration ledger", () => {
@@ -51,6 +54,35 @@ describe("fork migration ledger", () => {
       for (const table of ["agent_profile_spawn_receipts", "agent_profile_audit_events"]) {
         assert.isTrue(tables.some((candidate) => candidate.name === table));
       }
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("the live-name rebuild keeps every profile and its child count", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      yield* sql`
+        INSERT INTO agent_profiles (
+          profile_id, name_key, archived_at, created_at, updated_at, payload_json,
+          parent_profile_id, depth, created_by_thread_id, live_child_count
+        ) VALUES
+          ('lead', 'lead', NULL, 'c', 'u', '{"a":1}', NULL, 0, NULL, 3),
+          ('old', 'old', 'x', 'c', 'u', '{"b":2}', 'lead', 1, 'thread:1', 0)
+      `;
+      const before = yield* sql`SELECT * FROM agent_profiles ORDER BY profile_id`;
+      yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileLiveNamesMigration;
+      const after = yield* sql`SELECT * FROM agent_profiles ORDER BY profile_id`;
+      assert.deepStrictEqual(after, before);
+
+      // An archived bot's name is free; a live one's is not.
+      const insert = (id: string, name: string) => sql`
+        INSERT INTO agent_profiles (profile_id, name_key, created_at, updated_at, payload_json)
+        VALUES (${id}, ${name}, 'c', 'u', '{}')
+      `;
+      yield* insert("new", "old");
+      assert.equal((yield* Effect.exit(insert("clash", "lead")))._tag, "Failure");
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 });

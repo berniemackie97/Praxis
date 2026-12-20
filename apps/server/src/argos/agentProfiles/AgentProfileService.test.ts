@@ -16,6 +16,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import AgentProfilesMigration from "../../persistence/PraxisMigrations/002_AgentProfiles.ts";
 import AgentProfileLineageMigration from "../../persistence/PraxisMigrations/003_AgentProfileLineage.ts";
+import AgentProfileLiveNamesMigration from "../../persistence/PraxisMigrations/004_AgentProfileLiveNames.ts";
 import * as AgentProfileService from "./AgentProfileService.ts";
 import * as AgentProfileStore from "./AgentProfileStore.ts";
 
@@ -65,8 +66,10 @@ describe("AgentProfile store and service", () => {
       const sql = yield* SqlClient.SqlClient;
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
 
       const service = yield* AgentProfileService.AgentProfileService;
       const created = yield* service.create(createInput);
@@ -90,6 +93,7 @@ describe("AgentProfile store and service", () => {
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       yield* service.create(createInput);
       const error = yield* service
@@ -103,6 +107,7 @@ describe("AgentProfile store and service", () => {
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const first = yield* service.create(createInput);
       const second = yield* service.create({ ...createInput, name: "Builder" });
@@ -137,10 +142,53 @@ describe("AgentProfile store and service", () => {
     }).pipe(Effect.provide(serviceLayer)),
   );
 
+  it.effect("an archived bot frees its name and comes back once the name is free again", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const first = yield* service.create(createInput);
+      yield* service.archive(first.id);
+      const second = yield* service.create(createInput);
+
+      const taken = yield* service.unarchive(first.id).pipe(Effect.flip);
+      expect(taken._tag).toBe("AgentProfileNameConflictError");
+      expect((yield* service.get(first.id)).archivedAt).not.toBeNull();
+
+      yield* service.update({ profileId: second.id, name: "Second Reviewer" });
+      expect((yield* service.unarchive(first.id)).archivedAt).toBeNull();
+      // Restored, it is editable and can be retired again; each change keeps its own audit row.
+      yield* service.update({ profileId: first.id, instructions: "Back." });
+      yield* service.archive(first.id);
+      expect(
+        (yield* service.lineage(first.id)).auditEvents.map((event) => event.type).sort(),
+      ).toEqual(["profile.archived", "profile.archived", "profile.unarchived"]);
+    }).pipe(Effect.provide(serviceLayer)),
+  );
+
+  it.effect("the owner moves a bot's mode ceiling either way", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const bot = yield* service.create(createInput);
+      const owner = { runtimeMode: "full-access" as const, spawnPolicy: OWNER_AGENT_SPAWN_POLICY };
+      for (const runtimeModeCeiling of ["approval-required", "full-access"] as const) {
+        yield* service.update({ profileId: bot.id, runtimeModeCeiling });
+        expect((yield* service.resolve({ parent: owner, profileId: bot.id })).runtimeMode).toBe(
+          runtimeModeCeiling,
+        );
+      }
+    }).pipe(Effect.provide(serviceLayer)),
+  );
+
   it.effect("resolves a profile under the parent and refuses unknown or archived ids", () =>
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const profile = yield* service.create(createInput);
 
@@ -183,6 +231,7 @@ describe("AgentProfile store and service", () => {
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const first = yield* service.create({ ...createInput, name: "First" });
       const second = yield* service.create({ ...createInput, name: "Second" });
@@ -215,6 +264,7 @@ describe("AgentProfile store and service", () => {
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const names = ["A", "B", "C"];
       const bots = yield* Effect.forEach(names, (name) => service.create({ ...createInput, name }));
@@ -268,6 +318,7 @@ describe("AgentProfile bot spawning", () => {
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -309,6 +360,7 @@ describe("AgentProfile bot spawning", () => {
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -334,6 +386,7 @@ describe("AgentProfile bot spawning", () => {
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -361,6 +414,7 @@ describe("AgentProfile bot spawning", () => {
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const broad = yield* service.create({
         ...createInput,
@@ -408,6 +462,7 @@ describe("AgentProfile bot spawning", () => {
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -442,6 +497,7 @@ describe("AgentProfile bot spawning", () => {
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -474,6 +530,7 @@ describe("AgentProfile bot spawning", () => {
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -510,6 +567,7 @@ describe("AgentProfile bot spawning", () => {
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({ ...createInput, name: "Replay Parent" });
       const first = yield* service.createChild(
@@ -538,10 +596,37 @@ describe("AgentProfile bot spawning", () => {
     }).pipe(Effect.provide(spawnLayer)),
   );
 
+  it.effect("a restored child takes its slot back, so its parent cannot exceed its limit", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const parent = yield* service.create({
+        ...createInput,
+        name: "Full Parent",
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 1 },
+      });
+      const { child } = yield* service.createChild(
+        parent.id,
+        callerThreadId,
+        childInput({ name: "Only Child" }),
+        "slot-1",
+      );
+      yield* service.archive(child.id);
+      yield* service.unarchive(child.id);
+      const refused = yield* service
+        .createChild(parent.id, callerThreadId, childInput({ name: "Extra" }), "slot-2")
+        .pipe(Effect.flip);
+      expect(refused._tag === "AgentProfileSpawnDeniedError" && refused.reason).toBe("child-limit");
+    }).pipe(Effect.provide(spawnLayer)),
+  );
+
   it.effect("archiving a parent keeps its children usable but stops their spawns", () =>
     Effect.gen(function* () {
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,

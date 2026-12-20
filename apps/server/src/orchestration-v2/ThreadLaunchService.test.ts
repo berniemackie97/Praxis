@@ -7,6 +7,7 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  type RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
@@ -43,6 +44,7 @@ import * as EffectOutbox from "./EffectOutbox.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ThreadLaunch from "./ThreadLaunchService.ts";
+import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -520,6 +522,32 @@ it.live("a launch never exceeds the bound profile's runtime-mode ceiling", () =>
       assert.equal(created.projection.thread.runtimeMode, "approval-required");
       const live = yield* threads.getThreadProjection(created.threadId);
       assert.equal(live.thread.runtimeMode, "approval-required");
+
+      const setMode = (command: string, runtimeMode: RuntimeMode) =>
+        threads.dispatch({
+          type: "thread.runtime-mode.set",
+          commandId: CommandId.make(command),
+          threadId: created.threadId,
+          runtimeMode,
+        });
+      // An agent, even one with full access itself, cannot raise the bot above its ceiling.
+      yield* setMode("command:agent-raise", "full-access").pipe(
+        Effect.provideService(DispatchModeLimit, {
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        }),
+        Effect.flip,
+      );
+      assert.equal(
+        (yield* threads.getThreadProjection(created.threadId)).thread.runtimeMode,
+        "approval-required",
+      );
+      // The owner can, which raises the ceiling with it; lowering the mode leaves it there.
+      yield* setMode("command:owner-raise", "auto");
+      yield* setMode("command:owner-lower", "approval-required");
+      const moved = (yield* threads.getThreadProjection(created.threadId)).thread;
+      assert.equal(moved.runtimeMode, "approval-required");
+      assert.equal(moved.agentProfile?.runtimeModeCeiling, "auto");
     }).pipe(Effect.provide(fixture.layer));
   }),
 );

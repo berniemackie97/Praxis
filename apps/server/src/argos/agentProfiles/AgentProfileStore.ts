@@ -37,7 +37,6 @@ const decodeAuditEvent = (payload: string): AgentProfileAuditEvent =>
   decodeAuditEventJson(JSON.parse(payload));
 
 const encodeTimestamp = DateTime.formatIso;
-const decodeTimestamp = DateTime.makeUnsafe;
 
 interface ProfileRow {
   readonly payload_json: string;
@@ -123,11 +122,19 @@ export class AgentProfileStore extends Context.Service<
       | AgentProfileNameConflictError
       | AgentProfileStoreError
     >;
-    /** Idempotent: archiving an archived profile returns it unchanged. */
-    readonly archive: (
-      profileId: AgentProfileId,
-      archivedAt: string,
-    ) => Effect.Effect<Option.Option<AgentProfile>, AgentProfileStoreError>;
+    /**
+     * Archives or restores a profile. Idempotent: one already in that state comes back unchanged.
+     * Restoring fails when a live profile took the name meanwhile.
+     */
+    readonly setArchived: (input: {
+      readonly profileId: AgentProfileId;
+      readonly archived: boolean;
+      readonly at: DateTime.Utc;
+      readonly eventId: string;
+    }) => Effect.Effect<
+      AgentProfile,
+      AgentProfileNotFoundError | AgentProfileNameConflictError | AgentProfileStoreError
+    >;
     /**
      * One transaction reads the parent and its ancestors, checks the live-child count, lets
      * `build` decide the child, increments the counter conditionally, and records the child,
@@ -297,38 +304,44 @@ const make = Effect.gen(function* () {
         );
     }),
 
-    archive: Effect.fn("AgentProfileStore.archive")(function* (profileId, archivedAt) {
-      const archived = yield* sql
+    setArchived: Effect.fn("AgentProfileStore.setArchived")(function* ({
+      profileId,
+      archived,
+      at: changedAt,
+      eventId,
+    }) {
+      const operation = archived ? "archive" : "unarchive";
+      return yield* sql
         .withTransaction(
           Effect.gen(function* () {
-            const rows = yield* readOne(profileId);
-            const row = Option.fromIterable(rows);
-            if (Option.isNone(row)) return Option.none<AgentProfile>();
-            const profile = decodeProfile(row.value.payload_json);
-            if (profile.archivedAt != null) return Option.some(profile);
-            const archived: AgentProfile = {
+            const [row] = yield* readOne(profileId);
+            if (row === undefined) return yield* new AgentProfileNotFoundError({ profileId });
+            const profile = decodeProfile(row.payload_json);
+            if ((profile.archivedAt != null) === archived) return profile;
+            const next: AgentProfile = {
               ...profile,
-              archivedAt: decodeTimestamp(archivedAt),
-              updatedAt: decodeTimestamp(archivedAt),
+              archivedAt: archived ? changedAt : null,
+              updatedAt: changedAt,
             };
             yield* sql`
               UPDATE agent_profiles SET
-                archived_at = ${archivedAt},
-                updated_at = ${archivedAt},
-                payload_json = ${encodeProfile(archived)}
+                archived_at = ${archivedAtColumn(next)},
+                updated_at = ${encodeTimestamp(changedAt)},
+                payload_json = ${encodeProfile(next)}
               WHERE profile_id = ${profileId}
-            `;
-            // A retired child frees its slot; its parent's remaining budget only grows.
+            `.pipe(Effect.mapError((cause) => toWriteError(operation, next, cause)));
+            // A retired child frees its slot and a restored one takes it back, past the limit if
+            // the owner says so: the count then only refuses further children.
             if (profile.parentProfileId !== undefined) {
               yield* sql`
                 UPDATE agent_profiles
-                SET live_child_count = MAX(0, live_child_count - 1)
+                SET live_child_count = MAX(0, live_child_count + ${archived ? -1 : 1})
                 WHERE profile_id = ${profile.parentProfileId}
               `;
             }
             yield* insertAuditEvent({
-              id: `agent-profile-event:${profileId}:archived`,
-              type: "profile.archived",
+              id: eventId,
+              type: archived ? "profile.archived" : "profile.unarchived",
               profileId,
               ...(profile.parentProfileId === undefined
                 ? {}
@@ -336,17 +349,16 @@ const make = Effect.gen(function* () {
               depth: profile.depth,
               spawnPolicy: profile.spawnPolicy,
               runtimeModeCeiling: profile.runtimeModeCeiling,
-              createdAt: decodeTimestamp(archivedAt),
+              createdAt: changedAt,
             });
-            return Option.some(archived);
+            return next;
           }),
         )
         .pipe(
           Effect.mapError((cause) =>
-            SqlError.isSqlError(cause) ? failed("archive", cause) : cause,
+            SqlError.isSqlError(cause) ? failed(operation, cause) : cause,
           ),
         );
-      return archived;
     }),
 
     createChild: Effect.fn("AgentProfileStore.createChild")(function* (input) {

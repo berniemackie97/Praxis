@@ -126,6 +126,12 @@ export class AgentProfileService extends Context.Service<
     readonly archive: (
       profileId: AgentProfileId,
     ) => Effect.Effect<AgentProfile, AgentProfileNotFoundError | AgentProfileStoreError>;
+    readonly unarchive: (
+      profileId: AgentProfileId,
+    ) => Effect.Effect<
+      AgentProfile,
+      AgentProfileNotFoundError | AgentProfileNameConflictError | AgentProfileStoreError
+    >;
     /**
      * The profile a launch may run as, narrowed under `parent`. Fails, never silently falls
      * back, for an id that is unknown or archived.
@@ -172,6 +178,8 @@ export class AgentProfileService extends Context.Service<
 const make = Effect.gen(function* () {
   const store = yield* AgentProfileStore.AgentProfileStore;
   const random = yield* SecureRandom.SecureRandom;
+
+  const newAuditEventId = Effect.map(random.uuidV4(), (id) => `agent-profile-event:${id}`);
 
   const mustGet = Effect.fn("AgentProfileService.mustGet")(function* (profileId: AgentProfileId) {
     const profile = yield* store.get(profileId);
@@ -233,6 +241,9 @@ const make = Effect.gen(function* () {
             ? { modelPreference: undefined }
             : { modelPreference: input.modelPreference }),
         ...(input.spawnPolicy === undefined ? {} : { spawnPolicy: input.spawnPolicy }),
+        ...(input.runtimeModeCeiling === undefined
+          ? {}
+          : { runtimeModeCeiling: input.runtimeModeCeiling }),
         ...(input.frontDesk === undefined ? {} : { frontDesk: input.frontDesk }),
         updatedAt: now,
       });
@@ -244,12 +255,31 @@ const make = Effect.gen(function* () {
     }),
 
     archive: Effect.fn("AgentProfileService.archive")(function* (profileId) {
-      const now = yield* DateTime.now;
-      const archived = yield* store.archive(profileId, DateTime.formatIso(now));
-      if (Option.isNone(archived)) {
-        return yield* new AgentProfileNotFoundError({ profileId });
-      }
-      return archived.value;
+      return yield* (
+        store
+          .setArchived({
+            profileId,
+            archived: true,
+            at: yield* DateTime.now,
+            eventId: yield* newAuditEventId,
+          })
+          // Only a restore can meet a taken name.
+          .pipe(
+            Effect.catchTags({
+              AgentProfileNameConflictError: (cause) =>
+                new AgentProfileStoreError({ operation: "archive", cause }),
+            }),
+          )
+      );
+    }),
+
+    unarchive: Effect.fn("AgentProfileService.unarchive")(function* (profileId) {
+      return yield* store.setArchived({
+        profileId,
+        archived: false,
+        at: yield* DateTime.now,
+        eventId: yield* newAuditEventId,
+      });
     }),
 
     resolve: Effect.fn("AgentProfileService.resolve")(function* (input) {
@@ -273,7 +303,7 @@ const make = Effect.gen(function* () {
         });
         const now = yield* DateTime.now;
         const childId = AgentProfileId.make(`profile:${yield* random.uuidV4()}`);
-        const eventId = `agent-profile-event:${yield* random.uuidV4()}`;
+        const eventId = yield* newAuditEventId;
         return yield* store.createChild({
           parentProfileId,
           callerThreadId,

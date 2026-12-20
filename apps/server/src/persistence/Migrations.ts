@@ -567,6 +567,7 @@ const praxisMigrationEntries = [
   [1, "ProjectionProjectsKind", () => import("./PraxisMigrations/001_ProjectionProjectsKind.ts")],
   [2, "AgentProfiles", () => import("./PraxisMigrations/002_AgentProfiles.ts")],
   [3, "AgentProfileLineage", () => import("./PraxisMigrations/003_AgentProfileLineage.ts")],
+  [4, "AgentProfileLiveNames", () => import("./PraxisMigrations/004_AgentProfileLiveNames.ts")],
 ] as const;
 
 export const praxisMigrationManifest = praxisMigrationEntries.map(

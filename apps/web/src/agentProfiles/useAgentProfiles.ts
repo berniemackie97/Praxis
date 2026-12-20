@@ -18,6 +18,7 @@ import {
   agentProfilesCreateCommand,
   agentProfilesListCommand,
   agentProfilesListVersion,
+  agentProfilesUnarchiveCommand,
   agentProfilesUpdateCommand,
   refreshAgentProfiles,
   subscribeToAgentProfiles,
@@ -101,19 +102,19 @@ export function useAgentProfiles(environmentId: EnvironmentId | null) {
     }
     return updated;
   };
-  const archive = async (profileId: AgentProfile["id"]) => {
+  const setArchived = async (profileId: AgentProfile["id"], archived: boolean) => {
     if (environmentId === null) return undefined;
-    const archived = await run(agentProfilesArchiveCommand, {
-      environmentId,
-      input: { profileId },
-    });
-    if (archived !== undefined) {
-      upsert(archived);
+    const changed = await run(
+      archived ? agentProfilesArchiveCommand : agentProfilesUnarchiveCommand,
+      { environmentId, input: { profileId } },
+    );
+    if (changed !== undefined) {
+      upsert(changed);
       refreshAgentProfiles(environmentId);
     }
-    return archived;
+    return changed;
   };
 
   // A disconnected page shows nothing without writing state from the effect.
-  return { profiles: environmentId === null ? [] : profiles, error, create, update, archive };
+  return { profiles: environmentId === null ? [] : profiles, error, create, update, setArchived };
 }

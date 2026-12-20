@@ -5144,6 +5144,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Thread ${command.threadId} is deleted.`,
       });
     }
+    // Only an agent's dispatch carries a mode limit; the owner's own client has none.
+    if (
+      command.type === "thread.runtime-mode.set" &&
+      isRuntimeModeAbove(command.runtimeMode, thread.agentProfile?.runtimeModeCeiling) &&
+      (yield* DispatchModeLimit) !== undefined
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Thread ${command.threadId} runs as a bot limited to ${thread.agentProfile?.runtimeModeCeiling}. Only its owner can raise that.`,
+      });
+    }
     if (
       command.type === "thread.pull-request.watch" &&
       command.watching &&
@@ -6453,7 +6465,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               }
             : thread;
         case "thread.runtime-mode.set":
-          return { ...thread, runtimeMode: command.runtimeMode, updatedAt: now };
+          return {
+            ...thread,
+            runtimeMode: command.runtimeMode,
+            // The owner raising a bot's thread raises its ceiling, so the two never disagree.
+            ...(thread.agentProfile !== undefined &&
+            isRuntimeModeAbove(command.runtimeMode, thread.agentProfile.runtimeModeCeiling)
+              ? {
+                  agentProfile: {
+                    ...thread.agentProfile,
+                    runtimeModeCeiling: command.runtimeMode,
+                  },
+                }
+              : {}),
+            updatedAt: now,
+          };
         case "thread.interaction-mode.set":
           return { ...thread, interactionMode: command.interactionMode, updatedAt: now };
         case "thread.model-selection.set":

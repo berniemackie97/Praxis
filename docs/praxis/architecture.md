@@ -203,6 +203,10 @@ Until the Rust core reaches cross-platform and live-provider parity, `apps/serve
 5. **Server-side capability enforcement** (`RuntimePolicy.ts`, `ThreadCapabilitiesService.ts`, `McpToolAccess.ts`) ensuring personal/knowledge/workforce threads do not inherit coding-harness permissions.
 6. **Thin pillar adapters**: `apps/server/src/knowledge/LogosKnowledgeClient.ts` (and future `src/logos/` and `src/argos/` services) translate authenticated Techne WS/MCP requests into Rust core `/v1/*` calls without duplicating canonical Logos or Argos state.
 
+### Bot Permission Modes
+
+A bot has one ceiling: the highest mode its threads may run in. The owner moves it up or down, for new threads in **Settings → Agent profiles**, or for one running thread by changing that thread's mode, which raises its ceiling when the new mode is above it. An agent never raises a ceiling, whatever its own mode: the bots it creates and the threads it starts stay at or below the mode it runs in now. An administrator's `limits.maxRuntimeMode` still caps both.
+
 ### Evolution Rule
 
 New Logos and Argos capabilities are implemented in the Praxis Rust core behind versioned `/v1/*` contracts first, then exposed to Techne clients through thin Effect services in `apps/server` and typed schemas in `packages/contracts`. Techne never builds a parallel memory database, workflow engine, or approval authority.

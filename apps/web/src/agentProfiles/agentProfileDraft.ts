@@ -3,6 +3,7 @@ import type {
   AgentProfilesCreateInput,
   AgentProfilesUpdateInput,
   AgentSpawnPolicy,
+  RuntimeMode,
 } from "@t3tools/contracts";
 
 /** What the settings form holds while creating or editing one profile. */
@@ -12,6 +13,7 @@ export interface AgentProfileDraft {
   description: string;
   instructions: string;
   spawnPolicy: AgentSpawnPolicy;
+  runtimeModeCeiling: RuntimeMode;
 }
 
 export const emptyAgentProfileDraft = (): AgentProfileDraft => ({
@@ -19,6 +21,7 @@ export const emptyAgentProfileDraft = (): AgentProfileDraft => ({
   description: "",
   instructions: "",
   spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+  runtimeModeCeiling: "full-access",
 });
 
 export const agentProfileDraftOf = (profile: AgentProfile): AgentProfileDraft => ({
@@ -27,6 +30,7 @@ export const agentProfileDraftOf = (profile: AgentProfile): AgentProfileDraft =>
   description: profile.description ?? "",
   instructions: profile.instructions,
   spawnPolicy: profile.spawnPolicy,
+  runtimeModeCeiling: profile.runtimeModeCeiling,
 });
 
 export type AgentProfileSave =
@@ -49,6 +53,7 @@ export function agentProfileDraftSave(draft: AgentProfileDraft): AgentProfileSav
         name,
         instructions: draft.instructions,
         spawnPolicy: draft.spawnPolicy,
+        runtimeModeCeiling: draft.runtimeModeCeiling,
         ...(description === "" ? {} : { description }),
       },
     };
@@ -61,6 +66,7 @@ export function agentProfileDraftSave(draft: AgentProfileDraft): AgentProfileSav
       description: description === "" ? null : description,
       instructions: draft.instructions,
       spawnPolicy: draft.spawnPolicy,
+      runtimeModeCeiling: draft.runtimeModeCeiling,
     },
   };
 }

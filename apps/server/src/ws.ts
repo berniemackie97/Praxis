@@ -4517,6 +4517,8 @@ const layerWsRpc = (
             agentProfiles.create({ ...input, createdBy: { kind: "owner" } }),
           [WS_METHODS.agentProfilesUpdate]: (input) => agentProfiles.update(input),
           [WS_METHODS.agentProfilesArchive]: ({ profileId }) => agentProfiles.archive(profileId),
+          [WS_METHODS.agentProfilesUnarchive]: ({ profileId }) =>
+            agentProfiles.unarchive(profileId),
           [WS_METHODS.botsCallIn]: (input) => botCallIn.callIn(input),
           [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
             TraceDiagnostics.readTraceDiagnostics({

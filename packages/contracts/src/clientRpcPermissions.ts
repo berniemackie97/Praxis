@@ -31,6 +31,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentProfilesCreate]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentProfilesUpdate]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentProfilesArchive]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentProfilesUnarchive]: AuthOrchestrationOperateScope,
   // A call-in starts an agent in the thread, as sending a message does.
   [WS_METHODS.botsCallIn]: AuthOrchestrationOperateScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,

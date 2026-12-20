@@ -555,6 +555,7 @@ import {
   AgentProfilesGetInput,
   AgentProfilesListInput,
   AgentProfilesListResult,
+  AgentProfilesUnarchiveInput,
   AgentProfilesUpdateInput,
 } from "./agentProfile.ts";
 import { BotCallInError, BotCallInInput, BotCallInResult } from "./botMention.ts";
@@ -710,6 +711,7 @@ export const WS_METHODS = {
   agentProfilesCreate: "agentProfiles.create",
   agentProfilesUpdate: "agentProfiles.update",
   agentProfilesArchive: "agentProfiles.archive",
+  agentProfilesUnarchive: "agentProfiles.unarchive",
   botsCallIn: "bots.callIn",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
   serverPrepareAcpRegistryAgent: "server.prepareAcpRegistryAgent",
@@ -1314,6 +1316,12 @@ const WsAgentProfilesUpdateRpc = Rpc.make(WS_METHODS.agentProfilesUpdate, {
 
 const WsAgentProfilesArchiveRpc = Rpc.make(WS_METHODS.agentProfilesArchive, {
   payload: AgentProfilesArchiveInput,
+  success: AgentProfile,
+  error: AgentProfileRpcErrorUnion,
+});
+
+const WsAgentProfilesUnarchiveRpc = Rpc.make(WS_METHODS.agentProfilesUnarchive, {
+  payload: AgentProfilesUnarchiveInput,
   success: AgentProfile,
   error: AgentProfileRpcErrorUnion,
 });
@@ -2968,6 +2976,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentProfilesCreateRpc,
   WsAgentProfilesUpdateRpc,
   WsAgentProfilesArchiveRpc,
+  WsAgentProfilesUnarchiveRpc,
   WsBotsCallInRpc,
   WsServerSearchAcpRegistryRpc,
   WsServerPrepareAcpRegistryAgentRpc,

@@ -5,13 +5,21 @@ import {
   AGENT_PROFILE_MAX_CHILDREN,
   AGENT_PROFILE_NAME_MAX_LENGTH,
 } from "@t3tools/contracts";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { ArchiveIcon, ArchiveRestoreIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import { runtimeModeConfig, runtimeModeOptions } from "../components/chat/runtimeModeConfig";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "../components/ui/select";
 import { Switch } from "../components/ui/switch";
 import { Textarea } from "../components/ui/textarea";
 import {
@@ -31,8 +39,9 @@ import { useAgentProfiles } from "./useAgentProfiles";
 
 export function AgentProfilesSettings() {
   const gt = useGT();
+  const m = useMessages();
   const environmentId = usePrimaryEnvironmentId();
-  const { profiles, error, create, update, archive } = useAgentProfiles(environmentId);
+  const { profiles, error, create, update, setArchived } = useAgentProfiles(environmentId);
   const [draft, setDraft] = useState<AgentProfileDraft | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -115,7 +124,16 @@ export function AgentProfilesSettings() {
                   </span>
                 }
                 control={
-                  profile.archivedAt != null ? null : (
+                  profile.archivedAt != null ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void setArchived(profile.id, false)}
+                    >
+                      <ArchiveRestoreIcon />
+                      <T>Unarchive</T>
+                    </Button>
+                  ) : (
                     <span className="flex items-center gap-2">
                       <Button
                         size="sm"
@@ -124,8 +142,12 @@ export function AgentProfilesSettings() {
                       >
                         <T>Edit</T>
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => void archive(profile.id)}>
-                        <Trash2Icon />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void setArchived(profile.id, true)}
+                      >
+                        <ArchiveIcon />
                         <T>Archive</T>
                       </Button>
                     </span>
@@ -192,6 +214,35 @@ export function AgentProfilesSettings() {
                 <T>
                   Sent as configuration for the agent's role. It never overrides system or safety
                   instructions and grants no tools.
+                </T>
+              </p>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="agent-profile-ceiling">
+                <T>Highest permission mode</T>
+              </Label>
+              <Select
+                value={draft.runtimeModeCeiling}
+                onValueChange={(value) => {
+                  const mode = runtimeModeOptions.find((candidate) => candidate === value);
+                  if (mode !== undefined) updateDraft({ runtimeModeCeiling: mode });
+                }}
+              >
+                <SelectTrigger id="agent-profile-ceiling" size="sm" className="w-fit">
+                  <SelectValue>{m(runtimeModeConfig[draft.runtimeModeCeiling].label)}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="start" alignItemWithTrigger={false}>
+                  {runtimeModeOptions.map((mode) => (
+                    <SelectItem key={mode} value={mode}>
+                      {m(runtimeModeConfig[mode].label)}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                <T>
+                  New threads with this bot start at or below this mode. Only you can raise it; a
+                  bot cannot.
                 </T>
               </p>
             </div>

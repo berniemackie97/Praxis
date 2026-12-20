@@ -9,6 +9,7 @@ import {
 } from "./agentProfileDraft";
 
 const profileId = AgentProfileId.make("profile:reviewer");
+const runtimeModeCeiling = "auto" as const;
 const spawnPolicy = { canCreateAgents: true, maxChildDepth: 2, maxChildren: 3 };
 
 describe("agent profile settings draft", () => {
@@ -19,10 +20,16 @@ describe("agent profile settings draft", () => {
       instructions: "Review carefully.",
       description: "   ",
       spawnPolicy,
+      runtimeModeCeiling,
     });
     expect(save).toEqual({
       kind: "create",
-      input: { name: "Reviewer", instructions: "Review carefully.", spawnPolicy },
+      input: {
+        name: "Reviewer",
+        instructions: "Review carefully.",
+        spawnPolicy,
+        runtimeModeCeiling,
+      },
     });
   });
 
@@ -33,6 +40,7 @@ describe("agent profile settings draft", () => {
       instructions: "x",
       description: " Reviews changes ",
       spawnPolicy,
+      runtimeModeCeiling,
     });
     expect(save).toMatchObject({
       kind: "create",
@@ -47,8 +55,8 @@ describe("agent profile settings draft", () => {
       description: "old",
       instructions: "x",
       spawnPolicy,
+      runtimeModeCeiling,
       depth: 0,
-      runtimeModeCeiling: "full-access",
       createdBy: { kind: "owner" },
       createdAt: DateTime.makeUnsafe("2026-12-19T10:00:00.000Z"),
       updatedAt: DateTime.makeUnsafe("2026-12-19T10:00:00.000Z"),
@@ -61,6 +69,7 @@ describe("agent profile settings draft", () => {
         description: null,
         instructions: "x",
         spawnPolicy,
+        runtimeModeCeiling,
       },
     });
   });

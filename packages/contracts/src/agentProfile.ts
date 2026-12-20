@@ -85,7 +85,10 @@ export const AgentProfile = Schema.Struct({
     Schema.isBetween({ minimum: 0, maximum: AGENT_PROFILE_MAX_CHILD_DEPTH }),
   ).pipe(Schema.withDecodingDefault(Effect.succeed(0))),
   createdByThreadId: Schema.optional(ThreadId),
-  /** This profile's threads never run above this mode, whatever a caller asks for. */
+  /**
+   * The highest mode this bot's new threads start in. Only the owner sets it, up or down; an
+   * agent can only create a child at or below its own. See `docs/praxis/architecture.md`.
+   */
   runtimeModeCeiling: RuntimeMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("full-access" as const)),
   ),
@@ -405,7 +408,11 @@ export const agentProfileSummaryOf = (profile: AgentProfile): AgentProfileSummar
 });
 
 /** The audit types A2 writes; one row per profile lifecycle change. */
-export const AgentProfileAuditEventType = Schema.Literals(["profile.spawned", "profile.archived"]);
+export const AgentProfileAuditEventType = Schema.Literals([
+  "profile.spawned",
+  "profile.archived",
+  "profile.unarchived",
+]);
 export type AgentProfileAuditEventType = typeof AgentProfileAuditEventType.Type;
 
 /**
@@ -460,6 +467,8 @@ export const AgentProfilesUpdateInput = Schema.Struct({
   /** `null` clears it. */
   modelPreference: Schema.optional(Schema.NullOr(ModelSelection)),
   spawnPolicy: Schema.optional(AgentSpawnPolicy),
+  /** Applies to threads this bot starts from now on. */
+  runtimeModeCeiling: Schema.optional(RuntimeMode),
   /** Pins this bot as the Front desk lead; `true` clears the flag on every other profile. */
   frontDesk: Schema.optional(Schema.Boolean),
 });
@@ -467,6 +476,9 @@ export type AgentProfilesUpdateInput = typeof AgentProfilesUpdateInput.Type;
 
 export const AgentProfilesArchiveInput = Schema.Struct({ profileId: AgentProfileId });
 export type AgentProfilesArchiveInput = typeof AgentProfilesArchiveInput.Type;
+
+export const AgentProfilesUnarchiveInput = Schema.Struct({ profileId: AgentProfileId });
+export type AgentProfilesUnarchiveInput = typeof AgentProfilesUnarchiveInput.Type;
 
 export class AgentProfileNotFoundError extends Schema.TaggedError<AgentProfileNotFoundError>()(
   "AgentProfileNotFoundError",
@@ -526,6 +538,7 @@ export const AgentProfileOperation = Schema.Literals([
   "create",
   "update",
   "archive",
+  "unarchive",
   "spawn",
   "children",
   "audit",

@@ -23,6 +23,11 @@ export const agentProfilesArchiveCommand = createEnvironmentRpcCommand(connectio
   tag: WS_METHODS.agentProfilesArchive,
 });
 
+export const agentProfilesUnarchiveCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:agent-profiles:unarchive",
+  tag: WS_METHODS.agentProfilesUnarchive,
+});
+
 export const botCallInCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:bots:call-in",
   tag: WS_METHODS.botsCallIn,
