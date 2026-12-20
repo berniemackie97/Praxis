@@ -9,9 +9,10 @@ test(
     await t3.project("bot-call-in");
     await t3.open();
 
-    // Make Iris from the sidebar: her first message is her job.
+    // Make Juno from the sidebar: its first message is its job. Scenarios share one server, so
+    // each names its own bot.
     await screen.getByRole("button", { name: /New bot/ }).tap();
-    await screen.getByRole("textbox", { name: "Bot name" }).fill("Iris");
+    await screen.getByRole("textbox", { name: "Bot name" }).fill("Juno");
     const composer = screen.getByTestId("composer-editor");
     await composer.fill("Keep this conversation.");
     await composer.press("Enter");
@@ -19,12 +20,12 @@ test(
 
     // Type @ in an ordinary thread: bots lead the existing mention menu.
     await composer.fill("Please check this @");
-    await screen.getByRole("option", /^Iris/).tap();
+    await screen.getByRole("option", /^Juno/).tap();
     await composer.press("Enter");
 
     // The call-in is a delegated subagent row of this thread, named for the bot. It shows
     // once in the run that spawned it and once more when its result wakes the thread.
-    const subagent = screen.getByRole("button", { name: "Open Iris", exact: true }).first();
+    const subagent = screen.getByRole("button", { name: "Open Juno", exact: true }).first();
     await subagent.waitFor({ timeout: 60_000 });
     // The child's answer is projected onto the parent's subagent row once it settles.
     await expect

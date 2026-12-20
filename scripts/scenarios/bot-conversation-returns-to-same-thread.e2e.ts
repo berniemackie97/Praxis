@@ -22,7 +22,7 @@ test(
 
     // A fresh load forgets the client's list; the bot row still finds the same thread.
     await t3.open();
-    await screen.getByRole("button", { name: /Iris/ }).tap();
+    await screen.getByRole("button", { name: /^Iris/ }).tap();
     await expect(browser).toHaveURL(new RegExp(`${threadPath.replaceAll("/", "\\/")}$`));
     await app.screenshot("same-conversation");
   },
