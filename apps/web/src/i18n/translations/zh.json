@@ -22349,5 +22349,8 @@
   "6baed3f72fae8556": "Agent profiles",
   "14314076c320215c": ["根机器人 · 深度 ", ["number"]],
   "b17016af35d91d2a": [["name"], " 的子机器人 · 深度 ", ["number"]],
-  "20a7382c69cbb085": [" · 子机器人：", ["names"]]
+  "20a7382c69cbb085": [" · 子机器人：", ["names"]],
+  "cb0eed094ef20609": "Front desk",
+  "6141b064a8d896f1": ["Stop using ", ["name"], " as the front desk"],
+  "ad275e64d112df38": ["Use ", ["name"], " as the front desk"]
 }

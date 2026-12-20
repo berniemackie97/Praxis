@@ -224,9 +224,19 @@ const make = Effect.gen(function* () {
             ? { modelPreference: undefined }
             : { modelPreference: input.modelPreference }),
         ...(input.spawnPolicy === undefined ? {} : { spawnPolicy: input.spawnPolicy }),
+        ...(input.frontDesk === undefined ? {} : { frontDesk: input.frontDesk }),
         updatedAt: now,
       };
       yield* store.update(next);
+      // One front desk: pinning this bot retires the flag on the others, archived ones included,
+      // so a stale pin cannot come back. Unpinning leaves none, which is the default.
+      if (input.frontDesk === true) {
+        const others = yield* store.list({ includeArchived: true });
+        for (const other of others) {
+          if (other.id === next.id || other.frontDesk !== true) continue;
+          yield* store.update({ ...other, frontDesk: false, updatedAt: now });
+        }
+      }
       return next;
     }),
 

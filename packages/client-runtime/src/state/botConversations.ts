@@ -22,6 +22,15 @@ export function sidebarBots(profiles: ReadonlyArray<AgentProfile>): ReadonlyArra
     .sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
 }
 
+/**
+ * The optional Front desk lead: the live root bot the owner pinned, in the same stable order as
+ * the bot rows. A pin on a helper or an archived bot is ignored, and no other bot is promoted in
+ * its place: unpinning or archiving the lead simply removes the entry.
+ */
+export function frontDeskBot(profiles: ReadonlyArray<AgentProfile>): AgentProfile | null {
+  return sidebarBots(profiles).find((profile) => profile.frontDesk === true) ?? null;
+}
+
 export interface BotProjectScope {
   /** Projects the sidebar is filtered to; absent means every project. */
   readonly projectIds?: ReadonlySet<ProjectId> | undefined;

@@ -89,10 +89,10 @@ it("opens a bot's conversation, or starts its draft, and never hijacks a plain d
   );
 
   // Helpers are not regulars: only root bots get a row.
-  await expect.element(screen.getByRole("button", { name: /Iris/ })).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: /Helper/ })).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: /^Iris/ })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: /^Helper/ })).not.toBeInTheDocument();
 
-  await screen.getByRole("button", { name: /Iris/ }).click();
+  await screen.getByRole("button", { name: /^Iris/ }).click();
   expect(onOpenBot).toHaveBeenCalledTimes(1);
   expect(onOpenBot.mock.calls[0]![0]).toMatchObject({ id: iris });
   expect(onOpenBot.mock.calls[0]![1]).toMatchObject({ id: "thread:iris" });
@@ -117,6 +117,73 @@ it("offers a draft for a bot whose conversation this client does not list", asyn
     </SidebarProvider>,
   );
 
-  await userEvent.click(screen.getByRole("button", { name: /Iris/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^Iris/ }));
   expect(onOpenBot).toHaveBeenCalledWith(expect.objectContaining({ id: iris }), null);
+});
+
+it("opens the front desk once, and still opens the other bots directly", async () => {
+  threads.rows = [botThread("thread:iris")];
+  const onOpenBot = vi.fn();
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBots
+        environmentId={environmentId}
+        profiles={[profile(iris, "Iris", { frontDesk: true }), profile(helper, "Moss")]}
+        projectIds={undefined}
+        activeThreadKey={null}
+        onOpenBot={onOpenBot}
+        onNewBot={() => {}}
+      />
+    </SidebarProvider>,
+  );
+
+  // One entry for the lead: not a second ordinary row beside it.
+  screen.getByRole("button", { name: /^Iris/ });
+  await expect.element(screen.getByText("Front desk")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: /^Iris/ }));
+  expect(onOpenBot.mock.calls[0]![0]).toMatchObject({ id: iris });
+
+  // A direct bot is unchanged.
+  await userEvent.click(screen.getByRole("button", { name: /^Moss/ }));
+  expect(onOpenBot.mock.calls[1]![0]).toMatchObject({ id: helper });
+});
+
+it("shows no front desk for an archived lead, and only New bot when there are no bots", async () => {
+  threads.rows = [];
+  const first = await render(
+    <SidebarProvider>
+      <SidebarBots
+        environmentId={environmentId}
+        profiles={[
+          profile(iris, "Iris", {
+            frontDesk: true,
+            archivedAt: DateTime.makeUnsafe("2026-02-01T00:00:00Z"),
+          }),
+          profile(helper, "Moss"),
+        ]}
+        projectIds={undefined}
+        activeThreadKey={null}
+        onOpenBot={() => {}}
+        onNewBot={() => {}}
+      />
+    </SidebarProvider>,
+  );
+  await expect.element(first.getByText("Front desk")).not.toBeInTheDocument();
+  await expect.element(first.getByRole("button", { name: /^Moss/ })).toBeVisible();
+  await first.unmount();
+
+  const second = await render(
+    <SidebarProvider>
+      <SidebarBots
+        environmentId={environmentId}
+        profiles={[]}
+        projectIds={undefined}
+        activeThreadKey={null}
+        onOpenBot={() => {}}
+        onNewBot={() => {}}
+      />
+    </SidebarProvider>,
+  );
+  await expect.element(second.getByRole("button", { name: /New bot/ })).toBeVisible();
+  await expect.element(second.getByText("Front desk")).not.toBeInTheDocument();
 });

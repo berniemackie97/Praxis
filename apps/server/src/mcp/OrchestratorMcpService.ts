@@ -1814,32 +1814,6 @@ const make = Effect.gen(function* () {
     );
   });
 
-  /** Whether `targetProfileId` is the caller, an ancestor, or a descendant: one bot family. */
-  const profileInLineage = Effect.fn("OrchestratorMcpService.profileInLineage")(function* (
-    callerProfileId: AgentProfileId,
-    targetProfileId: AgentProfileId,
-  ) {
-    if (callerProfileId === targetProfileId) return true;
-    const holdsAncestor = Effect.fn("OrchestratorMcpService.profileInLineage.holdsAncestor")(
-      function* (from: AgentProfileId, wanted: AgentProfileId) {
-        let current = yield* agentProfiles.get(from);
-        const seen = new Set<string>([current.id]);
-        while (current.parentProfileId !== undefined) {
-          const next = current.parentProfileId;
-          if (next === wanted) return true;
-          if (seen.has(next)) return false;
-          seen.add(next);
-          current = yield* agentProfiles.get(next);
-        }
-        return false;
-      },
-    );
-    return (
-      (yield* holdsAncestor(callerProfileId, targetProfileId)) ||
-      (yield* holdsAncestor(targetProfileId, callerProfileId))
-    );
-  });
-
   const resolveProjectTarget = (
     parent: Pick<OrchestrationV2ThreadProjection, "thread"> | undefined,
     projectId: ProjectId | undefined,
@@ -3955,10 +3929,7 @@ const make = Effect.gen(function* () {
         );
       }
       const profiles = yield* agentProfiles
-        .listChildren({
-          parentProfileId: binding.profileId,
-          includeArchived: input.includeArchived ?? false,
-        })
+        .list({ includeArchived: input.includeArchived ?? false })
         .pipe(
           Effect.mapError((error) =>
             error._tag === "AgentProfileStoreError"
@@ -3980,19 +3951,9 @@ const make = Effect.gen(function* () {
         );
       }
       const targetProfileId = input.profileId ?? binding.profileId;
-      const inLineage = yield* profileInLineage(binding.profileId, targetProfileId).pipe(
-        Effect.mapError((error) =>
-          error._tag === "AgentProfileStoreError"
-            ? failure("orchestration_error", error.message)
-            : failure("capability_denied", error.message),
-        ),
-      );
-      if (!inLineage) {
-        return yield* failure(
-          "capability_denied",
-          `Agent profile ${targetProfileId} is not in this bot's lineage.`,
-        );
-      }
+      // Any bot in this environment is readable, not only the caller's descendants: a lead has
+      // to inspect the bots the owner made itself. The profile store is the environment's own,
+      // so an id from another environment is simply not found.
       const lineage = yield* agentProfiles
         .lineage(targetProfileId)
         .pipe(

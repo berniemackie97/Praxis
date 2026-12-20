@@ -124,6 +124,9 @@ export const ChatHeader = memo(function ChatHeader({
       : botProfiles.filter(
           (profile) => profile.parentProfileId === bot.profileId && profile.archivedAt == null,
         ).length;
+  const botIsFrontDesk =
+    bot != null &&
+    botProfiles.some((profile) => profile.id === bot.profileId && profile.frontDesk === true);
   const activeProjectName = activeProject
     ? activeProject.isScratch
       ? gt`No project`
@@ -411,7 +414,7 @@ export const ChatHeader = memo(function ChatHeader({
               <BotAvatar profile={{ id: bot.profileId, name: bot.name }} size="sm" />
               <span className="min-w-0 truncate font-medium">{bot.name}</span>
               <Badge variant="outline" size="sm">
-                {gt`Depth ${{ number: bot.depth }}`}
+                {botIsFrontDesk ? gt`Front desk` : gt`Depth ${{ number: bot.depth }}`}
               </Badge>
               <span className="hidden sm:inline-flex">
                 <Badge variant="outline" size="sm">
