@@ -39,7 +39,9 @@ export type AgentProfileInstructions = typeof AgentProfileInstructions.Type;
 
 /**
  * What an agent may start. `maxChildDepth` counts levels below this agent (1 = children but no
- * grandchildren); `maxChildren` counts children this agent may create. Both only ever narrow.
+ * grandchildren). `maxChildren` counts live child *profiles* this agent may create with
+ * `bot_create`; delegating a task, calling a bot into a turn, or starting a thread does not
+ * consume one. Both only ever narrow.
  */
 export const AgentSpawnPolicy = Schema.Struct({
   canCreateAgents: Schema.Boolean,

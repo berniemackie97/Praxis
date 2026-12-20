@@ -257,6 +257,58 @@ it.effect("refuses the send, and so loses no message, when its bot cannot be cal
   }).pipe(Effect.provide(makeLayer()));
 });
 
+it.effect("helper slots limit created bots, not called-in tasks", () => {
+  const projectId = ProjectId.make("project:bot-slots");
+  const threadId = ThreadId.make("thread:bot-slots");
+  return Effect.gen(function* () {
+    const profiles = yield* AgentProfileService.AgentProfileService;
+    yield* seedProject(projectId);
+    const parent = yield* profiles.create({
+      name: "Lead",
+      instructions: "Coordinate.",
+      spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 1 },
+      createdBy: { kind: "owner" },
+    });
+    const [iris, moss] = yield* Effect.forEach(["Iris", "Moss"], (name) =>
+      profiles.create({
+        name,
+        instructions: "Help.",
+        spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+        createdBy: { kind: "owner" },
+      }),
+    );
+    yield* createThread({
+      threadId,
+      projectId,
+      agentProfile: parentBinding({
+        profileId: parent.id,
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 1 },
+      }),
+    });
+    // The only helper slot goes to a created bot profile.
+    yield* profiles.createChild(
+      parent.id,
+      threadId,
+      { name: "Helper", instructions: "Help." },
+      "slot-1",
+    );
+    // Calling bots in delegates tasks; it takes no helper slot.
+    yield* send({
+      threadId,
+      messageId: MessageId.make("message:bot-slots"),
+      botCallIns: [iris!.id, moss!.id],
+    });
+    yield* runCallIn;
+    expect(yield* calledIn(threadId)).toHaveLength(2);
+    // And the full slot still refuses the next created bot.
+    const refused = yield* profiles
+      .createChild(parent.id, threadId, { name: "Extra", instructions: "Help." }, "slot-2")
+      .pipe(Effect.flip);
+    expect(refused._tag).toBe("AgentProfileSpawnDeniedError");
+    expect(refused._tag === "AgentProfileSpawnDeniedError" && refused.reason).toBe("child-limit");
+  }).pipe(Effect.provide(makeLayer()));
+});
+
 it.effect("a bot archived after the send is skipped, and the others are still called in", () => {
   const projectId = ProjectId.make("project:bot-race");
   const threadId = ThreadId.make("thread:bot-race");

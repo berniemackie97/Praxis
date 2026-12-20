@@ -203,6 +203,15 @@ Until the Rust core reaches cross-platform and live-provider parity, `apps/serve
 5. **Server-side capability enforcement** (`RuntimePolicy.ts`, `ThreadCapabilitiesService.ts`, `McpToolAccess.ts`) ensuring personal/knowledge/workforce threads do not inherit coding-harness permissions.
 6. **Thin pillar adapters**: `apps/server/src/knowledge/LogosKnowledgeClient.ts` (and future `src/logos/` and `src/argos/` services) translate authenticated Techne WS/MCP requests into Rust core `/v1/*` calls without duplicating canonical Logos or Argos state.
 
+### Agent Profile Storage
+
+Agent profiles are stored by the Techne server in its local SQLite database
+(`apps/server/src/argos/agentProfiles/AgentProfileStore.ts`), not in the Praxis Rust core. This is
+the MVP authority: a profile, its lineage, audit rows and spawn receipts are local to one
+environment, which is why a profile id from another environment is simply not found. The Rust
+core is the planned future home (`/v1/agents`); when it lands, `apps/server` keeps only the thin
+Effect client and the local store becomes an import source, never a second authority.
+
 ### Bot Permission Modes
 
 A bot has one ceiling: the highest mode its threads may run in. The owner moves it up or down, for new threads in **Settings → Agent profiles**, or for one running thread by changing that thread's mode, which raises its ceiling when the new mode is above it. An agent never raises a ceiling, whatever its own mode: the bots it creates and the threads it starts stay at or below the mode it runs in now. An administrator's `limits.maxRuntimeMode` still caps both.

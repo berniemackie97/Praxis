@@ -2,6 +2,8 @@ import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  type AgentProfileBinding,
+  AgentProfileId,
   CommandId,
   EnvironmentId,
   EventId,
@@ -450,6 +452,7 @@ const createThread = (
   laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>,
   laptopRepo: string,
   id = threadId,
+  agentProfile?: AgentProfileBinding,
 ) =>
   laptopEnv.orchestrator.dispatch({
     type: "thread.create",
@@ -464,6 +467,7 @@ const createThread = (
     interactionMode: "default",
     branch: null,
     worktreePath: laptopRepo,
+    ...(agentProfile === undefined ? {} : { agentProfile }),
   });
 
 const seedThread = (laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>, laptopRepo: string) =>
@@ -550,6 +554,40 @@ it.live("finishes the original thread move after disconnecting during packaging"
         ({ thread }) => thread.handoff?.state === "departed",
       );
       expect(after.thread.handoff?.handoffId).toBe(source.thread.handoff?.handoffId);
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("refuses to move a thread that runs as a bot", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { root, laptopRepo, boxRepo } = yield* makeRepos;
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+      const a = yield* makeLaptop(laptopRepo, turns);
+      yield* linkTo(a.links, b, "full-access");
+      const botThreadId = ThreadId.make("thread:laptop-bot");
+      yield* createThread(a, laptopRepo, botThreadId, {
+        profileId: AgentProfileId.make("profile:reviewer"),
+        name: "Reviewer",
+        instructions: "Review changes carefully.",
+        spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+        depth: 0,
+        runtimeModeCeiling: "full-access",
+      });
+      const refused = yield* a.handoff
+        .start({
+          threadId: botThreadId,
+          environmentId: box.environmentId,
+          projectId: ProjectId.make("project:box"),
+        })
+        .pipe(Effect.flip);
+      expect(refused._tag).toBe("ThreadHandoffError");
+      expect(refused.message).toContain("Reviewer");
+      // Nothing left the laptop: the thread keeps no move state.
+      const source = yield* a.orchestrator.getThreadProjection(botThreadId);
+      expect(source.thread.handoff).toBeUndefined();
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );
