@@ -13888,11 +13888,14 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     const listOlderSettledThreads: ProjectionStoreV2Shape["listOlderSettledThreads"] = Effect.fn(
       "ProjectionStore.listOlderSettledThreads",
     )(function* ({ before, projectIds, agentProfileId, limit }) {
-      // Both indexes cover every field read here, so neither path seeks thread payloads.
+      // Each index covers every field read here, so no path seeks thread payloads. A bot's
+      // conversation filters on its profile id, which only the agent index holds.
       const index =
-        projectIds === undefined
-          ? sql`INDEXED BY orchestration_v2_projection_threads_active_shell_idx`
-          : sql`INDEXED BY orchestration_v2_projection_threads_project_settled_idx`;
+        agentProfileId !== undefined
+          ? sql`INDEXED BY orchestration_v2_projection_threads_agent_settled_idx`
+          : projectIds === undefined
+            ? sql`INDEXED BY orchestration_v2_projection_threads_active_shell_idx`
+            : sql`INDEXED BY orchestration_v2_projection_threads_project_settled_idx`;
       const field = (path: string) => {
         const raw = sql.literal(`json_extract(t.payload_json, '${path}')`);
         // An indexed root id proves json_valid. Otherwise let json_extract handle legacy

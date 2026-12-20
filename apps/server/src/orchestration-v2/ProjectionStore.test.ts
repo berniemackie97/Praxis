@@ -4016,14 +4016,28 @@ it.effect("SQL list older settled threads below a cursor", () =>
       counts: [{ projectId: ProjectId.make("project:b"), count: 1 }],
     });
     // A bot's conversation is found by profile id, not by paging the whole shelf.
-    assert.deepEqual(
-      (yield* store.listOlderSettledThreads({
+    const botTraced = traceSqlStatements();
+    const botRowIds = (yield* store
+      .listOlderSettledThreads({
         before,
         agentProfileId: AgentProfileId.make("profile:iris"),
         limit: 10,
-      })).threadIds,
-      [id("a"), id("c")],
+      })
+      .pipe(Effect.withTracer(botTraced.tracer))).threadIds;
+    assert.deepEqual(botRowIds, [id("a"), id("c")]);
+    const botQuery = botTraced.statements.find((statement) =>
+      statement.includes("FROM orchestration_v2_projection_threads t"),
     );
+    assert.isDefined(botQuery);
+    const botPlan = (yield* sql.unsafe<{ readonly detail: string }>(
+      `EXPLAIN QUERY PLAN ${botQuery}`,
+      [AgentProfileId.make("profile:iris"), before.settledAt, 10],
+    ))
+      .map((row) => row.detail)
+      .join("\n");
+    // The profile id comes from the index; the shelf index would parse every settled payload.
+    assert.include(botPlan, "orchestration_v2_projection_threads_agent_settled_idx");
+    assert.notInclude(botPlan, "orchestration_v2_projection_threads_active_shell_idx");
     assert.deepEqual(
       yield* store.listOlderSettledThreads({
         before,
