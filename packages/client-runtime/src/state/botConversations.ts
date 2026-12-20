@@ -1,0 +1,150 @@
+import {
+  isListedThreadLineage,
+  type AgentProfile,
+  type AgentProfileId,
+  type ProjectId,
+  type ThreadId,
+} from "@t3tools/contracts";
+
+import type { EnvironmentThreadShell } from "./models.ts";
+import { resolveThreadListStatus } from "./threadStatus.ts";
+
+/**
+ * The rules that turn Argos profiles and ordinary threads into the bot rows of the sidebar and
+ * the bot identity of a conversation. A bot's conversation is derived, never stored: it is the
+ * newest listed thread whose fixed profile binding names the bot.
+ */
+
+/** Bots a person made and can still talk to: roots only, never helpers or archived ones. */
+export function sidebarBots(profiles: ReadonlyArray<AgentProfile>): ReadonlyArray<AgentProfile> {
+  return profiles
+    .filter((profile) => profile.depth === 0 && profile.archivedAt == null)
+    .sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
+}
+
+export interface BotProjectScope {
+  /** Projects the sidebar is filtered to; absent means every project. */
+  readonly projectIds?: ReadonlySet<ProjectId> | undefined;
+}
+
+function isConversationThread(thread: EnvironmentThreadShell, scope: BotProjectScope): boolean {
+  return (
+    thread.archivedAt === null &&
+    thread.deletedAt === null &&
+    isListedThreadLineage(thread.lineage) &&
+    (scope.projectIds === undefined || scope.projectIds.has(thread.projectId))
+  );
+}
+
+/** Newest first: last activity, then creation, then id so equal rows are stable. */
+function conversationOrder(thread: EnvironmentThreadShell): string {
+  return `${thread.updatedAt}\u0000${thread.createdAt}\u0000${thread.id}`;
+}
+
+/** The bot's current conversation in scope, or null when it has none there. */
+export function botConversationThread(
+  input: {
+    readonly profileId: AgentProfileId;
+    readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  } & BotProjectScope,
+): EnvironmentThreadShell | null {
+  let newest: EnvironmentThreadShell | null = null;
+  for (const thread of input.threads) {
+    if (thread.source.agentProfile?.profileId !== input.profileId) continue;
+    if (!isConversationThread(thread, input)) continue;
+    if (newest === null || conversationOrder(thread) > conversationOrder(newest)) {
+      newest = thread;
+    }
+  }
+  return newest;
+}
+
+/**
+ * Each bot's current conversation. The thread list leaves these out, since the bot row already
+ * shows them; a bot's older conversations stay listed.
+ */
+export function currentBotConversationIds(
+  input: {
+    readonly bots: ReadonlyArray<AgentProfile>;
+    readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  } & BotProjectScope,
+): ReadonlySet<ThreadId> {
+  const ids = new Set<ThreadId>();
+  for (const bot of input.bots) {
+    const thread = botConversationThread({
+      profileId: bot.id,
+      threads: input.threads,
+      projectIds: input.projectIds,
+    });
+    if (thread !== null) ids.add(thread.id);
+  }
+  return ids;
+}
+
+/** What a bot's dot says: at work, needs you, or nothing to say. */
+export type BotActivity = "working" | "needs" | "idle";
+
+export function botActivity(thread: EnvironmentThreadShell | null | undefined): BotActivity {
+  if (thread == null) return "idle";
+  const status = resolveThreadListStatus(thread);
+  switch (status) {
+    case "approval":
+    case "input":
+    case "action":
+    case "request":
+    case "failed":
+    case "limited":
+      return "needs";
+    case "preparing":
+    case "working":
+      return "working";
+    default:
+      return "idle";
+  }
+}
+
+/** One letter for the avatar; the first character of the name, upper-cased when it has a case. */
+export function botMonogram(name: string): string {
+  const first = Array.from(name.trim())[0];
+  return first === undefined ? "?" : first.toUpperCase();
+}
+
+/**
+ * A stable index into a palette for a profile id: FNV-1a, so every client gives the same bot the
+ * same colour and a new bot needs no stored field.
+ */
+export function botColorIndex(profileId: string, paletteSize: number): number {
+  if (paletteSize <= 0) return 0;
+  let hash = 0x811c9dc5;
+  for (const character of profileId) {
+    hash ^= character.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0) % paletteSize;
+}
+
+export interface BotRowMeta {
+  /** Live helpers under this bot, from the same profile list. */
+  readonly helperCount: number;
+  readonly updatedAt: string | null;
+  /** The conversation's title, for a row with no visible message yet. */
+  readonly title: string | null;
+  /** The newest visible message, untranslated so the row can say "You:" in its own language. */
+  readonly lastMessage: { readonly role: string; readonly text: string } | null;
+}
+
+export function botRowMeta(input: {
+  readonly profile: AgentProfile;
+  readonly profiles: ReadonlyArray<AgentProfile>;
+  readonly thread: EnvironmentThreadShell | null;
+}): BotRowMeta {
+  const last = input.thread?.source.latestVisibleMessage ?? null;
+  return {
+    helperCount: input.profiles.filter(
+      (candidate) => candidate.parentProfileId === input.profile.id && candidate.archivedAt == null,
+    ).length,
+    updatedAt: input.thread?.updatedAt ?? null,
+    title: input.thread?.title ?? null,
+    lastMessage: last === null ? null : { role: last.role, text: last.text },
+  };
+}

@@ -2,6 +2,7 @@ import {
   isListedThreadLineage,
   isOlderSettledThreadShell,
   ORCHESTRATION_V2_WS_METHODS,
+  type AgentProfileId,
   type EnvironmentId,
   type OrchestrationV2OlderSettledCursor,
   type OrchestrationV2OlderSettledThreadsPage,
@@ -38,6 +39,8 @@ export interface OlderSettled {
 export interface OlderSettledScope {
   readonly environmentId: EnvironmentId;
   readonly projectIds: ReadonlyArray<ProjectId> | null;
+  /** Only threads launched as this bot; a filtered scope lists no shelf counts. */
+  readonly agentProfileId?: AgentProfileId | undefined;
 }
 
 /**
@@ -74,6 +77,7 @@ export function sortOlderSettledScopes(
     .map((scope) => ({
       environmentId: scope.environmentId,
       projectIds: scope.projectIds === null ? null : [...scope.projectIds].sort(),
+      ...(scope.agentProfileId === undefined ? {} : { agentProfileId: scope.agentProfileId }),
     }))
     .sort((left, right) => left.environmentId.localeCompare(right.environmentId));
 }
@@ -169,6 +173,8 @@ export function unloadedOlderSettledCount(input: {
 }): number {
   let unloaded = 0;
   for (const scope of input.scopes) {
+    // A profile-filtered scope is one bot's conversation, not a shelf slice.
+    if (scope.agentProfileId !== undefined) continue;
     const older = input.olderSettled(scope.environmentId);
     if (older === null) continue;
     if (scope.projectIds === null) {
@@ -258,11 +264,13 @@ export function createOlderSettledThreadAtoms<R, ER, E>(
     execute: Effect.fn("OlderSettledThreads.readPage")(function* (input: {
       readonly generation: number;
       readonly projectIds: ReadonlyArray<ProjectId> | null;
+      readonly agentProfileId?: AgentProfileId | undefined;
       readonly before: OrchestrationV2OlderSettledCursor;
     }) {
       return yield* request(ORCHESTRATION_V2_WS_METHODS.getOlderSettledThreads, {
         before: input.before,
         ...(input.projectIds === null ? {} : { projectIds: input.projectIds }),
+        ...(input.agentProfileId === undefined ? {} : { agentProfileId: input.agentProfileId }),
         limit: OLDER_SETTLED_PAGE_SIZE,
         compactShell: true,
         compactIds: true,
@@ -327,13 +335,15 @@ export function createOlderSettledThreadAtoms<R, ER, E>(
     JSON.stringify([
       scope.environmentId,
       scope.projectIds === null ? null : [...scope.projectIds].sort(),
+      scope.agentProfileId ?? null,
       pages,
     ]);
 
   const pagesAtom = Atom.family((key: string) => {
-    const [environmentId, projectIds, pages] = JSON.parse(key) as [
+    const [environmentId, projectIds, agentProfileId, pages] = JSON.parse(key) as [
       EnvironmentId,
       ReadonlyArray<ProjectId> | null,
+      AgentProfileId | null,
       number,
     ];
     let previous = NO_PAGES;
@@ -361,7 +371,12 @@ export function createOlderSettledThreadAtoms<R, ER, E>(
         const result = get(
           pageReadAtom({
             environmentId,
-            input: { generation: state.generation, projectIds, before: frontier },
+            input: {
+              generation: state.generation,
+              projectIds,
+              ...(agentProfileId === null ? {} : { agentProfileId }),
+              before: frontier,
+            },
           }),
         );
         const page = selectEnvironmentQueryData(result);
@@ -458,6 +473,7 @@ export function createOlderSettledThreadAtoms<R, ER, E>(
         input: {
           generation: state.generation,
           projectIds: scope.projectIds === null ? null : [...scope.projectIds].sort(),
+          ...(scope.agentProfileId === undefined ? {} : { agentProfileId: scope.agentProfileId }),
           before: result.frontier,
         },
       }),

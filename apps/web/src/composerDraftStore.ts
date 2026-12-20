@@ -21,6 +21,7 @@ import {
   DEFAULT_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
   defaultInstanceIdForDriver,
+  AgentProfileId,
   EnvironmentId,
   ModelSelection,
   ProjectId,
@@ -417,6 +418,9 @@ const PersistedComposerThreadDraftState = Schema.Struct({
   modelSelectionExplicit: Schema.optionalKey(Schema.Boolean),
   runtimeMode: Schema.optionalKey(RuntimeMode),
   interactionMode: Schema.optionalKey(ProviderInteractionMode),
+  agentProfileId: Schema.optionalKey(AgentProfileId),
+  newBotName: Schema.optionalKey(Schema.String),
+  botError: Schema.optionalKey(Schema.String),
 });
 type PersistedComposerThreadDraftState = typeof PersistedComposerThreadDraftState.Type;
 
@@ -550,6 +554,12 @@ export interface ComposerThreadDraftState {
   modelSelectionExplicit?: boolean;
   runtimeMode: RuntimeMode | null;
   interactionMode: ProviderInteractionMode | null;
+  /** The bot this draft talks to, once one is chosen. */
+  agentProfileId?: AgentProfileId;
+  /** A bot this draft creates on send: its name. The first message becomes the bot's job. */
+  newBotName?: string;
+  /** The server's refusal of the bot draft, shown beside its name field. */
+  botError?: string;
 }
 
 export function composerDraftHasNonPromptContent(
@@ -656,10 +666,11 @@ interface ComposerDraftStoreState {
   >;
   stickyActiveProvider: ProviderInstanceId | null;
   getComposerDraft: (target: ComposerThreadTarget) => ComposerThreadDraftState | null;
-  /** The project's ordinary draft, or its draft for the group `groupId`. */
+  /** The project's ordinary draft, or its draft for the group `groupId` or the bot `botId`. */
   getDraftSessionByLogicalProjectKey: (
     logicalProjectKey: string,
     groupId?: string,
+    botId?: string,
   ) => ProjectDraftSession | null;
   getDraftThreadByProjectRef: (projectRef: ScopedProjectRef) => ProjectDraftSession | null;
   getDraftSessionByProjectRef: (projectRef: ScopedProjectRef) => ProjectDraftSession | null;
@@ -689,6 +700,8 @@ interface ComposerDraftStoreState {
       checkoutPullRequest?: DraftCheckoutPullRequest | null;
       /** Omitted keeps the draft's group. */
       group?: ThreadGroup | null;
+      /** Keys this draft apart from the project's ordinary draft and each other bot's. */
+      botId?: string;
     },
   ) => void;
   setProjectDraftThreadId: (
@@ -737,6 +750,18 @@ interface ComposerDraftStoreState {
   clearDraftThread: (threadRef: ComposerThreadTarget) => void;
   setStickyModelSelection: (modelSelection: ModelSelection | null | undefined) => void;
   setPrompt: (threadRef: ComposerThreadTarget, prompt: string) => void;
+  /**
+   * Replaces the draft's bot binding: an existing bot, a new bot's name, or the server's
+   * refusal to show beside it. Null clears all three.
+   */
+  setDraftBot: (
+    threadRef: ComposerThreadTarget,
+    bot: {
+      agentProfileId?: AgentProfileId;
+      newBotName?: string;
+      botError?: string;
+    } | null,
+  ) => void;
   setTerminalContexts: (threadRef: ComposerThreadTarget, contexts: TerminalContextDraft[]) => void;
   setModelSelection: (
     threadRef: ComposerThreadTarget,
@@ -1142,7 +1167,10 @@ function shouldRemoveDraft(draft: ComposerThreadDraftState): boolean {
     Object.keys(draft.modelSelectionByProvider).length === 0 &&
     draft.activeProvider === null &&
     draft.runtimeMode === null &&
-    draft.interactionMode === null
+    draft.interactionMode === null &&
+    draft.agentProfileId === undefined &&
+    draft.newBotName === undefined &&
+    draft.botError === undefined
   );
 }
 
@@ -1641,15 +1669,22 @@ function logicalProjectDraftKey(logicalProjectKey: string): string {
 }
 
 const GROUP_DRAFT_KEY_SEPARATOR = "\ngroup:";
+const BOT_DRAFT_KEY_SEPARATOR = "\nbot:";
 
 /**
- * The key a project's draft is mapped under. A group draft has its own key, so a logical project
- * keeps one ordinary draft and one draft for each group.
+ * The key a project's draft is mapped under. A group or bot draft has its own key, so a logical
+ * project keeps one ordinary draft and one draft for each group and bot.
  */
-function draftMappingKey(logicalProjectKey: string, groupId: string | undefined): string {
-  return groupId === undefined
-    ? logicalProjectKey
-    : `${logicalProjectKey}${GROUP_DRAFT_KEY_SEPARATOR}${groupId}`;
+function draftMappingKey(
+  logicalProjectKey: string,
+  groupId: string | undefined,
+  botId?: string | undefined,
+): string {
+  const grouped =
+    groupId === undefined
+      ? logicalProjectKey
+      : `${logicalProjectKey}${GROUP_DRAFT_KEY_SEPARATOR}${groupId}`;
+  return botId === undefined ? grouped : `${grouped}${BOT_DRAFT_KEY_SEPARATOR}${botId}`;
 }
 
 export function composerTargetKey(target: ScopedThreadRef | DraftId): string {
@@ -2413,6 +2448,14 @@ function normalizePersistedDraftsByThreadId(
 
     const hasModelData =
       Object.keys(modelSelectionByProvider).length > 0 || activeProvider !== null;
+    const agentProfileId =
+      typeof draftCandidate.agentProfileId === "string" && draftCandidate.agentProfileId.length > 0
+        ? draftCandidate.agentProfileId
+        : undefined;
+    const newBotName =
+      typeof draftCandidate.newBotName === "string" ? draftCandidate.newBotName : undefined;
+    const botError =
+      typeof draftCandidate.botError === "string" ? draftCandidate.botError : undefined;
     if (
       promptCandidate.length === 0 &&
       attachments.length === 0 &&
@@ -2425,7 +2468,9 @@ function normalizePersistedDraftsByThreadId(
       replyTo === null &&
       !hasModelData &&
       !runtimeMode &&
-      !interactionMode
+      !interactionMode &&
+      agentProfileId === undefined &&
+      newBotName === undefined
     ) {
       continue;
     }
@@ -2460,6 +2505,9 @@ function normalizePersistedDraftsByThreadId(
         : {}),
       ...(runtimeMode ? { runtimeMode } : {}),
       ...(interactionMode ? { interactionMode } : {}),
+      ...(agentProfileId === undefined ? {} : { agentProfileId }),
+      ...(newBotName === undefined ? {} : { newBotName }),
+      ...(botError === undefined ? {} : { botError }),
     };
   }
 
@@ -2593,7 +2641,9 @@ export function partializeComposerDraftStoreState(
       draft.replyTo === null &&
       !hasModelData &&
       draft.runtimeMode === null &&
-      draft.interactionMode === null
+      draft.interactionMode === null &&
+      draft.agentProfileId === undefined &&
+      draft.newBotName === undefined
     ) {
       continue;
     }
@@ -2663,6 +2713,9 @@ export function partializeComposerDraftStoreState(
         : {}),
       ...(draft.runtimeMode ? { runtimeMode: draft.runtimeMode } : {}),
       ...(draft.interactionMode ? { interactionMode: draft.interactionMode } : {}),
+      ...(draft.agentProfileId === undefined ? {} : { agentProfileId: draft.agentProfileId }),
+      ...(draft.newBotName === undefined ? {} : { newBotName: draft.newBotName }),
+      ...(draft.botError === undefined ? {} : { botError: draft.botError }),
     };
     persistedDraftsByThreadKey[threadKey] = persistedDraft;
   }
@@ -2974,6 +3027,11 @@ function toHydratedThreadDraft(
     ...(persistedDraft.modelSelectionExplicit ? { modelSelectionExplicit: true } : {}),
     runtimeMode: persistedDraft.runtimeMode ?? null,
     interactionMode: persistedDraft.interactionMode ?? null,
+    ...(persistedDraft.agentProfileId === undefined
+      ? {}
+      : { agentProfileId: persistedDraft.agentProfileId }),
+    ...(persistedDraft.newBotName === undefined ? {} : { newBotName: persistedDraft.newBotName }),
+    ...(persistedDraft.botError === undefined ? {} : { botError: persistedDraft.botError }),
   };
 }
 
@@ -3042,14 +3100,14 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
         stickyOptionsByModelByProvider: {},
         stickyActiveProvider: null,
         getComposerDraft: (target) => getComposerDraftState(get(), target),
-        getDraftSessionByLogicalProjectKey: (logicalProjectKey, groupId) => {
+        getDraftSessionByLogicalProjectKey: (logicalProjectKey, groupId, botId) => {
           const normalizedLogicalProjectKey = logicalProjectDraftKey(logicalProjectKey);
           if (normalizedLogicalProjectKey.length === 0) {
             return null;
           }
           const draftId =
             get().logicalProjectDraftThreadKeyByLogicalProjectKey[
-              draftMappingKey(normalizedLogicalProjectKey, groupId)
+              draftMappingKey(normalizedLogicalProjectKey, groupId, botId)
             ];
           if (!draftId) {
             return null;
@@ -3146,6 +3204,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             const mappingKey = draftMappingKey(
               normalizedLogicalProjectKey,
               nextDraftThread.group?.id,
+              options?.botId,
             );
             const previousThreadKeyForLogicalProject =
               state.logicalProjectDraftThreadKeyByLogicalProjectKey[mappingKey];
@@ -3547,6 +3606,32 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             const nextDraft: ComposerThreadDraftState = {
               ...existing,
               prompt,
+            };
+            const nextDraftsByThreadKey = { ...state.draftsByThreadKey };
+            if (shouldRemoveDraft(nextDraft)) {
+              delete nextDraftsByThreadKey[threadKey];
+            } else {
+              nextDraftsByThreadKey[threadKey] = nextDraft;
+            }
+            return { draftsByThreadKey: nextDraftsByThreadKey };
+          });
+        },
+        setDraftBot: (threadRef, bot) => {
+          const threadKey = resolveComposerDraftKey(get(), threadRef);
+          if (!threadKey) return;
+          set((state) => {
+            const existing = state.draftsByThreadKey[threadKey] ?? createEmptyThreadDraft();
+            const {
+              agentProfileId: _agentProfileId,
+              newBotName: _newBotName,
+              botError: _botError,
+              ...rest
+            } = existing;
+            const nextDraft: ComposerThreadDraftState = {
+              ...rest,
+              ...(bot?.agentProfileId === undefined ? {} : { agentProfileId: bot.agentProfileId }),
+              ...(bot?.newBotName === undefined ? {} : { newBotName: bot.newBotName }),
+              ...(bot?.botError === undefined ? {} : { botError: bot.botError }),
             };
             const nextDraftsByThreadKey = { ...state.draftsByThreadKey };
             if (shouldRemoveDraft(nextDraft)) {

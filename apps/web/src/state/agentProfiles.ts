@@ -1,4 +1,4 @@
-import { WS_METHODS } from "@t3tools/contracts";
+import { WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -22,3 +22,23 @@ export const agentProfilesArchiveCommand = createEnvironmentRpcCommand(connectio
   label: "environment-data:agent-profiles:archive",
   tag: WS_METHODS.agentProfilesArchive,
 });
+
+// Profiles have no subscription, so every mounted list refetches when one changes anywhere.
+const listVersions = new Map<EnvironmentId, number>();
+const listListeners = new Set<() => void>();
+
+export const agentProfilesListVersion = (environmentId: EnvironmentId | null): number =>
+  environmentId === null ? 0 : (listVersions.get(environmentId) ?? 0);
+
+/** Tells every list of this environment to read again after a write. */
+export function refreshAgentProfiles(environmentId: EnvironmentId): void {
+  listVersions.set(environmentId, agentProfilesListVersion(environmentId) + 1);
+  for (const listener of listListeners) listener();
+}
+
+export function subscribeToAgentProfiles(listener: () => void): () => void {
+  listListeners.add(listener);
+  return () => {
+    listListeners.delete(listener);
+  };
+}

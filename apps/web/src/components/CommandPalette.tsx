@@ -143,6 +143,12 @@ import { usePersonalProject } from "../hooks/usePersonalProject";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
+import { useAgentProfilesList } from "../agentProfiles/useAgentProfilesList";
+import {
+  botConversationThread,
+  sidebarBots,
+} from "@t3tools/client-runtime/state/bot-conversations";
+import { BotAvatar } from "../agentProfiles/BotAvatar";
 import { pickTriageEnvironment } from "../lib/triageTarget";
 import { useNewProject } from "../hooks/useNewProject";
 import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
@@ -159,6 +165,7 @@ import {
   useHiddenThreadKeys,
   useEnvironmentThreadRefs,
   useProjects,
+  useQuietThreadShells,
   useServerConfigs,
   useThreadHasSubagents,
   waitForProject,
@@ -580,6 +587,8 @@ function OpenCommandPaletteDialog(props: {
   });
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const paletteBots = sidebarBots(useAgentProfilesList(primaryEnvironmentId));
+  const paletteThreads = useQuietThreadShells();
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
@@ -1643,6 +1652,73 @@ function OpenCommandPaletteDialog(props: {
       icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
       groups: [{ value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems }],
+    });
+  }
+
+  const botProjectRef =
+    primaryEnvironmentId === null
+      ? null
+      : defaultProjectRef?.environmentId === primaryEnvironmentId
+        ? defaultProjectRef
+        : (() => {
+            const project = projects.find(
+              (candidate) =>
+                candidate.environmentId === primaryEnvironmentId && candidate.archivedAt == null,
+            );
+            return project === undefined
+              ? null
+              : scopeProjectRef(project.environmentId, project.id);
+          })();
+
+  if (primaryEnvironmentId !== null && botProjectRef !== null) {
+    if (paletteBots.length > 0) {
+      actionItems.push({
+        kind: "submenu",
+        value: "action:open-bot",
+        searchTerms: ["bot", "agent", "open", "talk", "regular"],
+        title: gt`Open bot`,
+        icon: <BotIcon className={ITEM_ICON_CLASS} />,
+        addonIcon: <BotIcon className={ADDON_ICON_CLASS} />,
+        groups: [
+          {
+            value: "bots",
+            label: gt`Bots`,
+            items: paletteBots.map((bot) => {
+              const thread = botConversationThread({
+                profileId: bot.id,
+                threads: paletteThreads,
+              });
+              return {
+                kind: "action" as const,
+                value: `action:open-bot:${bot.id}`,
+                searchTerms: [bot.name.toLowerCase(), "bot", "agent"],
+                title: bot.name,
+                icon: <BotAvatar profile={bot} size="xs" />,
+                run: async () => {
+                  if (thread === null) {
+                    await handleNewThread(botProjectRef, { bot: { profileId: bot.id } });
+                    return;
+                  }
+                  await navigate({
+                    to: "/$environmentId/$threadId",
+                    params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
+                  });
+                },
+              };
+            }),
+          },
+        ],
+      });
+    }
+    actionItems.push({
+      kind: "action",
+      value: "action:new-bot",
+      searchTerms: ["new bot", "agent", "create", "helper", "profile"],
+      title: gt`New bot`,
+      icon: <BotIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await handleNewThread(botProjectRef, { bot: { newBot: true } });
+      },
     });
   }
 

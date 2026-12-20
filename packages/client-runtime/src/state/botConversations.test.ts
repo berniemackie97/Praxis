@@ -1,0 +1,245 @@
+import {
+  AgentProfileId,
+  EnvironmentId,
+  ProjectId,
+  ThreadId,
+  type AgentProfile,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  botActivity,
+  botColorIndex,
+  botConversationThread,
+  botMonogram,
+  botRowMeta,
+  currentBotConversationIds,
+  sidebarBots,
+} from "./botConversations.ts";
+import { presentThreadShell } from "./models.ts";
+import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
+
+const environmentId = EnvironmentId.make("environment");
+const projectA = ProjectId.make("project:a");
+const projectB = ProjectId.make("project:b");
+const iris = AgentProfileId.make("profile:iris");
+const moss = AgentProfileId.make("profile:moss");
+const helper = AgentProfileId.make("profile:helper");
+const at = (iso: string) => DateTime.makeUnsafe(iso);
+
+const profile = (
+  id: AgentProfileId,
+  name: string,
+  overrides: Partial<AgentProfile> = {},
+): AgentProfile => ({
+  id,
+  name,
+  instructions: "",
+  spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+  depth: 0,
+  runtimeModeCeiling: "full-access",
+  createdBy: { kind: "owner" },
+  createdAt: at("2026-01-01T00:00:00.000Z"),
+  updatedAt: at("2026-01-01T00:00:00.000Z"),
+  archivedAt: null,
+  ...overrides,
+});
+
+const thread = (
+  id: string,
+  overrides: Partial<OrchestrationV2ThreadShell> = {},
+): ReturnType<typeof presentThreadShell> =>
+  presentThreadShell(environmentId, {
+    ...v2ThreadShell,
+    id: ThreadId.make(id),
+    projectId: projectA,
+    lineage: { rootThreadId: ThreadId.make(id), parentThreadId: null, relationshipToParent: null },
+    ...overrides,
+  });
+
+const botThread = (
+  id: string,
+  profileId: AgentProfileId,
+  updatedAt: string,
+  overrides: Partial<OrchestrationV2ThreadShell> = {},
+) =>
+  thread(id, {
+    updatedAt: at(updatedAt),
+    agentProfile: {
+      profileId,
+      name: "Iris",
+      instructions: "",
+      spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+      depth: 0,
+      runtimeModeCeiling: "full-access",
+    },
+    ...overrides,
+  });
+
+describe("sidebarBots", () => {
+  it("lists only root bots that are not archived, by name", () => {
+    const profiles = [
+      profile(moss, "Moss"),
+      profile(iris, "Iris"),
+      profile(helper, "Helper", { depth: 1, parentProfileId: iris }),
+      profile(AgentProfileId.make("profile:old"), "Old", {
+        archivedAt: at("2026-02-01T00:00:00Z"),
+      }),
+    ];
+    expect(sidebarBots(profiles).map((bot) => bot.name)).toEqual(["Iris", "Moss"]);
+  });
+});
+
+describe("botConversationThread", () => {
+  it("takes the newest listed conversation in scope", () => {
+    const threads = [
+      botThread("thread:old", iris, "2026-01-01T00:00:00.000Z"),
+      botThread("thread:new", iris, "2026-03-01T00:00:00.000Z"),
+      botThread("thread:moss", moss, "2026-04-01T00:00:00.000Z"),
+    ];
+    expect(botConversationThread({ profileId: iris, threads })?.id).toBe(
+      ThreadId.make("thread:new"),
+    );
+    expect(
+      botConversationThread({
+        profileId: iris,
+        threads,
+        projectIds: new Set([projectB]),
+      }),
+    ).toBeNull();
+    expect(
+      botConversationThread({
+        profileId: moss,
+        threads,
+        projectIds: new Set([projectA]),
+      })?.id,
+    ).toBe(ThreadId.make("thread:moss"));
+  });
+
+  it("never counts a subagent, side chat or workflow step as the conversation", () => {
+    const threads = [
+      botThread("thread:child", iris, "2026-05-01T00:00:00.000Z", {
+        lineage: {
+          rootThreadId: ThreadId.make("thread:child"),
+          parentThreadId: ThreadId.make("thread:parent"),
+          relationshipToParent: "subagent",
+        },
+      }),
+      botThread("thread:side", iris, "2026-05-02T00:00:00.000Z", {
+        lineage: {
+          rootThreadId: ThreadId.make("thread:side"),
+          parentThreadId: null,
+          relationshipToParent: null,
+          sideChat: true,
+        },
+      }),
+      botThread("thread:workflow", iris, "2026-05-03T00:00:00.000Z", {
+        lineage: {
+          rootThreadId: ThreadId.make("thread:workflow"),
+          parentThreadId: null,
+          relationshipToParent: null,
+          workflowStep: true,
+        },
+      }),
+      botThread("thread:real", iris, "2026-01-01T00:00:00.000Z"),
+    ];
+    expect(botConversationThread({ profileId: iris, threads })?.id).toBe(
+      ThreadId.make("thread:real"),
+    );
+  });
+
+  it("skips archived and deleted threads", () => {
+    const threads = [
+      botThread("thread:archived", iris, "2026-05-01T00:00:00.000Z", {
+        archivedAt: at("2026-05-01T00:00:00.000Z"),
+      }),
+      botThread("thread:deleted", iris, "2026-05-02T00:00:00.000Z", {
+        deletedAt: at("2026-05-02T00:00:00.000Z"),
+      }),
+    ];
+    expect(botConversationThread({ profileId: iris, threads })).toBeNull();
+  });
+});
+
+describe("currentBotConversationIds", () => {
+  it("holds one thread per bot, and older conversations are not in it", () => {
+    const bots = [profile(iris, "Iris"), profile(moss, "Moss")];
+    const threads = [
+      botThread("thread:iris-old", iris, "2026-01-01T00:00:00.000Z"),
+      botThread("thread:iris-new", iris, "2026-02-01T00:00:00.000Z"),
+      botThread("thread:moss", moss, "2026-03-01T00:00:00.000Z"),
+      thread("thread:plain"),
+    ];
+    expect([...currentBotConversationIds({ bots, threads })]).toEqual([
+      ThreadId.make("thread:iris-new"),
+      ThreadId.make("thread:moss"),
+    ]);
+  });
+});
+
+describe("botActivity", () => {
+  it("maps a thread's list status to a ring: working, needs you, or nothing", () => {
+    expect(botActivity(null)).toBe("idle");
+    expect(botActivity(thread("thread:idle"))).toBe("idle");
+    expect(
+      botActivity(
+        thread("thread:working", {
+          status: "running",
+          activityRunStatus: "running",
+        }),
+      ),
+    ).toBe("working");
+    expect(
+      botActivity(
+        thread("thread:question", {
+          pendingRuntimeRequest: {
+            id: "request" as never,
+            kind: "user_input",
+            createdAt: at("2026-01-01T00:00:00.000Z"),
+            userOnly: false,
+          },
+        }),
+      ),
+    ).toBe("needs");
+  });
+});
+
+describe("bot identity", () => {
+  it("gives one stable letter and palette slot per profile", () => {
+    expect(botMonogram("Iris")).toBe("I");
+    expect(botMonogram("  ")).toBe("?");
+    expect(botColorIndex(iris, 18)).toBe(botColorIndex(iris, 18));
+    expect(botColorIndex(iris, 18)).toBeGreaterThanOrEqual(0);
+    expect(botColorIndex(iris, 18)).toBeLessThan(18);
+  });
+
+  it("counts live helpers and keeps the last message untranslated", () => {
+    const irisProfile = profile(iris, "Iris");
+    const profiles = [
+      irisProfile,
+      profile(helper, "Helper", { depth: 1, parentProfileId: iris }),
+      profile(AgentProfileId.make("profile:gone"), "Gone", {
+        depth: 1,
+        parentProfileId: iris,
+        archivedAt: at("2026-02-01T00:00:00Z"),
+      }),
+    ];
+    const meta = botRowMeta({
+      profile: irisProfile,
+      profiles,
+      thread: botThread("thread:iris", iris, "2026-02-01T00:00:00.000Z", {
+        latestVisibleMessage: {
+          id: "message" as never,
+          role: "assistant",
+          text: "Done.",
+          updatedAt: at("2026-02-01T00:00:00.000Z"),
+        },
+      }),
+    });
+    expect(meta.helperCount).toBe(1);
+    expect(meta.lastMessage).toEqual({ role: "assistant", text: "Done." });
+    expect(meta.updatedAt).toBe("2026-02-01T00:00:00.000Z");
+  });
+});
