@@ -516,7 +516,7 @@
     },
     "./brand": {
       "types": "./src/brand.ts",
-      "import": "./src/brand.ts"
+      "default": "./src/brand.ts"
     },
     "./devHome": {
       "types": "./src/devHome.ts",
