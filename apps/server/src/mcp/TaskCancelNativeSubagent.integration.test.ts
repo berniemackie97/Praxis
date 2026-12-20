@@ -25,6 +25,7 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import { ClaudeProviderCapabilities } from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
@@ -142,6 +143,7 @@ const cancelBackgroundOnlyTask = (
           watch(
             (event) => event.type === "provider-turn.updated" && event.payload.status === "running",
           );
+        yield* seedProject(ProjectId.make("project:task-cancel"), cwd);
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make("create-parent"),

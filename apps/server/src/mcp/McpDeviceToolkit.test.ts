@@ -23,6 +23,7 @@ import * as Option from "effect/Option";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
@@ -228,6 +229,8 @@ const makeToolkitLayer = <SeedError = never>(
   const layerSeed = Layer.effectDiscard(
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
+      // Device tools need the computer-use capability, which a thread gets from its project.
+      yield* seedProject(projectId);
       yield* seedThread(projections, threadId, threadId, "running");
       yield* seedExtraThreads;
     }),

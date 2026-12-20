@@ -11,6 +11,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
@@ -65,6 +66,7 @@ const readBare = (
 ) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* seedProject(ProjectId.make("project:thread-access"));
     for (const [index, id] of existing.entries()) {
       yield* orchestrator.dispatch({
         type: "thread.create",

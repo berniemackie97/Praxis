@@ -5,7 +5,6 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import {
   AgentProfileId,
   CommandId,
-  EventId,
   MessageId,
   type AgentProfileBinding,
   type ModelSelection,
@@ -23,10 +22,10 @@ import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as Orchestrator from "./Orchestrator.ts";
-import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
@@ -42,31 +41,6 @@ const makeStubAdapter = (): ProviderAdapter.ProviderAdapter["Service"] => ({
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("BotCallInService test does not execute provider turns"),
 });
-
-const seedProject = (projectId: ProjectId) =>
-  Effect.flatMap(ProjectStore.ProjectStoreV2, (projects) =>
-    projects.apply({
-      sequence: 0,
-      eventId: EventId.make("seed:bot-call-in"),
-      aggregateKind: "project",
-      aggregateId: projectId,
-      occurredAt: "2026-01-01T00:00:00.000Z",
-      commandId: null,
-      causationEventId: null,
-      correlationId: null,
-      metadata: {},
-      type: "project.created",
-      payload: {
-        projectId,
-        title: "Project",
-        workspaceRoot: process.cwd(),
-        defaultModelSelection: null,
-        scripts: [],
-        createdAt: "2026-01-01T00:00:00.000Z",
-        updatedAt: "2026-01-01T00:00:00.000Z",
-      },
-    }),
-  );
 
 const makeLayer = () =>
   ProviderReplayHarness.layerWithRegistry(

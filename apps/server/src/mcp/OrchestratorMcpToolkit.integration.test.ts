@@ -35,6 +35,7 @@ import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 import { McpSchema, McpServer } from "effect/ai";
 
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -238,6 +239,7 @@ describe("orchestrator MCP toolkit", () => {
       yield* Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const server = yield* McpServer.McpServer;
+        yield* seedProject(projectId, cwd);
         const parentCreate = yield* orchestrator.dispatch({
           type: "thread.create",
           createdBy: "user",

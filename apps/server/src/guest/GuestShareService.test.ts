@@ -48,10 +48,10 @@ import * as EffectOutbox from "../orchestration-v2/EffectOutbox.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
-import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
@@ -164,29 +164,8 @@ const shareThreadFor = Effect.fn(function* (
   agentProfile?: AgentProfileBinding,
 ) {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
-  const projects = yield* ProjectStore.ProjectStoreV2;
   const projectId = ProjectId.make("project:guest-share-service");
-  yield* projects.apply({
-    sequence: 0,
-    eventId: EventId.make("seed:guest-share-service"),
-    aggregateKind: "project",
-    aggregateId: projectId,
-    occurredAt: "2026-01-01T00:00:00.000Z",
-    commandId: null,
-    causationEventId: null,
-    correlationId: null,
-    metadata: {},
-    type: "project.created",
-    payload: {
-      projectId,
-      title: "Project",
-      workspaceRoot: process.cwd(),
-      defaultModelSelection: null,
-      scripts: [],
-      createdAt: "2026-01-01T00:00:00.000Z",
-      updatedAt: "2026-01-01T00:00:00.000Z",
-    },
-  });
+  yield* seedProject(projectId);
   yield* orchestrator.dispatch({
     type: "thread.create",
     commandId: CommandId.make(`create:${threadId}`),

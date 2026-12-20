@@ -28,6 +28,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { HttpRouter } from "effect/http";
 
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
@@ -176,6 +177,7 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       const eventSink = yield* EventSink.EventSinkV2;
       const realGuestShares = yield* GuestShareService.GuestShareService;
 
+      yield* seedProject(ProjectId.make("project:guest-compact"));
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("create:guest-compact"),

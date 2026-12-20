@@ -62,6 +62,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -3176,6 +3177,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const orchestrator = yield* Orchestrator.OrchestratorV2;
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
           const settings = yield* ServerSettings.ServerSettingsService;
+          yield* seedProject(projectId, cwd);
           yield* orchestrator.dispatch({
             type: "thread.create",
             createdBy: "user",
@@ -3394,6 +3396,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         yield* Effect.gen(function* () {
           const orchestrator = yield* Orchestrator.OrchestratorV2;
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          yield* seedProject(projectId);
           yield* orchestrator.dispatch({
             type: "thread.create",
             createdBy: "user",
@@ -4884,6 +4887,7 @@ describe("OrchestratorMcpService thread stop", () => {
               createdBy: "user",
               creationSource: "web",
             });
+          yield* seedProject(ProjectId.make("project:mcp-stop"), cwd);
           yield* orchestrator.dispatch({
             type: "thread.create",
             commandId: CommandId.make("create"),
@@ -5023,6 +5027,7 @@ describe("OrchestratorMcpService thread stop", () => {
               (event) =>
                 event.type === "provider-turn.updated" && event.payload.status === "running",
             );
+          yield* seedProject(projectId, cwd);
           for (const [threadId, title, commandId] of [
             [parentThreadId, "Parent", "create-parent"],
             [otherThreadId, "Other", "create-other"],
