@@ -19,9 +19,9 @@ export function rebrandText(text: string): string {
       .replace(/\bT3-Code\b/g, "Praxis")
       .replace(/\bT3[ \u00a0]Code\b/gu, "Praxis")
       .replace(/\bT3[ \u00a0]CONNECT\b/gu, "PRAXIS CONNECT")
-      // Source text: in "\\nT3 threads" the name follows an escape. `T3.workflow` is an identifier.
+      // Source text: in "\\nT3 threads" the name follows an escape. `T3.workflow` and `= T3;` are code.
       .replace(
-        /(?:\b|(?<=\\[nrt]))T3\b(?!-[A-Z]|\.[A-Za-z])/gu,
+        /(?:\b|(?<=\\[nrt]))T3\b(?!-[A-Z]|\.[A-Za-z]|;)/gu,
         (match, offset: number, whole: string) => {
           const around = whole.slice(Math.max(0, offset - 10), offset + 12);
           return KEPT.test(around) ? match : "Praxis";
@@ -49,7 +49,8 @@ export const REBRAND_EXCLUDED: ReadonlyArray<{ readonly path: RegExp; readonly w
     why: "names profile folders that already exist on disk",
   },
   { path: /(^|\/)(node_modules|deps|Vendor)\//, why: "third-party code" },
-  { path: /\.ndjson$|\/fixtures\//, why: "recorded provider traffic" },
+  // Recorded provider sessions (.ndjson) are renamed: replays compare them with what we send now.
+  { path: /\/fixtures\/.*(?<!\.ndjson)$/, why: "recorded data that no replay compares" },
   {
     path: /t3McpToolPresentation\.test\.ts$/,
     why: "matches the MCP server ID t3-code as providers capitalize it",
@@ -64,7 +65,7 @@ export const isRebrandExcluded = (path: string) =>
 const SCRIPT = /\.(tsx?|mts|mjs|jsx?)$/;
 /** Markup and native sources, where a whole-line comment is the only text left alone. */
 const OTHER =
-  /\.(swift|kt|xml|plist|svg|nsh|html|sh|ps1|desktop|webmanifest)$|\/(metadata|package)\.json$/;
+  /\.(swift|kt|xml|plist|svg|nsh|html|sh|ps1|desktop|webmanifest|ndjson)$|\/(metadata|package)\.json$/;
 const COMMENT_LINE = /^\s*(\/\/|\*|\/\*|<!--|;|#(?!!))/;
 
 export const isRebrandSource = (path: string) =>
