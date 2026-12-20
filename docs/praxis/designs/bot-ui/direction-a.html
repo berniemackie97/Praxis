@@ -1,0 +1,1236 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Direction A: Regulars</title>
+    <style>
+      /* Values copied from apps/web/src/index.css (default theme, dark). */
+      :root {
+        color-scheme: dark;
+        --radius: 0.5rem;
+        --control-radius: 0.5rem;
+        --neutral-950: oklch(14.5% 0 0);
+        --background: #000;
+        --foreground: oklch(97% 0 0);
+        --surface-raised: color-mix(in srgb, var(--neutral-950) 97%, white);
+        --popover: var(--surface-raised);
+        --primary: oklch(0.571 0.21 264);
+        --muted: rgb(255 255 255 / 3%);
+        --accent: rgb(255 255 255 / 4%);
+        --muted-foreground: oklch(70.8% 0 0);
+        --message-surface: color-mix(in srgb, var(--neutral-950) 92%, white);
+        --border: rgb(255 255 255 / 8%);
+        --input: rgb(255 255 255 / 11%);
+        --ring: var(--primary);
+        --info: oklch(62.3% 0.214 259.815);
+        --info-foreground: oklch(70.7% 0.165 254.624);
+        --success-foreground: oklch(76.5% 0.177 163.223);
+        --error: color-mix(in srgb, oklch(63.7% 0.237 25.331) 90%, white);
+        --sidebar-foreground: #f1f3f7;
+        --sidebar-muted-foreground: #a3a3a3;
+        --sidebar-row-hover: rgb(241 243 247 / 8%);
+        --sidebar-row-active: rgb(241 243 247 / 11%);
+        --workspace-topbar-height: 52px;
+        --chat-content-max-width: 46rem;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
+        --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+        /* PROJECT_ICON_COLORS, dark step (-400). */
+        --violet: oklch(70.2% 0.183 293.541);
+        --lime: oklch(84.1% 0.238 128.85);
+        --amber: oklch(82.8% 0.189 84.429);
+        --teal: oklch(77.7% 0.152 181.912);
+        --sky: oklch(74.6% 0.16 232.661);
+        --red: oklch(70.4% 0.191 22.216);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--background);
+      }
+      body {
+        color: var(--foreground);
+        font: 14px/20px var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        overflow: hidden;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        margin: 0;
+      }
+      button {
+        cursor: pointer;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      p {
+        margin: 0;
+      }
+      b {
+        font-weight: 500;
+      }
+      :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: -2px;
+      }
+      .i {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
+      .app {
+        display: grid;
+        grid-template-columns: 256px minmax(0, 1fr);
+        height: 100vh;
+        min-height: 560px;
+      }
+      .app.split {
+        grid-template-columns: 256px minmax(0, 1fr) 384px;
+      }
+
+      /* Sidebar */
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        border-right: 1px solid var(--border);
+        color: var(--sidebar-foreground);
+        padding: 0 8px 8px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: var(--workspace-topbar-height);
+        flex: none;
+      }
+      .word {
+        font-weight: 500;
+        letter-spacing: -0.015em;
+      }
+      .searchrow {
+        display: flex;
+        align-items: center;
+        margin-bottom: 8px;
+        color: var(--sidebar-muted-foreground);
+      }
+      .search {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 8px;
+        border-radius: 6px;
+        font-weight: 500;
+      }
+      .search:hover,
+      .search:focus-within {
+        background: var(--sidebar-row-hover);
+      }
+      .search input {
+        width: 100%;
+        min-width: 0;
+        outline: none;
+      }
+      .search input::placeholder {
+        color: inherit;
+        opacity: 1;
+      }
+      .lists {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+      }
+      .btn-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: var(--control-radius);
+        color: var(--muted-foreground);
+        flex: none;
+      }
+      .btn-icon:hover {
+        background: rgb(255 255 255 / 8%);
+        color: var(--foreground);
+      }
+      .btn-icon.xs {
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+      }
+      .thread {
+        display: block;
+        padding: 8px 10px;
+        border-radius: 6px;
+      }
+      .thread:hover,
+      .botrow:hover {
+        background: var(--sidebar-row-hover);
+      }
+      .thread.active,
+      .botrow.active {
+        background: var(--sidebar-row-active);
+      }
+      .meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        line-height: 16px;
+        color: #8f8f8f;
+      }
+      .thread .title {
+        display: block;
+        margin-top: 4px;
+        font-weight: 500;
+        color: rgb(241 243 247 / 75%);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .thread.active .title,
+      .thread:hover .title {
+        color: var(--sidebar-foreground);
+      }
+      .done {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--success-foreground);
+        font-weight: 500;
+      }
+      .threads > li + li {
+        margin-top: 1px;
+      }
+      .settled {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 10px;
+        font-size: 12px;
+        color: #8f8f8f;
+        border-radius: 6px;
+      }
+      .foot {
+        display: flex;
+        gap: 4px;
+        padding-top: 4px;
+      }
+      .fav {
+        display: inline-grid;
+        place-items: center;
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+        font-size: 8px;
+        line-height: 1;
+        font-weight: 600;
+        color: var(--red);
+        background: color-mix(in srgb, var(--red) 12%, transparent);
+        flex: none;
+      }
+      .fav.na {
+        color: var(--sky);
+        background: color-mix(in srgb, var(--sky) 12%, transparent);
+      }
+
+      /* Bots are round, projects are square. The ring is the only status a bot has. */
+      .bot {
+        --c: var(--violet);
+        position: relative;
+        display: inline-grid;
+        place-items: center;
+        border-radius: 50%;
+        color: var(--c);
+        background: color-mix(in srgb, var(--c) 16%, transparent);
+        font-weight: 600;
+        line-height: 1;
+        flex: none;
+      }
+      .bot.violet {
+        --c: var(--violet);
+      }
+      .bot.lime {
+        --c: var(--lime);
+      }
+      .bot.amber {
+        --c: var(--amber);
+      }
+      .bot.teal {
+        --c: var(--teal);
+      }
+      .bot.sky {
+        --c: var(--sky);
+      }
+      .bot.xs {
+        width: 16px;
+        height: 16px;
+        font-size: 9px;
+      }
+      .bot.sm {
+        width: 20px;
+        height: 20px;
+        font-size: 10px;
+      }
+      .bot.md {
+        width: 24px;
+        height: 24px;
+        font-size: 12px;
+      }
+      .bot.lg {
+        width: 28px;
+        height: 28px;
+        font-size: 13px;
+      }
+      .bot.xl {
+        width: 36px;
+        height: 36px;
+        font-size: 16px;
+      }
+      .bot.blank {
+        --c: var(--muted-foreground);
+        background: none;
+        box-shadow: inset 0 0 0 1px var(--input);
+      }
+      .bot.working::after {
+        content: "";
+        position: absolute;
+        inset: -2.5px;
+        border-radius: 50%;
+        padding: 1.5px;
+        background: conic-gradient(from 0deg, transparent 25%, var(--c));
+        -webkit-mask:
+          linear-gradient(#000 0 0) content-box exclude,
+          linear-gradient(#000 0 0);
+        mask:
+          linear-gradient(#000 0 0) content-box exclude,
+          linear-gradient(#000 0 0);
+        animation: turn 2.4s steps(24) infinite;
+      }
+      .bot.needs::after {
+        content: "";
+        position: absolute;
+        inset: -2.5px;
+        border-radius: 50%;
+        border: 1.5px solid var(--info-foreground);
+      }
+      @keyframes turn {
+        to {
+          rotate: 1turn;
+        }
+      }
+      .bots {
+        margin-bottom: 14px;
+      }
+      .bots > li + li {
+        margin-top: 1px;
+      }
+      .botrow {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        padding: 7px 10px;
+        border-radius: 6px;
+        text-align: left;
+      }
+      .bt {
+        flex: 1;
+        min-width: 0;
+      }
+      .bl {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .time {
+        font-size: 12px;
+        color: #8f8f8f;
+      }
+      .prev {
+        display: block;
+        font-size: 12px;
+        line-height: 16px;
+        color: #8f8f8f;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .prev.ask {
+        color: var(--sidebar-foreground);
+      }
+      .botrow.new {
+        color: #8f8f8f;
+      }
+      .botrow.new:hover,
+      .botrow.new.active {
+        color: var(--sidebar-foreground);
+      }
+
+      /* Chat */
+      main {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        height: var(--workspace-topbar-height);
+        flex: none;
+        padding: 0 12px 0 20px;
+      }
+      .crumb {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex: 1;
+        min-width: 0;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .proj {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--muted-foreground);
+        font-weight: 400;
+      }
+      .sep {
+        color: rgb(255 255 255 / 30%);
+      }
+      .cur {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .botname {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 28px;
+        padding: 0 8px;
+        margin-left: -4px;
+        border-radius: var(--control-radius);
+        font-weight: 500;
+      }
+      .botname .i {
+        color: var(--muted-foreground);
+        margin-left: -2px;
+      }
+      .botname:hover,
+      .botname[aria-expanded="true"] {
+        background: rgb(255 255 255 / 8%);
+      }
+      .view {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+      }
+      .scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+      }
+      .col {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: calc(var(--chat-content-max-width) + 40px);
+        margin: 0 auto;
+        padding: 12px 20px 28px;
+        line-height: 22px;
+      }
+      .day {
+        align-self: center;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted-foreground);
+        margin: 22px 0 14px;
+      }
+      .user {
+        display: flex;
+        justify-content: flex-end;
+        margin: 14px 0 18px;
+      }
+      .bubble {
+        max-width: 80%;
+        padding: 11px 14px;
+        border-radius: 16px;
+        background: var(--message-surface);
+      }
+      .say {
+        padding: 0 8px;
+        max-width: 68ch;
+      }
+      .say p + p {
+        margin-top: 12px;
+      }
+      .work {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 34px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        text-align: left;
+        line-height: 20px;
+      }
+      .say + .work {
+        margin-top: 12px;
+      }
+      .work:hover,
+      .work.open {
+        background: rgb(255 255 255 / 6%);
+      }
+      .work .detail {
+        flex: 1;
+        min-width: 0;
+        color: var(--muted-foreground);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .work .el {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted-foreground);
+        font-variant-numeric: tabular-nums;
+      }
+      .ok {
+        color: var(--success-foreground);
+      }
+      .stack {
+        display: grid;
+        gap: 1px;
+        margin: 12px 0 18px;
+      }
+      .live {
+        padding: 0 8px;
+        color: var(--muted-foreground);
+      }
+      .live span {
+        background:
+          linear-gradient(to right, transparent, var(--foreground), transparent) -72px 0 / 72px 100%
+            no-repeat,
+          linear-gradient(var(--muted-foreground), var(--muted-foreground));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        animation: shine 2.2s steps(30) infinite;
+      }
+      @keyframes shine {
+        to {
+          background-position:
+            calc(100% + 72px) 0,
+            0 0;
+        }
+      }
+      .worked {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        align-self: flex-start;
+        padding: 0 8px;
+        margin-bottom: 12px;
+        color: var(--muted-foreground);
+        border-radius: 4px;
+      }
+      .worked:hover {
+        color: var(--foreground);
+      }
+
+      /* Composer */
+      .composer {
+        position: relative;
+        width: 100%;
+        max-width: calc(var(--chat-content-max-width) + 40px);
+        margin: 0 auto;
+        padding: 0 20px 20px;
+        flex: none;
+      }
+      .card {
+        position: relative;
+        border-radius: 16px;
+        background: var(--surface-raised);
+        border: 1px solid rgb(255 255 255 / 6%);
+        box-shadow: inset 0 1px rgb(255 255 255 / 3%);
+      }
+      .prompt {
+        min-height: 52px;
+        padding: 14px 16px 4px;
+        outline: none;
+        line-height: 22px;
+      }
+      .card:focus-within {
+        border-color: rgb(255 255 255 / 14%);
+      }
+      .ph {
+        color: var(--muted-foreground);
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px 8px 10px;
+      }
+      .ctl {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 8px;
+        border-radius: var(--control-radius);
+        font-weight: 500;
+        color: rgb(255 255 255 / 80%);
+        white-space: nowrap;
+      }
+      .ctl:hover {
+        background: rgb(255 255 255 / 6%);
+      }
+      .ctl .i {
+        color: var(--muted-foreground);
+      }
+      .send {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: var(--primary);
+        color: white;
+        box-shadow: inset 0 1px rgb(255 255 255 / 16%);
+      }
+      .send.off {
+        background: rgb(255 255 255 / 12%);
+        color: var(--muted-foreground);
+        cursor: default;
+        box-shadow: none;
+      }
+      .send.stop {
+        background: color-mix(in srgb, var(--error) 90%, transparent);
+      }
+      .send.stop i {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        background: white;
+      }
+
+      /* Buttons, popover, switch */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 6px;
+        border: 1px solid var(--input);
+        background: rgb(255 255 255 / 3%);
+        font-size: 12px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .btn:hover {
+        background: rgb(255 255 255 / 8%);
+      }
+      .btn.primary {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: white;
+      }
+      .btn.ghost {
+        background: none;
+        border-color: transparent;
+      }
+      .pop {
+        position: absolute;
+        z-index: 5;
+        top: 46px;
+        left: 96px;
+        width: 340px;
+        padding: 14px;
+        border-radius: 12px;
+        background: var(--popover);
+        border: 1px solid rgb(255 255 255 / 10%);
+        box-shadow: 0 18px 44px -18px rgb(0 0 0 / 80%);
+      }
+      .pophead {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .field {
+        width: 100%;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        padding: 5px 8px;
+        outline: none;
+        resize: none;
+      }
+      .field:hover {
+        border-color: var(--input);
+      }
+      .field:focus {
+        border-color: var(--ring);
+      }
+      .field.name {
+        font-size: 16px;
+        font-weight: 500;
+      }
+      .field.job {
+        border-color: var(--input);
+        background: rgb(255 255 255 / 3%);
+        display: block;
+        margin: 6px 0 8px;
+      }
+      .lab {
+        font-size: 12px;
+        color: var(--muted-foreground);
+      }
+      .set {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 36px;
+      }
+      .set .ctl {
+        margin-right: -8px;
+      }
+      .switch {
+        width: 30px;
+        height: 18px;
+        border-radius: 9px;
+        padding: 2px;
+        background: rgb(255 255 255 / 14%);
+        transition: background 0.12s;
+      }
+      .switch i {
+        display: block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: white;
+        transition: translate 0.12s;
+      }
+      .switch[aria-checked="true"] {
+        background: var(--primary);
+      }
+      .switch[aria-checked="true"] i {
+        translate: 12px;
+      }
+      .popfoot {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 8px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted-foreground);
+      }
+      .popfoot .btn {
+        color: var(--foreground);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .bot.working::after,
+        .live span {
+          animation: none;
+        }
+        .live span {
+          background: none;
+          color: var(--muted-foreground);
+        }
+      }
+
+      .helper {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 32px;
+      }
+      .helper .btn {
+        color: var(--muted-foreground);
+        margin-right: -10px;
+      }
+      .draft {
+        justify-content: center;
+        padding-bottom: 64px;
+      }
+      .draft .composer {
+        padding-bottom: 0;
+      }
+      .hero {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        margin-bottom: 24px;
+      }
+      .hero-av {
+        width: 40px;
+        height: 40px;
+        font-size: 18px;
+      }
+      .hello {
+        width: 9.2em;
+        font-size: 24px;
+        line-height: 32px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        outline: none;
+        border-radius: 6px;
+      }
+      .hello::placeholder {
+        color: var(--muted-foreground);
+        opacity: 1;
+      }
+      .under {
+        text-align: center;
+        font-size: 12px;
+        color: var(--muted-foreground);
+        margin-top: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar" aria-label="Main sidebar">
+        <div class="brand">
+          <button class="btn-icon" aria-label="Toggle main sidebar">
+            <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <rect width="18" height="18" x="3" y="3" rx="2" />
+              <path d="M9 3v18" />
+            </svg></button
+          ><span class="word">Praxis</span>
+        </div>
+        <div class="searchrow">
+          <label class="search"
+            ><svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m21 21-4.34-4.34" />
+              <circle cx="11" cy="11" r="8" /></svg
+            ><input aria-label="Search threads" placeholder="Search" /></label
+          ><button class="btn-icon" aria-label="Projects">
+            <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
+              />
+            </svg></button
+          ><button class="btn-icon" aria-label="New thread">
+            <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+              <path
+                d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12.4 14.6a2 2 0 0 1-.85.5l-2.9.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"
+              />
+            </svg>
+          </button>
+        </div>
+        <div class="lists">
+          <ul class="bots" aria-label="Bots">
+            <li>
+              <a class="botrow active" aria-current="page" href="#" data-go="chat"
+                ><span class="bot lg violet working" aria-hidden="true">I</span
+                ><span class="bt"
+                  ><span class="bl"><b>Iris</b><span class="time">now</span></span
+                  ><span class="prev">You: Go ahead. Leave the sidebar</span></span
+                ></a
+              >
+            </li>
+            <li>
+              <a class="botrow" href="#"
+                ><span class="bot lg lime" aria-hidden="true">M</span
+                ><span class="bt"
+                  ><span class="bl"><b>Moss</b><span class="time">2h</span></span
+                  ><span class="prev">Lockfile is current again.</span></span
+                ></a
+              >
+            </li>
+            <li>
+              <a class="botrow" href="#"
+                ><span class="bot lg amber needs" aria-hidden="true">Q</span
+                ><span class="bt"
+                  ><span class="bl"
+                    ><b>Quill</b><span class="sr">needs your answer</span
+                    ><span class="time">20m</span></span
+                  ><span class="prev ask">Which tone for the changelog?</span></span
+                ></a
+              >
+            </li>
+            <li>
+              <button class="botrow new" data-go="new">
+                <span class="bot lg blank"
+                  ><svg class="i" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h14" />
+                    <path d="M12 5v14" /></svg></span
+                ><span>New bot</span>
+              </button>
+            </li>
+          </ul>
+          <ul class="threads" aria-label="Threads">
+            <li>
+              <a class="thread" href="#"
+                ><span class="meta"
+                  ><span class="fav" aria-hidden="true">PX</span
+                  ><span class="grow">Praxis</span>12m</span
+                ><span class="title">Sidebar keyboard navigation</span></a
+              >
+            </li>
+            <li>
+              <a class="thread" href="#"
+                ><span class="meta"
+                  ><span class="fav" aria-hidden="true">PX</span><span class="grow">Praxis</span
+                  ><span class="done"
+                    ><svg class="i" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M20 6 9 17l-5-5" /></svg
+                    >Done</span
+                  ></span
+                ><span class="title">Flaky relay reconnect test</span></a
+              >
+            </li>
+            <li>
+              <a class="thread" href="#"
+                ><span class="meta"
+                  ><span class="fav na" aria-hidden="true">NA</span
+                  ><span class="grow">notes-api</span>3h</span
+                ><span class="title">Import notes from Obsidian</span></a
+              >
+            </li>
+          </ul>
+        </div>
+        <button class="settled">
+          Settled<span class="grow"></span>14<svg
+            class="i"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
+        <div class="foot">
+          <button class="btn-icon" aria-label="Settings">
+            <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M9.7 4.1a2.34 2.34 0 0 1 4.6 0 2.34 2.34 0 0 0 3.3 1.9 2.34 2.34 0 0 1 2.4 4 2.34 2.34 0 0 0 0 3.9 2.34 2.34 0 0 1-2.4 4 2.34 2.34 0 0 0-3.3 1.9 2.34 2.34 0 0 1-4.6 0 2.34 2.34 0 0 0-3.3-1.9 2.34 2.34 0 0 1-2.4-4 2.34 2.34 0 0 0 0-3.9 2.34 2.34 0 0 1 2.4-4 2.34 2.34 0 0 0 3.3-1.9"
+              />
+              <circle cx="12" cy="12" r="3" />
+            </svg></button
+          ><button class="btn-icon" aria-label="Pull requests">
+            <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="18" cy="18" r="3" />
+              <circle cx="6" cy="6" r="3" />
+              <path d="M13 6h3a2 2 0 0 1 2 2v7" />
+              <path d="M6 9v12" />
+            </svg></button
+          ><button class="btn-icon" aria-label="Usage">
+            <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 21v-6" />
+              <path d="M12 21V3" />
+              <path d="M19 21V9" />
+            </svg>
+          </button>
+        </div>
+      </aside>
+      <main>
+        <header class="top">
+          <nav class="crumb" aria-label="Thread breadcrumb">
+            <span class="proj"><span class="fav" aria-hidden="true">PX</span>Praxis</span
+            ><span class="sep">/</span
+            ><button
+              class="botname"
+              id="who"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              aria-controls="profile"
+            >
+              <span class="bot xs violet working" aria-hidden="true">I</span>Iris<svg
+                class="i"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg></button
+            ><span id="newcrumb" hidden>New bot</span>
+          </nav>
+          <button class="btn-icon" aria-label="Thread details">
+            <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <rect width="18" height="18" x="3" y="3" rx="2" />
+              <path d="M7 8h10" />
+              <path d="M7 12h10" />
+              <path d="M7 16h10" />
+            </svg></button
+          ><button class="btn-icon" aria-label="Toggle terminal">
+            <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <rect width="18" height="18" x="3" y="3" rx="2" />
+              <path d="M3 15h18" />
+            </svg></button
+          ><button class="btn-icon" aria-label="Toggle right panel">
+            <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <rect width="18" height="18" x="3" y="3" rx="2" />
+              <path d="M15 3v18" />
+            </svg>
+          </button>
+        </header>
+        <div class="pop" id="profile" role="dialog" aria-label="Iris" hidden>
+          <div class="pophead">
+            <span class="bot xl violet" aria-hidden="true">I</span
+            ><input class="field name" aria-label="Name" value="Iris" /><button
+              class="btn-icon"
+              aria-label="More for Iris"
+            >
+              <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="1" />
+                <circle cx="19" cy="12" r="1" />
+                <circle cx="5" cy="12" r="1" />
+              </svg>
+            </button>
+          </div>
+          <label class="lab" for="job">Job</label>
+          <textarea class="field job" id="job" rows="4">
+Review merges and risky changes before they land. Be blunt and short. Show the evidence first, then your opinion.</textarea>
+          <div class="set">
+            <span>Model</span
+            ><button class="ctl">
+              <svg class="i" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7" /></svg
+              >Opus 5.5<svg class="i" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+          </div>
+          <div class="set">
+            <span>Can bring in helpers</span
+            ><button
+              class="switch"
+              role="switch"
+              aria-checked="true"
+              aria-label="Can bring in helpers"
+            >
+              <i></i>
+            </button>
+          </div>
+          <div class="helper">
+            <span class="bot sm teal working" aria-hidden="true">F</span
+            ><span class="grow">Fen</span><button class="btn ghost">Let go</button>
+          </div>
+          <div class="popfoot">
+            <p>Changes apply to the next conversation. This one keeps the job it started with.</p>
+            <button class="btn">Start fresh</button>
+          </div>
+        </div>
+        <section class="view" id="chat">
+          <div class="scroll">
+            <div class="col">
+              <div class="day">Tuesday</div>
+              <div class="user">
+                <div class="bubble">
+                  The v0.1.17 sync is in. Next time keep our brand strings without asking me.
+                </div>
+              </div>
+              <div class="say"><p>I will. I'll list what I kept so you can check it.</p></div>
+              <div class="day">Today</div>
+              <div class="user">
+                <div class="bubble">Upstream tagged v0.1.18. How bad is the merge?</div>
+              </div>
+              <div class="say">
+                <p>
+                  Manageable. Upstream changed 212 files and 41 of them overlap with ours. 38 merge
+                  cleanly. The other three are all in the sidebar.
+                </p>
+                <p>
+                  I kept our brand strings, like you asked on Tuesday: the window title, the About
+                  panel and the manifest. There are two new migrations, so I made a helper to run
+                  them against a copy of your database.
+                </p>
+              </div>
+              <button class="work">
+                <span class="bot sm teal working" aria-hidden="true">F</span><b>Fen</b
+                ><span class="detail">Running migration 035 on the copy</span
+                ><span class="el">1m 12s</span>
+              </button>
+              <div class="user">
+                <div class="bubble">Go ahead. Leave the sidebar conflicts for me.</div>
+              </div>
+              <div class="live"><span>Merging the 38 clean files</span></div>
+            </div>
+          </div>
+          <form class="composer" onsubmit="return false;">
+            <div class="card">
+              <div class="prompt" role="textbox" aria-label="Message" tabindex="0">
+                <span class="ph">Message Iris</span>
+              </div>
+              <div class="bar">
+                <button class="btn-icon" aria-label="Attach files">
+                  <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="m16 6-8.4 8.6a2 2 0 0 0 2.8 2.8l8.4-8.6a4 4 0 1 0-5.6-5.6l-8.4 8.5a6 6 0 1 0 8.5 8.5l8.4-8.5"
+                    />
+                  </svg></button
+                ><span class="grow"></span
+                ><button class="ctl" type="button" aria-label="Model: Opus 5.5">
+                  <svg class="i" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7" /></svg
+                  >Opus 5.5</button
+                ><button class="btn-icon" aria-label="Dictate">
+                  <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 19v3" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <rect x="9" y="2" width="6" height="13" rx="3" />
+                  </svg></button
+                ><button class="send stop" aria-label="Stop"><i></i></button>
+              </div>
+            </div>
+          </form>
+        </section>
+        <section class="view draft" id="new" hidden>
+          <div class="hero">
+            <span class="bot hero-av blank" id="newav"></span>
+            <input
+              class="hello"
+              id="newname"
+              aria-label="Bot name"
+              placeholder="Name your bot"
+              maxlength="120"
+              autocomplete="off"
+            />
+          </div>
+          <form class="composer" onsubmit="return false;">
+            <div class="card">
+              <div class="prompt" role="textbox" aria-label="Message" tabindex="0">
+                <span class="ph">What's the job? Say it the way you'd tell a colleague.</span>
+              </div>
+              <div class="bar">
+                <button class="btn-icon" aria-label="Attach files">
+                  <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="m16 6-8.4 8.6a2 2 0 0 0 2.8 2.8l8.4-8.6a4 4 0 1 0-5.6-5.6l-8.4 8.5a6 6 0 1 0 8.5 8.5l8.4-8.5"
+                    />
+                  </svg></button
+                ><span class="grow"></span
+                ><button class="ctl" type="button" aria-label="Model: Opus 5.5">
+                  <svg class="i" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7" /></svg
+                  >Opus 5.5</button
+                ><button class="btn-icon" aria-label="Dictate">
+                  <svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 19v3" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <rect x="9" y="2" width="6" height="13" rx="3" />
+                  </svg></button
+                ><button class="send off" aria-label="Send" disabled>
+                  <svg class="i" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m5 12 7-7 7 7" />
+                    <path d="M12 19V5" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </form>
+          <p class="under">
+            Your first message becomes the job. You can change it later by clicking the name.
+          </p>
+        </section>
+      </main>
+    </div>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const pop = $("profile"),
+        who = $("who");
+      const setPop = (open) => {
+        pop.hidden = !open;
+        who.setAttribute("aria-expanded", open);
+      };
+      function go(view) {
+        const isNew = view === "new";
+        $("chat").hidden = isNew;
+        $("new").hidden = !isNew;
+        document.querySelector(".botname").hidden = isNew;
+        $("newcrumb").hidden = !isNew;
+        document
+          .querySelectorAll(".botrow")
+          .forEach((r) => r.classList.toggle("active", (r.dataset.go ?? "") === view));
+        setPop(false);
+        if (isNew) $("newname").focus();
+      }
+      document
+        .querySelectorAll("a")
+        .forEach((a) => a.addEventListener("click", (e) => e.preventDefault()));
+      document
+        .querySelectorAll("[data-go]")
+        .forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
+      who.addEventListener("click", () => setPop(pop.hidden));
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !pop.hidden) {
+          setPop(false);
+          who.focus();
+        }
+      });
+      document.addEventListener("click", (e) => {
+        if (!pop.hidden && !pop.contains(e.target) && !who.contains(e.target)) setPop(false);
+      });
+      $("newname").addEventListener("input", (e) => {
+        $("newav").textContent = e.target.value.trim().charAt(0).toUpperCase();
+      });
+      document.querySelector(".switch").addEventListener("click", (e) => {
+        const s = e.currentTarget;
+        s.setAttribute("aria-checked", s.getAttribute("aria-checked") !== "true");
+      });
+      if (location.hash === "#new") go("new");
+      if (location.hash === "#profile") setPop(true);
+    </script>
+  </body>
+</html>
