@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  AgentProfileId,
   COMPOSER_CONTEXT_MAX_RECORDS,
   type ComposerContextRecord,
   EnvironmentId,
@@ -40,6 +41,7 @@ const NewChat = Schema.Struct({
   startFromOrigin: Schema.NullOr(Schema.Boolean),
   repositories: Schema.NullOr(Schema.Array(Schema.String)),
   pullRequestReference: Schema.optionalKey(Schema.String),
+  agentProfileId: Schema.optionalKey(AgentProfileId),
 });
 
 // What a new chat's composer holds only in memory: its model and permission picks and its files,

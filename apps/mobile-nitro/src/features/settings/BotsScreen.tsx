@@ -1,14 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import {
-  botActivity,
   botConversationScope,
   botConversationThread,
-  botRowMeta,
-  frontDeskBot,
-  sidebarBots,
 } from "@t3tools/client-runtime/state/bot-conversations";
-import type { AgentProfileSummary, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { type AgentProfileSummary, type EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { useEffect } from "react";
@@ -18,15 +15,24 @@ import { selectSplitDetail } from "../../navigation/splitView.logic.ts";
 import { useSplitRole } from "../../navigation/splitView.ts";
 import type { DetailRoutes, SettingsRoutes } from "../../routes.ts";
 import { agentProfileAtoms } from "../../state/agentProfiles.ts";
+import { beginNewChatWithBot } from "../../state/newChat.ts";
+import { readPreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { serverEnvironment } from "../../state/server.ts";
 import {
+  environmentProjects,
   environmentThreadShells,
   olderSettledThreads,
   threadFamilies,
 } from "../../state/threads.ts";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
-import { Note, SettingsPage } from "./controls.tsx";
+import { SettingsPage } from "./controls.tsx";
 import { useSettingsScopeFilter } from "./EnvironmentPicker.tsx";
+import {
+  botRowPresentation,
+  botRowPressAction,
+  visibleEnvironmentBots,
+} from "./botsScreen.logic.ts";
 
 /**
  * One bot's latest conversation, from the loaded thread list and then from the server by profile
@@ -35,9 +41,13 @@ import { useSettingsScopeFilter } from "./EnvironmentPicker.tsx";
 function useBotConversation(input: {
   readonly environmentId: EnvironmentId;
   readonly profileId: AgentProfileSummary["id"];
-}): ReturnType<typeof botConversationThread> {
+}): EnvironmentThreadShell | null {
   const threads = useAtomValue(environmentThreadShells.threadShellsAtom);
-  const local = botConversationThread({ profileId: input.profileId, threads });
+  const local = botConversationThread({
+    environmentId: input.environmentId,
+    profileId: input.profileId,
+    threads,
+  });
   const scope = botConversationScope({
     environmentId: input.environmentId,
     profileId: input.profileId,
@@ -59,49 +69,36 @@ function BotRow(props: {
   readonly bot: AgentProfileSummary;
   readonly profiles: ReadonlyArray<AgentProfileSummary>;
   readonly lead: AgentProfileSummary | null;
-  readonly onOpenThread: (thread: NonNullable<ReturnType<typeof botConversationThread>>) => void;
+  readonly onPressBot: (bot: AgentProfileSummary, thread: EnvironmentThreadShell | null) => void;
 }) {
   const m = useMessages();
   const thread = useBotConversation({
     environmentId: props.environmentId,
     profileId: props.bot.id,
   });
-  const meta = botRowMeta({ profile: props.bot, profiles: props.profiles, thread });
-  const activity = botActivity(thread);
-  const subtitle =
-    props.lead?.id === props.bot.id
-      ? m(msg("Front desk"))
-      : activity === "working"
-        ? m(msg("Working"))
-        : activity === "needs"
-          ? m(msg("Needs you"))
-          : thread === null
-            ? m(msg("No conversation loaded"))
-            : (meta.lastMessage?.text ?? meta.title ?? m(msg("Conversation")));
+  const { subtitle, detail } = botRowPresentation(
+    { bot: props.bot, profiles: props.profiles, lead: props.lead, thread },
+    m,
+  );
   return (
     <GroupedRow
       icon="robot"
       title={props.bot.name}
       subtitle={subtitle}
-      {...(meta.helperCount === 0
-        ? {}
-        : { detail: m(msg`${{ count: meta.helperCount }} helpers`) })}
-      chevron={thread !== null}
-      disabled={thread === null}
-      {...(thread === null ? {} : { onPress: () => props.onOpenThread(thread) })}
+      {...(detail === undefined ? {} : { detail })}
+      chevron
+      onPress={() => props.onPressBot(props.bot, thread)}
     />
   );
 }
 
 function BotRows(props: {
   readonly environmentId: EnvironmentId;
-  readonly onOpenThread: (thread: NonNullable<ReturnType<typeof botConversationThread>>) => void;
+  readonly onPressBot: (bot: AgentProfileSummary, thread: EnvironmentThreadShell | null) => void;
 }) {
   const m = useMessages();
   const live = useAtomValue(agentProfileAtoms.profiles(props.environmentId));
-  const profiles = agentProfileSummariesOf(live).filter((profile) => profile.archivedAt == null);
-  const lead = frontDeskBot(profiles);
-  const bots = sidebarBots(profiles);
+  const { active, lead, bots } = visibleEnvironmentBots(agentProfileSummariesOf(live));
   if (bots.length === 0) {
     return <GroupedRow title={m(msg("No bots"))} disabled />;
   }
@@ -110,22 +107,58 @@ function BotRows(props: {
       key={bot.id}
       environmentId={props.environmentId}
       bot={bot}
-      profiles={profiles}
+      profiles={active}
       lead={lead}
-      onOpenThread={props.onOpenThread}
+      onPressBot={props.onPressBot}
     />
   ));
 }
 
 /**
  * The bots of each connected environment: who they are, whether they are the Front desk, and a
- * tap into their latest conversation. The list updates live from the server's profile stream.
+ * tap into their latest conversation (or a new conversation when none is loaded). The list updates
+ * live from the server's profile stream.
  */
 export function BotsScreen() {
-  const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<SettingsRoutes & DetailRoutes>>();
   const role = useSplitRole();
   const { selectedTargets } = useSettingsScopeFilter();
+
+  const openBot = (
+    environmentId: EnvironmentId,
+    bot: AgentProfileSummary,
+    thread: EnvironmentThreadShell | null,
+  ) => {
+    const last = readPreferences().lastThreadProject;
+    const preferredProjectId =
+      last?.environmentId === environmentId ? ProjectId.make(last.projectId) : null;
+    const action = botRowPressAction({
+      environmentId,
+      bot,
+      thread,
+      projects: appAtomRegistry.get(environmentProjects.projectsAtom),
+      threads: appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
+      preferredProjectId,
+      scratchWorkspaceRoot: appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId))
+        ?.scratchWorkspaceRoot,
+    });
+    if (action.kind === "open-thread") {
+      selectSplitDetail(navigation, role, "Thread", {
+        environmentId: action.thread.environmentId,
+        threadId: action.thread.id,
+        title: action.thread.title,
+        subtitle: "",
+      });
+      return;
+    }
+    beginNewChatWithBot({
+      environmentId: action.environmentId,
+      projectId: action.projectId,
+      agentProfileId: action.agentProfileId,
+      modelPreference: action.modelPreference,
+    });
+    selectSplitDetail(navigation, role, "NewChat", undefined);
+  };
 
   return (
     <SettingsPage>
@@ -133,24 +166,10 @@ export function BotsScreen() {
         <GroupedSection key={target.environmentId} title={target.label}>
           <BotRows
             environmentId={target.environmentId}
-            onOpenThread={(thread) =>
-              selectSplitDetail(navigation, role, "Thread", {
-                environmentId: thread.environmentId,
-                threadId: thread.id,
-                title: thread.title,
-                subtitle: "",
-              })
-            }
+            onPressBot={(bot, thread) => openBot(target.environmentId, bot, thread)}
           />
         </GroupedSection>
       ))}
-      <Note>
-        {m(
-          msg(
-            "A bot's conversation opens here. Starting a new bot conversation from mobile is not built yet.",
-          ),
-        )}
-      </Note>
     </SettingsPage>
   );
 }

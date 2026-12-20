@@ -1422,6 +1422,9 @@ function ThreadRouteContent(
           branch: null,
           worktreePath: null,
           startFromOrigin: false,
+          ...(selectedThread.source.agentProfile === undefined
+            ? {}
+            : { agentProfileId: selectedThread.source.agentProfile.profileId }),
         },
         m,
       ),

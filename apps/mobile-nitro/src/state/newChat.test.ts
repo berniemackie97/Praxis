@@ -1,5 +1,5 @@
 import { pullRequestComposerContext } from "@t3tools/client-runtime/pull-request-agent-tasks";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { AgentProfileId, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
@@ -92,6 +92,7 @@ vi.mock("./threads.ts", () => ({
 import * as drafts from "./composerDrafts.ts";
 import {
   beginNewChatFromPullRequest,
+  beginNewChatWithBot,
   newChatDraftAtom,
   newChatSent,
   pendingTasksAtom,
@@ -235,4 +236,19 @@ it("holds an incoming share until the sent draft is reset, and releases it when 
   const failing = sendNewChat(sent.threadId, () => Promise.reject(new Error("disk full")));
   await newChatSent(sent.threadId);
   await expect(failing).rejects.toThrow("disk full");
+});
+
+it("carries agentProfileId from a bot draft into the outbox and drops it on environment change", async () => {
+  const iris = AgentProfileId.make("profile:iris");
+  beginNewChatWithBot({
+    environmentId: EnvironmentId.make("env"),
+    projectId: ProjectId.make("project"),
+    agentProfileId: iris,
+  });
+  await send();
+  expect(enqueueNewChat.mock.calls[0]?.[0]).toMatchObject({ agentProfileId: iris });
+
+  // Profiles are local to one environment, so switching environments drops the bot binding.
+  updateNewChat({ environmentId: EnvironmentId.make("other"), projectId: null });
+  expect(appAtomRegistry.get(newChatDraftAtom)?.agentProfileId).toBeUndefined();
 });

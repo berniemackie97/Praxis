@@ -7,7 +7,8 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 
-import type { EnvironmentThreadShell } from "./models.ts";
+import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
+import { isScratchProject } from "./projects.ts";
 import { resolveThreadListStatus } from "./threadStatus.ts";
 
 /**
@@ -37,6 +38,8 @@ export function frontDeskBot(
 }
 
 export interface BotProjectScope {
+  /** Environment the bot belongs to; absent matches any environment. */
+  readonly environmentId?: EnvironmentId | undefined;
   /** Projects the sidebar is filtered to; absent means every project. */
   readonly projectIds?: ReadonlySet<ProjectId> | undefined;
 }
@@ -47,6 +50,7 @@ function isConversationThread(thread: EnvironmentThreadShell, scope: BotProjectS
     thread.deletedAt === null &&
     thread.source.createdBy === "user" &&
     isListedThreadLineage(thread.lineage) &&
+    (scope.environmentId === undefined || thread.environmentId === scope.environmentId) &&
     (scope.projectIds === undefined || scope.projectIds.has(thread.projectId))
   );
 }
@@ -183,4 +187,64 @@ export function botRowMeta(input: {
     title: input.thread?.title ?? null,
     lastMessage: last === null ? null : { role: last.role, text: last.text },
   };
+}
+
+/**
+ * Live root bots ordered for a list: the pinned Front desk lead first when one exists, then the
+ * remaining root bots alphabetically.
+ */
+export function orderedBots(profiles: ReadonlyArray<AgentProfileSummary>): {
+  readonly lead: AgentProfileSummary | null;
+  readonly bots: ReadonlyArray<AgentProfileSummary>;
+} {
+  const roots = sidebarBots(profiles);
+  const lead = frontDeskBot(roots);
+  return {
+    lead,
+    bots: lead === null ? roots : [lead, ...roots.filter((bot) => bot.id !== lead.id)],
+  };
+}
+
+/**
+ * Project to start a new bot conversation in: the preferred project when it belongs to this
+ * environment, else the project of this environment's most recently active thread, else its
+ * first regular project, else its scratch project.
+ */
+export function botLaunchProjectId(input: {
+  readonly environmentId: EnvironmentId;
+  readonly projects: ReadonlyArray<
+    Pick<EnvironmentProject, "environmentId" | "id" | "workspaceRoot">
+  >;
+  readonly threads: ReadonlyArray<
+    Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "archivedAt" | "updatedAt">
+  >;
+  readonly preferredProjectId?: ProjectId | null | undefined;
+  readonly scratchWorkspaceRoot?: string | null | undefined;
+}): ProjectId | null {
+  const envProjects = input.projects.filter(
+    (project) => project.environmentId === input.environmentId,
+  );
+  if (envProjects.length === 0) return null;
+  const projectIds = new Set(envProjects.map((project) => project.id));
+  if (input.preferredProjectId != null && projectIds.has(input.preferredProjectId)) {
+    return input.preferredProjectId;
+  }
+  const regularProjects = envProjects.filter(
+    (project) => !isScratchProject(project, input.scratchWorkspaceRoot),
+  );
+  const regularIds = new Set(regularProjects.map((project) => project.id));
+  let latestThread: Pick<EnvironmentThreadShell, "projectId" | "updatedAt"> | null = null;
+  for (const thread of input.threads) {
+    if (
+      thread.environmentId !== input.environmentId ||
+      thread.archivedAt !== null ||
+      !regularIds.has(thread.projectId)
+    ) {
+      continue;
+    }
+    if (latestThread === null || thread.updatedAt > latestThread.updatedAt) {
+      latestThread = thread;
+    }
+  }
+  return latestThread?.projectId ?? regularProjects[0]?.id ?? envProjects[0]?.id ?? null;
 }

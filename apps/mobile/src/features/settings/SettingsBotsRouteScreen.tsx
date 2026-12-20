@@ -4,13 +4,15 @@ import {
   botActivity,
   botConversationScope,
   botConversationThread,
+  botLaunchProjectId,
+  botMonogram,
   botRowMeta,
-  frontDeskBot,
-  sidebarBots,
+  orderedBots,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { AgentProfileSummary, EnvironmentId } from "@t3tools/contracts";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { type AgentProfileSummary, type EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { AsyncResult } from "effect/reactivity";
+import { msg, part, plural, useGT, useMessages } from "gt-react-native";
 import { useEffect } from "react";
 import { View } from "react-native";
 
@@ -19,8 +21,10 @@ import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { agentProfileAtoms } from "../../state/agentProfiles";
-import { useThreadShells } from "../../state/entities";
+import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
+import { mobilePreferencesAtom } from "../../state/preferences";
 import { olderSettledThreads, threadFamilies } from "../../state/threads";
+import { createNewTaskDraft, updateComposerDraftSettings } from "../../state/use-composer-drafts";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -28,11 +32,10 @@ import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 
 /** A bot's face: its initial in the app's accent, as the web's BotAvatar does with a palette. */
 function BotMonogram(props: { readonly profile: Pick<AgentProfileSummary, "name"> }) {
-  const first = Array.from(props.profile.name.trim())[0] ?? "?";
   return (
     <View className="size-6 items-center justify-center rounded-full bg-accent">
       <Text textRole="footnote" className="font-t3-medium text-accent-foreground">
-        {first.toUpperCase()}
+        {botMonogram(props.profile.name)}
       </Text>
     </View>
   );
@@ -48,6 +51,7 @@ function useBotConversation(input: {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
 }): EnvironmentThreadShell | null {
   const local = botConversationThread({
+    environmentId: input.environmentId,
     profileId: input.profileId,
     threads: input.threads,
   });
@@ -74,7 +78,7 @@ function BotRow(props: {
   readonly profiles: ReadonlyArray<AgentProfileSummary>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly lead: AgentProfileSummary | null;
-  readonly onOpenThread: (thread: EnvironmentThreadShell) => void;
+  readonly onPressBot: (bot: AgentProfileSummary, thread: EnvironmentThreadShell | null) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -89,18 +93,25 @@ function BotRow(props: {
     props.lead?.id === props.bot.id
       ? gt`Front desk`
       : thread === null
-        ? gt`No conversation loaded`
+        ? gt`Start a conversation`
         : (meta.lastMessage?.text ?? meta.title ?? gt`Conversation`);
   return (
     <ListActionRow
       label={props.bot.name}
       description={description}
-      {...(meta.helperCount === 0 ? {} : { detail: gt`${{ count: meta.helperCount }} helpers` })}
+      {...(meta.helperCount === 0
+        ? {}
+        : {
+            detail: gt`${plural(
+              { count: meta.helperCount },
+              {
+                one: part`${{ count: meta.helperCount }} helper`,
+                other: part`${{ count: meta.helperCount }} helpers`,
+              },
+            )}`,
+          })}
       leading={<BotMonogram profile={props.bot} />}
-      disabled={thread === null}
-      onPress={() => {
-        if (thread !== null) props.onOpenThread(thread);
-      }}
+      onPress={() => props.onPressBot(props.bot, thread)}
       {...(activity === "idle"
         ? {}
         : {
@@ -117,13 +128,12 @@ function BotRow(props: {
 function BotRows(props: {
   readonly environmentId: EnvironmentId;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
-  readonly onOpenThread: (thread: EnvironmentThreadShell) => void;
+  readonly onPressBot: (bot: AgentProfileSummary, thread: EnvironmentThreadShell | null) => void;
 }) {
   const gt = useGT();
   const live = useAtomValue(agentProfileAtoms.profiles(props.environmentId));
   const profiles = agentProfileSummariesOf(live).filter((profile) => profile.archivedAt == null);
-  const lead = frontDeskBot(profiles);
-  const bots = sidebarBots(profiles);
+  const { lead, bots } = orderedBots(profiles);
   if (bots.length === 0) {
     return (
       <ListActionRow
@@ -142,20 +152,81 @@ function BotRows(props: {
       profiles={profiles}
       threads={props.threads}
       lead={lead}
-      onOpenThread={props.onOpenThread}
+      onPressBot={props.onPressBot}
     />
   ));
 }
 
 /**
  * The bots of each connected environment: who they are, whether they are the Front desk, and a
- * tap into their latest conversation. The list updates live from the server's profile stream.
+ * tap into their latest conversation (or a new conversation when none is loaded). The list updates
+ * live from the server's profile stream.
  */
 export function SettingsBotsRouteScreen() {
   const gt = useGT();
   const { selectedTargets } = useSettingsEnvironmentFilter();
+  const projects = useProjects();
+  const serverConfigs = useServerConfigs();
   const threads = useThreadShells();
   const selectDetail = useSelectWorkspaceDetail();
+
+  const openBot = (
+    environmentId: EnvironmentId,
+    bot: AgentProfileSummary,
+    thread: EnvironmentThreadShell | null,
+  ) => {
+    if (thread !== null) {
+      selectDetail({
+        name: "Thread",
+        params: {
+          environmentId: String(thread.environmentId),
+          threadId: String(thread.id),
+        },
+      });
+      return;
+    }
+    const preferences = appAtomRegistry.get(mobilePreferencesAtom);
+    const last = AsyncResult.isSuccess(preferences)
+      ? preferences.value.lastThreadProject
+      : undefined;
+    const preferredProjectId =
+      last?.environmentId === environmentId ? ProjectId.make(last.projectId) : null;
+    const projectId = botLaunchProjectId({
+      environmentId,
+      projects,
+      threads,
+      preferredProjectId,
+      scratchWorkspaceRoot: serverConfigs.get(environmentId)?.scratchWorkspaceRoot,
+    });
+    if (projectId !== null) {
+      const draftKey = createNewTaskDraft({ environmentId, projectId });
+      updateComposerDraftSettings(draftKey, {
+        agentProfileId: bot.id,
+        ...(bot.modelPreference !== undefined ? { modelSelection: bot.modelPreference } : {}),
+      });
+      selectDetail({
+        name: "Thread",
+        params: {
+          draft: {
+            draftId: draftKey,
+            environmentId: String(environmentId),
+            projectId: String(projectId),
+          },
+        },
+      });
+      return;
+    }
+    selectDetail({
+      name: "Thread",
+      params: {
+        draft: {
+          requestId: `bot:${bot.id}:${Date.now()}`,
+          environmentId: String(environmentId),
+          agentProfileId: String(bot.id),
+        },
+      },
+    });
+  };
 
   return (
     <SettingsScreen title={gt`Bots`}>
@@ -170,15 +241,7 @@ export function SettingsBotsRouteScreen() {
             <BotRows
               environmentId={target.environmentId}
               threads={threads}
-              onOpenThread={(thread) =>
-                selectDetail({
-                  name: "Thread",
-                  params: {
-                    environmentId: String(thread.environmentId),
-                    threadId: String(thread.id),
-                  },
-                })
-              }
+              onPressBot={(bot, thread) => openBot(target.environmentId, bot, thread)}
             />
           </SettingsSection>
         ))}

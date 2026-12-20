@@ -561,6 +561,9 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
                   ? { repositories: queuedMessage.creation.repositories }
                   : {}),
               },
+              ...(queuedMessage.creation.agentProfileId !== undefined
+                ? { agentProfileId: queuedMessage.creation.agentProfileId }
+                : {}),
             }
           : {}),
       });
@@ -1255,6 +1258,9 @@ export function createThreadOutboxDelivery(): {
           ...(workspace.repositories === undefined
             ? {}
             : { worktreeRepositories: workspace.repositories }),
+          ...(creation.agentProfileId === undefined
+            ? {}
+            : { agentProfileId: creation.agentProfileId }),
         },
         m,
       ),

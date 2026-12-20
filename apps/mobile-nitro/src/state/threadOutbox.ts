@@ -10,6 +10,7 @@ import {
   threadOutboxRetryDelayMs,
 } from "@t3tools/client-runtime/state/thread-outbox";
 import {
+  AgentProfileId,
   AuthOrchestrationOperateScope,
   type ChatAttachment,
   CommandId,
@@ -81,6 +82,8 @@ const QueuedNewChat = Schema.Struct({
   repositories: Schema.optional(Schema.Array(Schema.String)),
   /** A pull request whose worktree the thread runs in, checked out at its head first. */
   pullRequestReference: Schema.optional(Schema.String),
+  /** An Argos agent profile the thread launches as. */
+  agentProfileId: Schema.optional(AgentProfileId),
   /** Context chips the first message carries, such as the pull request it is about. */
   context: Schema.optional(OrchestrationMessageContext),
   createdAt: Schema.String,
@@ -382,6 +385,7 @@ async function deliver(chat: QueuedNewChat) {
           titleSeed: chat.title,
           runtimeMode: chat.runtimeMode,
           interactionMode: chat.interactionMode,
+          ...(chat.agentProfileId === undefined ? {} : { agentProfileId: chat.agentProfileId }),
           bootstrap: {
             createThread: {
               projectId: chat.projectId,

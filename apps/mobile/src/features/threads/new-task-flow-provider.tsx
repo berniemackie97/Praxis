@@ -11,6 +11,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type {
+  AgentProfileId,
   EnvironmentId,
   ModelSelection,
   ProviderOptionSelection,
@@ -175,6 +176,7 @@ type NewTaskFlowContextValue = {
   readonly startFromOrigin: boolean;
   readonly pullRequestReference: string | undefined;
   readonly draftKey: string | null;
+  readonly agentProfileId: AgentProfileId | undefined;
   readonly prompt: string;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly submitting: boolean;
@@ -892,6 +894,7 @@ export function NewTaskFlowProvider(
           ? { startFromOrigin: true }
           : {}),
         ...(mode === "worktree" ? worktreeCreation(workspaceSelection.repositories) : {}),
+        ...(draft.agentProfileId === undefined ? {} : { agentProfileId: draft.agentProfileId }),
       },
       createdAt: metadata.createdAt,
     };
@@ -1005,6 +1008,7 @@ export function NewTaskFlowProvider(
     resolveWorkspaceSelection,
     startFromOrigin,
     draftKey: selectedProjectDraftKey,
+    agentProfileId: selectedProjectDraft.agentProfileId,
     pullRequestReference: selectedProjectDraft.workspaceSelection?.pullRequestReference,
     prompt,
     attachments,

@@ -35,11 +35,13 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { KeyboardController, KeyboardStickyView } from "react-native-keyboard-controller";
 
 import {
+  AgentProfileId,
   AuthOrchestrationOperateScope,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   resolveEnvironmentMachineKind,
 } from "@t3tools/contracts";
+import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
 import { composerContextImportsAtom } from "../../state/use-composer-drafts";
@@ -103,6 +105,7 @@ import { newTaskFlowKey } from "./new-task-flow-state";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { agentProfileAtoms } from "../../state/agentProfiles";
 import { mobilePreferencesAtom } from "../../state/preferences";
 
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -167,6 +170,7 @@ export function NewTaskDraftScreen(props: {
   };
   readonly draftId?: string;
   readonly incomingShareId?: string;
+  readonly agentProfileId?: string;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -410,6 +414,47 @@ export function NewTaskDraftScreen(props: {
     (hasImportedIncomingShare && !incomingShare) ||
     isIncomingShareUnavailable;
   const appliedInitialProjectKeyRef = useRef<string | null>(null);
+  const appliedRouteBotRef = useRef(false);
+  const liveProfiles = useAtomValue(
+    agentProfileAtoms.profiles(
+      flow.agentProfileId === undefined && props.agentProfileId === undefined
+        ? null
+        : (selectedProject?.environmentId ?? null),
+    ),
+  );
+  const routeAgentProfileId = props.agentProfileId;
+  const activeAgentProfileId = flow.agentProfileId;
+  const draftBot =
+    activeAgentProfileId === undefined
+      ? null
+      : (agentProfileSummariesOf(liveProfiles).find(
+          (profile) => profile.id === activeAgentProfileId,
+        ) ?? null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- binds a route-level bot launch once the user picks a project in its environment
+  useEffect(() => {
+    if (
+      appliedRouteBotRef.current ||
+      routeAgentProfileId === undefined ||
+      flow.draftKey === null ||
+      selectedProject === null ||
+      selectedProject.environmentId !== props.initialProjectRef?.environmentId
+    ) {
+      return;
+    }
+    appliedRouteBotRef.current = true;
+    const profileId = AgentProfileId.make(routeAgentProfileId);
+    const bot = agentProfileSummariesOf(liveProfiles).find((profile) => profile.id === profileId);
+    updateComposerDraftSettings(flow.draftKey, {
+      agentProfileId: profileId,
+      ...(bot?.modelPreference !== undefined ? { modelSelection: bot.modelPreference } : {}),
+    });
+  }, [
+    flow.draftKey,
+    liveProfiles,
+    props.initialProjectRef?.environmentId,
+    routeAgentProfileId,
+    selectedProject,
+  ]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the picker return once the project arrives, else replaces the route with the picker next frame
   useEffect(() => {
     if (isReturningToProjectPicker && hasProject) {
@@ -795,8 +840,27 @@ export function NewTaskDraftScreen(props: {
   const headingBreak = headingBefore.trimEnd().lastIndexOf(" ");
   const headingFirstLine = headingBreak < 0 ? headingBefore : headingBefore.slice(0, headingBreak);
   const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
+  const botBadge =
+    draftBot === null ? null : (
+      <View className="flex-row items-center gap-1.5">
+        <SymbolView
+          name="person.2"
+          size={14}
+          tintColorClassName="accent-icon-muted"
+          type="monochrome"
+        />
+        <Text
+          textRole="footnote"
+          className="font-t3-medium text-foreground-muted"
+          numberOfLines={1}
+        >
+          {draftBot.name}
+        </Text>
+      </View>
+    );
   const hero = flow.isScratchDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
+      {botBadge}
       <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
         <T>What should we work on?</T>
       </Text>
@@ -817,6 +881,7 @@ export function NewTaskDraftScreen(props: {
   ) : (
     <View className="items-center gap-6 px-6" testID="new-task-hero">
       <View className="w-full items-center gap-1.5">
+        {botBadge}
         <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
           {headingFirstLine}
         </Text>

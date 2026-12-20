@@ -2,6 +2,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import {
+  type AgentProfileId,
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_SERVER_SETTINGS,
@@ -68,6 +69,8 @@ export type NewChatDraft = {
   readonly repositories: ReadonlyArray<string> | null;
   /** A pull request the thread starts from, in its own worktree at the PR's head. */
   readonly pullRequestReference?: string;
+  /** An Argos agent profile the thread launches as; local to `environmentId`. */
+  readonly agentProfileId?: AgentProfileId;
 };
 
 const freshDraft = (previous?: NewChatDraft): NewChatDraft => ({
@@ -246,17 +249,42 @@ export function beginNewChatFromPullRequest(input: {
   return draft;
 }
 
+/** Opens a new conversation draft bound to one bot in its environment. */
+export function beginNewChatWithBot(input: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId | null;
+  readonly agentProfileId: AgentProfileId;
+  readonly modelPreference?: ModelSelection | undefined;
+}): NewChatDraft {
+  const draft: NewChatDraft = {
+    ...freshDraft(),
+    environmentId: input.environmentId,
+    projectId: input.projectId,
+    agentProfileId: input.agentProfileId,
+  };
+  if (input.modelPreference !== undefined) {
+    appAtomRegistry.set(
+      composerSettingsAtom({ environmentId: input.environmentId, threadId: draft.threadId }),
+      { modelSelection: input.modelPreference },
+    );
+  }
+  appAtomRegistry.set(newChatDraftAtom, draft);
+  return draft;
+}
+
 export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): void {
   const current = appAtomRegistry.get(newChatDraftAtom);
   if (current === null) return;
-  const { pullRequestReference, ...rest } = current;
-  // A pull request belongs to the project it was opened on.
+  const { pullRequestReference, agentProfileId, ...rest } = current;
+  const sameEnvironment =
+    patch.environmentId === undefined || patch.environmentId === current.environmentId;
+  // A pull request belongs to the project it was opened on; a bot profile belongs to its environment.
   const sameProject =
-    (patch.environmentId === undefined || patch.environmentId === current.environmentId) &&
-    (patch.projectId === undefined || patch.projectId === current.projectId);
+    sameEnvironment && (patch.projectId === undefined || patch.projectId === current.projectId);
   appAtomRegistry.set(newChatDraftAtom, {
     ...rest,
     ...(sameProject && pullRequestReference !== undefined ? { pullRequestReference } : {}),
+    ...(sameEnvironment && agentProfileId !== undefined ? { agentProfileId } : {}),
     ...patch,
   });
 }
@@ -386,6 +414,7 @@ export async function startNewChat(input: {
     ...(workspaceMode === "worktree" && draft.pullRequestReference
       ? { pullRequestReference: draft.pullRequestReference }
       : {}),
+    ...(draft.agentProfileId === undefined ? {} : { agentProfileId: draft.agentProfileId }),
     attachments: input.attachments,
     title,
     modelSelection,

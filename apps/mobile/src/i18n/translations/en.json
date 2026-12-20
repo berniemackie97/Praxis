@@ -7980,11 +7980,19 @@
   ],
   "f5655e9e3559a718": "Working",
   "4b4347a583a51a97": "Needs you",
-  "5cd55b43c13937ee": "No conversation loaded",
+  "302a179ca7787f5d": "Start a conversation",
   "837993cecee361ca": "Conversation",
-  "f45b6ae5352ce6ea": [["count"], " helpers"],
+  "39ca429594006f6c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " helper"],
+        "other": [["count"], " helpers"]
+      }
+    ]
+  ],
   "eb1d69a88a5ee915": "No bots",
-  "e4e74c4e40bda3f8": "A bot's conversation opens here. Starting a new bot conversation from mobile is not built yet.",
   "8f87dd57633cf866": "Needs approval",
   "775c4a4f12684201": "Needs your input",
   "7648cd8201317d85": "Failed",

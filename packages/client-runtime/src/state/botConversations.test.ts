@@ -13,10 +13,12 @@ import {
   botActivity,
   botColorIndex,
   botConversationThread,
+  botLaunchProjectId,
   botMonogram,
   botRowMeta,
   currentBotConversationIds,
   frontDeskBot,
+  orderedBots,
   sidebarBots,
 } from "./botConversations.ts";
 import { presentThreadShell } from "./models.ts";
@@ -316,5 +318,75 @@ describe("bot identity", () => {
     expect(meta.helperCount).toBe(1);
     expect(meta.lastMessage).toEqual({ role: "assistant", text: "Done." });
     expect(meta.updatedAt).toBe("2026-02-01T00:00:00.000Z");
+  });
+
+  it("places the pinned Front desk bot first and filters conversations by environment", () => {
+    const otherEnv = EnvironmentId.make("other-env");
+    const profiles = [profile(iris, "Iris"), profile(moss, "Moss", { frontDesk: true })];
+    const ordered = orderedBots(profiles);
+    expect(ordered.lead?.id).toBe(moss);
+    expect(ordered.bots.map((bot) => bot.id)).toEqual([moss, iris]);
+
+    const otherThread = presentThreadShell(otherEnv, {
+      ...v2ThreadShell,
+      id: ThreadId.make("thread:other"),
+      projectId: projectA,
+      updatedAt: at("2026-03-01T00:00:00.000Z"),
+      agentProfile: {
+        profileId: iris,
+        name: "Iris",
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+        depth: 0,
+        runtimeModeCeiling: "full-access",
+      },
+    });
+    expect(
+      botConversationThread({ profileId: iris, environmentId, threads: [otherThread] }),
+    ).toBeNull();
+    expect(
+      botConversationThread({ profileId: iris, environmentId: otherEnv, threads: [otherThread] })
+        ?.id,
+    ).toBe(ThreadId.make("thread:other"));
+  });
+
+  it("picks the preferred, then latest regular, then scratch project for a bot launch", () => {
+    const scratch = ProjectId.make("project:scratch");
+    const projects = [
+      { environmentId, id: scratch, workspaceRoot: "/tmp/scratch" },
+      { environmentId, id: projectA, workspaceRoot: "/repo/a" },
+      { environmentId, id: projectB, workspaceRoot: "/repo/b" },
+    ];
+    expect(
+      botLaunchProjectId({
+        environmentId,
+        projects,
+        threads: [],
+        preferredProjectId: projectB,
+        scratchWorkspaceRoot: "/tmp/scratch",
+      }),
+    ).toBe(projectB);
+    expect(
+      botLaunchProjectId({
+        environmentId,
+        projects,
+        threads: [
+          {
+            environmentId,
+            projectId: projectB,
+            archivedAt: null,
+            updatedAt: "2026-02-01T00:00:00.000Z",
+          },
+        ],
+        scratchWorkspaceRoot: "/tmp/scratch",
+      }),
+    ).toBe(projectB);
+    expect(
+      botLaunchProjectId({
+        environmentId,
+        projects: [{ environmentId, id: scratch, workspaceRoot: "/tmp/scratch" }],
+        threads: [],
+        scratchWorkspaceRoot: "/tmp/scratch",
+      }),
+    ).toBe(scratch);
   });
 });

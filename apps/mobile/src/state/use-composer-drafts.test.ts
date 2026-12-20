@@ -1886,4 +1886,23 @@ describe("mobile composer drafts", () => {
     });
     expect(composerAttachmentCleanupMocks.remove).not.toHaveBeenCalled();
   });
+
+  it("keeps agentProfileId across same-environment project changes and drops it across environments", async () => {
+    const { AgentProfileId, EnvironmentId, ProjectId } = await import("@t3tools/contracts");
+    const envA = EnvironmentId.make("env:a");
+    const envB = EnvironmentId.make("env:b");
+    const project1 = ProjectId.make("project:1");
+    const project2 = ProjectId.make("project:2");
+    const iris = AgentProfileId.make("profile:iris");
+
+    const draftKey = createNewTaskDraft({ environmentId: envA, projectId: project1 });
+    updateComposerDraftSettings(draftKey, { agentProfileId: iris });
+    expect(getComposerDraftSnapshot(draftKey).agentProfileId).toBe(iris);
+
+    retargetNewTaskDraft(draftKey, { environmentId: envA, projectId: project2 });
+    expect(getComposerDraftSnapshot(draftKey).agentProfileId).toBe(iris);
+
+    retargetNewTaskDraft(draftKey, { environmentId: envB, projectId: project2 });
+    expect(getComposerDraftSnapshot(draftKey).agentProfileId).toBeUndefined();
+  });
 });

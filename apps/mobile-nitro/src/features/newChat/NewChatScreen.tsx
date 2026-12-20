@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -23,6 +24,7 @@ import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { useIsFocused } from "../../lib/screenState.ts";
 import { onAppStateChange } from "../../platform/deviceSignals.ts";
 import type { DetailRoutes } from "../../routes.ts";
+import { agentProfileAtoms } from "../../state/agentProfiles.ts";
 import {
   type DraftAttachment,
   draftAttachmentsAtom,
@@ -182,6 +184,15 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   const clone = useAtomValue(projectCloneAtom(environmentId, project?.id ?? null));
   const cloning = clone !== null && clone !== "pending" && clone.phase !== "done";
   const environmentReady = environmentId !== null && readEnvironmentReady(environmentId);
+  const liveProfiles = useAtomValue(
+    agentProfileAtoms.profiles(draft.agentProfileId === undefined ? null : environmentId),
+  );
+  const draftBot =
+    draft.agentProfileId === undefined
+      ? null
+      : (agentProfileSummariesOf(liveProfiles).find(
+          (profile) => profile.id === draft.agentProfileId,
+        ) ?? null);
   const gitMenu = useDraftGitMenu(isScratchDraft ? null : project, navigation);
   const screenFocused = useIsFocused();
   // The model chip and picker read the draft's project for its default model. A pushed picker may
@@ -442,6 +453,16 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     </Pressable>
   );
 
+  const botBadge =
+    draftBot === null ? null : (
+      <View layout={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Icon name="robot" size={14} color={theme.iconMuted} />
+        <Text fontSize={14} fontWeight="medium" color={theme.muted} numberOfLines={1}>
+          {draftBot.name}
+        </Text>
+      </View>
+    );
+
   const contextControls = (
     <View layout={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
       <InlineControl icon="folder" label={contextProjectLabel} onPress={chooseProject} chevron />
@@ -593,6 +614,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
           )
         ) : editing ? null : isScratchDraft ? (
           <View layout={{ alignItems: "center", gap: 8 }}>
+            {botBadge}
             <Text {...headingText}>{m(msg("What should we work on?"))}</Text>
             <View layout={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
               <InlineControl
@@ -607,6 +629,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
         ) : (
           <View layout={{ alignItems: "center", gap: 24 }}>
             <View layout={{ alignItems: "center", gap: 9 }}>
+              {botBadge}
               <Text {...headingText}>{headingFirstLine}</Text>
               <View layout={{ flexDirection: "row", alignItems: "center" }}>
                 <Text {...headingText}>{headingLead}</Text>

@@ -2,6 +2,7 @@ import {
   CommandId,
   MessageId,
   ThreadId,
+  type AgentProfileId,
   type ChatAttachment,
   type ModelSelection,
   type OrchestrationMessageContext,
@@ -40,6 +41,8 @@ export interface ProjectThreadStartTurnSpec {
   readonly startFromOrigin: boolean;
   /** Tracked repositories a new worktree takes, by path; absent leaves the choice to the server. */
   readonly worktreeRepositories?: ReadonlyArray<string>;
+  /** An Argos agent profile the new thread launches as. */
+  readonly agentProfileId?: AgentProfileId;
 }
 
 export function buildProjectThreadStartTurnInput(
@@ -66,6 +69,7 @@ export function buildProjectThreadStartTurnInput(
     titleSeed: title,
     runtimeMode: spec.runtimeMode,
     interactionMode: spec.interactionMode,
+    ...(spec.agentProfileId === undefined ? {} : { agentProfileId: spec.agentProfileId }),
     bootstrap: {
       createThread: {
         projectId: spec.projectId,

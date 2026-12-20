@@ -1,4 +1,4 @@
-import { ProjectId, ProviderInstanceId } from "@t3tools/contracts";
+import { AgentProfileId, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { serializeComposerMessageForServer } from "./composerContext";
@@ -82,5 +82,29 @@ describe("project thread title", () => {
     });
     // The server names an unnamed worktree's branch with the project's naming settings.
     expect(input.bootstrap.prepareWorktree).not.toHaveProperty("branch");
+  });
+
+  it("forwards agentProfileId when launching a bot conversation", () => {
+    const profileId = AgentProfileId.make("profile:iris");
+    const input = buildProjectThreadStartTurnInput({
+      projectId: ProjectId.make("project"),
+      projectCwd: "/workspace",
+      threadId: "bot-thread",
+      commandId: "bot-command",
+      messageId: "bot-message",
+      createdAt: "2026-09-04T00:00:00Z",
+      text: "Review the diff",
+      uploadedAttachments: [],
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.6-sol" },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      workspaceMode: "local",
+      branch: null,
+      worktreePath: null,
+      startFromOrigin: false,
+      agentProfileId: profileId,
+    });
+
+    expect(input.agentProfileId).toBe(profileId);
   });
 });

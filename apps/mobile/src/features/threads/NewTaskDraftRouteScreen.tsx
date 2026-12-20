@@ -219,6 +219,9 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
               ? params.incomingShareId[0]
               : params.incomingShareId
           }
+          agentProfileId={
+            Array.isArray(params.agentProfileId) ? params.agentProfileId[0] : params.agentProfileId
+          }
           draftId={draftId}
         />
       )}
