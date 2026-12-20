@@ -251,6 +251,22 @@ const rowWithoutFileText = <Row extends { readonly item: OrchestrationV2TurnItem
   row: Row,
 ): Row => ({ ...row, item: withoutFileText(row.item) });
 
+/** A guest talks to a bot without reading the owner's configuration of it. */
+const withoutAgentProfile = <Payload extends object>(payload: Payload): Payload => ({
+  ...payload,
+  agentProfile: undefined,
+});
+const eventForGuest = (event: OrchestrationV2DomainEvent): OrchestrationV2DomainEvent => {
+  if (event.type === "turn-item.updated") {
+    return { ...event, payload: withoutFileText(event.payload) };
+  }
+  // Checked by key, so an event type added later cannot leak it. A spread loses the pairing of
+  // type and payload, which the cast restores: only an optional key changed.
+  return "agentProfile" in event.payload
+    ? ({ ...event, payload: withoutAgentProfile(event.payload) } as OrchestrationV2DomainEvent)
+    : event;
+};
+
 const make = Effect.gen(function* () {
   const observe = yield* HistoryReads.HistoryReads;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -640,9 +656,7 @@ const make = Effect.gen(function* () {
         Stream.map((item) => {
           if (endsShare(item.event)) return item;
           if (item.event.type === "turn-item.updated") rememberSent(share.id, [item.event.payload]);
-          return item.event.type === "turn-item.updated"
-            ? { ...item, event: { ...item.event, payload: withoutFileText(item.event.payload) } }
-            : item;
+          return { ...item, event: eventForGuest(item.event) };
         }),
         // A failed read closes the response without `ended`: the browser reconnects, and
         // `authorize` decides whether the link still works.
@@ -655,6 +669,7 @@ const make = Effect.gen(function* () {
       snapshotSequence: snapshot.snapshotSequence,
       projection: projectThreadProjectionForWire({
         ...snapshot.projection,
+        thread: withoutAgentProfile(snapshot.projection.thread),
         turnItems: snapshot.projection.turnItems.map(withoutFileText),
         visibleTurnItems: snapshot.projection.visibleTurnItems.map(rowWithoutFileText),
       }),

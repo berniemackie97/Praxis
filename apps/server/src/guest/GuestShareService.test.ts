@@ -2,6 +2,8 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
+  type AgentProfileBinding,
+  AgentProfileId,
   ChatAttachmentId,
   CommandId,
   EventId,
@@ -46,6 +48,7 @@ import * as EffectOutbox from "../orchestration-v2/EffectOutbox.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
@@ -156,14 +159,41 @@ const layerTest = makeLayerTest();
 
 const threadId = ThreadId.make("thread:guest-share-service");
 
-const shareThreadFor = Effect.fn(function* (threadId: ThreadId) {
+const shareThreadFor = Effect.fn(function* (
+  threadId: ThreadId,
+  agentProfile?: AgentProfileBinding,
+) {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const projects = yield* ProjectStore.ProjectStoreV2;
+  const projectId = ProjectId.make("project:guest-share-service");
+  yield* projects.apply({
+    sequence: 0,
+    eventId: EventId.make("seed:guest-share-service"),
+    aggregateKind: "project",
+    aggregateId: projectId,
+    occurredAt: "2026-01-01T00:00:00.000Z",
+    commandId: null,
+    causationEventId: null,
+    correlationId: null,
+    metadata: {},
+    type: "project.created",
+    payload: {
+      projectId,
+      title: "Project",
+      workspaceRoot: process.cwd(),
+      defaultModelSelection: null,
+      scripts: [],
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+  });
   yield* orchestrator.dispatch({
     type: "thread.create",
     commandId: CommandId.make(`create:${threadId}`),
     threadId,
-    projectId: ProjectId.make("project:guest-share-service"),
+    projectId,
     title: "Review me",
+    ...(agentProfile === undefined ? {} : { agentProfile }),
     modelSelection: { instanceId, model: "gpt-5.1-codex" },
     runtimeMode: "full-access",
     interactionMode: "default",
@@ -204,6 +234,39 @@ it.effect("spends an invite once and ends the guest stream when the owner stops 
     );
     assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.stream(session))));
     assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.check(session))));
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("never sends a guest the bot configuration the thread runs as", () =>
+  Effect.gen(function* () {
+    const botThreadId = ThreadId.make("thread:guest-share-bot");
+    const { orchestrator, guestShares, credential } = yield* shareThreadFor(botThreadId, {
+      profileId: AgentProfileId.make("profile:private"),
+      name: "Private bot",
+      instructions: "Owner-only instructions.",
+      spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+      depth: 0,
+      runtimeModeCeiling: "full-access",
+    });
+    const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
+    const events = yield* guestShares.stream(session);
+    yield* orchestrator.dispatch({
+      type: "thread.metadata.update",
+      commandId: CommandId.make("rename-bot-thread"),
+      threadId: botThreadId,
+      title: "Renamed",
+    });
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.close",
+      commandId: CommandId.make("close-bot-share"),
+      threadId: botThreadId,
+    });
+    const received = Array.from(yield* Stream.runCollect(events));
+    // The snapshot and the rename, which carries the whole thread, both reached the guest.
+    assert.isTrue(
+      received.some((event) => event.type === "view" && event.view.title === "Renamed"),
+    );
+    assert.notInclude(JSON.stringify(received), "Owner-only instructions.");
   }).pipe(Effect.provide(layerTest)),
 );
 
