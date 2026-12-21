@@ -3,6 +3,7 @@ import {
   buildWorkflowTimeline,
   workflowRunChildren,
   workflowAgentSummary,
+  workflowAttemptLines,
   isOwnWorkflowAnswer,
   workflowAnswer,
   workflowWithdrawal,
@@ -198,6 +199,11 @@ export function BeatCard(props: {
       {beat.status === "failed" && beat.detail !== null ? (
         <Text className="text-sm text-danger-foreground">{beat.detail}</Text>
       ) : null}
+      {workflowAttemptLines(beat).map((try_) => (
+        <Text key={try_.attempt} className="text-sm text-foreground-secondary">
+          {`${try_.attempt}: ${try_.text}`}
+        </Text>
+      ))}
       {answer === null ? <Facts facts={summary.facts} /> : null}
       {thread === null && child === null ? null : (
         <View className="flex-row gap-2 pt-1">
@@ -231,13 +237,14 @@ export function BeatCard(props: {
  */
 export const workflowRunFeedOf = (
   node: WorkflowRunNode,
-  detail: Pick<WorkflowRunDetail, "steps" | "children">,
+  detail: Pick<WorkflowRunDetail, "steps" | "children" | "stepAttempts">,
 ) =>
   buildWorkflowFeed(
     buildWorkflowTimeline({
       run: node.run,
       steps: detail.steps,
       children: workflowRunChildren(node, detail),
+      attempts: detail.stepAttempts,
       nowMs: Date.parse(node.run.updatedAt),
     }),
   );

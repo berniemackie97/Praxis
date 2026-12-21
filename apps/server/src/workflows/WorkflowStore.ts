@@ -101,6 +101,18 @@ export interface StepRow {
   /** For a step queued for a place, how many asked for one in its pool before it. */
   readonly ahead: number | bigint | null;
 }
+/** One try of one step, kept after the step row has moved on. */
+export interface AttemptRow {
+  readonly run_id: string;
+  readonly step_name: string;
+  readonly attempt: number | bigint;
+  readonly kind: string;
+  readonly status: "running" | "completed" | "failed";
+  readonly detail: string | null;
+  readonly result_json: string | null;
+  readonly started_at: string;
+  readonly ended_at: string | null;
+}
 export interface WaitRow {
   readonly run_id: string;
   readonly name: string;
@@ -534,12 +546,16 @@ export class WorkflowStore extends Context.Service<
     }) => Effect.Effect<ReadonlyArray<RunSummaryRow>>;
     readonly triggerNext: (triggerId: string) => Effect.Effect<string | undefined>;
     readonly triggerSet: (triggerId: string, nextAt: string) => Effect.Effect<void>;
+    /** Runs of a workflow that have not ended, which a trigger's concurrency policy looks at. */
+    readonly activeRuns: (workflow: string) => Effect.Effect<number>;
     /** Forgets every trigger but these, so one that comes back starts over. */
     readonly triggerIds: Effect.Effect<ReadonlyArray<string>>;
     readonly triggersKeep: (triggerIds: ReadonlyArray<string>) => Effect.Effect<void>;
     /** The hook's token: the one kept for it, or `fresh` from now on. */
     readonly hookToken: (hookId: string, fresh: string) => Effect.Effect<string>;
     readonly steps: (runId: string) => Effect.Effect<ReadonlyArray<StepRow>>;
+    /** Every try of every step of the run, oldest first. */
+    readonly stepAttempts: (runId: string) => Effect.Effect<ReadonlyArray<AttemptRow>>;
     /** Whether the run's step of that name waits for a place in a pool. */
     readonly queuesForPlace: (runId: string, name: string) => Effect.Effect<boolean>;
     /**
@@ -1127,27 +1143,56 @@ export const make = Effect.gen(function* () {
     // Progress is cached by watchers. Once a step write commits, its notification must go out.
     stepStarted: Effect.fn("WorkflowStore.stepStarted")(function* (runId, name, kind) {
       const at = yield* now;
-      const rows = yield* sql<{ attempts: number | bigint }>`
-        INSERT INTO workflow_steps (run_id, name, kind, status, attempts, started_at)
-        VALUES (${runId}, ${name}, ${kind}, 'running', 1, ${at})
-        ON CONFLICT (run_id, name) DO UPDATE
-        SET status = 'running', attempts = attempts + 1, detail = NULL, ended_at = NULL,
-            started_at = excluded.started_at
-        RETURNING attempts
-      `.pipe(
-        Effect.orDie,
-        Effect.tap(() => PubSub.publish(changes, runId)),
-        Effect.uninterruptible,
-      );
-      return Number(rows[0]?.attempts ?? 1);
+      const attempt = yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const rows = yield* sql<{ attempts: number | bigint }>`
+              INSERT INTO workflow_steps (run_id, name, kind, status, attempts, started_at)
+              VALUES (${runId}, ${name}, ${kind}, 'running', 1, ${at})
+              ON CONFLICT (run_id, name) DO UPDATE
+              SET status = 'running', attempts = attempts + 1, detail = NULL, ended_at = NULL,
+                  started_at = excluded.started_at
+              RETURNING attempts
+            `;
+            const counted = Number(rows[0]?.attempts ?? 1);
+            // The same try, for the history: the step row keeps only where it stands now.
+            yield* sql`
+              INSERT INTO workflow_step_attempts (
+                run_id, step_name, attempt, kind, status, detail, result_json, started_at, ended_at
+              ) VALUES (${runId}, ${name}, ${counted}, ${kind}, 'running', NULL, NULL, ${at}, NULL)
+              ON CONFLICT (run_id, step_name, attempt) DO UPDATE
+              SET kind = excluded.kind, status = 'running', detail = NULL, result_json = NULL,
+                  started_at = excluded.started_at, ended_at = NULL
+            `;
+            return counted;
+          }),
+        )
+        .pipe(
+          Effect.orDie,
+          Effect.tap(() => PubSub.publish(changes, runId)),
+          Effect.uninterruptible,
+        );
+      return attempt;
     }),
     stepCutOff: Effect.fn("WorkflowStore.stepCutOff")(function* (runId, name) {
       yield* write(
         runId,
-        sql`
-          UPDATE workflow_steps SET attempts = attempts - 1
-          WHERE run_id = ${runId} AND name = ${name} AND status = 'running' AND attempts > 0
-        `,
+        sql.withTransaction(
+          Effect.andThen(
+            sql`
+              UPDATE workflow_steps SET attempts = attempts - 1
+              WHERE run_id = ${runId} AND name = ${name} AND status = 'running' AND attempts > 0
+            `,
+            // The try was cut off before it was one: its history goes with its count.
+            sql`
+              DELETE FROM workflow_step_attempts
+              WHERE run_id = ${runId} AND step_name = ${name} AND attempt = (
+                SELECT MAX(attempt) FROM workflow_step_attempts
+                WHERE run_id = ${runId} AND step_name = ${name}
+              )
+            `,
+          ),
+        ),
       );
     }),
     stepEnded: Effect.fn("WorkflowStore.stepEnded")(function* (runId, name, status, detail) {
@@ -1155,20 +1200,29 @@ export const make = Effect.gen(function* () {
       yield* write(
         runId,
         sql.withTransaction(
-          Effect.andThen(
-            sql`
-              UPDATE workflow_steps
+          sql`
+            UPDATE workflow_steps
+            SET status = ${status}, detail = ${detail === null ? null : detailCut(detail)}, ended_at = ${at}
+            WHERE run_id = ${runId} AND name = ${name}
+          `.pipe(
+            Effect.andThen(sql`
+              UPDATE workflow_step_attempts
               SET status = ${status}, detail = ${detail === null ? null : detailCut(detail)}, ended_at = ${at}
-              WHERE run_id = ${runId} AND name = ${name}
-            `,
+              WHERE run_id = ${runId} AND step_name = ${name} AND attempt = (
+                SELECT MAX(attempt) FROM workflow_step_attempts
+                WHERE run_id = ${runId} AND step_name = ${name}
+              )
+            `),
             // A step that finished is progress: the next pause is the first in a row again.
-            status === "completed"
-              ? // Not while paused: a step beside the one that failed is no progress past it.
-                sql`
-                  UPDATE workflow_runs SET pauses = 0
-                  WHERE run_id = ${runId} AND ended_at IS NULL AND status != 'paused'
-                `
-              : Effect.void,
+            Effect.andThen(
+              status === "completed"
+                ? // Not while paused: a step beside the one that failed is no progress past it.
+                  sql`
+                    UPDATE workflow_runs SET pauses = 0
+                    WHERE run_id = ${runId} AND ended_at IS NULL AND status != 'paused'
+                  `
+                : Effect.void,
+            ),
           ),
         ),
       ).pipe(Effect.uninterruptible);
@@ -1362,6 +1416,7 @@ export const make = Effect.gen(function* () {
                 ON CONFLICT DO NOTHING
               `;
               yield* sql`DELETE FROM workflow_steps WHERE ${sql.in("run_id", ids)}`;
+              yield* sql`DELETE FROM workflow_step_attempts WHERE ${sql.in("run_id", ids)}`;
               yield* sql`DELETE FROM workflow_marks WHERE ${sql.in("run_id", ids)}`;
               yield* sql`DELETE FROM workflow_run_references WHERE ${sql.in("run_id", ids)}`;
               yield* sql`DELETE FROM workflow_runs WHERE ${sql.in("run_id", ids)}`;
@@ -1666,12 +1721,34 @@ export const make = Effect.gen(function* () {
       yield* sql`
         UPDATE workflow_steps SET result_json = ${kept}, said = ${keptSaid}
         WHERE run_id = ${runId} AND name = ${name}
-      `.pipe(Effect.orDie);
+      `.pipe(
+        Effect.andThen(
+          sql`
+            UPDATE workflow_step_attempts SET result_json = ${kept}
+            WHERE run_id = ${runId} AND step_name = ${name} AND attempt = (
+              SELECT MAX(attempt) FROM workflow_step_attempts
+              WHERE run_id = ${runId} AND step_name = ${name}
+            )
+          `,
+        ),
+        Effect.orDie,
+      );
     }),
     stepDetail: Effect.fn("WorkflowStore.stepDetail")(function* (runId, name, detail) {
       yield* write(
         runId,
-        sql`UPDATE workflow_steps SET detail = ${detail} WHERE run_id = ${runId} AND name = ${name}`,
+        sql.withTransaction(
+          Effect.andThen(
+            sql`UPDATE workflow_steps SET detail = ${detail} WHERE run_id = ${runId} AND name = ${name}`,
+            sql`
+              UPDATE workflow_step_attempts SET detail = ${detail}
+              WHERE run_id = ${runId} AND step_name = ${name} AND attempt = (
+                SELECT MAX(attempt) FROM workflow_step_attempts
+                WHERE run_id = ${runId} AND step_name = ${name}
+              )
+            `,
+          ),
+        ),
       );
     }),
     requests: sql<WaitRow>`
@@ -1917,6 +1994,13 @@ export const make = Effect.gen(function* () {
         ON CONFLICT (trigger_id) DO UPDATE SET next_at = excluded.next_at
       `.pipe(Effect.orDie);
     }),
+    activeRuns: Effect.fn("WorkflowStore.activeRuns")(function* (workflow) {
+      const rows = yield* sql<{ n: number | bigint }>`
+        SELECT COUNT(*) AS n FROM workflow_runs
+        WHERE workflow = ${workflow} AND ended_at IS NULL
+      `.pipe(Effect.orDie);
+      return Number(rows[0]?.n ?? 0);
+    }),
     triggerIds: sql<{ trigger_id: string }>`SELECT trigger_id FROM workflow_triggers`.pipe(
       Effect.map((rows) => rows.map((row) => row.trigger_id)),
       Effect.orDie,
@@ -1973,6 +2057,13 @@ export const make = Effect.gen(function* () {
           ON s.kind = 'queue' AND back.run_id = s.run_id AND back.name = s.name
           AND back.state IN ('returning', 'back')
         WHERE s.run_id = ${runId} ORDER BY s.started_at, s.rowid
+      `.pipe(Effect.orDie);
+    }),
+    stepAttempts: Effect.fn("WorkflowStore.stepAttempts")(function* (runId) {
+      return yield* sql<AttemptRow>`
+        SELECT run_id, step_name, attempt, kind, status, detail, result_json, started_at, ended_at
+        FROM workflow_step_attempts WHERE run_id = ${runId}
+        ORDER BY started_at, rowid
       `.pipe(Effect.orDie);
     }),
     referenceNoted: Effect.fn("WorkflowStore.referenceNoted")(function* (runId, step, reference) {

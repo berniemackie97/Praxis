@@ -58,6 +58,12 @@ export const AgentResult = Schema.Struct({
   reply: Schema.String,
   /** What the agent submitted against the output schema, when it did. */
   output: Schema.optional(Schema.Json),
+  /** What the provider reported spending, for a workflow's budget. */
+  usage: Schema.optional(
+    Schema.Struct({
+      tokens: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+    }),
+  ),
 });
 export type AgentResult = typeof AgentResult.Type;
 
@@ -84,6 +90,8 @@ export class WorkflowAgents extends Context.Service<
       readonly prompt: string;
       readonly outputSchema: Readonly<Record<string, Schema.Json>> | undefined;
       readonly model: AgentModel | undefined;
+      /** The agent profile a new thread runs as, narrowed under what launched it. */
+      readonly profile?: string | undefined;
       /** The project a new thread is made in: its id, or its folder. Not needed to continue `thread`. */
       readonly project: string | undefined;
       /** The linked environment to run in. Absent for this one. */

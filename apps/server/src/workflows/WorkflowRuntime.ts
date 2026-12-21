@@ -30,7 +30,19 @@ import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import { HttpClient } from "effect/http";
+import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
+import { connectorKinds } from "../argos/workflows/connectorKinds.ts";
+import {
+  credentialsFrom,
+  knowledgeConnectorFrom,
+  makeHttpConnector,
+  unavailableConnectors,
+  type WorkflowConnectors,
+} from "../argos/workflows/connectors.ts";
+import { layer as stepKindsLayer } from "../argos/workflows/stepKindRegistry.ts";
+import * as LogosKnowledge from "../knowledge/LogosKnowledgeClient.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { watchDirectoryPath } from "../watchDirectoryReplacements.ts";
@@ -1070,6 +1082,26 @@ export const layer = Layer.effectContext(
     const settings = yield* ServerSettings.ServerSettingsService;
     const where = Option.getOrElse(override, () => config.workflowsDir);
     const changes = yield* settings.subscribeChanges;
+    // Optional, so a server (or a test) without them still runs workflows: a connector or a
+    // profile that is not set up says so in its step instead of keeping the engine from starting.
+    const http = yield* Effect.serviceOption(HttpClient.HttpClient);
+    const knowledge = yield* Effect.serviceOption(LogosKnowledge.LogosKnowledgeClient);
+    const secrets = yield* Effect.serviceOption(SecretResolver.SecretResolver);
+    const connectors: WorkflowConnectors = {
+      ...unavailableConnectors,
+      ...(Option.isSome(http)
+        ? {
+            http: makeHttpConnector({
+              http: http.value,
+              credentials: Option.match(secrets, {
+                onNone: () => undefined,
+                onSome: credentialsFrom,
+              }),
+            }),
+          }
+        : {}),
+      ...(Option.isSome(knowledge) ? { knowledge: knowledgeConnectorFrom(knowledge.value) } : {}),
+    };
     const gated = yield* gate(
       make(
         Effect.map(
@@ -1077,7 +1109,11 @@ export const layer = Layer.effectContext(
           (engine) => (definitions) =>
             engine
               .layer(definitions)
-              .pipe(Layer.provide(WorkflowAgentThreads.layer), Layer.provide(forge)),
+              .pipe(
+                Layer.provide(WorkflowAgentThreads.layer),
+                Layer.provide(forge),
+                Layer.provide(stepKindsLayer(connectorKinds(connectors))),
+              ),
         ),
         where,
         sql`SELECT 1 FROM workflow_runs LIMIT 1`.pipe(

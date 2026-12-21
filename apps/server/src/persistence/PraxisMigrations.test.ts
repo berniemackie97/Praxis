@@ -55,6 +55,7 @@ describe("fork migration ledger", () => {
         "agent_profile_spawn_receipts",
         "agent_profile_audit_events",
         "agent_profile_projects",
+        "workflow_step_attempts",
       ]) {
         assert.isTrue(tables.some((candidate) => candidate.name === table));
       }

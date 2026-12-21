@@ -24,6 +24,7 @@ import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_Wo
 import WorkflowRunsByWorkflowIndexMigration from "../persistence/Migrations/154_WorkflowRunsByWorkflowIndex.ts";
 import WorkflowExpiryIndexesMigration from "../persistence/Migrations/155_WorkflowExpiryIndexes.ts";
 import WorkflowRunsParentWaitIndexMigration from "../persistence/Migrations/158_WorkflowRunsParentWaitIndex.ts";
+import WorkflowStepAttemptsMigration from "../persistence/PraxisMigrations/009_WorkflowStepAttempts.ts";
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 
@@ -54,6 +55,7 @@ const withStore = <A, E>(
         Effect.andThen(WorkflowRunsByWorkflowIndexMigration),
         Effect.andThen(WorkflowExpiryIndexesMigration),
         Effect.andThen(WorkflowRunsParentWaitIndexMigration),
+        Effect.andThen(WorkflowStepAttemptsMigration),
       ),
     );
     return yield* Effect.provide(
@@ -130,6 +132,46 @@ it.effect("a run still waits while one of the things it started side by side is 
         yield* store.runUnpaused("r1", { pauses: 1, updatedAt: paused?.updated_at ?? "" }),
       );
       assert.equal((yield* store.run("r1"))?.status, "paused");
+    }),
+  ),
+);
+
+it.effect("keeps every try of a step, with what it produced and why it failed", () =>
+  withStore(
+    Effect.gen(function* () {
+      const store = yield* WorkflowStore.WorkflowStore;
+      yield* store.runStarted({
+        runId: "ledger",
+        workflow: "w",
+        version: 1,
+        engineTag: "w@1",
+        idempotencyKey: "k",
+        input: {},
+      });
+      assert.equal(yield* store.stepStarted("ledger", "flaky", "step"), 1);
+      yield* store.stepEnded("ledger", "flaky", "failed", "the dependency is down");
+      assert.equal(yield* store.stepStarted("ledger", "flaky", "step"), 2);
+      yield* store.stepEnded("ledger", "flaky", "completed", null);
+      yield* store.stepResult("ledger", "flaky", { ok: true });
+
+      const kept = yield* store.stepAttempts("ledger");
+      assert.deepStrictEqual(
+        kept.map(({ attempt, status, detail, result_json }) => [
+          Number(attempt),
+          status,
+          detail,
+          result_json,
+        ]),
+        [
+          [1, "failed", "the dependency is down", null],
+          [2, "completed", null, '{"ok":true}'],
+        ],
+      );
+
+      // A try cut off before it was one leaves no history behind.
+      yield* store.stepStarted("ledger", "cut", "agent");
+      yield* store.stepCutOff("ledger", "cut");
+      assert.deepStrictEqual(yield* store.stepAttempts("ledger"), kept);
     }),
   ),
 );
