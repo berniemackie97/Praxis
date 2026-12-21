@@ -22852,6 +22852,17 @@
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
   "a32c924fba1128c9": ["階層 ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
   "8501e93faa145ee7": [
     [
       "count",
@@ -22947,6 +22958,8 @@
   "14314076c320215c": ["ルートボット・深さ ", ["number"]],
   "b17016af35d91d2a": [["name"], " の子 · 深さ ", ["number"]],
   "20a7382c69cbb085": [" · 子: ", ["names"]],
+  "fdb25cd64c020cf0": "All tools and skills",
+  "73ad60b228caddf8": ["Tools: ", ["tools"], " · Skills: ", ["skills"]],
   "513e3734f1686563": [["project"], " (削除済み)"],
   "c4b6cacd294ab0e6": "アクセシビリティとスクリーンショットを使って、エージェントがこの Mac 上のアプリを確認・操作できるようにします。フルアクセスモードと macOS の権限も必要です。オフにするとツールは非表示になります。",
   "0529ffb6aadfac9f": "beta mac macos コンピューター操作 デスクトップ 操作 アプリ アクセシビリティ スクリーンショット クリック 入力 キー ウィンドウ"

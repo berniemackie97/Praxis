@@ -94,6 +94,31 @@ describe("listAgentTools", () => {
 });
 
 describe("resolveAgentTools", () => {
+  it("turns off every scanned skill a bot profile does not allow", () => {
+    const available = ["research", "deploy", "Review"];
+    const onlyResearch = resolveAgentTools(
+      settings,
+      projectId,
+      undefined,
+      { tools: [], skills: ["RESEARCH"] },
+      available,
+    );
+    expect(onlyResearch.disabledSkills).toEqual(["Review", "deploy", "grill-me"]);
+    const noSkills = resolveAgentTools(
+      settings,
+      projectId,
+      undefined,
+      { tools: [], skills: [] },
+      available,
+    );
+    expect(noSkills.disabledSkills).toEqual(["Review", "deploy", "grill-me", "research"]);
+    // No profile list is today's behavior, and no catalog adds nothing.
+    expect(resolveAgentTools(settings, projectId).disabledSkills).toEqual(["grill-me"]);
+    expect(
+      resolveAgentTools(settings, projectId, undefined, { tools: [], skills: [] }).disabledSkills,
+    ).toEqual(["grill-me"]);
+  });
+
   it("turns off only the agents' own servers, never one Praxis gives them", () => {
     const off = { ...settings, disabledAgentMcpServers: ["figma", "docs", "tracker", "figma"] };
     const tools = resolveAgentTools(off, projectId);

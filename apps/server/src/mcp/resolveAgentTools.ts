@@ -1,4 +1,5 @@
 import {
+  type AgentProfileToolAccess,
   type AgentToolsList,
   type AgentToolsMcpServer,
   type AgentToolsSkill,
@@ -9,6 +10,7 @@ import {
   type ServerProvider,
   type ServerSettings,
   type ThreadToolOverrides,
+  isAgentSkillAllowed,
 } from "@t3tools/contracts";
 import {
   applyThreadToolOverrides,
@@ -28,6 +30,8 @@ export function resolveAgentTools(
   settings: ServerSettings,
   projectId: ProjectId | null,
   threadOverrides?: ThreadToolOverrides,
+  profileToolAccess?: AgentProfileToolAccess,
+  availableSkills: ReadonlyArray<string> = [],
 ): McpProviderSessionTools {
   const effective = applyThreadToolOverrides(
     resolveProjectSettings(settings, projectId).settings,
@@ -41,7 +45,17 @@ export function resolveAgentTools(
   const agentServersOff = settings.disabledAgentMcpServers.filter(
     (name) => !isT3McpServer(settings, name),
   );
-  return agentTools(servers, effective.disabledSkills, agentServersOff);
+  // The provider's scan is the only complete skill list; anything it offers that the
+  // profile does not allow is switched off by name.
+  const profileDisabledSkills =
+    profileToolAccess === undefined
+      ? []
+      : availableSkills.filter((name) => !isAgentSkillAllowed(profileToolAccess, name));
+  return agentTools(
+    servers,
+    [...effective.disabledSkills, ...profileDisabledSkills],
+    agentServersOff,
+  );
 }
 
 export function agentTools(

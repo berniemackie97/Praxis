@@ -25608,6 +25608,17 @@
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
   "a32c924fba1128c9": ["Poziom ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
   "8501e93faa145ee7": [
     [
       "count",
@@ -25709,6 +25720,8 @@
   "14314076c320215c": ["Bot główny · głębokość ", ["number"]],
   "b17016af35d91d2a": ["Dziecko ", ["name"], " · głębokość ", ["number"]],
   "20a7382c69cbb085": [" · dzieci: ", ["names"]],
+  "fdb25cd64c020cf0": "All tools and skills",
+  "73ad60b228caddf8": ["Tools: ", ["tools"], " · Skills: ", ["skills"]],
   "513e3734f1686563": [["project"], " (usunięto)"],
   "c4b6cacd294ab0e6": "Pozwala agentom widzieć i obsługiwać aplikacje na tym Macu przez ułatwienia dostępu i zrzuty ekranu. Wymaga też trybu pełnego dostępu oraz uprawnień macOS. Wyłączenie ukrywa narzędzia.",
   "0529ffb6aadfac9f": "beta mac macos sterowanie komputerem pulpitem aplikacje ułatwienia dostępu zrzut ekranu kliknij wpisz klawisz okno"

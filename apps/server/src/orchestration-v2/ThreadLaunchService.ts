@@ -16,6 +16,7 @@ import {
   AgentProfileSpawnDeniedError,
   isAgentProfileEligibleInProject,
   narrowAgentSpawnPolicy,
+  narrowAgentToolAccess,
   narrowRuntimeMode,
   type AgentAuthority,
   type AgentProfileBinding,
@@ -1717,6 +1718,14 @@ const make = Effect.gen(function* () {
                   input.agentInheritedProfile.runtimeModeCeiling,
                   launchAuthority.runtimeMode,
                 ),
+                // Nor with a tool or skill its parent lacks.
+                ...(() => {
+                  const toolAccess = narrowAgentToolAccess(
+                    launchAuthority.toolAccess,
+                    input.agentInheritedProfile.toolAccess,
+                  );
+                  return toolAccess === undefined ? {} : { toolAccess };
+                })(),
               });
       }
       const botCallIns = input.initialMessage?.botCallIns ?? [];

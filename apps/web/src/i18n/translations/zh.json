@@ -22304,6 +22304,17 @@
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
   "a32c924fba1128c9": ["层级 ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
   "8501e93faa145ee7": [
     [
       "count",
@@ -22399,6 +22410,8 @@
   "14314076c320215c": ["根机器人 · 深度 ", ["number"]],
   "b17016af35d91d2a": [["name"], " 的子机器人 · 深度 ", ["number"]],
   "20a7382c69cbb085": [" · 子机器人：", ["names"]],
+  "fdb25cd64c020cf0": "All tools and skills",
+  "73ad60b228caddf8": ["Tools: ", ["tools"], " · Skills: ", ["skills"]],
   "513e3734f1686563": [["project"], "（已移除）"],
   "c4b6cacd294ab0e6": "允许代理通过辅助功能和屏幕截图查看并操控此 Mac 上的应用。同时需要完全访问模式和 macOS 权限。关闭后将隐藏相关工具。",
   "0529ffb6aadfac9f": "beta mac macos 计算机操控 桌面控制 应用 辅助功能 截图 点击 输入 按键 窗口"

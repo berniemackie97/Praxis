@@ -415,6 +415,19 @@ export const ChatHeader = memo(function ChatHeader({
               </Badge>
               <span className="hidden sm:inline-flex">
                 <Badge variant="outline" size="sm">
+                  {bot.toolAccess === undefined
+                    ? gt`All tools`
+                    : gt`${plural(
+                        { count: bot.toolAccess.tools.length },
+                        {
+                          one: part`${{ count: bot.toolAccess.tools.length }} tool`,
+                          other: part`${{ count: bot.toolAccess.tools.length }} tools`,
+                        },
+                      )}`}
+                </Badge>
+              </span>
+              <span className="hidden sm:inline-flex">
+                <Badge variant="outline" size="sm">
                   {gt`${plural(
                     { count: botChildCount },
                     {

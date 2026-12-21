@@ -22696,6 +22696,17 @@
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
   "a32c924fba1128c9": ["깊이 ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
   "8501e93faa145ee7": [
     [
       "count",
@@ -22791,6 +22802,8 @@
   "14314076c320215c": ["루트 봇 · 깊이 ", ["number"]],
   "b17016af35d91d2a": [["name"], "의 자식 · 깊이 ", ["number"]],
   "20a7382c69cbb085": [" · 자식: ", ["names"]],
+  "fdb25cd64c020cf0": "All tools and skills",
+  "73ad60b228caddf8": ["Tools: ", ["tools"], " · Skills: ", ["skills"]],
   "513e3734f1686563": [["project"], " (제거됨)"],
   "c4b6cacd294ab0e6": "에이전트가 손쉬운 사용과 스크린샷을 통해 이 Mac의 앱을 보고 제어할 수 있습니다. 전체 액세스 모드와 macOS 권한도 필요합니다. 끄면 도구가 숨겨집니다.",
   "0529ffb6aadfac9f": "beta mac macos 컴퓨터 사용 데스크톱 제어 앱 손쉬운 사용 스크린샷 클릭 입력 키 창"
