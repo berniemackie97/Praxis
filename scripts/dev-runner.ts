@@ -7,6 +7,7 @@ import * as NodePath from "node:path";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NetService from "@t3tools/shared/Net";
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
 import { resolveGitWorktreePath, resolveWorktreeT3Home } from "@t3tools/shared/devHome";
 import {
   findUpstreamPathCollision,
@@ -90,7 +91,7 @@ const REPO_ROOT = Effect.map(Effect.service(Path.Path), (path) =>
 );
 
 export const DEFAULT_PRAXIS_DEV_HOME = Effect.map(Effect.service(Path.Path), (path) =>
-  path.join(path.dirname(import.meta.dirname), ".praxis-dev"),
+  path.join(path.dirname(import.meta.dirname), PRAXIS_BRAND.identifiers.devUserDataDirName),
 );
 
 const MODE_ARGS = {

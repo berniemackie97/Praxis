@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>com.t3tools.t3code</id>
+  <id>dev.praxis.app</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Praxis</name>
@@ -22,10 +22,10 @@
       Connect from desktop, web, or mobile to continue working remotely.
     </p>
   </description>
-  <launchable type="desktop-id">t3code.desktop</launchable>
-  <icon type="stock">t3code</icon>
+  <launchable type="desktop-id">dev.praxis.app.desktop</launchable>
+  <icon type="stock">praxis</icon>
   <provides>
-    <binary>t3code</binary>
+    <binary>praxis</binary>
   </provides>
   <categories>
     <category>Development</category>

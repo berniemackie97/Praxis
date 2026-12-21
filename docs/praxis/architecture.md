@@ -173,6 +173,42 @@ To prevent upstream merges or new code from silently reintroducing `"T3 Code"` o
 2. **Surface guard test (`packages/shared/src/brand.guard.test.ts`)**: Maintains an explicit `GUARDED_USER_FACING_SURFACES` list of migrated files (starting with web `index.html`, `manifest.webmanifest`, `branding.ts`, `vite.config.ts`; desktop `DesktopEnvironment.ts`, `DesktopApplicationMenu.ts`; mobile `app.config.ts` app-name config, `CompactBrandTitle.tsx`, `authClientMetadata.ts`) and fails if any guarded file contains hardcoded `T3 Code` or `t3.codes` / `t3.chat` user-facing strings.
 3. **Ratchet workflow**: Every subsequent rebrand PR adds its newly migrated user-facing files to `GUARDED_USER_FACING_SURFACES`. This runs automatically under `vp test` and `vp run check:changed`, complementing the git-level isolation guard in `docs/praxis/upstream-sync.md`.
 
+### Desktop Application Identity
+
+`packages/shared/src/brand.ts` (`PRAXIS_BRAND.identifiers`) is the only source for the desktop's OS identity. The build script, the development launcher, the Electron protocol handlers and the dev-isolation guard read it; none of them carries its own `com.t3tools.*` or `t3code*` scheme literal.
+
+| Surface                       | Praxis value                                                           | Upstream T3 Code value (never ours) |
+| ----------------------------- | ---------------------------------------------------------------------- | ----------------------------------- |
+| macOS bundle id (packaged)    | `dev.praxis.app`                                                       | `com.t3tools.t3code`                |
+| macOS bundle id (development) | `dev.praxis.app.dev` (a worktree slug may suffix it)                   | `com.t3tools.t3code.dev.*`          |
+| URL scheme                    | `praxis://` (development `praxis-dev://`, preview `praxis-preview://`) | `t3code://`, `t3code-dev://`        |
+| Electron profile directory    | `praxis` / `praxis-dev`                                                | `t3code-v2`, `t3code-dev`           |
+| Linux desktop entry           | `dev.praxis.app.desktop` / `dev.praxis.app.dev.desktop`                | `com.t3tools.T3Code.desktop`        |
+| Windows app user model id     | `dev.praxis.app` / `dev.praxis.app.dev`                                | `com.t3tools.t3code`                |
+| Default server port           | 3773 + 1000 = **4773** (the desktop scans upward from there)           | 3773                                |
+
+The macOS Keychain item Electron's `safeStorage` uses is named after the runtime application name, so Praxis owns **`Praxis (Beta) Safe Storage`** (or `Praxis (Dev) Safe Storage`) rather than an upstream item. `resolveMacSafeStorageServiceName` in the brand module documents and tests that derivation.
+
+`packages/shared/src/praxisIsolation.ts` deliberately still lists upstream's names (`UPSTREAM_USER_DATA_DIRECTORY_NAMES`, `UPSTREAM_RUNTIME_NAMES`, `UPSTREAM_BUNDLE_ID_PREFIX`). They are the isolation guard's deny list, not Praxis identity: do not remove them when rebranding.
+
+### Data Roots
+
+Praxis keeps its home separate from T3 Code's so both can run at once. `T3CODE_HOME` remains the internal override name (upstream environment variable names are kept for mergeability), but its default is Praxis-owned:
+
+| Location               | Path                                                                 | Notes                                                                     |
+| ---------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Praxis home            | `~/.praxis` (`T3CODE_HOME` overrides)                                | Server worktrees, workflows, device state and runtime records live here.  |
+| Server/desktop state   | `~/.praxis/userdata` (packaged), `~/.praxis/dev` (implicit dev)      | SQLite database, settings, logs, secrets, attachments, browser artifacts. |
+| Development home       | `<repo>/.praxis-dev` (dev runner default)                            | Set by the dev runner, never T3's `~/.t3`.                                |
+| Electron profile       | `~/Library/Application Support/praxis` (`praxis-dev` in development) | Chromium caches, Local Storage and safeStorage metadata.                  |
+| Upstream home (denied) | `~/.t3` and its `userdata`                                           | Read-only at most, and only through an explicit one-time import.          |
+
+Rules:
+
+1. Praxis never points its default home, Electron profile or Keychain service at an upstream T3 Code location.
+2. Any import from T3's home is one-time, read-only on the source and explicit (see `docs/praxis/migration-from-t3-code.md`). It becomes Praxis's own copy; T3's home is never a second authority consulted at runtime.
+3. The home ownership lock (`server-owner.sqlite`) and Electron's single-instance lock are per home/profile, so separate roots let both applications run side by side.
+
 ---
 
 ## 4. Rust Backend, Contracts, and Server Boundary

@@ -3,8 +3,11 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   FORBIDDEN_UPSTREAM_BRAND_PATTERNS,
   PRAXIS_BRAND,
+  PRAXIS_DEFAULT_SERVER_PORT,
   formatMobileAppName,
   formatProductDisplayName,
+  resolveElectronProfileDirName,
+  resolveMacSafeStorageServiceName,
 } from "./brand.ts";
 
 describe("PRAXIS_BRAND", () => {
@@ -43,5 +46,27 @@ describe("PRAXIS_BRAND", () => {
     for (const pattern of FORBIDDEN_UPSTREAM_BRAND_PATTERNS) {
       expect(serialized).not.toMatch(pattern);
     }
+  });
+
+  it("owns a distinct desktop bundle, profile, scheme and port namespace", () => {
+    const { identifiers } = PRAXIS_BRAND;
+    expect(identifiers.desktopAppId).toBe("dev.praxis.app");
+    expect(identifiers.desktopDevAppId).toBe("dev.praxis.app.dev");
+    expect(identifiers.urlScheme).toBe("praxis");
+    expect(identifiers.urlSchemeDev).toBe("praxis-dev");
+    expect(identifiers.userDataDirName).toBe(".praxis");
+    expect(identifiers.devUserDataDirName).toBe(".praxis-dev");
+    expect(resolveElectronProfileDirName(false)).toBe("praxis");
+    expect(resolveElectronProfileDirName(true)).toBe("praxis-dev");
+    expect(PRAXIS_DEFAULT_SERVER_PORT).toBe(4773);
+    expect(PRAXIS_DEFAULT_SERVER_PORT).not.toBe(3773);
+  });
+
+  it("derives a safe-storage service from the Praxis runtime name, never an upstream one", () => {
+    expect(resolveMacSafeStorageServiceName("Praxis (Beta)")).toBe("Praxis (Beta) Safe Storage");
+    expect(resolveMacSafeStorageServiceName("Praxis (Dev)")).toBe("Praxis (Dev) Safe Storage");
+    expect(resolveMacSafeStorageServiceName("Praxis (Beta)")).not.toBe(
+      resolveMacSafeStorageServiceName("T3 Code (Beta)"),
+    );
   });
 });

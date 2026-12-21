@@ -86,7 +86,7 @@ describe("praxis-dev-isolation", () => {
     expect(isolated.T3CODE_SKIP_PROTOCOL_REGISTRATION).toBe("1");
     expect(isolated.PRAXIS_DEV_ISOLATED).toBe("1");
     expect(isolated.T3CODE_DESKTOP_USER_DATA_DIR).toBe("/tmp/praxis-dev/electron-user-data");
-    expect(isolated.T3CODE_DESKTOP_APP_USER_MODEL_ID).toBe("dev.praxis.techne.techne");
+    expect(isolated.T3CODE_DESKTOP_APP_USER_MODEL_ID).toBe("dev.praxis.app.dev.techne");
     expect(isolated.T3CODE_DESKTOP_RUNTIME_NAME).toBe("Praxis Techne Dev");
     expect(isolated.T3CODE_DEV_MANAGED_POLICY_PATH).toBe(
       "/work/Techne/scripts/praxis-dev-managed-policy.json",

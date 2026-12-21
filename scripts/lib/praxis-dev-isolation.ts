@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Dev/build isolation runs synchronously before an Effect runtime exists.
 import * as NodePath from "node:path";
 
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
 import {
   PraxisIsolationError,
   assertNoViolations,
@@ -170,7 +171,7 @@ export function applyPraxisDevIsolation(
   const runtimeName = output.T3CODE_DESKTOP_RUNTIME_NAME?.trim() || "Praxis Techne Dev";
   const appUserModelId =
     output.T3CODE_DESKTOP_APP_USER_MODEL_ID?.trim() ||
-    `dev.praxis.techne.${sanitizeDevSlug(input.repoName)}`;
+    `${PRAXIS_BRAND.identifiers.desktopDevAppId}.${sanitizeDevSlug(input.repoName)}`;
   violations.push(...checkDesktopIdentity({ runtimeName, appUserModelId }, input.context.platform));
 
   assertNoViolations(violations);

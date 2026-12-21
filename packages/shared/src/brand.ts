@@ -40,8 +40,19 @@ export const PRAXIS_BRAND = {
     urlScheme: "praxis",
     urlSchemeDev: "praxis-dev",
     urlSchemePreview: "praxis-preview",
+    /** The Praxis home directory (the `T3CODE_HOME` equivalent), never upstream's `~/.t3`. */
     userDataDirName: ".praxis",
     devUserDataDirName: ".praxis-dev",
+    /** Electron's own Chromium profile directory under the OS application-data root. */
+    electronProfileDirName: "praxis",
+    electronDevProfileDirName: "praxis-dev",
+    linuxDesktopEntryName: "dev.praxis.app.desktop",
+    linuxDevDesktopEntryName: "dev.praxis.app.dev.desktop",
+    /**
+     * Keeps Praxis's default server port clear of upstream T3 Code's 3773, so the two
+     * applications never contend for one port even before the availability scan runs.
+     */
+    serverPortOffset: 1000,
   },
   i18n: {
     appNameParam: "appName",
@@ -56,6 +67,13 @@ export const UPSTREAM_ATTRIBUTION = {
   productName: "T3 Code",
   owner: "T3 Tools, Inc.",
 } as const;
+
+/** Upstream T3 Code's default server port, kept here only to stay clear of it. */
+const UPSTREAM_DEFAULT_SERVER_PORT = 3773;
+
+/** The port Praxis starts from; the desktop scans upward when it is taken. */
+export const PRAXIS_DEFAULT_SERVER_PORT =
+  UPSTREAM_DEFAULT_SERVER_PORT + PRAXIS_BRAND.identifiers.serverPortOffset;
 
 export const FORBIDDEN_UPSTREAM_BRAND_PATTERNS = [
   /\bT3 Code\b/i,
@@ -87,4 +105,19 @@ export function formatMobileAppName(variant: MobileAppVariant): string {
     case "production":
       return PRAXIS_BRAND.productName;
   }
+}
+
+/** Electron's Chromium profile directory, separate from every upstream profile. */
+export function resolveElectronProfileDirName(isDevelopment: boolean): string {
+  return isDevelopment
+    ? PRAXIS_BRAND.identifiers.electronDevProfileDirName
+    : PRAXIS_BRAND.identifiers.electronProfileDirName;
+}
+
+/**
+ * Electron's macOS safeStorage Keychain item is named after the runtime application name.
+ * A Praxis-named runtime therefore owns a Praxis-only item instead of upstream's.
+ */
+export function resolveMacSafeStorageServiceName(runtimeName: string): string {
+  return `${runtimeName} Safe Storage`;
 }

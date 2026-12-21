@@ -56,6 +56,12 @@ describe("ElectronProtocol", () => {
     unhandleMock.mockReset();
   });
 
+  it("uses the Praxis URL schemes, never upstream's", () => {
+    assert.equal(ElectronProtocol.getDesktopScheme(false), "praxis");
+    assert.equal(ElectronProtocol.getDesktopScheme(true), "praxis-dev");
+    assert.equal(ElectronProtocol.getDesktopOrigin(false), "praxis://app");
+  });
+
   it.effect("serves the bundled client from disk without a backend", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;

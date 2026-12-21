@@ -7,6 +7,11 @@ slug: index
 
 Welcome to T3 Code. This guide explains how T3 Code works, what you need before starting, what to expect, and where to find documentation for every feature.
 
+> **Praxis data root**: the Praxis desktop app and server keep their home in
+> `~/.praxis` (T3 Code keeps `~/.t3`), so both applications can run side by
+> side. Where this guide names a T3 home, use `~/.praxis`; see
+> [Moving from T3 Code](../praxis/migration-from-t3-code.md).
+
 ## How T3 Code works
 
 T3 Code is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (`app.t3.codes` or local), and **mobile** (iOS and Android).
