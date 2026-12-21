@@ -207,12 +207,6 @@ const isDay = (schedule: CronSchedule, parts: Parts): boolean => {
     : dayOfMonth || dayOfWeek;
 };
 
-const matches = (schedule: CronSchedule, parts: Parts): boolean =>
-  schedule.minutes.values.has(parts.minute) &&
-  schedule.hours.values.has(parts.hour) &&
-  schedule.months.values.has(parts.month) &&
-  isDay(schedule, parts);
-
 /** The first allowed value at or after `from`, or undefined when the field has none left. */
 const nextValue = (values: ReadonlySet<number>, from: number, high: number) => {
   for (let value = from; value <= high; value++) if (values.has(value)) return value;
@@ -232,7 +226,9 @@ export const nextCronOccurrence = (
 ): DateTime.DateTime | null => {
   const fromMs = DateTime.toEpochMillis(from);
   let at = Math.floor(fromMs / MINUTE) * MINUTE + MINUTE;
-  for (let guard = 0; guard < 100_000; guard++) {
+  // Even February 29 recurs within eight years across a non-leap century.
+  const horizon = fromMs + 8 * 366 * 24 * 60 * MINUTE;
+  for (let guard = 0; at <= horizon && guard < 100_000; guard++) {
     const parts = partsAt(at, timeZone);
     if (!schedule.months.values.has(parts.month)) {
       const month = nextValue(schedule.months.values, parts.month + 1, 12);
@@ -272,7 +268,7 @@ export const nextCronOccurrence = (
     }
     // A jump across a clock change can land on a wall time that reads differently, or before
     // where the search started (a repeated hour). Only a match after it counts.
-    if (at > fromMs && matches(schedule, partsAt(at, timeZone))) return DateTime.makeUnsafe(at);
+    if (at > fromMs) return DateTime.makeUnsafe(at);
     at += MINUTE;
   }
   return null;

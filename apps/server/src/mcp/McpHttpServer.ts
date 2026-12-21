@@ -478,7 +478,11 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
         .pipe(Effect.orElseSucceed(() => null));
       return thread === null || thread.deletedAt !== null
         ? ({ status: "unavailable" } as const)
-        : ({ status: "resolved", access: thread.agentProfile?.toolAccess } as const);
+        : ({
+            status: "resolved",
+            access: thread.agentProfile?.toolAccess,
+            memoryEnabled: thread.capabilities?.memory === true,
+          } as const);
     }),
   });
   const authenticateRequest = Effect.fn("McpHttpServer.authenticateRequest")(function* (
@@ -529,9 +533,13 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       return toolAccessUnavailable;
     }
     const scoped: McpInvocationContext.McpInvocationScope =
-      threadToolAccess?.status !== "resolved" || threadToolAccess.access === undefined
+      threadToolAccess?.status !== "resolved"
         ? limited
-        : { ...limited, agentToolAccess: threadToolAccess.access };
+        : {
+            ...limited,
+            memoryEnabled: threadToolAccess.memoryEnabled,
+            agentToolAccess: threadToolAccess.access ?? limited.agentToolAccess,
+          };
     const forge =
       scoped.thread === undefined ? undefined : yield* lookupForge(scoped.thread.threadId);
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);

@@ -79,6 +79,7 @@ const threadCaller = (threadId: ThreadId): McpInvocationContext.McpInvocationSco
   },
   client: undefined,
   capabilities: new Set(["orchestration"]),
+  memoryEnabled: threadId === memoryThreadId,
   issuedAt: 0,
 });
 
@@ -120,9 +121,13 @@ const evidence = [{ kind: "message", ref: "thread:memory-capable/message:1" }];
 it.layer(layerApp)("memory MCP tools", (it) => {
   it.effect("refuse a thread without the memory capability at dispatch", () =>
     Effect.gen(function* () {
-      const outcome = yield* call("memory_search", threadCaller(plainThreadId), {
-        query: "anything",
-      });
+      const outcome = yield* call(
+        "memory_search",
+        { ...threadCaller(plainThreadId), memoryEnabled: true },
+        {
+          query: "anything",
+        },
+      );
       expect(outcome.code).toBe("capability_denied");
     }),
   );
@@ -152,7 +157,6 @@ it.layer(layerApp)("memory MCP tools", (it) => {
       const outcome = yield* call("memory_correct", threadCaller(memoryThreadId), {
         memoryId: "memory:missing",
         text: "New text.",
-        actor: "spoofed-owner",
       });
       expect(outcome.state).toBe("not-found");
     }),

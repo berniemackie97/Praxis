@@ -171,6 +171,22 @@ it("starts one run for the latest missed slot, unless asked for every one", () =
   );
 });
 
+it("queues consecutive cron minutes and coalesces beyond the queue bound", () => {
+  const input = {
+    schedule: { type: "cron", expression: "* * * * *", timezone: "UTC" } as const,
+    dueAt: "2026-01-01T00:00:00.000Z",
+    now: "2026-01-01T03:00:00.000Z",
+  };
+  const queued = plan({ ...input, policy: { catchUp: "queue" } });
+  assert.equal(queued.starts.length, 100);
+  assert.equal(queued.starts[1]?.scheduledAt, "2026-01-01T00:01:00.000Z");
+  assert.equal(plan(input).starts[0]?.scheduledAt, input.now);
+  assert.equal(
+    plan({ ...input, schedule: { type: "interval", everyMs: 60_000 } }).starts[0]?.scheduledAt,
+    input.now,
+  );
+});
+
 it("drops a tick while a run is going, or keeps one pending for later", () => {
   const busy = {
     dueAt: "2026-01-01T09:00:00.000Z",

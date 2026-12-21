@@ -235,9 +235,13 @@ export class MemoryStore extends Context.Service<
     readonly getRecord: (
       memoryId: string,
     ) => Effect.Effect<Option.Option<MemoryRecord>, MemoryStoreError>;
+    readonly getRecords: (
+      ids: ReadonlyArray<string>,
+    ) => Effect.Effect<ReadonlyMap<string, MemoryRecord>, MemoryStoreError>;
     /** Active records in the given scopes, newest first; scoring and packing happen above. */
     readonly searchCandidates: (
       scopes: ReadonlyArray<MemoryScope>,
+      owner?: boolean,
     ) => Effect.Effect<ReadonlyArray<MemoryRetrievalCandidate>, MemoryStoreError>;
     /** Appends the next revision; None when the record is missing, revoked, or already moved on. */
     readonly correctRecord: (input: {
@@ -298,13 +302,37 @@ const insertEvidenceRows = (
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  const readRecord = Effect.fnUntraced(function* (memoryId: string) {
-    const rows = yield* readRecordRow(sql, memoryId);
-    const row = rows[0];
-    if (row === undefined) return Option.none<MemoryRecord>();
-    const evidence = yield* readEvidence(sql, memoryId, row.revision);
-    return Option.some(recordOf(row, evidence));
+  const readRecords = Effect.fnUntraced(function* (ids: ReadonlyArray<string>) {
+    const records = new Map<string, MemoryRecord>();
+    if (!ids.length) return records;
+    const rows = yield* sql<
+      RecordRow & { evidence_kind: string; ref: string; quote: string | null }
+    >`
+      SELECT r.*, e.kind AS evidence_kind, e.ref, e.quote
+      FROM logos_memory_records r JOIN logos_memory_evidence e
+        ON e.memory_id = r.memory_id AND e.revision = r.revision
+      WHERE r.memory_id IN ${sql.in(ids)}
+      ORDER BY r.memory_id, e.kind, e.ref
+    `;
+    for (const [id, group] of Map.groupBy(rows, (row) => row.memory_id)) {
+      records.set(
+        id,
+        recordOf(
+          group[0]!,
+          group.map(({ revision, evidence_kind, ref, quote }) => ({
+            revision,
+            kind: evidence_kind,
+            ref,
+            quote,
+          })),
+        ),
+      );
+    }
+    return records;
   });
+
+  const readRecord = (id: string) =>
+    readRecords([id]).pipe(Effect.map((records) => Option.fromNullishOr(records.get(id))));
 
   const insertRecordRows = Effect.fn("MemoryStore.insertRecordRows")(function* (
     memory: MemoryRecord,
@@ -432,7 +460,11 @@ const make = Effect.gen(function* () {
       return yield* readRecord(memoryId).pipe(at("get-record"));
     }),
 
-    searchCandidates: Effect.fn("MemoryStore.searchCandidates")(function* (scopes) {
+    getRecords: Effect.fn("MemoryStore.getRecords")(function* (ids) {
+      return yield* readRecords(ids).pipe(at("get-record"));
+    }),
+
+    searchCandidates: Effect.fn("MemoryStore.searchCandidates")(function* (scopes, owner = false) {
       if (scopes.length === 0) return [];
       const scopeClause = sql.or(
         scopes.map((scope) => {
@@ -442,7 +474,7 @@ const make = Effect.gen(function* () {
       );
       const rows = yield* sql<RecordRow>`
         SELECT * FROM logos_memory_records
-        WHERE status = 'active' AND ${scopeClause}
+        WHERE status = 'active' AND (${owner ? 1 : 0} OR sensitivity <> 'private') AND ${scopeClause}
         ORDER BY updated_at DESC, memory_id
         LIMIT 500
       `.pipe(at("search"));

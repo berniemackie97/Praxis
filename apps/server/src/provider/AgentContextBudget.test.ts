@@ -372,6 +372,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
                 return (
                   enabledWhen !== McpInvocationContext.hiddenFromThreads &&
                   enabledWhen !== McpInvocationContext.hiddenFromNonBots &&
+                  enabledWhen !== McpInvocationContext.hiddenWithoutMemory &&
                   enabledWhen !== McpInvocationContext.linkedCallersOnly
                 );
               })

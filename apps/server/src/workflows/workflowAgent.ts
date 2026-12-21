@@ -279,7 +279,7 @@ const guardBudget = Effect.fnUntraced(function* (
           { discard: true },
         ),
       );
-      return;
+      continue;
     }
     yield* journaled(
       run,

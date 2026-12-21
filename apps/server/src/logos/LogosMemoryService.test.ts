@@ -67,6 +67,30 @@ const proposeAndAccept = (
   });
 
 describe("Logos memory store and service", () => {
+  it.effect("private bot records stay owner-only during recall, search and correction", () =>
+    withMigration(
+      Effect.gen(function* () {
+        const service = yield* LogosMemoryService.LogosMemoryService;
+        const sql = yield* SqlClient.SqlClient;
+        const record = yield* proposeAndAccept(
+          service,
+          proposalInput({ scope: { kind: "bot", profileId: iris } }),
+        );
+        yield* sql`UPDATE logos_memory_records SET sensitivity = 'private' WHERE memory_id = ${record.id}`;
+        const bot = callerIn(projectA, iris);
+        const search = { query: "staging", limit: 8, scope: record.scope };
+        expect((yield* service.search(search, owner)).hits).toHaveLength(1);
+        expect((yield* service.search(search, bot)).hits).toEqual([]);
+        expect((yield* service.recall({ query: "staging", profileId: iris })).text).toBe("");
+        expect(
+          yield* service
+            .correct({ memoryId: record.id, text: "replacement", actor: "bot" }, bot)
+            .pipe(Effect.flip),
+        ).toMatchObject({ state: "scope-denied" });
+      }),
+    ),
+  );
+
   it.effect("proposals stay out of recall until accepted, then search and history find them", () =>
     withMigration(
       Effect.gen(function* () {

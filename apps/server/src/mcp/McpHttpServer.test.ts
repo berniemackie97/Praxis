@@ -4,6 +4,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   AgentProfileId,
+  deriveThreadCapabilities,
   DeviceId,
   EnvironmentId,
   EventId,
@@ -1350,10 +1351,15 @@ it.effect("a bot profile's tool allow-list hides and refuses T3 MCP tools", () =
     Effect.gen(function* () {
       const registryContext = yield* Layer.build(layerSessionRegistry);
       const AccessToolkit = Toolkit.make(
+        Tool.make("memory_probe", { success: Schema.Void }).annotate(
+          McpSchema.EnabledWhen,
+          McpInvocationContext.hiddenWithoutMemory,
+        ),
         Tool.make("allowed_probe", { success: Schema.Struct({ ran: Schema.String }) }),
         Tool.make("denied_probe", { success: Schema.Struct({ ran: Schema.String }) }),
       );
       const handlers = McpToolAccess.toLayer(AccessToolkit, {
+        memory_probe: McpToolAccess.reads(() => Effect.void),
         allowed_probe: McpToolAccess.reads(() => Effect.succeed({ ran: "allowed" })),
         denied_probe: McpToolAccess.reads(() => Effect.succeed({ ran: "denied" })),
       });
@@ -1373,7 +1379,9 @@ it.effect("a bot profile's tool allow-list hides and refuses T3 MCP tools", () =
               Effect.succeed(
                 id === profiledThreadId
                   ? {
-                      ...McpToolAccessTestkit.liveThreadShell(id),
+                      ...McpToolAccessTestkit.liveThreadShell(id, {
+                        capabilities: deriveThreadCapabilities("knowledge"),
+                      }),
                       agentProfile: {
                         profileId: AgentProfileId.make("profile:probe"),
                         name: "Probe Bot",
@@ -1384,7 +1392,7 @@ it.effect("a bot profile's tool allow-list hides and refuses T3 MCP tools", () =
                         },
                         depth: 0,
                         runtimeModeCeiling: "full-access" as const,
-                        toolAccess: { tools: ["allowed_probe"], skills: [] },
+                        toolAccess: { tools: ["allowed_probe", "memory_probe"], skills: [] },
                       },
                     }
                   : McpToolAccessTestkit.liveThreadShell(id),
@@ -1505,7 +1513,7 @@ it.effect("a bot profile's tool allow-list hides and refuses T3 MCP tools", () =
       expect(yield* listed("scopedToken")).toEqual(["allowed_probe"]);
       expect(yield* listed("emptyToken")).toEqual([]);
       expect(yield* listed("plainToken")).toEqual(["allowed_probe", "denied_probe"]);
-      expect(yield* listed("profileToken")).toEqual(["allowed_probe"]);
+      expect(yield* listed("profileToken")).toEqual(["memory_probe", "allowed_probe"]);
       expect((yield* called("scopedToken", "allowed_probe")).result?.content).toEqual([
         { type: "text", text: '{"ran":"allowed"}' },
       ]);

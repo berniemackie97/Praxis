@@ -189,11 +189,8 @@ export interface McpInvocationScope {
   readonly forge?: boolean;
   /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
-  /**
-   * The calling bot thread's tool and skill allow-list, resolved from its profile binding.
-   * Absent means unconstrained: a non-bot thread, or a bot whose profile lists nothing.
-   * A present list is the complete set, so an empty one allows no T3 tool.
-   */
+  readonly memoryEnabled?: boolean;
+  /** Absent is unrestricted. An explicit empty profile list allows no tools. */
   readonly agentToolAccess?: AgentProfileToolAccess | undefined;
 }
 
@@ -248,6 +245,12 @@ export const hiddenFromNonBots = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope === undefined || (scope.thread !== undefined && scope.capabilities.has("bot"));
+};
+
+export const hiddenWithoutMemory = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope === undefined || (scope.thread !== undefined && scope.memoryEnabled === true);
 };
 
 /** Mechanisms whose targets and results are filtered instead of the mechanism itself. */

@@ -94,9 +94,18 @@ export function scoreMemoryCandidate(
   candidate: MemoryRetrievalCandidate,
   now: string,
 ): { readonly score: number; readonly matchedTerms: ReadonlyArray<string> } {
-  const queryTerms = memoryTerms(query);
+  return score(memoryTerms(query), query.trim().toLowerCase(), candidate, now);
+}
+
+function score(
+  queryTerms: ReadonlyArray<string>,
+  phrase: string,
+  candidate: MemoryRetrievalCandidate,
+  now: string,
+) {
   const text = candidate.text.toLowerCase();
-  const tokens = new Set(text.match(/[\p{L}\p{N}]+/gu) ?? []);
+  const words = text.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const tokens = new Set(words);
   const matchedTerms: Array<string> = [];
   let score = 0;
   for (const term of queryTerms) {
@@ -105,14 +114,13 @@ export function scoreMemoryCandidate(
       matchedTerms.push(term);
       continue;
     }
-    if (term.length >= 3 && [...tokens].some((token) => token.startsWith(term))) {
+    if (term.length >= 3 && words.some((token) => token.startsWith(term))) {
       score += 1.5;
       matchedTerms.push(term);
     }
   }
   // A phrase made only of stopwords matches nothing: recall needs a real term.
   if (matchedTerms.length === 0) return { score: 0, matchedTerms: [] };
-  const phrase = query.trim().toLowerCase();
   if (phrase.length >= 3 && text.includes(phrase)) score += 2;
   score += candidate.importance;
   score += 0.5 * recencyFactor(candidate.updatedAt, now);
@@ -125,8 +133,11 @@ export function rankMemoryCandidates<Candidate extends MemoryRetrievalCandidate>
   candidates: ReadonlyArray<Candidate>,
   now: string,
 ): ReadonlyArray<MemoryRetrievalHit<Candidate>> {
+  const terms = memoryTerms(query);
+  if (!terms.length) return [];
+  const phrase = query.trim().toLowerCase();
   return candidates
-    .map((candidate) => ({ candidate, ...scoreMemoryCandidate(query, candidate, now) }))
+    .map((candidate) => ({ candidate, ...score(terms, phrase, candidate, now) }))
     .filter((hit) => hit.matchedTerms.length > 0)
     .toSorted(
       (left, right) =>

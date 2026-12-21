@@ -99,35 +99,51 @@ export const nextTriggerAt = (
   );
 };
 
-/** Every slot from `due` to `now`, the earliest first, at most `MAX_TRIGGER_STARTS` of them. */
+const cronIterator = (expression: string, timezone: string | undefined) => {
+  const parsed = parseCron(expression);
+  return (after: DateTime.DateTime) => nextCronOccurrence(parsed, after, timezone);
+};
+
+/** Queue the first bounded batch, or find just the latest slot without replaying a long outage. */
 const missedSlots = (
   schedule: ScheduleTrigger["schedule"],
   due: DateTime.DateTime,
-  now: DateTime.DateTime,
+  nowMs: number,
+  queue: boolean,
 ): ReadonlyArray<DateTime.DateTime> => {
-  const slots: Array<DateTime.DateTime> = [];
-  const nowMs = DateTime.toEpochMillis(now);
+  const dueMs = DateTime.toEpochMillis(due);
   if (schedule.type === "interval") {
-    const dueMs = DateTime.toEpochMillis(due);
-    const count = Math.min(Math.floor((nowMs - dueMs) / schedule.everyMs) + 1, MAX_TRIGGER_STARTS);
-    for (let index = 0; index < count; index++)
-      slots.push(DateTime.makeUnsafe(dueMs + index * schedule.everyMs));
-    return slots;
+    const last = Math.floor((nowMs - dueMs) / schedule.everyMs);
+    const slot = (index: number) => DateTime.makeUnsafe(dueMs + index * schedule.everyMs);
+    return queue
+      ? Array.from({ length: Math.min(last + 1, MAX_TRIGGER_STARTS) }, (_, index) => slot(index))
+      : [slot(last)];
   }
-  let at =
+  const next =
     schedule.type === "cron"
-      ? // The stored time may be stale after an edit; the slot itself is the first that matches.
-        nextCronOccurrence(
-          parseCron(schedule.expression),
-          DateTime.subtract(due, { minutes: 1 }),
-          schedule.timezone,
-        )
-      : DateTime.setZone(due, DateTime.zoneMakeLocal());
+      ? cronIterator(schedule.expression, schedule.timezone)
+      : (after: DateTime.DateTime) => nextTriggerAt(schedule, after);
+  let at = schedule.type === "cron" ? next(DateTime.subtract(due, { minutes: 1 })) : due;
+  const slots: Array<DateTime.DateTime> = [];
   while (at !== null && DateTime.toEpochMillis(at) <= nowMs) {
+    if (!queue) {
+      // Skip whole ranges only when they contain a later due slot.
+      let low = DateTime.toEpochMillis(at);
+      let high = nowMs;
+      while (high - low >= 60_000) {
+        const middle = Math.floor((low + high) / 2);
+        const later = next(DateTime.makeUnsafe(middle));
+        if (later === null || DateTime.toEpochMillis(later) > nowMs) high = middle;
+        else {
+          at = later;
+          low = DateTime.toEpochMillis(later);
+        }
+      }
+      return [at];
+    }
     slots.push(at);
     if (slots.length >= MAX_TRIGGER_STARTS) break;
-    const after = at;
-    at = nextTriggerAt(schedule, DateTime.addDuration(after, { minutes: 1 }), after);
+    at = next(at);
   }
   return slots;
 };
@@ -150,13 +166,8 @@ export const planTrigger = (input: {
   const dueMs = DateTime.toEpochMillis(due);
   const policy = policyOf(input);
   if (dueMs > nowMs) return { starts: [], nextAt: input.dueAt };
-  const slots = missedSlots(input.schedule, due, input.now);
-  const latest = slots.at(-1);
-  const next = nextTriggerAt(
-    input.schedule,
-    input.now,
-    input.schedule.type === "interval" ? (latest ?? due) : undefined,
-  );
+
+  const next = nextTriggerAt(input.schedule, input.now, due);
   // A clock range that cannot be written as a date, or an expression that never matches: park the
   // trigger far ahead rather than fire its old time on every sweep.
   const nextAt =
@@ -169,6 +180,8 @@ export const planTrigger = (input: {
   if (input.activeRuns > 0 && policy.concurrency === "skip") {
     return { starts: [], nextAt };
   }
+  const slots = missedSlots(input.schedule, due, nowMs, policy.catchUp === "queue");
+  const latest = slots.at(-1);
   const lateEnoughToSkip =
     policy.catchUp === "skip_missed" &&
     latest !== undefined &&

@@ -111,20 +111,31 @@ export const readBudget = (
     }),
   );
 
+const updateBudget = (
+  key: string,
+  budget: AgentBudget,
+  change: (state: BudgetState) => BudgetState,
+) =>
+  Effect.flatMap(KeyValues, (store) =>
+    store.transaction(
+      Effect.flatMap(readBudget(key, budget), (state) => {
+        const next = change(state);
+        return Effect.as(store.set(key, encodeState(next)), next);
+      }),
+    ),
+  );
+
 /** Adds what a step spent and keeps it. The caps are the ones read before. */
 export const chargeBudget = (
   key: string,
   budget: AgentBudget,
   spent: { readonly agentSteps?: number; readonly tokens?: number },
 ): Effect.Effect<BudgetState, never, KeyValues> =>
-  Effect.flatMap(readBudget(key, budget), (state) => {
-    const next = {
-      ...state,
-      agentSteps: state.agentSteps + (spent.agentSteps ?? 0),
-      tokens: state.tokens + (spent.tokens ?? 0),
-    } satisfies BudgetState;
-    return Effect.flatMap(KeyValues, (store) => Effect.as(store.set(key, encodeState(next)), next));
-  });
+  updateBudget(key, budget, (state) => ({
+    ...state,
+    agentSteps: state.agentSteps + (spent.agentSteps ?? 0),
+    tokens: state.tokens + (spent.tokens ?? 0),
+  }));
 
 /** Why the next agent step may not start, or null when the budget has room. */
 export const overBudget = (state: BudgetState): string | null => {
@@ -132,7 +143,7 @@ export const overBudget = (state: BudgetState): string | null => {
   if (state.caps.agentSteps !== null && state.agentSteps > state.caps.agentSteps) {
     over.push(`${state.agentSteps} agent steps of ${state.caps.agentSteps}`);
   }
-  if (state.caps.tokens !== null && state.tokens > state.caps.tokens) {
+  if (state.caps.tokens !== null && state.tokens >= state.caps.tokens) {
     over.push(`${state.tokens} tokens of ${state.caps.tokens}`);
   }
   return over.length === 0 ? null : over.join(", ");
@@ -143,17 +154,18 @@ export const raiseBudget = (
   key: string,
   budget: AgentBudget,
 ): Effect.Effect<BudgetState, never, KeyValues> =>
-  Effect.flatMap(readBudget(key, budget), (state) => {
-    const next = {
-      ...state,
-      raises: state.raises + 1,
-      caps: {
-        agentSteps:
-          (state.caps.agentSteps ?? state.agentSteps) +
-          (budget.raiseBy?.agentSteps ?? budget.maxAgentSteps ?? 1),
-        tokens:
-          (state.caps.tokens ?? state.tokens) + (budget.raiseBy?.tokens ?? budget.maxTokens ?? 0),
-      },
-    } satisfies BudgetState;
-    return Effect.flatMap(KeyValues, (store) => Effect.as(store.set(key, encodeState(next)), next));
-  });
+  updateBudget(key, budget, (state) => ({
+    ...state,
+    raises: state.raises + 1,
+    caps: {
+      agentSteps:
+        state.caps.agentSteps === null
+          ? null
+          : state.caps.agentSteps +
+            (budget.raiseBy?.agentSteps ?? Math.max(1, budget.maxAgentSteps ?? 1)),
+      tokens:
+        state.caps.tokens === null
+          ? null
+          : state.caps.tokens + (budget.raiseBy?.tokens ?? Math.max(1, budget.maxTokens ?? 1)),
+    },
+  }));

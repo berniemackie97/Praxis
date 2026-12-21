@@ -77,7 +77,8 @@ const readableRecord = (record: MemoryRecord, caller: MemoryCaller): boolean =>
 
 const writableRecord = (record: MemoryRecord, caller: MemoryCaller): boolean =>
   caller.owner ||
-  (caller.profileId !== undefined &&
+  (record.sensitivity !== "private" &&
+    caller.profileId !== undefined &&
     record.scope.kind === "bot" &&
     record.scope.profileId === caller.profileId);
 
@@ -249,20 +250,21 @@ const make = Effect.gen(function* () {
         }
         scopes = [input.scope];
       }
-      const candidates = yield* fromStore("searchCandidates", store.searchCandidates(scopes));
+      const candidates = yield* fromStore(
+        "searchCandidates",
+        store.searchCandidates(scopes, caller.owner),
+      );
       const now = yield* DateTime.now;
       const ranked = rankMemoryCandidates(input.query, candidates, DateTime.formatIso(now));
       const limited = ranked.slice(0, input.limit);
-      const records = yield* Effect.forEach(
-        limited,
-        (hit) => fromStore("getRecord", store.getRecord(hit.candidate.id)),
-        { concurrency: 1 },
+      const records = yield* fromStore(
+        "getRecord",
+        store.getRecords(limited.map((hit) => hit.candidate.id)),
       );
-      const hits = limited.flatMap((hit, index) => {
-        const record = records[index];
-        if (record === undefined || record._tag === "None") return [];
-        if (!readableRecord(record.value, caller)) return [];
-        return [{ record: record.value, score: hit.score, matchedTerms: [...hit.matchedTerms] }];
+      const hits = limited.flatMap((hit) => {
+        const record = records.get(hit.candidate.id);
+        if (record?.status !== "active" || !readableRecord(record, caller)) return [];
+        return [{ record, score: hit.score, matchedTerms: [...hit.matchedTerms] }];
       });
       return { hits, truncated: ranked.length > input.limit };
     },

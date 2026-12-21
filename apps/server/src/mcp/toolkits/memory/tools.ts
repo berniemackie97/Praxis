@@ -9,6 +9,7 @@ import {
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as LogosMemoryService from "../../../logos/LogosMemoryService.ts";
@@ -37,7 +38,7 @@ const MemorySearchTool = Tool.make("memory_search", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutMemory);
 
 const MemoryProposeTool = Tool.make("memory_propose", {
   description:
@@ -50,12 +51,12 @@ const MemoryProposeTool = Tool.make("memory_propose", {
 })
   .annotate(Tool.Title, "Propose a memory")
   .annotate(Tool.Destructive, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutMemory);
 
 const MemoryCorrectTool = Tool.make("memory_correct", {
   description:
     "Correct a memory this caller owns (a bot only its own bot memory), appending an immutable revision. The old text stays in history. Owner-only memory is refused here; it is corrected from the memory inbox.",
-  parameters: MemoryCorrectInput,
+  parameters: MemoryCorrectInput.mapFields(Struct.omit(["actor"])),
   success: MemoryRecord,
   failure: MemoryToolFailure,
   failureMode: "return",
@@ -63,6 +64,6 @@ const MemoryCorrectTool = Tool.make("memory_correct", {
 })
   .annotate(Tool.Title, "Correct a memory")
   .annotate(Tool.Destructive, true)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutMemory);
 
 export const MemoryToolkit = Toolkit.make(MemorySearchTool, MemoryProposeTool, MemoryCorrectTool);
