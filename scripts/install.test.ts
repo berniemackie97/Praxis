@@ -16,6 +16,26 @@ const nightlies = Array.from({ length: 100 }, (_, index) => ({
   tag_name: `v1.2.4-nightly.20261020.${200 - index}`,
 }));
 
+describe("installer default home", () => {
+  it("defaults install.sh, install.ps1 and npm launcher to ~/.praxis, never ~/.t3", async () => {
+    const sh = await NodeFSP.readFile(NodePath.resolve(import.meta.dirname, "install.sh"), "utf8");
+    const ps1 = await NodeFSP.readFile(
+      NodePath.resolve(import.meta.dirname, "install.ps1"),
+      "utf8",
+    );
+    const npmLauncher = await NodeFSP.readFile(
+      NodePath.resolve(import.meta.dirname, "npm-launcher/t3.mjs"),
+      "utf8",
+    );
+    expect(sh).toContain('t3_home="${T3CODE_HOME:-$HOME/.praxis}"');
+    expect(sh).not.toContain("$HOME/.t3");
+    expect(ps1).toContain('Join-Path $HOME ".praxis"');
+    expect(ps1).not.toContain('Join-Path $HOME ".t3"');
+    expect(npmLauncher).toContain('path.join(os.homedir(), ".praxis")');
+    expect(npmLauncher).not.toContain('path.join(os.homedir(), ".t3")');
+  });
+});
+
 // regression: #22490
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer channel lookup", () => {
   it.each([

@@ -15,7 +15,13 @@ import {
 import { createServer } from "vite-plus";
 import { expect, it, vi } from "vite-plus/test";
 
-import { desktopFrontendPlugin } from "../vite/desktopFrontend";
+import { defaultDesktopFrontendKeyDirectory, desktopFrontendPlugin } from "../vite/desktopFrontend";
+
+it("defaults desktop frontend signing keys to the Praxis home, never upstream ~/.t3", () => {
+  expect(defaultDesktopFrontendKeyDirectory("/Users/alice")).toBe(
+    NodePath.join("/Users/alice", ".praxis", "frontend-keys"),
+  );
+});
 
 it.each([
   { bundledDev: false, clientPath: "/@vite/client" },
