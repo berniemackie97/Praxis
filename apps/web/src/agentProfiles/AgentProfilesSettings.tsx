@@ -182,6 +182,11 @@ export function AgentProfilesSettings() {
                             ? null
                             : gt` · children: ${{ names: lineage.children.map((child) => child.name).join(", ") }}`}
                         </span>
+                        <span className="text-2xs text-muted-foreground">
+                          {profile.toolAccess === undefined
+                            ? gt`All tools and skills`
+                            : gt`Tools: ${{ tools: profile.toolAccess.tools.length }} · Skills: ${{ skills: profile.toolAccess.skills.length }}`}
+                        </span>
                         <span className="text-2xs text-muted-foreground">{profile.id}</span>
                       </span>
                     }

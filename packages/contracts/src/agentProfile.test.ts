@@ -14,14 +14,18 @@ import {
   AgentProfileId,
   AgentProfileInstructions,
   AgentProfileName,
+  AgentProfileToolAccess,
   AgentSpawnPolicy,
   agentProfileNameKey,
   agentProfilePromptBlock,
   agentSpawnRefusal,
   isAgentProfileEligibleInProject,
+  isAgentToolAccessSubset,
   narrowAgentSpawnPolicy,
+  narrowAgentToolAccess,
   resolveAgentProfile,
   resolveChildAgentProfile,
+  sameAgentToolAccess,
   sameModelSelection,
 } from "./agentProfile.ts";
 
@@ -51,6 +55,7 @@ const decodeName = Schema.decodeUnknownOption(AgentProfileName);
 const decodeDescription = Schema.decodeUnknownOption(AgentProfileDescription);
 const decodeAuthority = Schema.decodeUnknownOption(AgentAuthority);
 const decodeBinding = Schema.decodeUnknownOption(AgentProfileBinding);
+const decodeToolAccess = Schema.decodeUnknownOption(AgentProfileToolAccess);
 
 describe("AgentProfile contract", () => {
   it("decodes a full profile and one without optional fields", () => {
@@ -92,10 +97,18 @@ describe("AgentProfile contract", () => {
     expect(decodeDescription("a".repeat(501))._tag).toBe("None");
   });
 
-  it("drops a tool list an unreleased build stored, since nothing ever enforced one", () => {
-    const decoded = decodeProfile({ ...profile(), toolAccess: { tools: [], skills: [] } });
-    expect(decoded._tag === "Some" && "toolAccess" in decoded.value).toBe(false);
-    expect(decoded._tag).toBe("Some");
+  it("keeps a stored tool and skill allow-list, and bounds it", () => {
+    const access = { tools: ["delegate_task"], skills: ["research"] };
+    const decoded = decodeProfile(profile({ toolAccess: access }));
+    expect(decoded._tag === "Some" && decoded.value.toolAccess).toEqual(access);
+    expect(decodeToolAccess({ tools: [], skills: [] })._tag).toBe("Some");
+    const full = {
+      tools: Array.from({ length: 64 }, (_, index) => `tool-${index}`),
+      skills: [],
+    };
+    expect(decodeToolAccess(full)._tag).toBe("Some");
+    expect(decodeToolAccess({ ...full, tools: [...full.tools, "one-too-many"] })._tag).toBe("None");
+    expect(decodeToolAccess({ tools: ["a"], skills: [""] })._tag).toBe("None");
   });
 
   it("keeps lineage fields, and decodes a profile written before them", () => {
@@ -277,6 +290,62 @@ describe("resolveAgentProfile narrowing table", () => {
     };
     expect(sameModelSelection(first, second)).toBe(true);
     expect(sameModelSelection(first, { ...first, model: "other" })).toBe(false);
+  });
+
+  it("child tool access stays a subset: absent parent is unconstrained, absent child inherits", () => {
+    const parent = { tools: ["delegate_task", "t3_thread_read"], skills: ["research"] };
+    expect(isAgentToolAccessSubset({ tools: ["delegate_task"], skills: [] }, undefined)).toBe(true);
+    expect(isAgentToolAccessSubset(undefined, undefined)).toBe(true);
+    expect(isAgentToolAccessSubset({ tools: [], skills: [] }, parent)).toBe(true);
+    expect(isAgentToolAccessSubset(undefined, parent)).toBe(false);
+    expect(isAgentToolAccessSubset(parent, parent)).toBe(true);
+    expect(isAgentToolAccessSubset({ tools: ["deploy"], skills: [] }, parent)).toBe(false);
+    expect(isAgentToolAccessSubset({ tools: ["delegate_task"], skills: ["deploy"] }, parent)).toBe(
+      false,
+    );
+  });
+
+  it("narrowing intersects, never widens, and an absent side passes the other through", () => {
+    const parent = { tools: ["a", "b"], skills: ["x", "y"] };
+    expect(narrowAgentToolAccess(parent, { tools: ["b", "c"], skills: ["y", "z"] })).toEqual({
+      tools: ["b"],
+      skills: ["y"],
+    });
+    expect(narrowAgentToolAccess(parent, undefined)).toEqual(parent);
+    expect(narrowAgentToolAccess(undefined, parent)).toEqual(parent);
+    expect(narrowAgentToolAccess(undefined, undefined)).toBeUndefined();
+    expect(sameAgentToolAccess(parent, { tools: ["b", "a"], skills: ["y", "x"] })).toBe(true);
+    expect(sameAgentToolAccess(parent, undefined)).toBe(false);
+  });
+
+  it("a profile's tools narrow under its parent's, on the first resolution and on inheritance", () => {
+    const parentAccess = { tools: ["delegate_task", "t3_thread_read"], skills: [] };
+    const resolved = resolveAgentProfile({
+      parent: { ...AGENT_AUTHORITY_OWNER, toolAccess: parentAccess },
+      requested: profile({
+        toolAccess: { tools: ["delegate_task", "bot_create"], skills: ["research"] },
+      }),
+    });
+    expect(resolved.ok && resolved.binding?.toolAccess).toEqual({
+      tools: ["delegate_task"],
+      skills: [],
+    });
+    const inherited = resolveChildAgentProfile({
+      parent: { ...AGENT_AUTHORITY_OWNER, toolAccess: parentAccess },
+      parentBinding: {
+        profileId,
+        name: "Reviewer",
+        instructions: "Review changes carefully.",
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 3, maxChildren: 4 },
+        depth: 1,
+        runtimeModeCeiling: "full-access",
+        toolAccess: { tools: ["t3_thread_read"], skills: [] },
+      },
+    });
+    expect(inherited.ok && inherited.binding?.toolAccess).toEqual({
+      tools: ["t3_thread_read"],
+      skills: [],
+    });
   });
 
   it("cannot grant spawn rights the parent lacks", () => {

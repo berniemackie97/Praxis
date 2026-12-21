@@ -1817,6 +1817,9 @@ const make = Effect.gen(function* () {
         ...(parentProfile?.modelPreference === undefined
           ? {}
           : { modelPreference: parentProfile.modelPreference }),
+        ...(parentProfile?.toolAccess === undefined
+          ? {}
+          : { toolAccess: parentProfile.toolAccess }),
       },
       ...(parentProfile === undefined ? {} : { parentBinding: parentProfile }),
       ...(requested === undefined ? {} : { requested }),
@@ -3979,6 +3982,7 @@ const make = Effect.gen(function* () {
             ...(binding.modelPreference === undefined
               ? {}
               : { modelPreference: binding.modelPreference }),
+            ...(binding.toolAccess === undefined ? {} : { toolAccess: binding.toolAccess }),
           },
           parent.thread.projectId,
         )

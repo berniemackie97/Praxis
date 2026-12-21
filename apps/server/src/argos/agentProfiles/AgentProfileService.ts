@@ -23,7 +23,9 @@ import {
   DEFAULT_AGENT_ORCHESTRATION_HINT,
   inheritedChildSpawnPolicy,
   isAgentProfileEligibleInProject,
+  isAgentToolAccessSubset,
   isRuntimeModeAbove,
+  narrowAgentToolAccess,
   narrowRuntimeMode,
   ProjectId,
   resolveAgentProfile,
@@ -69,6 +71,11 @@ const canonicalModel = (selection: AgentProfileChildCreateInput["modelPreference
           .toSorted(([left], [right]) => left.localeCompare(right)),
       ];
 
+const canonicalAccess = (access: AgentProfileChildCreateInput["toolAccess"]) =>
+  access === undefined
+    ? null
+    : { tools: [...access.tools].sort(), skills: [...access.skills].sort() };
+
 /**
  * The request a spawn receipt replays: every field that decides the child, in a fixed order, so
  * an unchanged retry matches and a changed one conflicts. The parent and caller are included so
@@ -88,6 +95,7 @@ const agentProfileSpawnFingerprint = (input: {
     input.request.spawnPolicy ?? null,
     input.request.runtimeModeCeiling ?? null,
     canonicalModel(input.request.modelPreference),
+    canonicalAccess(input.request.toolAccess),
   ]);
 
 /** The stored parent as its calling thread may use it: the narrower of the two in every limit. */
@@ -97,6 +105,7 @@ const withinCallerAuthority = (
 ): AgentProfile => {
   if (caller === undefined) return parent;
   const modelPreference = caller.modelPreference ?? parent.modelPreference;
+  const toolAccess = narrowAgentToolAccess(caller.toolAccess, parent.toolAccess);
   return {
     ...parent,
     spawnPolicy: {
@@ -106,6 +115,7 @@ const withinCallerAuthority = (
     },
     runtimeModeCeiling: narrowRuntimeMode(parent.runtimeModeCeiling, caller.runtimeMode),
     ...(modelPreference === undefined ? {} : { modelPreference }),
+    ...(toolAccess === undefined ? {} : { toolAccess }),
   };
 };
 
@@ -304,6 +314,7 @@ const make = Effect.gen(function* () {
         spawnPolicy: input.spawnPolicy,
         depth: 0,
         runtimeModeCeiling: input.runtimeModeCeiling ?? "full-access",
+        ...(input.toolAccess === undefined ? {} : { toolAccess: input.toolAccess }),
         projectIds: uniqueProjectIds(input.projectIds ?? []),
         orchestration: input.orchestration ?? DEFAULT_AGENT_ORCHESTRATION_HINT,
         createdBy: input.createdBy,
@@ -336,6 +347,11 @@ const make = Effect.gen(function* () {
         ...(input.runtimeModeCeiling === undefined
           ? {}
           : { runtimeModeCeiling: input.runtimeModeCeiling }),
+        ...(input.toolAccess === undefined
+          ? {}
+          : input.toolAccess === null
+            ? { toolAccess: undefined }
+            : { toolAccess: input.toolAccess }),
         ...(input.projectIds === undefined
           ? {}
           : { projectIds: uniqueProjectIds(input.projectIds) }),
@@ -528,6 +544,17 @@ const make = Effect.gen(function* () {
               );
             }
             const modelPreference = input.modelPreference ?? parent.modelPreference;
+            if (
+              input.toolAccess !== undefined &&
+              !isAgentToolAccessSubset(input.toolAccess, parent.toolAccess)
+            ) {
+              return yield* denied(
+                parentProfileId,
+                "tool-access",
+                `The requested tool or skill access is not a subset of ${parentProfileId}'s.`,
+              );
+            }
+            const toolAccess = input.toolAccess ?? parent.toolAccess;
             const child: AgentProfile = {
               id: childId,
               name: input.name,
@@ -539,6 +566,7 @@ const make = Effect.gen(function* () {
               depth: parent.depth + 1,
               createdByThreadId: callerThreadId,
               runtimeModeCeiling,
+              ...(toolAccess === undefined ? {} : { toolAccess }),
               // A helper belongs where its parent belongs: same project scope, or none.
               projectIds: parent.projectIds,
               orchestration: DEFAULT_AGENT_ORCHESTRATION_HINT,
@@ -557,6 +585,7 @@ const make = Effect.gen(function* () {
               depth: child.depth,
               spawnPolicy,
               runtimeModeCeiling,
+              ...(toolAccess === undefined ? {} : { toolAccess }),
               createdAt: now,
             };
             return { child, auditEvent, idempotencyKey, requestFingerprint };

@@ -23926,6 +23926,17 @@
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
   "a32c924fba1128c9": ["Nível ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
   "8501e93faa145ee7": [
     [
       "count",
@@ -24025,6 +24036,8 @@
   "14314076c320215c": ["Bot raiz · profundidade ", ["number"]],
   "b17016af35d91d2a": ["Filho de ", ["name"], " · profundidade ", ["number"]],
   "20a7382c69cbb085": [" · filhos: ", ["names"]],
+  "fdb25cd64c020cf0": "All tools and skills",
+  "73ad60b228caddf8": ["Tools: ", ["tools"], " · Skills: ", ["skills"]],
   "513e3734f1686563": [["project"], " (removido)"],
   "c4b6cacd294ab0e6": "Permite que os agentes vejam e controlem apps neste Mac por acessibilidade e capturas de tela. Também exige modo de acesso total e permissões do macOS. Desativado, as ferramentas ficam ocultas.",
   "0529ffb6aadfac9f": "beta mac macos uso do computador controle desktop apps acessibilidade captura tela clicar digitar tecla janela"

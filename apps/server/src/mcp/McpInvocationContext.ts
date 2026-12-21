@@ -1,5 +1,6 @@
 import {
   type AgentFeedbackMode,
+  type AgentProfileToolAccess,
   type AuthMcpClientAccess,
   type EnvironmentId,
   McpCapabilityUnavailableError,
@@ -10,6 +11,7 @@ import {
   type OrchestrationV2LinkedSender,
   type RuntimeMode,
   type ThreadId,
+  isAgentToolAllowed,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
@@ -187,6 +189,12 @@ export interface McpInvocationScope {
   readonly forge?: boolean;
   /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
+  /**
+   * The calling bot thread's tool and skill allow-list, resolved from its profile binding.
+   * Absent means unconstrained: a non-bot thread, or a bot whose profile lists nothing.
+   * A present list is the complete set, so an empty one allows no T3 tool.
+   */
+  readonly agentToolAccess?: AgentProfileToolAccess | undefined;
 }
 
 /**
@@ -240,6 +248,26 @@ export const hiddenFromNonBots = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope === undefined || (scope.thread !== undefined && scope.capabilities.has("bot"));
+};
+
+/** Mechanisms whose targets and results are filtered instead of the mechanism itself. */
+const PROFILE_EXEMPT_TOOLS: ReadonlySet<string> = new Set(["tool_search", "tool_call"]);
+
+/** Whether the allow-list permits a tool; the proxy mechanisms themselves always pass. */
+export const profileAllowsTool = (
+  access: AgentProfileToolAccess | undefined,
+  tool: string,
+): boolean => PROFILE_EXEMPT_TOOLS.has(tool) || isAgentToolAllowed(access, tool);
+
+/**
+ * The allow-list check for the current request: a false result hides the tool from
+ * `tools/list` and tool search, and refuses a direct call. Read the T3 caller from the
+ * request fiber, since the check may run outside an MCP tool handler.
+ */
+export const hiddenByProfileToolAccess = (tool: string): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope === undefined || profileAllowsTool(scope.agentToolAccess, tool);
 };
 
 /** `hiddenFromOutsideClients`, and hidden from a thread whose provider cannot hold for background work. */

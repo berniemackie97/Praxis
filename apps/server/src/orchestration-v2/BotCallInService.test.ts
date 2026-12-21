@@ -150,6 +150,7 @@ it.effect("a sent message calls its bot in as a narrowed delegated task", () => 
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 4, maxChildren: 8 },
       modelPreference: { instanceId, model: "gpt-5.5" },
       runtimeModeCeiling: "full-access",
+      toolAccess: { tools: ["delegate_task", "bot_create"], skills: ["review"] },
       createdBy: { kind: "owner" },
     });
     const moss = yield* profiles.create({
@@ -161,7 +162,10 @@ it.effect("a sent message calls its bot in as a narrowed delegated task", () => 
     yield* createThread({
       threadId,
       projectId,
-      agentProfile: parentBinding({ modelPreference: modelSelection }),
+      agentProfile: parentBinding({
+        modelPreference: modelSelection,
+        toolAccess: { tools: ["delegate_task"], skills: [] },
+      }),
     });
 
     yield* send({ threadId, messageId, botCallIns: [iris.id, moss.id] });
@@ -174,10 +178,12 @@ it.effect("a sent message calls its bot in as a narrowed delegated task", () => 
     const irisCall = called.find(({ child }) => child.agentProfile?.profileId === iris.id);
     expect(irisCall?.subagent).toMatchObject({ origin: "app_owned", createdBy: "user" });
     expect(irisCall?.child.agentProfile).toMatchObject({
-      // The parent's pin wins over the bot's preference, and its mode caps the child's ceiling.
+      // The parent's pin wins over the bot's preference...
       modelPreference: modelSelection,
+      // ...its mode caps the child's ceiling, and its tools are the intersection.
       runtimeModeCeiling: "auto",
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 3 },
+      toolAccess: { tools: ["delegate_task"], skills: [] },
     });
     expect(irisCall?.child.lineage).toMatchObject({
       parentThreadId: threadId,

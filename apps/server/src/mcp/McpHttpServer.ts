@@ -271,6 +271,15 @@ const invalidModeLimit = HttpServerResponse.jsonUnsafe(
   { status: 400, headers: { "cache-control": "no-store" } },
 );
 
+/** A bot's tool allow-list could not be read, so no tool is trusted this request. */
+const toolAccessUnavailable = HttpServerResponse.jsonUnsafe(
+  {
+    error: "tool_access_unavailable",
+    message: "This thread's agent profile could not be read. Try again shortly.",
+  },
+  { status: 503, headers: { "cache-control": "no-store" } },
+);
+
 /** Applies a client's requested mode limit; undefined when the header is malformed. */
 const withModeLimit = (
   invocation: McpInvocationContext.McpInvocationScope,
@@ -451,6 +460,27 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       Effect.map(Option.getOrUndefined),
     );
   });
+  /**
+   * The calling bot's allow-list, read from its thread's profile binding. A binding is fixed
+   * when the thread starts, so a minute of caching cannot widen one. `unavailable` fails closed.
+   */
+  const toolAccessOfThread = yield* Cache.make({
+    capacity: 1_000,
+    timeToLive: Duration.minutes(1),
+    // Untraced: called inside `McpHttpServer.authenticateRequest`, which already owns the span.
+    lookup: Effect.fnUntraced(function* (threadId: ThreadId) {
+      // Read in the request context: the layer's own build context may not hold it.
+      const threads = yield* Effect.serviceOption(ThreadManagementService.ThreadManagementService);
+      // Without the thread read nothing can prove a bot's profile, so a bot is refused below.
+      if (Option.isNone(threads)) return { status: "unverified" } as const;
+      const thread = yield* threads.value
+        .getThreadShell(threadId)
+        .pipe(Effect.orElseSucceed(() => null));
+      return thread === null || thread.deletedAt !== null
+        ? ({ status: "unavailable" } as const)
+        : ({ status: "resolved", access: thread.agentProfile?.toolAccess } as const);
+    }),
+  });
   const authenticateRequest = Effect.fn("McpHttpServer.authenticateRequest")(function* (
     request: HttpServerRequest.HttpServerRequest,
   ) {
@@ -489,13 +519,26 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       return linkedEnvironmentsOff;
     }
     const origin = Option.getOrUndefined(Option.map(requestUrl(request), (url) => url.origin));
+    const threadToolAccess =
+      limited.thread === undefined
+        ? undefined
+        : yield* Cache.get(toolAccessOfThread, limited.thread.threadId);
+    if (threadToolAccess?.status === "unavailable") return toolAccessUnavailable;
+    // No thread service means no way to read a bot's profile: refuse the bot, keep the rest.
+    if (threadToolAccess?.status === "unverified" && limited.capabilities.has("bot")) {
+      return toolAccessUnavailable;
+    }
+    const scoped: McpInvocationContext.McpInvocationScope =
+      threadToolAccess?.status !== "resolved" || threadToolAccess.access === undefined
+        ? limited
+        : { ...limited, agentToolAccess: threadToolAccess.access };
     const forge =
-      limited.thread === undefined ? undefined : yield* lookupForge(limited.thread.threadId);
+      scoped.thread === undefined ? undefined : yield* lookupForge(scoped.thread.threadId);
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
     return {
-      ...limited,
+      ...scoped,
       questionCursor:
-        limited.client?.linked === true
+        scoped.client?.linked === true
           ? request.headers[McpInvocationContext.QUESTION_CURSOR_HEADER]
           : undefined,
       linkedEnvironments: linksDisabled === undefined,
@@ -1503,6 +1546,27 @@ const withToolResultCapture = Effect.fn("McpHttpServer.withToolResultCapture")(f
   return yield* registration.pipe(Effect.provideService(McpServer.McpServer, capturingServer));
 });
 
+/**
+ * Hides T3 tools a bot profile does not allow, and refuses calls to them as if they were
+ * not registered. It runs on both list requests and calls. The proxy mechanisms stay: their
+ * targets and results are filtered instead.
+ */
+export const layerProfileToolAccess = McpServer.visibility(
+  Effect.succeed(
+    Effect.fnUntraced(function* ({ method, target }: McpServer.MiddlewareOptions) {
+      // Registrations of resources, prompts and events are not tools; only tools are gated.
+      if (method !== "tools/list" && method !== "tools/call") return true;
+      const scope = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
+      return Option.match(scope, {
+        onNone: () => true,
+        onSome: (current) =>
+          target === "" || McpInvocationContext.profileAllowsTool(current.agentToolAccess, target),
+      });
+    }),
+  ),
+  { global: true },
+);
+
 /** Each tool call gets a span named for its tool; arguments stay out, as they carry prompts and IDs. */
 const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E, R>(
   registration: Effect.Effect<A, E, R>,
@@ -1853,7 +1917,9 @@ const layerToolExposure = Layer.effect(
           name: tool.name,
           description: tool.description ?? "",
           inputSchema: tool.inputSchema,
-          isEnabled: () => isToolRegistrationEnabled(annotations),
+          isEnabled: () =>
+            isToolRegistrationEnabled(annotations) &&
+            McpInvocationContext.hiddenByProfileToolAccess(tool.name),
         })),
       () => server.notifications["notifications/tools/list_changed"]({}),
     );
@@ -2044,6 +2110,7 @@ export const layerToolSearch = Layer.mergeAll(
   servedToolkitRegistration(ToolSearchToolkit, ToolSearchHandlers.layer),
   Layer.effectDiscard(registerToolCall()),
   layerDeferredListing,
+  layerProfileToolAccess,
 ).pipe(Layer.provide(layerToolExposure));
 
 /**
