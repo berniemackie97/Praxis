@@ -4,6 +4,7 @@ import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import { PRAXIS_BRAND, formatProductDisplayName } from "../../../packages/shared/src/brand.ts";
 import { ensureElectronRuntime } from "./ensure-electron-runtime.mjs";
 
 const isDevelopment = Boolean(process.env.VITE_DEV_SERVER_URL);
@@ -13,16 +14,23 @@ const repoRoot = NodePath.resolve(desktopDir, "..", "..");
 const devBundleIdSuffix = NodePath.basename(repoRoot)
   .toLowerCase()
   .replaceAll(/[^a-z0-9]+/g, "");
-const APP_DISPLAY_NAME = isDevelopment ? "Praxis (Dev)" : "Praxis (Beta)";
+const APP_DISPLAY_NAME = formatProductDisplayName({
+  stageLabel: isDevelopment ? "Dev" : "Beta",
+});
 const configuredDevBundleId = process.env.T3CODE_DESKTOP_APP_USER_MODEL_ID?.trim();
 const APP_BUNDLE_ID = isDevelopment
-  ? configuredDevBundleId || `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`
-  : "com.t3tools.t3code";
+  ? configuredDevBundleId ||
+    `${PRAXIS_BRAND.identifiers.desktopDevAppId}.${devBundleIdSuffix || "local"}`
+  : PRAXIS_BRAND.identifiers.desktopAppId;
 const SKIP_PROTOCOL_REGISTRATION = process.env.T3CODE_SKIP_PROTOCOL_REGISTRATION === "1";
 const APP_PROTOCOL_SCHEMES =
-  isDevelopment && SKIP_PROTOCOL_REGISTRATION ? [] : isDevelopment ? ["t3code-dev"] : ["t3code"];
+  isDevelopment && SKIP_PROTOCOL_REGISTRATION
+    ? []
+    : isDevelopment
+      ? [PRAXIS_BRAND.identifiers.urlSchemeDev]
+      : [PRAXIS_BRAND.identifiers.urlScheme];
 // Upstream's 22 plus one for the fork's bundle-id override and protocol skip in the output.
-const LAUNCHER_VERSION = 23;
+const LAUNCHER_VERSION = 24;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
   "assets",

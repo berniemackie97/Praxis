@@ -260,6 +260,23 @@ describe("browser API CORS", () => {
       expect(allowed.headers.get("access-control-allow-origin")).toBe("http://127.0.0.1:5733");
       expect(allowed.headers.get("access-control-allow-credentials")).toBe("true");
 
+      const desktopDev = await handler(
+        new Request("https://dev.example/api/environment", {
+          method: "GET",
+          headers: { origin: "praxis-dev://app" },
+        }),
+      );
+      expect(desktopDev.headers.get("access-control-allow-origin")).toBe("praxis-dev://app");
+      expect(desktopDev.headers.get("access-control-allow-credentials")).toBe("true");
+
+      const upstreamDesktop = await handler(
+        new Request("https://dev.example/api/environment", {
+          method: "GET",
+          headers: { origin: "t3code-dev://app" },
+        }),
+      );
+      expect(upstreamDesktop.headers.get("access-control-allow-origin")).toBeNull();
+
       const disallowed = await handler(
         new Request("https://dev.example/api/environment", {
           method: "GET",

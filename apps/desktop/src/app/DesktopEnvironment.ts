@@ -116,6 +116,20 @@ export function resolveDesktopAppBranding(input: {
   };
 }
 
+/**
+ * The runtime application name. Electron derives its macOS Keychain safeStorage service from
+ * it, so it is set once, before anything can touch safeStorage, and never varies per launch.
+ */
+export function resolveDesktopRuntimeName(input: {
+  readonly branding: DesktopAppBranding;
+  readonly runtimeNameOverride: Option.Option<string>;
+}): string {
+  return Option.getOrElse(
+    input.runtimeNameOverride,
+    () => `${input.branding.baseName} ${input.branding.stageLabel}`,
+  );
+}
+
 function normalizeDesktopArch(arch: string): DesktopRuntimeArch {
   if (arch === "arm64") return "arm64";
   if (arch === "x64") return "x64";
@@ -240,7 +254,9 @@ const make = Effect.fn("desktop.environment.make")(function* (
     branding,
     displayName,
     appUserModelId: Option.getOrElse(config.appUserModelIdOverride, () =>
-      isDevelopment ? "com.t3tools.t3code.dev" : "com.t3tools.t3code",
+      isDevelopment
+        ? PRAXIS_BRAND.identifiers.desktopDevAppId
+        : PRAXIS_BRAND.identifiers.desktopAppId,
     ),
     linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),
     linuxApplicationsDir,

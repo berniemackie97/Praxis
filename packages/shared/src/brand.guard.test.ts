@@ -15,6 +15,8 @@ interface GuardedSurface {
 
 const HARDCODED_T3_PRODUCT_NAME = /\bT3 Code\b/i;
 const UPSTREAM_T3_URLS = /\b(?:t3\.codes|t3\.chat)\b/i;
+const UPSTREAM_APP_IDENTIFIERS = /\b(?:com\.t3tools|t3code:\/\/|t3code-dev:\/\/)\b/i;
+const UPSTREAM_HOME_LITERAL = /["']\.t3["']/;
 
 /**
  * Ratchet of user-facing surfaces migrated to `@t3tools/shared/brand`.
@@ -44,7 +46,42 @@ const GUARDED_USER_FACING_SURFACES: ReadonlyArray<GuardedSurface> = [
   },
   {
     path: "apps/desktop/src/app/DesktopEnvironment.ts",
-    forbiddenPatterns: [HARDCODED_T3_PRODUCT_NAME],
+    forbiddenPatterns: [HARDCODED_T3_PRODUCT_NAME, UPSTREAM_APP_IDENTIFIERS],
+    requiredSubstrings: ["@t3tools/shared/brand"],
+  },
+  {
+    path: "apps/desktop/src/app/DesktopStatePaths.ts",
+    forbiddenPatterns: [UPSTREAM_HOME_LITERAL],
+    requiredSubstrings: ["@t3tools/shared/brand"],
+  },
+  {
+    path: "apps/desktop/src/app/DesktopUserData.ts",
+    forbiddenPatterns: [/\bt3code-v2\b/i, /\bt3code-dev\b/i],
+    requiredSubstrings: ["@t3tools/shared/brand"],
+  },
+  {
+    path: "apps/desktop/src/app/DesktopEarlyElectronStartup.ts",
+    forbiddenPatterns: [UPSTREAM_APP_IDENTIFIERS],
+    requiredSubstrings: ["@t3tools/shared/brand"],
+  },
+  {
+    path: "apps/desktop/src/electron/ElectronProtocol.ts",
+    forbiddenPatterns: [UPSTREAM_APP_IDENTIFIERS, /["']t3code(?:-dev)?["']/],
+    requiredSubstrings: ["@t3tools/shared/brand"],
+  },
+  {
+    path: "apps/server/src/httpCors.ts",
+    forbiddenPatterns: [UPSTREAM_APP_IDENTIFIERS],
+    requiredSubstrings: ["@t3tools/shared/brand"],
+  },
+  {
+    path: "apps/server/src/device/sshDeviceScript.ts",
+    forbiddenPatterns: [UPSTREAM_HOME_LITERAL],
+    requiredSubstrings: ["@t3tools/shared/brand"],
+  },
+  {
+    path: "apps/web/vite/desktopFrontend.ts",
+    forbiddenPatterns: [UPSTREAM_HOME_LITERAL],
     requiredSubstrings: ["@t3tools/shared/brand"],
   },
   {

@@ -14,6 +14,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 
@@ -93,6 +94,22 @@ if (process.argv.includes("--version")) {
   }
   Electron.app.exit(0);
 }
+
+// Electron derives its macOS Keychain safeStorage service from app.getName(). Pin Praxis's
+// runtime name before any layer can touch safeStorage, so Praxis never unlocks upstream's item.
+const runtimeNameOverride = process.env.T3CODE_DESKTOP_RUNTIME_NAME?.trim();
+Electron.app.setName(
+  DesktopEnvironment.resolveDesktopRuntimeName({
+    branding: DesktopEnvironment.resolveDesktopAppBranding({
+      isDevelopment: Boolean(process.env.VITE_DEV_SERVER_URL?.trim()),
+      appVersion: Electron.app.getVersion(),
+    }),
+    runtimeNameOverride:
+      runtimeNameOverride && runtimeNameOverride.length > 0
+        ? Option.some(runtimeNameOverride)
+        : Option.none(),
+  }),
+);
 
 const layerDesktopEnvironment = Layer.unwrap(
   Effect.gen(function* () {

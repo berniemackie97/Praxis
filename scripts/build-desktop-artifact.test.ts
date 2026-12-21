@@ -897,7 +897,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     });
 
     assert.deepStrictEqual(configuration, {
-      appId: "com.t3tools.t3code",
+      appId: "dev.praxis.app",
       teamId: "ABC1234567",
       rpDomains: ["example.clerk.accounts.dev"],
       provisioningProfilePath: "/tmp/t3code.provisionprofile",
@@ -920,7 +920,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       "clerk.example.com",
       "example.clerk.accounts.dev",
     ]);
-    assert.include(entitlements, "<string>ABC1234567.com.t3tools.t3code</string>");
+    assert.include(entitlements, "<string>ABC1234567.dev.praxis.app</string>");
     assert.include(entitlements, "<string>webcredentials:clerk.example.com</string>");
     assert.include(entitlements, "<string>webcredentials:example.clerk.accounts.dev</string>");
     assert.include(entitlements, "<key>com.apple.security.cs.allow-jit</key>");
@@ -935,7 +935,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
   });
 
   it("grants in-app browser passkey entitlements only when the provisioning profile does", () => {
-    const configuration = { appId: "com.t3tools.t3code", teamId: "ABC1234567" };
+    const configuration = { appId: "dev.praxis.app", teamId: "ABC1234567" };
     const profile = (entitlements: string, outside = "") =>
       `0\x82\x1f\x9a\x06\t*\x86H<?xml version="1.0"?><plist version="1.0"><dict>${outside}<key>Entitlements</key><dict>${entitlements}</dict></dict></plist>\x00\x01`;
     const teamWildcardGroups = `<key>keychain-access-groups</key>
@@ -977,7 +977,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         configuration,
       ),
       {
-        touchIdKeychainAccessGroup: "ABC1234567.com.t3tools.t3code.webauthn",
+        touchIdKeychainAccessGroup: "ABC1234567.dev.praxis.app.webauthn",
         browserPasskeys: true,
       },
     );
@@ -993,13 +993,75 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     );
     assert.match(
       entitlements,
-      /<key>keychain-access-groups<\/key>\s*<array>\s*<string>ABC1234567\.com\.t3tools\.t3code\.webauthn<\/string>\s*<\/array>/u,
+      /<key>keychain-access-groups<\/key>\s*<array>\s*<string>ABC1234567\.dev\.praxis\.app\.webauthn<\/string>\s*<\/array>/u,
     );
     assert.match(
       entitlements,
       /<key>com\.apple\.developer\.web-browser\.public-key-credential<\/key>\s*<true\/>/u,
     );
   });
+
+  it.effect("packages Praxis's own bundle identity, URL schemes and Linux entry", () =>
+    Effect.gen(function* () {
+      const mac = yield* createBuildConfig(
+        "mac",
+        "dir",
+        "1.2.3",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      assert.equal(mac.appId, "dev.praxis.app");
+      const macOptions = mac.mac as {
+        readonly protocols: ReadonlyArray<{ readonly name: string; readonly schemes: string[] }>;
+      };
+      assert.deepStrictEqual(
+        macOptions.protocols.map((protocol) => protocol.schemes),
+        [
+          ["praxis", "praxis-dev"],
+          ["http", "https"],
+        ],
+      );
+
+      const linux = yield* createBuildConfig(
+        "linux",
+        "AppImage",
+        "1.2.3",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      const linuxOptions = linux.linux as {
+        readonly executableName: string;
+        readonly desktop: { readonly entry: { readonly StartupWMClass: string } };
+        readonly protocols: ReadonlyArray<{ readonly schemes: string[] }>;
+      };
+      assert.equal(linuxOptions.executableName, "praxis");
+      assert.equal(linuxOptions.desktop.entry.StartupWMClass, "dev.praxis.app");
+      assert.deepStrictEqual(
+        linuxOptions.protocols.map((protocol) => protocol.schemes),
+        [["praxis", "praxis-dev"]],
+      );
+
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const metainfo = yield* fs.readFileString(
+        path.join(
+          import.meta.dirname,
+          "../apps/desktop/resources/linux/dev.praxis.app.metainfo.xml",
+        ),
+      );
+      assert.include(metainfo, `<id>${mac.appId}</id>`);
+      assert.include(
+        metainfo,
+        `<launchable type="desktop-id">${linuxOptions.executableName}.desktop</launchable>`,
+      );
+      assert.include(metainfo, `<icon type="stock">${linuxOptions.executableName}</icon>`);
+      assert.include(metainfo, `<binary>${linuxOptions.executableName}</binary>`);
+    }).pipe(Effect.provideService(HostProcess.Platform, "darwin")),
+  );
 
   it.effect("signs Windows builds with signtool on Windows and the jsign hook elsewhere", () =>
     Effect.gen(function* () {

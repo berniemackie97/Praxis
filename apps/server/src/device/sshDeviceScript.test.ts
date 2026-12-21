@@ -116,6 +116,14 @@ it.effect("preserves shell metacharacters and newlines in remote arguments", () 
   }),
 );
 
+it.effect("uses the Praxis home for remote device state, never upstream ~/.t3", () =>
+  Effect.sync(() => {
+    const script = remoteDeviceScript("owner", "probe");
+    expect(script).toContain('const dataDirName = ".praxis";');
+    expect(script).not.toContain("'.t3'");
+  }),
+);
+
 it.effect("starts the hub requiring a session token and reports the one it printed", () =>
   Effect.gen(function* () {
     if ((yield* HostProcess.Platform) === "win32") return;
@@ -132,10 +140,10 @@ it.effect("starts the hub requiring a session token and reports the one it print
           encoding: "utf8",
         });
       try {
-        const state = NodePath.join(home, ".t3/device/hosts/owner");
+        const state = NodePath.join(home, ".praxis/device/hosts/owner");
         const install = NodePath.join(
           home,
-          ".t3/device/tools",
+          ".praxis/device/tools",
           `expo-device-hub@${DEVICE_HUB_VERSION}`,
         );
         const entry = NodePath.join(install, "node_modules/expo-device-hub/dist/server/cli.mjs");
@@ -197,10 +205,10 @@ it.effect("stop kills a hub that ignores SIGTERM instead of leaving it running",
         });
       let pid: number | undefined;
       try {
-        const state = NodePath.join(home, ".t3/device/hosts/owner");
+        const state = NodePath.join(home, ".praxis/device/hosts/owner");
         const install = NodePath.join(
           home,
-          ".t3/device/tools",
+          ".praxis/device/tools",
           `expo-device-hub@${DEVICE_HUB_VERSION}`,
         );
         const entry = NodePath.join(install, "node_modules/expo-device-hub/dist/server/cli.mjs");
@@ -265,10 +273,10 @@ process.kill = (pid, signal) => (signal === "SIGKILL" ? true : kill(pid, signal)
         });
       let pid: number | undefined;
       try {
-        const state = NodePath.join(home, ".t3/device/hosts/owner");
+        const state = NodePath.join(home, ".praxis/device/hosts/owner");
         const install = NodePath.join(
           home,
-          ".t3/device/tools",
+          ".praxis/device/tools",
           `expo-device-hub@${DEVICE_HUB_VERSION}`,
         );
         const entry = NodePath.join(install, "node_modules/expo-device-hub/dist/server/cli.mjs");

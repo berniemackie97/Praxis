@@ -68,8 +68,25 @@ describe("DesktopEnvironment", () => {
       );
       const production = yield* makeEnvironment();
 
-      assert.equal(development.stateDir, "/Users/alice/.t3/dev");
-      assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
+      assert.equal(development.stateDir, "/Users/alice/.praxis/dev");
+      assert.equal(production.stateDir, "/Users/alice/.praxis/userdata");
+    }),
+  );
+
+  it.effect("uses Praxis bundle, runtime and desktop-entry identities", () =>
+    Effect.gen(function* () {
+      const development = yield* makeEnvironment(
+        {},
+        { VITE_DEV_SERVER_URL: "http://localhost:5173" },
+      );
+      const production = yield* makeEnvironment();
+
+      assert.equal(production.appUserModelId, "dev.praxis.app");
+      assert.equal(development.appUserModelId, "dev.praxis.app.dev");
+      assert.equal(production.branding.displayName, "Praxis (Beta)");
+      assert.equal(development.branding.displayName, "Praxis (Dev)");
+      assert.equal(production.linuxDesktopEntryName, "dev.praxis.app.desktop");
+      assert.equal(development.linuxDesktopEntryName, "dev.praxis.app.dev.desktop");
     }),
   );
 });
