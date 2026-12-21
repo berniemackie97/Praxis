@@ -178,6 +178,7 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
 
 const makePackagedAppFixture = Effect.fn("test.makePackagedAppFixture")(function* (input: {
   readonly serverEntrySource?: string;
+  readonly desktopFiles?: Readonly<Record<string, string>>;
   readonly resourcesPath?: string;
 }) {
   const fs = yield* FileSystem.FileSystem;
@@ -187,6 +188,11 @@ const makePackagedAppFixture = Effect.fn("test.makePackagedAppFixture")(function
   const serverEntryPath = path.join(sourceDir, "apps/server/dist/bin.mjs");
   yield* fs.makeDirectory(path.dirname(serverEntryPath), { recursive: true });
   yield* fs.writeFileString(serverEntryPath, input.serverEntrySource ?? "console.log('server');\n");
+  for (const [relativePath, contents] of Object.entries(input.desktopFiles ?? {})) {
+    const filePath = path.join(sourceDir, "apps/desktop/dist-electron", relativePath);
+    yield* fs.makeDirectory(path.dirname(filePath), { recursive: true });
+    yield* fs.writeFileString(filePath, contents);
+  }
 
   const stageDistDir = path.join(tempDir, "dist");
   const resourcesDir = path.join(
@@ -836,6 +842,59 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.include(error.output, "t3code-deliberately-missing-package");
       }),
     ),
+  );
+
+  it.effect("rejects a macOS app whose packaged desktop bundle requires a workspace package", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fixture = yield* makePackagedAppFixture({
+          desktopFiles: {
+            "compileCache.cjs": 'require("@t3tools/shared/brand");\n',
+          },
+        });
+        const error = yield* validateMacPackagedPayload({
+          stageDistDir: fixture.stageDistDir,
+        }).pipe(Effect.flip);
+
+        assert.instanceOf(error, BundleNotSelfContainedError);
+        assert.include(error.output, "@t3tools/shared/brand");
+      }),
+    ),
+  );
+
+  it.effect("rejects a macOS app whose packaged compileCache preload cannot resolve", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fixture = yield* makePackagedAppFixture({
+          desktopFiles: {
+            "compileCache.cjs": 'require("praxis-deliberately-missing-desktop-dep");\n',
+          },
+        });
+        const error = yield* validateMacPackagedPayload({
+          stageDistDir: fixture.stageDistDir,
+        }).pipe(Effect.flip);
+
+        assert.instanceOf(error, BundleNotSelfContainedError);
+        assert.include(error.output, "praxis-deliberately-missing-desktop-dep");
+      }),
+    ),
+  );
+
+  it.effect(
+    "accepts a macOS app whose packaged desktop compileCache preload is self-contained",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fixture = yield* makePackagedAppFixture({
+            desktopFiles: {
+              "compileCache.cjs": 'const path = require("node:path"); void path.sep;\n',
+            },
+          });
+          yield* validateMacPackagedPayload({
+            stageDistDir: fixture.stageDistDir,
+          });
+        }),
+      ),
   );
 
   it.effect("never runs an untrusted macOS bundle", () =>

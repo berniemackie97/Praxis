@@ -3,7 +3,6 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeVM from "node:vm";
-import * as NodeURL from "node:url";
 import { build } from "vite-plus/pack";
 import { assert, it } from "vite-plus/test";
 
@@ -121,17 +120,16 @@ it("loads the emitted packaged boot entry and backend cache preload", async () =
   try {
     const entries = ["src/boot.ts", "src/compileCache.ts"];
     assert.ok(Array.isArray(desktopConfig.pack));
+    const desktopDir = NodePath.join(import.meta.dirname, "..");
     for (const packConfig of desktopConfig.pack) {
       if (!Array.isArray(packConfig.entry)) continue;
       if (!packConfig.entry.some((entry) => entries.includes(entry))) continue;
       await build({
         ...packConfig,
-        entry: packConfig.entry.map((entry) =>
-          NodeURL.fileURLToPath(new URL(`../${entry}`, import.meta.url)),
-        ),
         outDir: NodePath.join(directory, "dist-electron"),
         config: false,
-        cwd: directory,
+        // Build with apps/desktop as cwd so tsdown reads apps/desktop/package.json just like `vp pack`.
+        cwd: desktopDir,
         tsconfig: false,
         sourcemap: false,
         onSuccess: undefined,
@@ -147,8 +145,9 @@ it("loads the emitted packaged boot entry and backend cache preload", async () =
     );
     for (const disabled of [false, true]) {
       for (const args of [
-        [NodePath.join(outputDirectory, "boot.cjs")],
+        ["--no-global-search-paths", NodePath.join(outputDirectory, "boot.cjs")],
         [
+          "--no-global-search-paths",
           "--require",
           NodePath.join(outputDirectory, "compileCache.cjs"),
           NodePath.join(outputDirectory, "backend.mjs"),
@@ -159,6 +158,7 @@ it("loads the emitted packaged boot entry and backend cache preload", async () =
           env: {
             ...process.env,
             APPIMAGE: "",
+            NODE_PATH: "",
             NODE_COMPILE_CACHE: undefined,
             NODE_DISABLE_COMPILE_CACHE: disabled ? "1" : undefined,
             XDG_CACHE_HOME: directory,
