@@ -608,8 +608,7 @@ const praxisMigrationEntries = [
 export const praxisMigrationManifest = praxisMigrationEntries.map(
   ([id, name]) => [id, name] as const,
 );
-
-const latestPraxisMigrationId = Math.max(...praxisMigrationEntries.map(([id]) => id));
+const praxisManifestNames = new Map<number, string>(praxisMigrationManifest);
 
 // A track switch is safe only when this build knows the recorded V2 history. Older
 // databases can have site-local migrations before V2, so those remain warnings.
@@ -649,44 +648,77 @@ export function checkMigrationHistory(
   return { history, latest, preview: history !== recorded };
 }
 
+// Pending is per id, not by highest recorded id, so a manifest gap (7) or a migration
+// added behind a newer one still applies, while unknown or renamed rows fail before any write.
+const checkPraxisMigrations = Effect.fnUntraced(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const tables = yield* sql`
+    SELECT name FROM sqlite_master WHERE type = 'table' AND name = ${PRAXIS_MIGRATIONS_TABLE}
+  `;
+  const recorded =
+    tables.length === 0
+      ? []
+      : yield* sql<MigrationRow>`
+          SELECT migration_id AS id, name FROM praxis_sql_migrations ORDER BY migration_id
+        `;
+  const divergent = recorded.flatMap(({ id, name }) => {
+    const expected = praxisManifestNames.get(id);
+    if (expected === name) return [];
+    return expected === undefined
+      ? [`${id}_${name} (this build has no fork migration ${id})`]
+      : [`${id}_${expected} (recorded: ${name})`];
+  });
+  if (divergent.length > 0) {
+    return yield* new Migrator.MigrationError({
+      kind: "BadState",
+      message: `This database's Praxis migration history diverges from this build: ${divergent.join(", ")}. Start the build that wrote it, or report this migration history so an upgrade path can be added.`,
+    });
+  }
+  const recordedIds = new Set(recorded.map(({ id }) => id));
+  return praxisMigrationEntries.filter(([id]) => !recordedIds.has(id));
+});
+
+// Checks both upstream and fork ledgers so startup, WAL pre-checks, and maintenance share one decision.
 export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId?: number) {
   const sql = yield* SqlClient.SqlClient;
   const tables = yield* sql`
     SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
   `;
-  if (tables.length === 0) return { latest: 0, preview: false };
-  const recorded = yield* sql<MigrationRow>`
-    SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id
-  `;
-  const result = checkMigrationHistory(recorded, throughId);
-  if (result.reason !== undefined) {
-    return yield* new Migrator.MigrationError({ kind: "BadState", message: result.reason });
+  let latest = 0;
+  let preview = false;
+  if (tables.length > 0) {
+    const recorded = yield* sql<MigrationRow>`
+      SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id
+    `;
+    const result = checkMigrationHistory(recorded, throughId);
+    if (result.reason !== undefined) {
+      return yield* new Migrator.MigrationError({ kind: "BadState", message: result.reason });
+    }
+    const divergent = result.history.flatMap(({ id, name }) => {
+      const expected = manifestNames.get(id);
+      return expected === name ? [] : [`${id}:${name} (this build: ${expected ?? "unknown"})`];
+    });
+    if (divergent.length > 0) {
+      yield* Effect.logWarning(
+        "Database migration history diverges from this build; recorded migration ids are skipped, not reconciled by name.",
+      ).pipe(Effect.annotateLogs({ divergent }));
+    }
+    latest = result.latest;
+    preview = result.preview;
   }
-  const divergent = result.history.flatMap(({ id, name }) => {
-    const expected = manifestNames.get(id);
-    return expected === name ? [] : [`${id}:${name} (this build: ${expected ?? "unknown"})`];
-  });
-  if (divergent.length > 0) {
-    yield* Effect.logWarning(
-      "Database migration history diverges from this build; recorded migration ids are skipped, not reconciled by name.",
-    ).pipe(Effect.annotateLogs({ divergent }));
-  }
-  return { latest: result.latest, preview: result.preview };
+  const includesV2 = throughId === undefined || throughId >= FIRST_V2_MIGRATION_ID;
+  const praxisPending = includesV2 ? yield* checkPraxisMigrations() : [];
+  return {
+    latest,
+    preview,
+    praxisPending,
+    pending: preview || latest < (throughId ?? BUILD_MIGRATION_HEAD) || praxisPending.length > 0,
+  };
 });
 
-const hasPendingPraxisMigrations = Effect.fn("hasPendingPraxisMigrations")(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const tables = yield* sql`
-    SELECT name FROM sqlite_master WHERE type = 'table' AND name = ${PRAXIS_MIGRATIONS_TABLE}
-  `;
-  if (tables.length === 0) return true;
-  const [row] = yield* sql<{ readonly latestId: number | null }>`
-    SELECT MAX(migration_id) AS latestId FROM praxis_sql_migrations
-  `;
-  return (row?.latestId ?? 0) < latestPraxisMigrationId;
-});
-
-const runPraxisMigrations = Effect.fn("runPraxisMigrations")(function* () {
+const runPraxisMigrations = Effect.fn("runPraxisMigrations")(function* (
+  pending: ReadonlyArray<(typeof praxisMigrationEntries)[number]>,
+) {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`
     CREATE TABLE IF NOT EXISTS praxis_sql_migrations (
@@ -695,29 +727,11 @@ const runPraxisMigrations = Effect.fn("runPraxisMigrations")(function* () {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )
   `;
-  const recorded = yield* sql<{ readonly migration_id: number; readonly name: string }>`
-    SELECT migration_id, name FROM praxis_sql_migrations
-  `;
-  const recordedNames = new Map(recorded.map((row) => [row.migration_id, row.name]));
-  const divergent = praxisMigrationManifest.flatMap(([id, name]) => {
-    const recordedName = recordedNames.get(id);
-    return recordedName === undefined || recordedName === name
-      ? []
-      : [`${id}_${name} (recorded: ${recordedName})`];
-  });
-  if (divergent.length > 0) {
-    return yield* new Migrator.MigrationError({
-      kind: "BadState",
-      message: `This database's Praxis migration history diverges from this build: ${divergent.join(", ")}. Report this migration history so an upgrade path can be added.`,
-    });
-  }
-  const latestRecordedId = Math.max(0, ...recorded.map((row) => row.migration_id));
   const executed: Array<readonly [id: number, name: string]> = [];
-  for (const [id, name, load] of praxisMigrationEntries) {
-    if (id <= latestRecordedId) continue;
+  for (const [id, name, load] of pending) {
+    const loaded = yield* Effect.promise(load);
     yield* sql.withTransaction(
       Effect.gen(function* () {
-        const loaded = yield* Effect.promise(load);
         yield* loaded.default;
         yield* sql`
           INSERT INTO praxis_sql_migrations (migration_id, name) VALUES (${id}, ${name})
@@ -762,16 +776,14 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   toMigrationInclusive,
 }: RunMigrationsOptions = {}) {
   const progress = yield* Effect.serviceOption(DatabaseMigrationProgress.DatabaseMigrationProgress);
-  const { latest: latestRecordedId, preview } = yield* checkMigrations(toMigrationInclusive);
-  const includesV2 =
-    toMigrationInclusive === undefined || toMigrationInclusive >= FIRST_V2_MIGRATION_ID;
-  const praxisPending = includesV2 && (yield* hasPendingPraxisMigrations());
+  const {
+    latest: latestRecordedId,
+    preview,
+    praxisPending,
+    pending: migrationsPending,
+  } = yield* checkMigrations(toMigrationInclusive);
   // The desktop waits past its readiness budget until the finished line follows this one.
-  if (
-    preview ||
-    praxisPending ||
-    latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)
-  ) {
+  if (migrationsPending) {
     yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   }
   const previewMigrations = preview ? yield* reconcileV2PreviewMigration() : [];
@@ -812,7 +824,8 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
     Effect.ensuring(Option.isSome(progress) ? Ref.set(progress.value.current, null) : Effect.void),
   );
   // The fork ledger runs after upstream's, so a fork migration can rely on upstream schema.
-  const executedPraxisMigrations = includesV2 ? yield* runPraxisMigrations() : [];
+  const executedPraxisMigrations =
+    praxisPending.length > 0 ? yield* runPraxisMigrations(praxisPending) : [];
   const migrations = [...executedMigrations, ...executedPraxisMigrations].map(
     ([id, name]) => `${id}_${name}`,
   );
