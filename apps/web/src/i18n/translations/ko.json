@@ -8641,6 +8641,9 @@
   "3c508acf751e65ff": "변경 후 기록된 내용",
   "d3d4906c67de01ee": "파일 탐색기",
   "3a046338454e5d36": "파일",
+  "e4ed04ada848f398": [["kind"], " · ", ["scope"], " · proposed by ", ["source"]],
+  "8da3b9d7bd5e959d": "Memory review",
+  "2ca14bfdb8945d03": "Proposed memories wait here. Nothing enters an agent's recall until you accept it; rejecting keeps the proposal's tombstone with your reason.",
   "76711c22a3f59fcb": "오류 보고서를 복사하는 중 클립보드 API를 사용할 수 없습니다.",
   "7a679c7892b828b7": "오류 보고서를 클립보드에 복사하지 못했습니다.",
   "207c38a9d85f6d9a": "예기치 않은 라우터 오류가 발생했습니다.",
@@ -9717,6 +9720,10 @@
   "5a0125dd9241cdec": "불러오는 중…",
   "292cccd1075abd6e": "제공자에 이 호출이 시작한 서브에이전트 기록이 없습니다.",
   "893bb44a7b9c9094": "새로 고침",
+  "27d670a9e9bc690a": "Connect to an environment to review its memories.",
+  "eabe513e5f991ea7": "Nothing to review",
+  "0370869fc08ca38f": "Agents and finished turns propose memories; each one appears here before it can be remembered.",
+  "3ffc5fa62f338f86": "Evidence:",
   "9c1ae7fa9c9b2d0d": "이전 단계는 표시되지 않습니다.",
   "19074843c7d134dc": "아직 기록이 없습니다.",
   "fa0f26ad5ff3153c": "열기",
@@ -16126,6 +16133,45 @@
   "1ee723c0197d6afc": "스팬 이름 불러오는 중...",
   "ee028b4f46a2c336": "CPU",
   "09cc0b4b5cb9b64b": "메모리",
+  "5a28065ccd0300ff": "Search one scope at a time. A bot sees its own memory, its project and its parent's only when granted; the owner sees every scope.",
+  "5932e39f562fbbdf": "Scope",
+  "b432888127a7bd51": "Project id",
+  "7e712b9b8aabef36": "Bot profile id",
+  "bac7c65d17583e8d": "Search memory",
+  "d05f56d2129e990b": "Search",
+  "2f871789fc22ed7e": "No matching memories",
+  "0a80daaac9bc6fb8": "Only active, evidence-backed records in the selected scope appear.",
+  "f1de5d9dd7269690": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · revision ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ·",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "1634284963571239": "History",
+  "3c40cb2858159cdb": "Correct",
+  "813b80a5f5f5b855": "Forget",
+  "f4ad3c49f0a90752": "Forget reason",
+  "ddece4a711a30334": "Corrected memory",
+  "9a8bf835574b6cb9": "Save correction",
+  "0e94bc149e1616c2": "Revision history",
+  "de7df0de0e5410ad": [
+    "Revision ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "eb630eef24d5c30a": "PID",
   "6d1395f41c06e0c9": "유형",
   "a2d779b25fa4a143": "종료",
@@ -20304,6 +20350,8 @@
   "b35682794f0edef1": "연결",
   "b9ffed6cd6a28aed": [["label"], " 계정 및 토큰"],
   "867dca6444e71536": [["label"], " 자격 증명"],
+  "182f604ed642bb6e": "Memory review",
+  "d1999cd838e1aff9": "logos recall proposal accept reject evidence scope bot project forget correct",
   "02c2801b9dccd002": "모든 로컬 파일 커밋하지 않은 변경 사항 편집된 추적 파일 무시된 env 빌드 출력 정리",
   "12c1de79bb31a6e0": "저장 공간 정리 지금 실행 결과 보고서 제거됨 유지됨 실패",
   "97338960aeefa5d8": "워크트리 정리",
@@ -22070,6 +22118,7 @@
     }
   ],
   "b8cdfff5c128f754": "거부",
+  "b6daa9d13dd403a4": "Rejection reason (optional)",
   "826346d0d6895dd7": "컴퓨터 추가",
   "60886391b6fa0380": "이 요청의 키가 일치하지 않습니다. 거부하세요.",
   "53d86c6c1d6bd54c": "컴퓨터에 이 코드가 표시될 때만 추가하세요.",

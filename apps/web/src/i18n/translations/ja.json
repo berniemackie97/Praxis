@@ -8731,6 +8731,9 @@
   "3c508acf751e65ff": "記録された変更後の内容",
   "d3d4906c67de01ee": "エクスプローラー",
   "3a046338454e5d36": "ファイル",
+  "e4ed04ada848f398": [["kind"], " · ", ["scope"], " · proposed by ", ["source"]],
+  "8da3b9d7bd5e959d": "Memory review",
+  "2ca14bfdb8945d03": "Proposed memories wait here. Nothing enters an agent's recall until you accept it; rejecting keeps the proposal's tombstone with your reason.",
   "76711c22a3f59fcb": "エラーレポートをコピーする際にクリップボード API を利用できませんでした。",
   "7a679c7892b828b7": "エラーレポートをクリップボードにコピーできませんでした。",
   "207c38a9d85f6d9a": "予期しないルーターエラーが発生しました。",
@@ -9817,6 +9820,10 @@
   "5a0125dd9241cdec": "読み込んでいます…",
   "292cccd1075abd6e": "この呼び出しで開始されたサブエージェントの記録がプロバイダーにありません。",
   "893bb44a7b9c9094": "更新",
+  "27d670a9e9bc690a": "Connect to an environment to review its memories.",
+  "eabe513e5f991ea7": "Nothing to review",
+  "0370869fc08ca38f": "Agents and finished turns propose memories; each one appears here before it can be remembered.",
+  "3ffc5fa62f338f86": "Evidence:",
   "9c1ae7fa9c9b2d0d": "以前のステップは表示されていません。",
   "19074843c7d134dc": "トランスクリプトはまだありません。",
   "fa0f26ad5ff3153c": "開く",
@@ -16205,6 +16212,45 @@
   "1ee723c0197d6afc": "スパン名を読み込んでいます...",
   "ee028b4f46a2c336": "CPU",
   "09cc0b4b5cb9b64b": "メモリ",
+  "5a28065ccd0300ff": "Search one scope at a time. A bot sees its own memory, its project and its parent's only when granted; the owner sees every scope.",
+  "5932e39f562fbbdf": "Scope",
+  "b432888127a7bd51": "Project id",
+  "7e712b9b8aabef36": "Bot profile id",
+  "bac7c65d17583e8d": "Search memory",
+  "d05f56d2129e990b": "Search",
+  "2f871789fc22ed7e": "No matching memories",
+  "0a80daaac9bc6fb8": "Only active, evidence-backed records in the selected scope appear.",
+  "f1de5d9dd7269690": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · revision ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ·",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "1634284963571239": "History",
+  "3c40cb2858159cdb": "Correct",
+  "813b80a5f5f5b855": "Forget",
+  "f4ad3c49f0a90752": "Forget reason",
+  "ddece4a711a30334": "Corrected memory",
+  "9a8bf835574b6cb9": "Save correction",
+  "0e94bc149e1616c2": "Revision history",
+  "de7df0de0e5410ad": [
+    "Revision ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "eb630eef24d5c30a": "PID",
   "6d1395f41c06e0c9": "種類",
   "a2d779b25fa4a143": "強制終了",
@@ -20431,6 +20477,8 @@
   "b35682794f0edef1": "接続",
   "b9ffed6cd6a28aed": [["label"], " のアカウントとトークン"],
   "867dca6444e71536": [["label"], " の認証情報"],
+  "182f604ed642bb6e": "Memory review",
+  "d1999cd838e1aff9": "logos recall proposal accept reject evidence scope bot project forget correct",
   "02c2801b9dccd002": "すべて ローカル ファイル 未コミット 変更 編集済み 追跡 無視 env ビルド 出力 クリーンアップ any local files uncommitted",
   "12c1de79bb31a6e0": "ストレージ クリーンアップ 今すぐ実行 結果 レポート 削除 保持 失敗 storage cleanup",
   "97338960aeefa5d8": "ワークツリーのクリーンアップ",
@@ -22217,6 +22265,7 @@
     }
   ],
   "b8cdfff5c128f754": "拒否",
+  "b6daa9d13dd403a4": "Rejection reason (optional)",
   "826346d0d6895dd7": "マシンを追加",
   "60886391b6fa0380": "このリクエストのキーが一致しません。拒否してください。",
   "53d86c6c1d6bd54c": "マシンにこのコードが表示されている場合のみ追加してください。",
