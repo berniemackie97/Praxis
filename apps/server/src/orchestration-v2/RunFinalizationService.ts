@@ -12,6 +12,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import * as WorkspaceEntries from "../workspace/WorkspaceEntries.ts";
+import * as MemorySettlement from "../logos/MemorySettlement.ts";
 import * as CheckpointCapture from "./CheckpointCaptureService.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
@@ -68,6 +69,7 @@ const make = Effect.gen(function* () {
   const checkpointCapture = yield* CheckpointCapture.CheckpointCaptureServiceV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const observer = yield* RunFinalizationObserver;
+  const memorySettlement = yield* MemorySettlement.MemorySettlement;
   const refreshes = yield* FiberSet.make<void>();
 
   const finalize: RunFinalizationService["Service"]["finalize"] = Effect.fn(
@@ -104,6 +106,11 @@ const make = Effect.gen(function* () {
     }
     const cwds = refresh.scopes.flatMap((scope) => (scope.hasCheckpointForRun ? [scope.cwd] : []));
     if (cwds.length > 0) yield* observer.refreshRepositories({ threadId: input.threadId, cwds });
+    // Learning from the settled turn is best-effort and already past the provider turn; a
+    // failure here must not retry the checkpoint capture.
+    yield* memorySettlement
+      .settleTurn({ threadId: input.threadId, runId: input.runId })
+      .pipe(Effect.catchCause((cause) => Effect.logWarning("Memory settlement failed", cause)));
   });
   return RunFinalizationService.of({ finalize });
 });

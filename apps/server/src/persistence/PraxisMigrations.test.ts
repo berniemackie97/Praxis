@@ -55,6 +55,11 @@ describe("fork migration ledger", () => {
         "agent_profile_spawn_receipts",
         "agent_profile_audit_events",
         "agent_profile_projects",
+        "logos_memory_records",
+        "logos_memory_revisions",
+        "logos_memory_evidence",
+        "logos_memory_usage",
+        "logos_memory_proposals",
       ]) {
         assert.isTrue(tables.some((candidate) => candidate.name === table));
       }
@@ -63,6 +68,10 @@ describe("fork migration ledger", () => {
       `;
       assert.isTrue(
         indexes.some((candidate) => candidate.name === "agent_profile_projects_project_idx"),
+      );
+      // One extraction per settled turn and text: the proposal replay key.
+      assert.isTrue(
+        indexes.some((candidate) => candidate.name === "logos_memory_proposals_turn_text_idx"),
       );
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
