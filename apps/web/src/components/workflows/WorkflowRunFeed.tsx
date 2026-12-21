@@ -71,6 +71,7 @@ import {
   workflowRunChildren,
   readWorkflowQuestion,
   workflowAgentSummary,
+  workflowAttemptLines,
   isOwnWorkflowAnswer,
   workflowAnswer,
   workflowChip,
@@ -357,6 +358,7 @@ export function WorkflowRunFeed({
             run,
             steps,
             children: workflowRunChildren(node, detail.data),
+            attempts: detail.data?.stepAttempts,
             nowMs,
           }),
         );
@@ -1336,6 +1338,10 @@ function WorkflowBeatRow({
   // questions drops it a moment before the step reports done.
   const needsYou = (under && (asks || beat.kind === "ask")) || agentAsks !== null;
   const model = modelSlug === null ? null : formatModelSlugName(modelSlug);
+  // A step tried more than once says what the earlier tries came to, after the latest one.
+  const tries = workflowAttemptLines(beat)
+    .map((try_) => `${try_.attempt}: ${m(try_.text)}`)
+    .join(" · ");
   const verb = (() => {
     if (!under) return null;
     if (agentAsks !== null) return agentAsks;
@@ -1430,7 +1436,7 @@ function WorkflowBeatRow({
             ? "quiet"
             : "working"
       }
-      aside={aside}
+      aside={tries === "" ? aside : aside === null ? tries : `${aside} · ${tries}`}
       {...(failed ? { asideTone: "failed" as const } : {})}
       duration={workflowStepTime(elapsedOf(beat), m, locale)}
       selected={selected}

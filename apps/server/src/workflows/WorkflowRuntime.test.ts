@@ -25,6 +25,7 @@ import WorkflowRunSubjectMigration from "../persistence/Migrations/119_WorkflowR
 import WorkflowOpenedRunReceiptsMigration from "../persistence/Migrations/122_WorkflowOpenedRunReceipts.ts";
 import WorkflowRunTagIndexMigration from "../persistence/Migrations/123_WorkflowRunTagIndex.ts";
 import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_WorkflowRunResultPreviews.ts";
+import WorkflowStepAttemptsMigration from "../persistence/PraxisMigrations/009_WorkflowStepAttempts.ts";
 import { type AgentResult, WorkflowAgents } from "./WorkflowAgents.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import * as WorkflowRuntime from "./WorkflowRuntime.ts";
@@ -119,6 +120,7 @@ const setup = Effect.fn("setup")(function* (
       Effect.andThen(WorkflowOpenedRunReceiptsMigration),
       Effect.andThen(WorkflowRunTagIndexMigration),
       Effect.andThen(WorkflowRunResultPreviewsMigration),
+      Effect.andThen(WorkflowStepAttemptsMigration),
     ),
     database,
   );
@@ -521,10 +523,11 @@ it.live("a load that cannot find a helper counts it among the files it imports",
         NodeFS.writeFileSync(NodePath.join(helpers, "value.ts"), 'export const value = "ready";\\n');
         const found = new Set();
         const loaded = yield* loadDefinitions(file, 2, found);
+        const root = NodeFS.realpathSync(NodePath.dirname(file));
         return [
           failed._tag,
-          [...missing].map((path) => NodePath.relative(NodePath.dirname(file), path)),
-          [...found].map((path) => NodePath.relative(NodePath.dirname(file), path)),
+          [...missing].map((path) => NodePath.relative(root, path)),
+          [...found].map((path) => NodePath.relative(root, path)),
           loaded.length,
         ];
       });

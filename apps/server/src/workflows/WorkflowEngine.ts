@@ -39,12 +39,7 @@ import {
 
 import { checkOutput, rejectionText } from "../orchestration-v2/runOutput.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import {
-  currentFixedTimeSlot,
-  isMissedFixedTimeRun,
-  nextScheduledRunAt,
-} from "../scheduledTasks/Schedule.ts";
-import { currentScheduleId } from "./triggers.ts";
+import { currentScheduleId, nextTriggerAt, planTrigger } from "./triggers.ts";
 import { constantTimeEquals } from "../scheduledTasks/webhookVerification.ts";
 import {
   answerStamped,
@@ -470,7 +465,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     ),
   );
   const unrepresentableSchedules = new Set<string>();
-  /** Start what each schedule is due for, once, however long ago that was. */
+  /** Start what each schedule is due for, as its catch-up and concurrency policy says. */
   const fireSchedules = Effect.gen(function* () {
     const now = yield* localNow;
     for (const definition of latestDefinitions) {
@@ -478,50 +473,54 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         if (trigger.kind !== "schedule") continue;
         const id = stateId(definition, trigger);
         const due = yield* store.triggerNext(id);
-        let intervalDueAt: DateTime.DateTime | undefined;
-        if (due !== undefined) {
-          const dueAt = DateTime.makeUnsafe(due);
-          if (DateTime.isLessThan(now, dueAt)) continue;
-          const missed = isMissedFixedTimeRun(trigger.schedule, dueAt, now);
-          // A missed daily time does not skip a later one the server is back in time for.
-          const slot = missed ? currentFixedTimeSlot(trigger.schedule, now) : dueAt;
-          if (slot !== null) {
-            const scheduledAt = missed ? DateTime.formatIso(slot) : due;
-            // The key is the time it was due, so a crash before the next line starts no second run.
-            const started = yield* start(
-              definition.name,
-              { scheduledAt },
-              { idempotencyKey: `trigger:${id}:${scheduledAt}` },
-            ).pipe(
-              Effect.as(true),
-              Effect.catch((error) =>
-                Effect.as(
-                  Effect.logWarning("A scheduled workflow run did not start", {
-                    trigger: id,
-                    error,
-                  }),
-                  false,
-                ),
-              ),
-            );
-            // Not moved past a time it has not started: the next sweep tries that one again.
-            if (!started) continue;
+        if (due === undefined) {
+          const next = nextTriggerAt(trigger.schedule, now);
+          if (next === null) continue;
+          const nextAt = DateTime.toDateUtc(next);
+          if (Number.isNaN(nextAt.getTime())) {
+            if (!unrepresentableSchedules.has(id)) {
+              unrepresentableSchedules.add(id);
+              yield* Effect.logWarning("A scheduled workflow's next run time is out of range", {
+                trigger: id,
+              });
+            }
+            continue;
           }
-          if (!missed) intervalDueAt = dueAt;
-        }
-        const next = nextScheduledRunAt(trigger.schedule, now, intervalDueAt);
-        if (next === null) continue;
-        const nextAt = DateTime.toDateUtc(next);
-        if (Number.isNaN(nextAt.getTime())) {
-          if (!unrepresentableSchedules.has(id)) {
-            unrepresentableSchedules.add(id);
-            yield* Effect.logWarning("A scheduled workflow's next run time is out of range", {
-              trigger: id,
-            });
-          }
+          yield* store.triggerSet(id, nextAt.toISOString());
           continue;
         }
-        yield* store.triggerSet(id, nextAt.toISOString());
+        const plan = planTrigger({
+          id,
+          schedule: trigger.schedule,
+          policy: trigger.policy,
+          dueAt: due,
+          now,
+          activeRuns: yield* store.activeRuns(definition.name),
+        });
+        let started = true;
+        for (const fire of plan.starts) {
+          // The key is the time it was due, so a crash before the next line starts no second run.
+          started = yield* start(
+            definition.name,
+            { scheduledAt: fire.scheduledAt },
+            { idempotencyKey: fire.key },
+          ).pipe(
+            Effect.as(true),
+            Effect.catch((error) =>
+              Effect.as(
+                Effect.logWarning("A scheduled workflow run did not start", {
+                  trigger: id,
+                  error,
+                }),
+                false,
+              ),
+            ),
+          );
+          if (!started) break;
+        }
+        // Not moved past a time it has not started: the next sweep tries that one again.
+        if (!started) continue;
+        yield* store.triggerSet(id, plan.nextAt);
       }
     }
   }).pipe(Effect.withSpan("Workflows.fireSchedules"));
@@ -1086,6 +1085,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     if (trigger.schedule.type === "interval") {
       return `every ${Duration.format(Duration.millis(trigger.schedule.everyMs))}`;
     }
+    if (trigger.schedule.type === "cron") {
+      const zone = trigger.schedule.timezone;
+      return `cron ${trigger.schedule.expression}${zone === undefined ? "" : ` (${zone})`}`;
+    }
     // Read as the schedule does: repeats once, in order, and all seven are every day.
     const days = [...new Set(trigger.schedule.weekdays)].toSorted();
     return `daily at ${trigger.schedule.timeOfDay}${
@@ -1597,11 +1600,29 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       const row = yield* requireRun(runId);
       const steps = yield* store.steps(runId);
       const children = yield* store.children(runId, "all", "preview");
+      const attempts = yield* store.stepAttempts(runId);
       return {
         run: toRun(row),
         references: yield* store.references(runId),
         questions: yield* questionsOf(yield* store.requestsOf([runId])),
         ...(children.length === 0 ? {} : { children: children.map(toRun) }),
+        ...(attempts.length === 0
+          ? {}
+          : {
+              stepAttempts: attempts.map((attempt) => ({
+                name: attempt.step_name,
+                attempt: Number(attempt.attempt),
+                kind: attempt.kind,
+                status: attempt.status,
+                detail: attempt.detail,
+                result:
+                  attempt.result_json === null
+                    ? null
+                    : WorkflowStore.jsonValue(attempt.result_json),
+                startedAt: attempt.started_at,
+                endedAt: attempt.ended_at,
+              })),
+            }),
         steps: steps.map((step) => ({
           name: step.name,
           kind: step.kind,

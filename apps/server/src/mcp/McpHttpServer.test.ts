@@ -3,6 +3,8 @@ import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  AgentProfileId,
+  deriveThreadCapabilities,
   DeviceId,
   EnvironmentId,
   EventId,
@@ -1340,6 +1342,193 @@ it.effect("gives outside clients an upload URL on the origin their request reach
 
       const proxied = yield* prepareUpload({ "x-forwarded-proto": "https" });
       expect(new URL(proxied.uploadUrl).protocol).toBe("https:");
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a bot profile's tool allow-list hides and refuses T3 MCP tools", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const registryContext = yield* Layer.build(layerSessionRegistry);
+      const AccessToolkit = Toolkit.make(
+        Tool.make("memory_probe", { success: Schema.Void }).annotate(
+          McpSchema.EnabledWhen,
+          McpInvocationContext.hiddenWithoutMemory,
+        ),
+        Tool.make("allowed_probe", { success: Schema.Struct({ ran: Schema.String }) }),
+        Tool.make("denied_probe", { success: Schema.Struct({ ran: Schema.String }) }),
+      );
+      const handlers = McpToolAccess.toLayer(AccessToolkit, {
+        memory_probe: McpToolAccess.reads(() => Effect.void),
+        allowed_probe: McpToolAccess.reads(() => Effect.succeed({ ran: "allowed" })),
+        denied_probe: McpToolAccess.reads(() => Effect.succeed({ ran: "denied" })),
+      });
+      const thread = {
+        threadId: ThreadId.make("thread-bot-access"),
+        providerSessionId: "provider-bot-access",
+        providerInstanceId: ProviderInstanceId.make("codex"),
+      };
+      // This thread's profile lives on its shell, the way a real bot thread's does.
+      const profiledThreadId = ThreadId.make("thread-bot-profiled");
+      const layerThreads = Layer.effect(
+        ThreadManagementService.ThreadManagementService,
+        Effect.map(ThreadManagementService.ThreadManagementService, (real) =>
+          ThreadManagementService.ThreadManagementService.of({
+            ...real,
+            getThreadShell: (id) =>
+              Effect.succeed(
+                id === profiledThreadId
+                  ? {
+                      ...McpToolAccessTestkit.liveThreadShell(id, {
+                        capabilities: deriveThreadCapabilities("knowledge"),
+                      }),
+                      agentProfile: {
+                        profileId: AgentProfileId.make("profile:probe"),
+                        name: "Probe Bot",
+                        spawnPolicy: {
+                          canCreateAgents: false,
+                          maxChildDepth: 0,
+                          maxChildren: 0,
+                        },
+                        depth: 0,
+                        runtimeModeCeiling: "full-access" as const,
+                        toolAccess: { tools: ["allowed_probe", "memory_probe"], skills: [] },
+                      },
+                    }
+                  : McpToolAccessTestkit.liveThreadShell(id),
+              ),
+          }),
+        ),
+      ).pipe(Layer.provide(McpToolAccessTestkit.liveThreadsLayer));
+      const scopes: Record<string, McpInvocationContext.McpInvocationScope> = {
+        scopedToken: {
+          environmentId,
+          requestNamespace: "bot-session",
+          thread,
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 1,
+          agentToolAccess: { tools: ["allowed_probe"], skills: [] },
+        },
+        emptyToken: {
+          environmentId,
+          requestNamespace: "bot-session",
+          thread,
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 1,
+          agentToolAccess: { tools: [], skills: [] },
+        },
+        // A thread running as no bot keeps every tool it had.
+        plainToken: {
+          environmentId,
+          requestNamespace: "plain-session",
+          thread,
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 1,
+        },
+        // No access in the scope: the transport reads it from the profiled thread shell.
+        profileToken: {
+          environmentId,
+          requestNamespace: "profiled-session",
+          thread: {
+            ...thread,
+            threadId: profiledThreadId,
+            providerSessionId: "provider-bot-profiled",
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 1,
+        },
+      };
+      const serverLayer = McpHttpServer.layerMcpTransport(
+        Layer.mergeAll(
+          McpHttpServer.toolkitRegistration(AccessToolkit, handlers),
+          McpHttpServer.layerProfileToolAccess,
+        ),
+      ).pipe(
+        Layer.provide(ServerSettings.layerTest()),
+        Layer.provide(layerThreads),
+        Layer.provide(Layer.succeedContext(registryContext)),
+        Layer.provide(
+          Layer.succeed(McpHttpServer.McpClientAuthenticator)({
+            authenticate: (request) =>
+              Effect.succeed(
+                scopes[request.headers.authorization?.replace(/^Bearer\s+/, "") ?? ""],
+              ),
+          }),
+        ),
+      );
+      yield* HttpRouter.serve(serverLayer, { disableListenLog: true, disableLogger: true }).pipe(
+        Layer.build,
+      );
+      const httpClient = yield* HttpClient.HttpClient;
+      const rpc = (token: string, method: string, params: object) =>
+        Effect.gen(function* () {
+          const headers = {
+            accept: "application/json, text/event-stream",
+            authorization: `Bearer ${token}`,
+          };
+          const initialize = yield* httpClient.post("/mcp", {
+            headers,
+            body: HttpBody.text(
+              `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1.0.0"}}}`,
+              "application/json",
+            ),
+          });
+          const response = yield* httpClient.post("/mcp", {
+            headers: {
+              ...headers,
+              "mcp-session-id": initialize.headers["mcp-session-id"]!,
+              "mcp-protocol-version": "2025-06-18",
+            },
+            body: HttpBody.text(
+              JSON.stringify({ jsonrpc: "2.0", id: 2, method, params }),
+              "application/json",
+            ),
+          });
+          const text = yield* response.text;
+          const messages = text.startsWith("data:")
+            ? text
+                .split("\n")
+                .filter((line) => line.startsWith("data:"))
+                .map((line) => JSON.parse(line.slice(5)) as { readonly id?: number })
+            : [JSON.parse(text) as { readonly id?: number }];
+          return messages.find((message) => message.id === 2) as {
+            readonly result?: {
+              readonly tools?: ReadonlyArray<{ readonly name: string }>;
+              readonly content?: ReadonlyArray<{ readonly text: string }>;
+            };
+            readonly error?: { readonly code: number; readonly message: string };
+          };
+        });
+      const listed = (token: string) =>
+        rpc(token, "tools/list", {}).pipe(
+          Effect.map((body) => body.result?.tools?.map((tool) => tool.name)),
+        );
+      const called = (token: string, name: string) =>
+        rpc(token, "tools/call", { name, arguments: {} });
+
+      expect(yield* listed("scopedToken")).toEqual(["allowed_probe"]);
+      expect(yield* listed("emptyToken")).toEqual([]);
+      expect(yield* listed("plainToken")).toEqual(["allowed_probe", "denied_probe"]);
+      expect(yield* listed("profileToken")).toEqual(["memory_probe", "allowed_probe"]);
+      expect((yield* called("scopedToken", "allowed_probe")).result?.content).toEqual([
+        { type: "text", text: '{"ran":"allowed"}' },
+      ]);
+      expect((yield* called("plainToken", "denied_probe")).result?.content).toEqual([
+        { type: "text", text: '{"ran":"denied"}' },
+      ]);
+      expect(yield* called("scopedToken", "denied_probe")).toMatchObject({
+        error: { code: -32602, message: "Tool 'denied_probe' not found" },
+      });
+      expect(yield* called("profileToken", "denied_probe")).toMatchObject({
+        error: { code: -32602, message: "Tool 'denied_probe' not found" },
+      });
+      expect(yield* called("emptyToken", "allowed_probe")).toMatchObject({
+        error: { code: -32602, message: "Tool 'allowed_probe' not found" },
+      });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

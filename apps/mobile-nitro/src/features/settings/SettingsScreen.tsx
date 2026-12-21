@@ -94,6 +94,8 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
       return "thread-rows";
     case "Bots":
       return "bots";
+    case "Memory":
+      return "memory";
     case "NavigationTabs":
       return "navigation-tabs";
     case "Chat":
@@ -412,6 +414,22 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`assistants`,
           ],
           open: openPage("Bots"),
+        },
+        {
+          id: "memory",
+          icon: "brain",
+          title: m(msg("Memory")),
+          disabled: noServer,
+          terms: [
+            msg({ context: "settings search keyword" })`logos`,
+            msg({ context: "settings search keyword" })`recall`,
+            msg({ context: "settings search keyword" })`proposal`,
+            msg({ context: "settings search keyword" })`accept`,
+            msg({ context: "settings search keyword" })`reject`,
+            msg({ context: "settings search keyword" })`evidence`,
+            msg({ context: "settings search keyword" })`forget`,
+          ],
+          open: openPage("Memory"),
         },
         {
           id: "scheduled-tasks",

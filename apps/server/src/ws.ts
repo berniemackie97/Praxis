@@ -311,6 +311,7 @@ import {
 } from "./auth/RpcAuthorization.ts";
 import * as LogosKnowledge from "./knowledge/LogosKnowledgeClient.ts";
 import * as AgentProfileService from "./argos/agentProfiles/AgentProfileService.ts";
+import * as LogosMemoryService from "./logos/LogosMemoryService.ts";
 import * as CloudLink from "./cloud/CloudLink.ts";
 import { AuthKnowledgeReadScope, KnowledgeOperationError } from "@t3tools/contracts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
@@ -3542,6 +3543,8 @@ const layerWsRpc = (
         const secretCheck = yield* SecretCheck.SecretCheck;
         const logosKnowledge = yield* LogosKnowledge.LogosKnowledgeClient;
         const agentProfiles = yield* AgentProfileService.AgentProfileService;
+        const logosMemory = yield* LogosMemoryService.LogosMemoryService;
+        const ownerMemory = { owner: true } as const;
         const cloudLink = yield* Effect.serviceOption(CloudLink.CloudLink);
         // Knowledge operations are local-owner only: desktop-managed-local policy, a session
         // minted from the desktop bootstrap secret (not any browser-cookie grant), an explicit
@@ -4529,6 +4532,26 @@ const layerWsRpc = (
             authorizeKnowledge.effect(
               logosKnowledge.authorization().pipe(Effect.mapError(toKnowledgeOperationError)),
             ),
+          [WS_METHODS.memoryProposals]: (input) =>
+            authorizeKnowledge.effect(logosMemory.proposals(input, ownerMemory)),
+          [WS_METHODS.memoryReview]: (input) =>
+            authorizeKnowledge.effect(
+              logosMemory.review({ ...input, actor: "owner" }, ownerMemory),
+            ),
+          [WS_METHODS.memorySearch]: (input) =>
+            authorizeKnowledge.effect(logosMemory.search(input, ownerMemory)),
+          [WS_METHODS.memoryGet]: ({ memoryId }) =>
+            authorizeKnowledge.effect(logosMemory.get(memoryId, ownerMemory)),
+          [WS_METHODS.memoryHistory]: ({ memoryId }) =>
+            authorizeKnowledge.effect(logosMemory.history(memoryId, ownerMemory)),
+          [WS_METHODS.memoryCorrect]: (input) =>
+            authorizeKnowledge.effect(
+              logosMemory.correct({ ...input, actor: "owner" }, ownerMemory),
+            ),
+          [WS_METHODS.memoryForget]: (input) =>
+            authorizeKnowledge
+              .effect(logosMemory.forget({ ...input, actor: "owner" }, ownerMemory))
+              .pipe(Effect.as({})),
           [WS_METHODS.agentProfilesList]: (input) =>
             agentProfiles
               .list({ includeArchived: input.includeArchived ?? false })

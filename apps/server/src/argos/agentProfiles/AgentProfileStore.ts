@@ -414,6 +414,7 @@ const make = Effect.gen(function* () {
               depth: profile.depth,
               spawnPolicy: profile.spawnPolicy,
               runtimeModeCeiling: profile.runtimeModeCeiling,
+              ...(profile.toolAccess === undefined ? {} : { toolAccess: profile.toolAccess }),
               createdAt: changedAt,
             });
             return next;

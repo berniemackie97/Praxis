@@ -101,6 +101,9 @@ export type T3McpToolSummaryAction =
   | "html-render"
   | "send-to-user"
   | "feedback"
+  | "memory-search"
+  | "memory-propose"
+  | "memory-correct"
   | "tool-search";
 
 export interface T3McpToolDefinition {
@@ -197,6 +200,9 @@ const T3_MCP_TOOL_DEFINITIONS = {
   link_issue: tool(["Link", "Linking", "Linked", "an issue"], "link-issue"),
   unlink_issue: tool(["Unlink", "Unlinking", "Unlinked", "an issue"], "unlink-issue"),
   list_thread_issues: tool(["Check", "Checking", "Checked", "linked issues"], "list-thread-issues"),
+  memory_search: tool(["Search", "Searching", "Searched", "memory"], "memory-search"),
+  memory_propose: tool(["Propose", "Proposing", "Proposed", "a memory"], "memory-propose"),
+  memory_correct: tool(["Correct", "Correcting", "Corrected", "a memory"], "memory-correct"),
   pull_request_read: tool(["Read", "Reading", "Read", "a pull request"], "read-pr", "pull-request"),
   pull_request_list: tool(
     ["List", "Listing", "Listed", "pull requests"],

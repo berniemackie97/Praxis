@@ -397,6 +397,7 @@ describe("bot tools", () => {
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
         runtimeModeCeiling: "auto",
         modelPreference: { instanceId: codexInstanceId, model: "gpt-5" },
+        toolAccess: { tools: ["delegate_task", "bot_list"], skills: [] },
         // Orchestration is a hint only: even "never" still delegates when spawnPolicy allows it.
         orchestration: "never",
         createdBy: owner,
@@ -407,6 +408,7 @@ describe("bot tools", () => {
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 8, maxChildren: 32 },
         runtimeModeCeiling: "full-access",
         modelPreference: { instanceId: ProviderInstanceId.make("claude"), model: "opus" },
+        toolAccess: { tools: ["deploy", "delegate_task"], skills: ["research"] },
         orchestration: "never",
         createdBy: owner,
       });
@@ -426,6 +428,7 @@ describe("bot tools", () => {
         depth: 0,
         runtimeModeCeiling: lead.runtimeModeCeiling,
         modelPreference: lead.modelPreference,
+        toolAccess: lead.toolAccess,
       };
 
       const result = yield* service.delegateTask(callerScope, {
@@ -442,6 +445,7 @@ describe("bot tools", () => {
         // The picked bot's own broad settings do not survive the lead's authority.
         runtimeModeCeiling: "auto",
         modelPreference: { instanceId: codexInstanceId, model: "gpt-5" },
+        toolAccess: { tools: ["delegate_task"], skills: [] },
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
       });
 

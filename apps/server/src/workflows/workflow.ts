@@ -14,6 +14,7 @@ import * as SchemaAST from "effect/SchemaAST";
 import * as SqlClient from "effect/sql/SqlClient";
 import { Activity, DurableClock, DurableDeferred, Workflow, WorkflowEngine } from "effect/workflow";
 
+import { AgentBudget } from "./budgets.ts";
 import { checkOptions, durationOf } from "./options.ts";
 import {
   EngineLink,
@@ -69,6 +70,8 @@ export class RunContext extends Context.Service<
     readonly runId: string;
     readonly workflow: string;
     readonly store: WorkflowStore.WorkflowStore["Service"];
+    /** What the workflow may spend, if it declared a budget. */
+    readonly budget: AgentBudget | undefined;
     /** Names used so far in this pass over the body: two steps with one name would share a result. */
     readonly names: Set<string>;
     /** What the code of the step `name` may use. */
@@ -897,6 +900,8 @@ export interface WorkflowDefinition<P = never, A = unknown> {
   readonly asks: AskKinds;
   /** How many of its runs may go on at once; undefined for no limit. */
   readonly concurrency: number | undefined;
+  /** What its runs may spend on agent steps together; undefined for no cap. */
+  readonly budget: AgentBudget | undefined;
   /** Fails with the reason as text: by here nothing reads the error but a person. */
   readonly onEnd:
     | ((payload: never, end: RunEnd) => Effect.Effect<void, string, InStep>)
@@ -1019,6 +1024,11 @@ export const workflow = <P, PI, A = void, AI = void, EndError = never>(
     /** How many runs of this workflow go on at once, across its versions. Later ones queue. */
     readonly concurrency?: number;
     /**
+     * What its agent steps may spend together: how many may start, and how many tokens the
+     * provider may report. At the cap a step asks to raise it, and pauses the run when refused.
+     */
+    readonly budget?: AgentBudget;
+    /**
      * Runs once when the run ends, however it ends, to give back what the run took: a machine, a
      * lock. It gets the payload and the run's id, not the body's values, so name what the run
      * takes after its id. It must be safe to run for a run that took nothing.
@@ -1038,6 +1048,7 @@ export const workflow = <P, PI, A = void, AI = void, EndError = never>(
     "triggers",
     "asks",
     "concurrency",
+    "budget",
     "onEnd",
   ]);
   // Checked here, as a codec that is missing fails the whole engine, not just this file.
@@ -1051,6 +1062,15 @@ export const workflow = <P, PI, A = void, AI = void, EndError = never>(
   }
   if (options.concurrency !== undefined) {
     checkLimit(`workflow("${name}")'s concurrency`, options.concurrency);
+  }
+  if (options.budget !== undefined) {
+    try {
+      decodeBudget(options.budget);
+    } catch (error) {
+      throw new Error(`workflow("${name}")'s budget does not fit: ${text(error)}`, {
+        cause: error,
+      });
+    }
   }
   // Read once now, so a duration that does not parse fails the file and not a paused run later.
   for (const rest of options.resumeAfter ?? [])
@@ -1076,12 +1096,15 @@ const definitionOf = <P, PI, A, AI, EndError>(
   triggers: options.triggers ?? [],
   asks: checkAskKinds(name, options.asks),
   concurrency: options.concurrency,
+  budget: options.budget,
   onEnd:
     options.onEnd === undefined
       ? undefined
       : (payload, end) => options.onEnd!(payload, end).pipe(Effect.asVoid, Effect.mapError(text)),
   body,
 });
+
+const decodeBudget = Schema.decodeSync(AgentBudget);
 
 export const engineTag = (definition: Pick<WorkflowDefinition, "name" | "version">) =>
   `${definition.name}@${definition.version}`;
@@ -1188,6 +1211,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
             runId,
             workflow: definition.name,
             store,
+            budget: definition.budget,
             names: new Set(),
             forStep: (name) => forStep(store, keyValues, link, forge, runId, name),
             inFlight: link.inFlight,

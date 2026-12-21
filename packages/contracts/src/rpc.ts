@@ -116,6 +116,20 @@ import {
   KnowledgeSearchRequest,
   KnowledgeSearchResponse,
 } from "./knowledge.ts";
+import {
+  MemoryCorrectInput,
+  MemoryForgetInput,
+  MemoryGetInput,
+  MemoryHistoryResult,
+  MemoryOperationError,
+  MemoryProposalsInput,
+  MemoryProposalsResult,
+  MemoryRecord,
+  MemoryReviewInput,
+  MemoryReviewResult,
+  MemorySearchInput,
+  MemorySearchResult,
+} from "./logosMemory.ts";
 import { ClientActivityReportInput } from "./background.ts";
 import {
   FilesystemGetMetadataInput,
@@ -707,6 +721,13 @@ export const WS_METHODS = {
   knowledgeSearch: "knowledge.search",
   knowledgeOpen: "knowledge.open",
   knowledgeAuthorization: "knowledge.authorization",
+  memoryProposals: "memory.proposals",
+  memoryReview: "memory.review",
+  memorySearch: "memory.search",
+  memoryGet: "memory.get",
+  memoryHistory: "memory.history",
+  memoryCorrect: "memory.correct",
+  memoryForget: "memory.forget",
   agentProfilesList: "agentProfiles.list",
   agentProfilesGet: "agentProfiles.get",
   agentProfilesCreate: "agentProfiles.create",
@@ -1284,6 +1305,50 @@ const WsKnowledgeAuthorizationRpc = Rpc.make(WS_METHODS.knowledgeAuthorization, 
   payload: Schema.Struct({}),
   success: KnowledgeAuthorizationResponse,
   error: Schema.Union([EnvironmentAuthorizationError, KnowledgeOperationError]),
+});
+
+const MemoryRpcErrorUnion = Schema.Union([EnvironmentAuthorizationError, MemoryOperationError]);
+
+const WsMemoryProposalsRpc = Rpc.make(WS_METHODS.memoryProposals, {
+  payload: MemoryProposalsInput,
+  success: MemoryProposalsResult,
+  error: MemoryRpcErrorUnion,
+});
+
+const WsMemoryReviewRpc = Rpc.make(WS_METHODS.memoryReview, {
+  payload: MemoryReviewInput,
+  success: MemoryReviewResult,
+  error: MemoryRpcErrorUnion,
+});
+
+const WsMemorySearchRpc = Rpc.make(WS_METHODS.memorySearch, {
+  payload: MemorySearchInput,
+  success: MemorySearchResult,
+  error: MemoryRpcErrorUnion,
+});
+
+const WsMemoryGetRpc = Rpc.make(WS_METHODS.memoryGet, {
+  payload: MemoryGetInput,
+  success: MemoryRecord,
+  error: MemoryRpcErrorUnion,
+});
+
+const WsMemoryHistoryRpc = Rpc.make(WS_METHODS.memoryHistory, {
+  payload: MemoryGetInput,
+  success: MemoryHistoryResult,
+  error: MemoryRpcErrorUnion,
+});
+
+const WsMemoryCorrectRpc = Rpc.make(WS_METHODS.memoryCorrect, {
+  payload: MemoryCorrectInput,
+  success: MemoryRecord,
+  error: MemoryRpcErrorUnion,
+});
+
+const WsMemoryForgetRpc = Rpc.make(WS_METHODS.memoryForget, {
+  payload: MemoryForgetInput,
+  success: Schema.Struct({}),
+  error: MemoryRpcErrorUnion,
 });
 
 const AgentProfileRpcErrorUnion = Schema.Union([
@@ -2979,6 +3044,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsKnowledgeSearchRpc,
   WsKnowledgeOpenRpc,
   WsKnowledgeAuthorizationRpc,
+  WsMemoryProposalsRpc,
+  WsMemoryReviewRpc,
+  WsMemorySearchRpc,
+  WsMemoryGetRpc,
+  WsMemoryHistoryRpc,
+  WsMemoryCorrectRpc,
+  WsMemoryForgetRpc,
   WsAgentProfilesListRpc,
   WsAgentProfilesGetRpc,
   WsAgentProfilesCreateRpc,

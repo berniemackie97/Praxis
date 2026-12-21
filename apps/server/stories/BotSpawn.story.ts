@@ -21,14 +21,16 @@ const parentBinding: AgentProfileBinding = {
   spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
   depth: 1,
   runtimeModeCeiling: "auto",
+  toolAccess: { tools: ["delegate_task", "t3_thread_read"], skills: ["research"] },
 };
 
 const parentAuthority = {
   runtimeMode: "auto" as const,
   spawnPolicy: parentBinding.spawnPolicy,
+  toolAccess: parentBinding.toolAccess,
 };
 
-/** What a bot asks for: a higher ceiling and a bigger budget. */
+/** What a bot asks for: more tools, another skill, a higher ceiling and a bigger budget. */
 const childProfile = (parentThreadId: AgentProfile["createdByThreadId"]): AgentProfile => ({
   id: childProfileId,
   name: "Child Bot",
@@ -38,6 +40,10 @@ const childProfile = (parentThreadId: AgentProfile["createdByThreadId"]): AgentP
   depth: 2,
   ...(parentThreadId === undefined ? {} : { createdByThreadId: parentThreadId }),
   runtimeModeCeiling: "full-access",
+  toolAccess: {
+    tools: ["delegate_task", "t3_thread_read", "bot_create"],
+    skills: ["research", "deploy"],
+  },
   projectIds: [],
   orchestration: "capable",
   createdBy: { kind: "agent", profileId: parentProfileId, threadId: "thread:parent-bot" as never },
@@ -48,13 +54,13 @@ const childProfile = (parentThreadId: AgentProfile["createdByThreadId"]): AgentP
 
 describe("Spec: Bot spawn lineage", () => {
   it.effect(
-    "a bot creates a bot; the child cannot widen its mode and its own child is refused",
+    "a bot creates a bot; the child cannot widen tools or modes and its own child is refused",
     () => {
       const story = Story.make({ name: "bot-spawn" });
       const parent = Thread.ref("parent-bot");
       const child = Thread.ref("child-bot");
 
-      // The spawn table narrows, never widens: no added mode or budget.
+      // The spawn table narrows, never widens: no added tool, skill, mode or budget.
       const resolved = resolveChildAgentProfile({
         parent: parentAuthority,
         parentBinding,
@@ -63,6 +69,7 @@ describe("Spec: Bot spawn lineage", () => {
       assert.isTrue(resolved.ok);
       const childBinding = resolved.ok ? resolved.binding : null;
       assert.isNotNull(childBinding);
+      assert.deepEqual(childBinding?.toolAccess, parentBinding.toolAccess);
       assert.equal(childBinding?.runtimeModeCeiling, "auto");
       assert.equal(childBinding?.spawnPolicy.maxChildDepth, 0);
       assert.isFalse(childBinding?.spawnPolicy.canCreateAgents);
@@ -73,6 +80,9 @@ describe("Spec: Bot spawn lineage", () => {
           parent: {
             runtimeMode: "auto",
             spawnPolicy: childBinding!.spawnPolicy,
+            ...(childBinding!.toolAccess === undefined
+              ? {}
+              : { toolAccess: childBinding!.toolAccess }),
           },
           parentBinding: childBinding!,
         }),
@@ -84,6 +94,7 @@ describe("Spec: Bot spawn lineage", () => {
         requested: childProfile(parent),
       });
       assert.isTrue(widened.ok);
+      assert.deepEqual(widened.ok ? widened.binding?.toolAccess : null, parentBinding.toolAccess);
       assert.equal(widened.ok ? widened.runtimeMode : null, "auto");
 
       return story(

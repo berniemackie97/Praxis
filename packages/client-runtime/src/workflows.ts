@@ -14,6 +14,7 @@ import {
   type WorkflowRunsSnapshot,
   type WorkflowRunSubject,
   type WorkflowStep,
+  type WorkflowStepAttempt,
   type WorkflowSummary,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -596,6 +597,8 @@ export interface WorkflowBeat {
   readonly name: string;
   readonly status: WorkflowStep["status"];
   readonly attempts: number;
+  /** Each try of the step, oldest first, as the run's ledger kept them. */
+  readonly history: ReadonlyArray<WorkflowStepAttempt>;
   /** A failure's reason, or when a sleep wakes. */
   readonly detail: string | null;
   /** What it produced: a value, an agent's data or reply, the answer to a question. */
@@ -638,8 +641,14 @@ export function buildWorkflowTimeline(input: {
   readonly run: Pick<WorkflowRun, "runId" | "startedAt" | "endedAt">;
   readonly steps: ReadonlyArray<WorkflowStep>;
   readonly children: ReadonlyArray<WorkflowRun>;
+  /** Every try of the run's steps, which a beat shows when it says more than the step. */
+  readonly attempts?: ReadonlyArray<WorkflowStepAttempt> | undefined;
   readonly nowMs: number;
 }): WorkflowTimeline {
+  const history = new Map<string, Array<WorkflowStepAttempt>>();
+  for (const attempt of input.attempts ?? []) {
+    history.set(attempt.name, [...(history.get(attempt.name) ?? []), attempt]);
+  }
   const childByStep = new Map(
     input.children
       .filter((child) => child.parentRunId === input.run.runId && child.parentStep !== null)
@@ -690,6 +699,7 @@ export function buildWorkflowTimeline(input: {
       name: step.name,
       status: step.status,
       attempts: step.attempts,
+      history: history.get(step.name) ?? [],
       detail: step.detail,
       result: step.result,
       said: step.said,
@@ -718,6 +728,21 @@ export function buildWorkflowTimeline(input: {
     startMs,
     endMs: Math.max(endMs, ...beats.map((beat) => beat.endMs), startMs + 1),
   };
+}
+
+/**
+ * What a beat's tries add to the one line about it: a failed try with its reason, and a retry
+ * after one. Empty for a step that was tried once.
+ */
+export function workflowAttemptLines(
+  beat: Pick<WorkflowBeat, "attempts" | "history">,
+): ReadonlyArray<{ readonly attempt: number; readonly failed: boolean; readonly text: string }> {
+  if (beat.attempts <= 1) return [];
+  return beat.history.flatMap((attempt) =>
+    attempt.status === "failed" && attempt.detail !== null
+      ? [{ attempt: attempt.attempt, failed: true, text: attempt.detail }]
+      : [],
+  );
 }
 
 /** When a beat stops overlapping what starts after it: one still under way never does. */

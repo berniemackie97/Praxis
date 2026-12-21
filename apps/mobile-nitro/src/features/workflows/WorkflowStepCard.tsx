@@ -14,6 +14,7 @@ import {
   workflowRunChildren,
   isOwnWorkflowAnswer,
   workflowAgentSummary,
+  workflowAttemptLines,
   workflowAnswer,
   workflowChip,
   workflowWithdrawal,
@@ -286,6 +287,11 @@ export function BeatCard(props: {
           {beat.detail}
         </Text>
       ) : null}
+      {workflowAttemptLines(beat).map((try_) => (
+        <Text key={try_.attempt} fontSize={14} color={theme.muted}>
+          {`${try_.attempt}: ${try_.text}`}
+        </Text>
+      ))}
       {answer === null ? <Facts facts={summary.facts} /> : null}
       {opener === null && child === null ? null : (
         <View layout={{ flexDirection: "row", gap: 8, paddingTop: 4 }}>
@@ -319,13 +325,14 @@ export function BeatCard(props: {
  */
 export const workflowRunFeedOf = (
   node: WorkflowRunNode,
-  detail: Pick<WorkflowRunDetail, "steps" | "children">,
+  detail: Pick<WorkflowRunDetail, "steps" | "children" | "stepAttempts">,
 ) =>
   buildWorkflowFeed(
     buildWorkflowTimeline({
       run: node.run,
       steps: detail.steps,
       children: workflowRunChildren(node, detail),
+      attempts: detail.stepAttempts,
       nowMs: Date.parse(node.run.updatedAt),
     }),
   );

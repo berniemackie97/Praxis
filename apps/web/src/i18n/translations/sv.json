@@ -2706,6 +2706,12 @@
       }
     ]
   ],
+  "0da7f2a3e3669f32": "Searched memory",
+  "c67d1a746d54eb0c": "Searching memory",
+  "768f96be629120e9": "Proposed a memory",
+  "2c56ec1c13811096": "Proposing a memory",
+  "5abe08ad0c3adba3": "Corrected a memory",
+  "2e62410d44bc3ed7": "Correcting a memory",
   "5887433c45d03e78": "Tråden kopierades",
   "f8dd92a3549f906f": "Det gick inte att kopiera tråden",
   "86dc00963b0c0848": "PR-länken kopierades",
@@ -9194,6 +9200,9 @@
   "3c508acf751e65ff": "Inspelat innehåll efter",
   "d3d4906c67de01ee": "Utforskaren",
   "3a046338454e5d36": "Filer",
+  "e4ed04ada848f398": [["kind"], " · ", ["scope"], " · proposed by ", ["source"]],
+  "8da3b9d7bd5e959d": "Memory review",
+  "2ca14bfdb8945d03": "Proposed memories wait here. Nothing enters an agent's recall until you accept it; rejecting keeps the proposal's tombstone with your reason.",
   "76711c22a3f59fcb": "Urklipps-API:t är inte tillgängligt vid kopiering av felrapporten.",
   "7a679c7892b828b7": "Kunde inte kopiera felrapporten till urklipp.",
   "207c38a9d85f6d9a": "Ett oväntat routerfel uppstod.",
@@ -10296,6 +10305,10 @@
   "5a0125dd9241cdec": "Läser in…",
   "292cccd1075abd6e": "Leverantören har ingen uppgift om vilka subagenter det här anropet startade.",
   "893bb44a7b9c9094": "Uppdatera",
+  "27d670a9e9bc690a": "Connect to an environment to review its memories.",
+  "eabe513e5f991ea7": "Nothing to review",
+  "0370869fc08ca38f": "Agents and finished turns propose memories; each one appears here before it can be remembered.",
+  "3ffc5fa62f338f86": "Evidence:",
   "9c1ae7fa9c9b2d0d": "Tidigare steg visas inte.",
   "19074843c7d134dc": "Ingen transkription än.",
   "fa0f26ad5ff3153c": "Öppna",
@@ -16973,6 +16986,45 @@
   "1ee723c0197d6afc": "Läser in spannamn...",
   "ee028b4f46a2c336": "CPU",
   "09cc0b4b5cb9b64b": "Minne",
+  "5a28065ccd0300ff": "Search one scope at a time. A bot sees its own memory, its project and its parent's only when granted; the owner sees every scope.",
+  "5932e39f562fbbdf": "Scope",
+  "b432888127a7bd51": "Project id",
+  "7e712b9b8aabef36": "Bot profile id",
+  "bac7c65d17583e8d": "Search memory",
+  "d05f56d2129e990b": "Search",
+  "2f871789fc22ed7e": "No matching memories",
+  "0a80daaac9bc6fb8": "Only active, evidence-backed records in the selected scope appear.",
+  "f1de5d9dd7269690": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · revision ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ·",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "1634284963571239": "History",
+  "3c40cb2858159cdb": "Correct",
+  "813b80a5f5f5b855": "Forget",
+  "f4ad3c49f0a90752": "Forget reason",
+  "ddece4a711a30334": "Corrected memory",
+  "9a8bf835574b6cb9": "Save correction",
+  "0e94bc149e1616c2": "Revision history",
+  "de7df0de0e5410ad": [
+    "Revision ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "eb630eef24d5c30a": "PID",
   "6d1395f41c06e0c9": "Typ",
   "a2d779b25fa4a143": "Döda",
@@ -21242,6 +21294,8 @@
   "b35682794f0edef1": "Anslutningar",
   "b9ffed6cd6a28aed": [["label"], "-konton och token"],
   "867dca6444e71536": ["Autentiseringsuppgifter för ", ["label"]],
+  "182f604ed642bb6e": "Memory review",
+  "d1999cd838e1aff9": "logos recall proposal accept reject evidence scope bot project forget correct",
   "02c2801b9dccd002": "alla lokala filer ocommittade ändringar redigerade spårade filer ignorerade env byggutdata rensning uncommitted cleanup",
   "12c1de79bb31a6e0": "lagring rensning kör nu resultat rapport borttagna behållna misslyckade storage cleanup",
   "97338960aeefa5d8": "Rensning av worktrees",
@@ -23091,6 +23145,7 @@
     }
   ],
   "b8cdfff5c128f754": "Avvisa",
+  "b6daa9d13dd403a4": "Rejection reason (optional)",
   "826346d0d6895dd7": "Lägg till dator",
   "60886391b6fa0380": "Nyckeln i begäran matchar inte. Avvisa den.",
   "53d86c6c1d6bd54c": "Lägg bara till den om datorn visar den här koden.",
@@ -23754,6 +23809,17 @@
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
   "a32c924fba1128c9": ["Nivå ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
   "8501e93faa145ee7": [
     [
       "count",
@@ -23851,6 +23917,8 @@
   "14314076c320215c": ["Rotbot · djup ", ["number"]],
   "b17016af35d91d2a": ["Barn till ", ["name"], " · djup ", ["number"]],
   "20a7382c69cbb085": [" · barn: ", ["names"]],
+  "fdb25cd64c020cf0": "All tools and skills",
+  "73ad60b228caddf8": ["Tools: ", ["tools"], " · Skills: ", ["skills"]],
   "513e3734f1686563": [["project"], " (borttaget)"],
   "c4b6cacd294ab0e6": "Låter agenter se och styra appar på den här Macen via hjälpmedel och skärmdumpar. Kräver även full åtkomst och macOS-behörigheter. Av döljer verktygen.",
   "0529ffb6aadfac9f": "beta mac macos datoranvändning skrivbord styrning appar hjälpmedel skärmdump klicka skriva tangent fönster"

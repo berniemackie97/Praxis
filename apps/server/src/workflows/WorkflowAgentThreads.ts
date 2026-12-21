@@ -1,5 +1,6 @@
 // Agent steps as threads: a step's turn is an ordinary thread turn that was asked for a result.
 import {
+  AgentProfileId,
   CommandId,
   MessageId,
   type ModelSelection,
@@ -249,6 +250,10 @@ const make = Effect.gen(function* () {
           createdBy: "system",
           creationSource: "server",
           workflowRun: { environmentId: here, ...input.origin },
+          // The launch resolves it: its authority is narrowed under the caller's, never widened.
+          ...(input.profile === undefined
+            ? {}
+            : { agentProfileId: AgentProfileId.make(input.profile) }),
         })
         .pipe(Effect.mapError(failed("Could not start the thread")));
       const run = launched.projection.runs.find(
@@ -343,11 +348,18 @@ const make = Effect.gen(function* () {
             providerTurnAttemptIds: run.activeAttemptId === null ? [] : [run.activeAttemptId],
           })
           .pipe(Effect.mapError(failed("Could not read the turn's reply")));
+        // What the provider counted for this turn, for the workflow's budget.
+        const tokens = records.providerTurns.reduce(
+          (sum, turn) =>
+            sum + (turn.tokenUsage?.inputTokens ?? 0) + (turn.tokenUsage?.outputTokens ?? 0),
+          0,
+        );
         return {
           ending: "completed" as const,
           detail: "",
           reply: subagentResultForRun(records, run).text,
           ...(run.output === undefined ? {} : { output: run.output.value }),
+          ...(tokens === 0 ? {} : { usage: { tokens } }),
         };
       }
     }),

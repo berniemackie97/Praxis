@@ -21,6 +21,7 @@ export const AGENT_PROFILE_DESCRIPTION_MAX_LENGTH = 500;
 export const AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH = 8 * 1024;
 export const AGENT_PROFILE_MAX_CHILD_DEPTH = 8;
 export const AGENT_PROFILE_MAX_CHILDREN = 32;
+const AGENT_PROFILE_MAX_ACCESS_ENTRIES = 64;
 
 export const AgentProfileName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(AGENT_PROFILE_NAME_MAX_LENGTH),
@@ -36,6 +37,21 @@ export const AgentProfileInstructions = Schema.String.check(
   Schema.isMaxLength(AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH),
 );
 export type AgentProfileInstructions = typeof AgentProfileInstructions.Type;
+
+/**
+ * Allow-lists of MCP tools and skills a profile may use. Absent on a profile means
+ * unconstrained (the parent's access, or the environment's ordinary access at the root);
+ * a present list is the complete set, so `[]` allows none.
+ */
+export const AgentProfileToolAccess = Schema.Struct({
+  tools: Schema.Array(TrimmedNonEmptyString).check(
+    Schema.isMaxLength(AGENT_PROFILE_MAX_ACCESS_ENTRIES),
+  ),
+  skills: Schema.Array(TrimmedNonEmptyString).check(
+    Schema.isMaxLength(AGENT_PROFILE_MAX_ACCESS_ENTRIES),
+  ),
+});
+export type AgentProfileToolAccess = typeof AgentProfileToolAccess.Type;
 
 /**
  * A hint for where a bot sits in a task's orchestration: a default for pickers and copy, never
@@ -115,6 +131,11 @@ export const AgentProfile = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("full-access" as const)),
   ),
   /**
+   * Tools and skills this bot may use. Absent means unconstrained; a present list is the
+   * complete set, so an empty one allows none. Children inherit it narrowed, never widened.
+   */
+  toolAccess: Schema.optional(AgentProfileToolAccess),
+  /**
    * Projects this bot works in. Many-to-many, and an empty set means unassigned: the bot is
    * eligible everywhere. Membership is organizational scope, not authority: a bot still only
    * starts what its spawn policy allows.
@@ -148,6 +169,7 @@ export const AgentProfileBinding = Schema.Struct({
   runtimeModeCeiling: RuntimeMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("full-access" as const)),
   ),
+  toolAccess: Schema.optional(AgentProfileToolAccess),
 });
 export type AgentProfileBinding = typeof AgentProfileBinding.Type;
 
@@ -173,6 +195,8 @@ export const AgentAuthority = Schema.Struct({
   spawnPolicy: AgentSpawnPolicy,
   /** The parent's own model pin, if any: a child may not pick a different one. */
   modelPreference: Schema.optional(ModelSelection),
+  /** The parent's own tool/skill allow-list, if any: a child may not widen it. */
+  toolAccess: Schema.optional(AgentProfileToolAccess),
 });
 export type AgentAuthority = typeof AgentAuthority.Type;
 
@@ -264,6 +288,61 @@ export function agentSpawnRefusal(policy: AgentSpawnPolicy): string | null {
   return null;
 }
 
+/** Whether `child` access stays inside `parent`; an absent parent is unconstrained. */
+export function isAgentToolAccessSubset(
+  child: AgentProfileToolAccess | undefined,
+  parent: AgentProfileToolAccess | undefined,
+): boolean {
+  if (parent === undefined) return true;
+  if (child === undefined) return false;
+  return (
+    child.tools.every((tool) => parent.tools.includes(tool)) &&
+    child.skills.every((skill) => parent.skills.includes(skill))
+  );
+}
+
+/** The intersection: a child never holds a tool or skill its parent lacks. */
+export function narrowAgentToolAccess(
+  parent: AgentProfileToolAccess | undefined,
+  requested: AgentProfileToolAccess | undefined,
+): AgentProfileToolAccess | undefined {
+  if (parent === undefined) return requested;
+  if (requested === undefined) return parent;
+  return {
+    tools: requested.tools.filter((tool) => parent.tools.includes(tool)),
+    skills: requested.skills.filter((skill) => parent.skills.includes(skill)),
+  };
+}
+
+/** Equal as sets: order and duplicates do not make two access lists different. */
+export function sameAgentToolAccess(
+  left: AgentProfileToolAccess | undefined,
+  right: AgentProfileToolAccess | undefined,
+): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  const same = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
+    a.length === b.length && a.every((entry) => b.includes(entry));
+  return same(left.tools, right.tools) && same(left.skills, right.skills);
+}
+
+/** Whether an allow-list permits a T3 MCP tool; an absent list is unconstrained. */
+export function isAgentToolAllowed(
+  access: AgentProfileToolAccess | undefined,
+  tool: string,
+): boolean {
+  return access === undefined || access.tools.includes(tool);
+}
+
+/** Whether an allow-list permits a provider skill; names match as `isSkillDisabled` compares them. */
+export function isAgentSkillAllowed(
+  access: AgentProfileToolAccess | undefined,
+  skill: string,
+): boolean {
+  if (access === undefined) return true;
+  const lowered = skill.toLowerCase();
+  return access.skills.some((entry) => entry.toLowerCase() === lowered);
+}
+
 /** Options in a stable order, so equal selections compare equal whatever their array order. */
 const modelSelectionKey = (selection: ModelSelection): string =>
   JSON.stringify([
@@ -307,6 +386,7 @@ export function resolveAgentProfile(input: {
   const runtimeMode = narrowRuntimeMode(parentMode, requested.runtimeModeCeiling);
   const spawnPolicy = narrowAgentSpawnPolicy(parent.spawnPolicy, requested.spawnPolicy);
   const modelPreference = narrowModelPreference(parent.modelPreference, requested.modelPreference);
+  const toolAccess = narrowAgentToolAccess(parent.toolAccess, requested.toolAccess);
   return {
     ok: true,
     runtimeMode,
@@ -323,6 +403,7 @@ export function resolveAgentProfile(input: {
       // The effective ceiling, already narrowed by the parent's mode and the managed cap.
       runtimeModeCeiling: runtimeMode,
       ...(modelPreference === undefined ? {} : { modelPreference }),
+      ...(toolAccess === undefined ? {} : { toolAccess }),
     },
   };
 }
@@ -345,6 +426,7 @@ export function resolveChildAgentProfile(input: {
   if (!resolved.ok || resolved.binding !== null || input.parentBinding === undefined) {
     return resolved;
   }
+  const toolAccess = narrowAgentToolAccess(input.parent.toolAccess, input.parentBinding.toolAccess);
   return {
     ...resolved,
     binding: {
@@ -358,6 +440,7 @@ export function resolveChildAgentProfile(input: {
         input.parentBinding.runtimeModeCeiling,
         input.parent.runtimeMode,
       ),
+      ...(toolAccess === undefined ? {} : { toolAccess }),
     },
   };
 }
@@ -400,6 +483,7 @@ export const AgentProfileChildCreateInput = Schema.Struct({
   spawnPolicy: Schema.optional(AgentSpawnPolicy),
   runtimeModeCeiling: Schema.optional(RuntimeMode),
   modelPreference: Schema.optional(ModelSelection),
+  toolAccess: Schema.optional(AgentProfileToolAccess),
 });
 export type AgentProfileChildCreateInput = typeof AgentProfileChildCreateInput.Type;
 
@@ -414,6 +498,8 @@ export const AgentProfileSummary = Schema.Struct({
   runtimeModeCeiling: RuntimeMode,
   /** Small and launch-relevant, unlike instructions: a client can start the bot's thread. */
   modelPreference: Schema.optional(ModelSelection),
+  /** The bot's tool and skill allow-list; absent means unconstrained. */
+  toolAccess: Schema.optional(AgentProfileToolAccess),
   projectIds: Schema.Array(ProjectId).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   orchestration: AgentOrchestrationHint.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_AGENT_ORCHESTRATION_HINT)),
@@ -433,6 +519,7 @@ export const agentProfileSummaryOf = (profile: AgentProfile): AgentProfileSummar
   spawnPolicy: profile.spawnPolicy,
   runtimeModeCeiling: profile.runtimeModeCeiling,
   ...(profile.modelPreference === undefined ? {} : { modelPreference: profile.modelPreference }),
+  ...(profile.toolAccess === undefined ? {} : { toolAccess: profile.toolAccess }),
   projectIds: profile.projectIds,
   orchestration: profile.orchestration,
   ...(profile.archivedAt === undefined ? {} : { archivedAt: profile.archivedAt }),
@@ -462,6 +549,7 @@ export const AgentProfileAuditEvent = Schema.Struct({
   depth: Schema.Int,
   spawnPolicy: AgentSpawnPolicy,
   runtimeModeCeiling: RuntimeMode,
+  toolAccess: Schema.optional(AgentProfileToolAccess),
   createdAt: Schema.DateTimeUtc,
 });
 export type AgentProfileAuditEvent = typeof AgentProfileAuditEvent.Type;
@@ -488,6 +576,7 @@ export const AgentProfilesCreateInput = Schema.Struct({
   modelPreference: Schema.optional(ModelSelection),
   spawnPolicy: AgentSpawnPolicy,
   runtimeModeCeiling: Schema.optional(RuntimeMode),
+  toolAccess: Schema.optional(AgentProfileToolAccess),
   /** Empty or omitted: unassigned, eligible in every project. */
   projectIds: Schema.optional(Schema.Array(ProjectId)),
   orchestration: Schema.optional(AgentOrchestrationHint),
@@ -505,6 +594,8 @@ export const AgentProfilesUpdateInput = Schema.Struct({
   spawnPolicy: Schema.optional(AgentSpawnPolicy),
   /** Applies to threads this bot starts from now on. */
   runtimeModeCeiling: Schema.optional(RuntimeMode),
+  /** Replaces the whole allow-list; `null` clears it (unconstrained). */
+  toolAccess: Schema.optional(Schema.NullOr(AgentProfileToolAccess)),
   /** Replaces the whole set; `[]` unassigns the bot (global). */
   projectIds: Schema.optional(Schema.Array(ProjectId)),
   orchestration: Schema.optional(AgentOrchestrationHint),
@@ -575,6 +666,7 @@ export const AgentProfileSpawnDenialReason = Schema.Literals([
   "ancestor-archived",
   "spawn-policy",
   "model-not-allowed",
+  "tool-access",
   "runtime-mode",
   "project-scope",
 ]);

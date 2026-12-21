@@ -214,6 +214,9 @@ const make = Effect.gen(function* () {
         ...(parentBinding?.modelPreference === undefined
           ? {}
           : { modelPreference: parentBinding.modelPreference }),
+        ...(parentBinding?.toolAccess === undefined
+          ? {}
+          : { toolAccess: parentBinding.toolAccess }),
       };
       const refusal = agentSpawnRefusal(authority.spawnPolicy);
       if (refusal !== null) {

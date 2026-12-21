@@ -8,6 +8,16 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { Activity, DurableDeferred } from "effect/workflow";
 
+import {
+  type AgentBudget,
+  BudgetCheck,
+  budgetLedgerKey,
+  chargeBudget,
+  mergeBudgets,
+  overBudget,
+  raiseBudget,
+  readBudget,
+} from "./budgets.ts";
 import { checkOptions } from "./options.ts";
 import { stepReferences } from "./runReferences.ts";
 import {
@@ -15,6 +25,8 @@ import {
   type InRun,
   journaled,
   jsonSchemaOf,
+  RunContext,
+  step,
   type StepFailed,
   text,
   waitAs,
@@ -45,6 +57,13 @@ export interface AgentOptions<A, I> extends AgentLaunch {
   readonly title?: string;
   readonly returns?: Schema.Codec<A, I>;
   readonly model?: AgentModel;
+  /**
+   * The agent profile this step runs as. Its instructions shape the brief, its model is used
+   * when none is given, and its authority is narrowed under the run's: a step never widens it.
+   */
+  readonly profile?: string;
+  /** What this step may spend. Narrowed by the workflow's own budget, if it has one. */
+  readonly budget?: AgentBudget;
   readonly project?: string;
   readonly environment?: string;
   readonly thread?: AgentThread;
@@ -72,6 +91,8 @@ const AGENT_OPTIONS = [
   "brief",
   "returns",
   "model",
+  "profile",
+  "budget",
   "project",
   "environment",
   "thread",
@@ -89,6 +110,7 @@ const NEW_THREAD_OPTIONS = [
   "project",
   "environment",
   "model",
+  "profile",
   "title",
   "workspace",
   "runtimeMode",
@@ -192,6 +214,91 @@ const Opened = Schema.Union([AgentResult, Schema.Struct({ ending: Schema.Literal
 const decodeTurnEnd = Schema.decodeUnknownEffect(Schema.toCodecJson(TurnEnd));
 const encodeWatch = Schema.encodeEffect(Schema.toCodecJson(TurnWatch));
 
+/** One budget a step spends from, and where its ledger is kept. */
+interface BudgetEntry {
+  readonly key: string;
+  readonly budget: AgentBudget;
+}
+
+/**
+ * Stops an agent step at its budget: asks a person to raise it, and pauses the run when they
+ * do not. A resumed run asks again under a new question, so a raise after the pause is heard.
+ */
+const guardBudget = Effect.fnUntraced(function* (
+  run: RunContext["Service"],
+  name: string,
+  entries: ReadonlyArray<BudgetEntry>,
+) {
+  // Charged once: a later round replays the same step and reads what it kept.
+  const checks = yield* step(
+    `${name}/budget`,
+    { returns: Schema.Array(BudgetCheck) },
+    Effect.forEach(entries, (entry) =>
+      Effect.map(chargeBudget(entry.key, entry.budget, { agentSteps: 1 }), (state) => ({
+        key: entry.key,
+        state,
+        reason: overBudget(state),
+      })),
+    ),
+  );
+  for (let round = 0; ; round++) {
+    const over =
+      round === 0
+        ? checks.filter((check) => check.reason !== null)
+        : yield* step(
+            `${name}/budget/${round}`,
+            { returns: Schema.Array(BudgetCheck) },
+            Effect.forEach(entries, (entry) =>
+              Effect.map(readBudget(entry.key, entry.budget), (state) => ({
+                key: entry.key,
+                state,
+                reason: overBudget(state),
+              })),
+            ),
+          ).pipe(Effect.map((all) => all.filter((check) => check.reason !== null)));
+    if (over.length === 0) return;
+    const why = over.map((check) => check.reason).join("; ");
+    const answer = yield* ask(`${name}/budget-approval/${round}`, {
+      title: `Budget reached for agent step "${name}": ${why}.`,
+      choices: [{ value: "raise", requireReason: true }, "stop"],
+      kind: "budget",
+      data: { budgets: over.map(({ key, state }) => ({ key, ...state })) },
+      // A budget is the owner's to raise; clients show it to them.
+      approvers: ["owner"],
+    });
+    if (Option.isSome(answer) && answer.value.choice === "raise") {
+      yield* step(
+        `${name}/budget-raise/${round}`,
+        { returns: Schema.Void },
+        Effect.forEach(
+          over,
+          (check) =>
+            Effect.asVoid(
+              raiseBudget(check.key, entries.find((entry) => entry.key === check.key)!.budget),
+            ),
+          { discard: true },
+        ),
+      );
+      continue;
+    }
+    yield* journaled(
+      run,
+      name,
+      `budget/${name}/pause/${round}`,
+      Schema.Void,
+      Effect.flatMap(run.store.mark(run.runId, `budget/${name}/pause/${round}`), (arrivals) =>
+        arrivals > 1
+          ? Effect.void
+          : Effect.fail(
+              `budget reached for agent step "${name}": ${why}. Raise the budget and resume the run.`,
+            ),
+      ),
+      // A person decides, not the run's own retry schedule.
+      true,
+    );
+  }
+});
+
 const attempt = Effect.fn("workflow.agent")(function* <A, I>(
   name: string,
   options: AgentOptions<A, I>,
@@ -211,6 +318,18 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
   }
   const run = yield* claim(name);
   const agents = yield* WorkflowAgents;
+  const workflowBudget = run.budget;
+  const budget = mergeBudgets(workflowBudget, options.budget);
+  const budgetEntries: ReadonlyArray<BudgetEntry> =
+    budget === undefined
+      ? []
+      : [
+          ...(workflowBudget === undefined
+            ? []
+            : [{ key: budgetLedgerKey(run.runId), budget: workflowBudget }]),
+          { key: budgetLedgerKey(run.runId, name), budget },
+        ];
+  if (budgetEntries.length > 0) yield* guardBudget(run, name, budgetEntries);
   const outputSchema =
     options.returns === undefined ? undefined : jsonSchemaOf(options.returns, true);
   // Only a turn asked for a result can owe one from a later turn.
@@ -241,9 +360,9 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         };
   // What the agent's thread touches, its issue and the pull requests it links, is this step's.
   const touches = stepReferences(run.store, run.runId, name);
-  const start = (key: string, prompt: string, thread: AgentThread | undefined) =>
-    agents
-      .start({
+  const start = (key: string, prompt: string, thread: AgentThread | undefined) => {
+    const started = Effect.gen(function* () {
+      const turn = yield* agents.start({
         key: `${run.runId}/${name}/${key}`,
         origin: { runId: run.runId, workflow: run.workflow, step: name },
         title: options.title ?? `${run.workflow}: ${name}`,
@@ -252,33 +371,30 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         prompt,
         outputSchema,
         model: options.model,
+        profile: options.profile,
         project: options.project,
         environment: thread === undefined ? options.environment : thread.environment,
         thread: thread?.threadId,
         issue: options.issue,
-      })
-      .pipe(
-        Effect.provideContext(touches),
-        Effect.tap((turn) =>
-          run.store.stepThread(
-            run.runId,
-            name,
-            turn.threadId,
-            turn.environment ?? null,
-            turn.turnId,
-          ),
-        ),
-        Effect.zipWith(Clock.currentTimeMillis, (turn, startedAt): AgentTurn => ({
-          ...turn,
-          startedAt,
-        })),
-        // No machine, no project, no link: for a step that takes failure as an answer, that is one.
-        onFailure === "pause"
-          ? identity
-          : Effect.catch((error) =>
-              Effect.succeed<AgentTurn>({ threadId: "", turnId: "", failed: text(error) }),
-            ),
+      });
+      yield* run.store.stepThread(
+        run.runId,
+        name,
+        turn.threadId,
+        turn.environment ?? null,
+        turn.turnId,
       );
+      return { ...turn, startedAt: yield* Clock.currentTimeMillis };
+    }).pipe(Effect.provideContext(touches));
+    // No machine, no project, no link: for a step that takes failure as an answer, that is one.
+    return onFailure === "pause"
+      ? started
+      : started.pipe(
+          Effect.catch((error) =>
+            Effect.succeed<AgentTurn>({ threadId: "", turnId: "", failed: text(error) }),
+          ),
+        );
+  };
   /**
    * The turn's result. The engine watches the turn outside the run and wakes the run once it
    * ends, so an engine that stops while an agent works is not held up by it.
@@ -347,20 +463,35 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
       );
     }
   });
-  const done = (round: number, produced: Schema.Json, said?: string) =>
-    journaled(
-      run,
-      name,
-      `agent/${name}/${round}/done`,
-      Schema.Void,
-      Effect.all(
-        [
-          run.store.stepEnded(run.runId, name, "completed", null),
-          run.store.stepResult(run.runId, name, produced, said),
-          run.store.runResumed(run.runId),
-        ],
-        { discard: true },
+  const done = (round: number, produced: Schema.Json, said?: string, tokens?: number) =>
+    Effect.andThen(
+      journaled(
+        run,
+        name,
+        `agent/${name}/${round}/done`,
+        Schema.Void,
+        Effect.all(
+          [
+            run.store.stepEnded(run.runId, name, "completed", null),
+            run.store.stepResult(run.runId, name, produced, said),
+            run.store.runResumed(run.runId),
+          ],
+          { discard: true },
+        ),
       ),
+      // Usage the provider reported is charged to the budgets after the step, so the next one
+      // sees it. It crosses no cap by itself: the step that spent it already ran.
+      tokens === undefined || tokens <= 0 || budgetEntries.length === 0
+        ? Effect.void
+        : step(
+            `${name}/usage/${round}`,
+            { returns: Schema.Void },
+            Effect.forEach(
+              budgetEntries,
+              (entry) => Effect.asVoid(chargeBudget(entry.key, entry.budget, { tokens })),
+              { discard: true },
+            ),
+          ),
     );
 
   for (let round = 0; ; round++) {
@@ -388,7 +519,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         break;
       }
       if (decodeOutput === undefined) {
-        yield* done(round, result.reply);
+        yield* done(round, result.reply, undefined, result.usage?.tokens);
         return { outcome: "done", value: result.reply as A, thread: threadOf(turn) };
       }
       // What the submitted result got wrong; undefined when nothing was submitted.
@@ -396,7 +527,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
       if (result.output !== undefined) {
         const decoded = yield* Effect.result(decodeOutput(result.output));
         if (Result.isSuccess(decoded)) {
-          yield* done(round, result.output, result.reply);
+          yield* done(round, result.output, result.reply, result.usage?.tokens);
           return { outcome: "done", value: decoded.success, thread: threadOf(turn) };
         }
         misfit = text(decoded.failure);
@@ -540,7 +671,7 @@ export type AskAnswer<Choice extends string> = {
   readonly answeredAt?: string;
 };
 
-const ASK_OPTIONS = ["title", "choices", "kind", "data", "links", "timeout"];
+const ASK_OPTIONS = ["title", "choices", "kind", "data", "links", "timeout", "approvers"];
 const ASK_CHOICE_OPTIONS = ["value", "description", "requireReason"];
 const ASK_LINK_OPTIONS = ["label", "url"];
 
@@ -602,6 +733,11 @@ export const ask = <const Choices extends ReadonlyArray<string | AskChoice>>(
     readonly data?: Schema.Json;
     readonly links?: ReadonlyArray<AskLink>;
     readonly timeout?: Parameters<typeof waitAs>[2]["timeout"];
+    /**
+     * Who the question is for, such as ["owner"] or a bot's role, shown on it so clients can
+     * offer it only to them. Who answered is recorded with the answer.
+     */
+    readonly approvers?: ReadonlyArray<string>;
   },
 ): Effect.Effect<Option.Option<AskAnswer<ChoiceValue<Choices[number]>>>, never, InRun> =>
   Effect.suspend(() => {
@@ -645,6 +781,7 @@ export const ask = <const Choices extends ReadonlyArray<string | AskChoice>>(
           ...(links.length === 0 ? {} : { links }),
           ...(kind === undefined ? {} : { kind }),
           ...(options.data === undefined ? {} : { data: options.data }),
+          ...(options.approvers === undefined ? {} : { approvers: options.approvers }),
         },
       }),
     );

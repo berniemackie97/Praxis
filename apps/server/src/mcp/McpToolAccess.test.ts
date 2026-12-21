@@ -241,7 +241,10 @@ const makeSeededThreadsLayer = () => {
   return seed.pipe(Layer.provideMerge(layerBase));
 };
 
-const threadCaller = (threadId: ThreadId): McpInvocationContext.McpInvocationScope => ({
+const threadCaller = (
+  threadId: ThreadId,
+  agentToolAccess?: McpInvocationContext.McpInvocationScope["agentToolAccess"],
+): McpInvocationContext.McpInvocationScope => ({
   environmentId: EnvironmentId.make("environment"),
   requestNamespace: `provider:${threadId}`,
   thread: {
@@ -252,6 +255,7 @@ const threadCaller = (threadId: ThreadId): McpInvocationContext.McpInvocationSco
   client: undefined,
   capabilities: new Set(["orchestration"]),
   issuedAt: 0,
+  ...(agentToolAccess === undefined ? {} : { agentToolAccess }),
 });
 
 const clientCaller = (
@@ -376,7 +380,10 @@ export const refusedAtCompileTime = () => {
 };
 
 const probeServer = () =>
-  McpHttpServer.toolkitRegistration(ProbeToolkit, layerProbeHandlers).pipe(
+  Layer.mergeAll(
+    McpHttpServer.toolkitRegistration(ProbeToolkit, layerProbeHandlers),
+    McpHttpServer.layerProfileToolAccess,
+  ).pipe(
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
     Layer.provideMerge(makeSeededThreadsLayer()),
   );
@@ -398,6 +405,9 @@ const call = (
       decodeOutcome(content.map((part) => (part.type === "text" ? part.text : "")).join("")),
     ),
     Effect.map((outcome) => ("code" in outcome ? outcome.code : outcome.ran)),
+    Effect.catchTags({
+      InvalidParams: (error) => Effect.succeed(error._tag),
+    }),
     Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
     Effect.provideService(McpSchema.McpServerClient, mcpClient),
   );
@@ -436,9 +446,37 @@ const atCeilingClient: McpInvocationContext.McpInvocationScope = {
   },
 };
 const previewOnly = { ...fullAccess, capabilities: new Set(["preview"] as const) };
+// A bot profile's allow-list is the complete set: empty allows nothing, and unknown names match nothing.
+const noProfileTools = threadCaller(fullAccessThreadId, { tools: [], skills: [] });
+const readsOnlyProfile = threadCaller(fullAccessThreadId, { tools: ["reads"], skills: [] });
+const unknownProfileTool = threadCaller(fullAccessThreadId, { tools: ["not-a-tool"], skills: [] });
+
+it.effect("a profile allow-list hides a tool from listing and search", () =>
+  Effect.gen(function* () {
+    const visible = (scope: McpInvocationContext.McpInvocationScope, tool: string) =>
+      Effect.sync(() => McpInvocationContext.hiddenByProfileToolAccess(tool)).pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+      );
+    expect(yield* visible(noProfileTools, "reads")).toBe(false);
+    expect(yield* visible(readsOnlyProfile, "reads")).toBe(true);
+    expect(yield* visible(readsOnlyProfile, "writes")).toBe(false);
+    expect(yield* visible(unknownProfileTool, "reads")).toBe(false);
+    // No profile at all is today's behavior: everything visible.
+    expect(yield* visible(threadCaller(fullAccessThreadId), "reads")).toBe(true);
+    // The proxy mechanisms stay listed; their targets and results are filtered instead.
+    expect(yield* visible(noProfileTools, "tool_search")).toBe(true);
+    expect(yield* visible(noProfileTools, "tool_call")).toBe(true);
+  }),
+);
 
 it.layer(probeServer())("local tool access", (it) => {
   it.effect.each([
+    ["reads", noProfileTools, {}, "InvalidParams"],
+    ["writes", noProfileTools, {}, "InvalidParams"],
+    ["reads", readsOnlyProfile, {}, "ran"],
+    ["writes", readsOnlyProfile, {}, "InvalidParams"],
+    ["reads", unknownProfileTool, {}, "InvalidParams"],
+
     ["reads", ended, {}, "ran"],
     ["reads", readOnlyClient, {}, "ran"],
 
