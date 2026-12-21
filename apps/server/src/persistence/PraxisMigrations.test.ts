@@ -1,12 +1,17 @@
 import { assert, describe, it } from "@effect/vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlError from "effect/sql/SqlError";
 
 import AgentProfilesMigration from "./PraxisMigrations/002_AgentProfiles.ts";
 import AgentProfileLineageMigration from "./PraxisMigrations/003_AgentProfileLineage.ts";
 import AgentProfileLiveNamesMigration from "./PraxisMigrations/004_AgentProfileLiveNames.ts";
 import { praxisMigrationManifest, runMigrations } from "./Migrations.ts";
+import * as SqlitePersistence from "./Sqlite.ts";
 
 describe("fork migration ledger", () => {
   it.effect("records fork migrations in their own table, apart from upstream's", () =>
@@ -104,5 +109,78 @@ describe("fork migration ledger", () => {
       yield* insert("new", "old");
       assert.equal((yield* Effect.exit(insert("clash", "lead")))._tag, "Failure");
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  const openRolledBackDatabase = (
+    rollBack: (sql: SqlClient.SqlClient) => Effect.Effect<void, SqlError.SqlError>,
+  ) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-praxis-upgrade-" });
+      const dbPath = path.join(directory, "state.sqlite");
+      // A full install, rolled back to an older build's fork ledger while upstream stays current.
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* runMigrations();
+        yield* rollBack(sql);
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+      return dbPath;
+    });
+
+  const assertForkLedgerCurrent = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const ledger = yield* sql<{ readonly migration_id: number }>`
+      SELECT migration_id FROM praxis_sql_migrations ORDER BY migration_id
+    `;
+    assert.deepStrictEqual(
+      ledger.map(({ migration_id }) => migration_id),
+      praxisMigrationManifest.map(([id]) => id),
+    );
+  });
+
+  it.effect("startup applies fork migrations the upstream ledger already skipped", () =>
+    Effect.gen(function* () {
+      const dbPath = yield* openRolledBackDatabase((sql) =>
+        Effect.gen(function* () {
+          yield* sql`DROP TABLE logos_memory_records`;
+          yield* sql`DROP TABLE workflow_step_attempts`;
+          yield* sql`DELETE FROM praxis_sql_migrations WHERE migration_id >= 8`;
+        }),
+      );
+
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const tables = yield* sql<{ readonly name: string }>`
+          SELECT name FROM sqlite_master
+          WHERE type = 'table' AND name IN ('logos_memory_records', 'workflow_step_attempts')
+        `;
+        assert.deepStrictEqual(tables.map(({ name }) => name).sort(), [
+          "logos_memory_records",
+          "workflow_step_attempts",
+        ]);
+        yield* assertForkLedgerCurrent;
+      }).pipe(Effect.provide(SqlitePersistence.layerFromPath(dbPath)));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("startup applies a fork migration recorded behind a newer one", () =>
+    Effect.gen(function* () {
+      const dbPath = yield* openRolledBackDatabase((sql) =>
+        Effect.gen(function* () {
+          yield* sql`DROP TABLE logos_memory_records`;
+          yield* sql`DELETE FROM praxis_sql_migrations WHERE migration_id = 8`;
+        }),
+      );
+
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const [table] = yield* sql<{ readonly name: string }>`
+          SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'logos_memory_records'
+        `;
+        assert.strictEqual(table?.name, "logos_memory_records");
+        yield* assertForkLedgerCurrent;
+      }).pipe(Effect.provide(SqlitePersistence.layerFromPath(dbPath)));
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
