@@ -5,6 +5,7 @@ import {
   type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowStep,
+  type WorkflowStepAttempt,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -17,6 +18,7 @@ import {
   groupWorkflowRuns,
   readWorkflowQuestion,
   workflowAgentSummary,
+  workflowAttemptLines,
   workflowChip,
   workflowFlowFocus,
   workflowPausedBeat,
@@ -296,6 +298,43 @@ describe("workflowSaidStart", () => {
   it("keeps a skin tone just past the limit with its emoji", () => {
     const said = `${"字".repeat(8)}👍🏽${"字".repeat(40)}`;
     expect(workflowSaidStart(said, 10)).toBe(`${"字".repeat(8)}…`);
+  });
+});
+
+describe("workflowAttemptLines", () => {
+  const attempt = (
+    attempt: number,
+    status: WorkflowStepAttempt["status"],
+    detail: string | null = null,
+  ): WorkflowStepAttempt => ({
+    name: "flaky",
+    attempt,
+    kind: "step",
+    status,
+    detail,
+    result: null,
+    startedAt: at(attempt),
+    endedAt: status === "running" ? null : at(attempt, 30),
+  });
+
+  it("says nothing about a step that was tried once", () => {
+    expect(workflowAttemptLines({ attempts: 1, history: [attempt(1, "completed")] })).toEqual([]);
+  });
+
+  it("gives each failed try with its reason, oldest first", () => {
+    expect(
+      workflowAttemptLines({
+        attempts: 3,
+        history: [
+          attempt(1, "failed", "the dependency is down"),
+          attempt(2, "failed", "it timed out"),
+          attempt(3, "completed"),
+        ],
+      }),
+    ).toEqual([
+      { attempt: 1, failed: true, text: "the dependency is down" },
+      { attempt: 2, failed: true, text: "it timed out" },
+    ]);
   });
 });
 

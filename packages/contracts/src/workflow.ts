@@ -101,6 +101,20 @@ export const WorkflowStep = Schema.Struct({
 });
 export type WorkflowStep = typeof WorkflowStep.Type;
 
+/** One try of one step: what the run's ledger keeps after the step row has moved on. */
+export const WorkflowStepAttempt = Schema.Struct({
+  name: Schema.String,
+  attempt: Schema.Number,
+  /** The step's kind when it was tried: step, agent, ask, sleep, queue or wait. */
+  kind: Schema.String,
+  status: Schema.Literals(["running", "completed", "failed"]),
+  detail: Schema.NullOr(Schema.String),
+  result: Schema.NullOr(Schema.Json),
+  startedAt: Schema.String,
+  endedAt: Schema.NullOr(Schema.String),
+});
+export type WorkflowStepAttempt = typeof WorkflowStepAttempt.Type;
+
 /** A question a run asked. Answer it with a signal to its run and name. */
 export const WorkflowQuestion = Schema.Struct({
   runId: Schema.String,
@@ -362,6 +376,8 @@ export const WorkflowRunDetail = Schema.Struct({
   questions: Schema.optional(Schema.Array(WorkflowQuestion)),
   /** Summaries of the runs it directly invoked, including runs the list leaves out. */
   children: Schema.optional(Schema.Array(WorkflowRun)),
+  /** Every try of its steps, oldest first. Absent when none was kept or from an older server. */
+  stepAttempts: Schema.optional(Schema.Array(WorkflowStepAttempt)),
 });
 export type WorkflowRunDetail = typeof WorkflowRunDetail.Type;
 

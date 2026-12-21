@@ -50,6 +50,7 @@ import WorkflowRunSubjectMigration from "../persistence/Migrations/119_WorkflowR
 import WorkflowOpenedRunReceiptsMigration from "../persistence/Migrations/122_WorkflowOpenedRunReceipts.ts";
 import WorkflowRunTagIndexMigration from "../persistence/Migrations/123_WorkflowRunTagIndex.ts";
 import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_WorkflowRunResultPreviews.ts";
+import WorkflowStepAttemptsMigration from "../persistence/PraxisMigrations/009_WorkflowStepAttempts.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import {
   Issue,
@@ -62,6 +63,9 @@ import {
 } from "./WorkflowForge.ts";
 import { issueReference, noteReference } from "./runReferences.ts";
 import { agent, ask, settleTurn } from "./workflowAgent.ts";
+import { defineStepKind } from "./stepKinds.ts";
+import { stepKind } from "./stepKinds.ts";
+import { layer as stepKindsLayer } from "../argos/workflows/stepKindRegistry.ts";
 import * as Workflows from "./Workflows.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import type { WorkflowRun, WorkflowRunStatus } from "./WorkflowStore.ts";
@@ -775,6 +779,51 @@ const triggered = [
   ),
 ];
 
+const platformKinds = () =>
+  stepKindsLayer([
+    defineStepKind({
+      id: "double",
+      title: "Double",
+      description: "Doubles a number.",
+      params: Schema.Struct({ n: Schema.Number }),
+      returns: Schema.Number,
+      run: ({ n }) => Effect.succeed(n * 2),
+    }),
+  ]);
+
+const platformLayer = () => platformKinds();
+
+const platformFlows = [
+  workflow(
+    "platform",
+    {
+      version: 1,
+      payload: Schema.Struct({}),
+      returns: Schema.Struct({ doubled: Schema.Number, reply: Schema.String }),
+    },
+    () =>
+      Effect.gen(function* () {
+        const doubled = yield* stepKind("twice", "double", { n: 21 });
+        const reviewed = yield* agent("review", {
+          brief: "review this",
+          profile: "profile:review",
+          project: "p",
+        });
+        return { doubled, reply: reviewed.value };
+      }),
+  ),
+  workflow(
+    "budgeted",
+    { version: 1, payload: Schema.Struct({}), budget: { maxAgentSteps: 1 } },
+    () =>
+      Effect.gen(function* () {
+        yield* agent("first", { brief: "one", project: "p" });
+        yield* agent("second", { brief: "two", project: "p" });
+        yield* agent("third", { brief: "three", project: "p" });
+      }),
+  ),
+];
+
 const sorted = [
   /** Tags its run, then asks a question of the kind it was started with, or of none. */
   workflow(
@@ -1100,6 +1149,8 @@ const harness = Effect.fnUntraced(function* (
   store?: typeof WorkflowStore.layer,
   agentService: (agents: ReturnType<typeof fakeAgents>) => WorkflowAgents["Service"] = (agents) =>
     agents.service,
+  // A Reference is provided without adding to the requirements type, so this layer is `never`.
+  platform: Layer.Layer<never> = Layer.empty,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -1114,6 +1165,7 @@ const harness = Effect.fnUntraced(function* (
       Effect.andThen(WorkflowOpenedRunReceiptsMigration),
       Effect.andThen(WorkflowRunTagIndexMigration),
       Effect.andThen(WorkflowRunResultPreviewsMigration),
+      Effect.andThen(WorkflowStepAttemptsMigration),
     ),
     database,
   );
@@ -1140,6 +1192,7 @@ const harness = Effect.fnUntraced(function* (
     ...pooled,
     about,
     aboutFinder,
+    ...platformFlows,
   ];
   const engineOf = (registered: ReadonlyArray<WorkflowDefinition>) =>
     WorkflowEngine.layer(registered, store).pipe(
@@ -1162,7 +1215,7 @@ const harness = Effect.fnUntraced(function* (
     TestClock.adjust("1 second").pipe(
       Effect.andThen(
         Effect.raceFirst(
-          Effect.scoped(Effect.provide(use, engineOf(registered))),
+          Effect.scoped(Effect.provide(use, engineOf(registered).pipe(Layer.provide(platform)))),
           Effect.forever(Effect.andThen(clock.await, TestClock.adjust("1 second"))),
         ),
       ),
@@ -4277,6 +4330,70 @@ it.effect("the cleanup sweep reads no cancelled run whose version has no onEnd",
           [],
           "each sweep loads the input of a cancelled run it can never clean up",
         );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a workflow runs a registered step kind and an agent under its profile", () =>
+  Effect.gen(function* () {
+    const { boot, agents } = yield* harness(undefined, undefined, platformLayer());
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("platform", {}, { idempotencyKey: "platform" });
+        const started = yield* agents.started(runId, "review/0");
+        // The step hands the profile to the launch, which resolves and narrows it.
+        assert.equal(started.profile, "profile:review");
+        assert.equal(started.prompt, "review this");
+
+        yield* agents.end(runId, "review/0", { reply: "looks good" });
+        const done = yield* workflows.waitFor(runId, status("completed"));
+        assert.deepStrictEqual(done.result, { doubled: 42, reply: "looks good" });
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an agent step stops at its budget and goes on once a person raises it", () =>
+  Effect.gen(function* () {
+    const { boot, agents } = yield* harness();
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("budgeted", {}, { idempotencyKey: "budget" });
+        const atAsk = (name: string) => (run: WorkflowRun) =>
+          run.status === "waiting" && run.detail === name;
+        const question = Effect.gen(function* () {
+          const open = yield* workflows.questions;
+          const found = open.find((candidate) => candidate.runId === runId);
+          assert.isDefined(found);
+          return found!;
+        });
+
+        yield* agents.started(runId, "first/0");
+        yield* agents.end(runId, "first/0", { reply: "done" });
+
+        // The second agent step is over the cap of one, so it asks before it starts.
+        yield* workflows.waitFor(runId, atAsk("second/budget-approval/0"));
+        const first = yield* question;
+        assert.equal(first.kind, "budget");
+        assert.deepStrictEqual((first.request as { readonly approvers?: unknown }).approvers, [
+          "owner",
+        ]);
+        yield* workflows.answer(runId, first.name, {
+          choice: "raise",
+          reason: "there is more to do",
+        });
+        yield* agents.started(runId, "second/0");
+        yield* agents.end(runId, "second/0", { reply: "done again" });
+
+        // Raised once more is a cap of two; the third asks again, and a refusal pauses the run.
+        yield* workflows.waitFor(runId, atAsk("third/budget-approval/0"));
+        const second = yield* question;
+        yield* workflows.answer(runId, second.name, { choice: "stop" });
+        const paused = yield* workflows.waitFor(runId, status("paused"));
+        assert.include(paused.detail ?? "", "budget reached");
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

@@ -76,6 +76,27 @@ t3 workflow store set <key> '<json>'
 - **Rich choices & links**: Pass `links: [{ label, url }]` and choice objects `{ value, description, requireReason }` to require an explanation before answering. Answers record `answeredAt` and `answeredBy`.
 - **Subjects**: Call `subject(issueOrPrOrThreadOrUrl)` (or pass `{ subject }` to `start(...)`) to display and link the target item in run lists, issue/PR views, and `t3 workflow list --subject <url>`. An issue or pull request view, and `--subject`, also show the runs that opened or touched that item, not only the run it is the subject of.
 
+## Step kinds
+
+A registered step kind does one common job through the server's own services, journaled like any step:
+
+```ts
+const page =
+  yield *
+  T3.stepKind("fetch docs", "http.request", {
+    method: "GET",
+    url: "https://example.com/docs",
+    credential: { provider: "one", reference: "docs-api" }, // read at run time, never stored
+  });
+```
+
+The workflow platform registers `http.request`, `mcp.call`, `knowledge.search`, `knowledge.open`, `memory.search` and `memory.propose`. A kind declares the params it takes and the result it gives, so a definition is checked before it runs, and a server without a connector says which one is missing instead of hanging. `mcp.call` and the memory kinds need their connector set up on the server.
+
+## Budgets and approvals
+
+- **Budgets**: a workflow or one agent step can declare `budget: { maxAgentSteps: 8, maxTokens: 200_000 }`. At the cap the step asks a question of kind `budget`: raise it (say why) and it goes on, or stop it and the run pauses with the reason. `raiseBy` says how much an approval adds.
+- **Approvals**: `ask` questions can list `approvers: ["owner", …]`, a policy shown on the question so clients offer it to the right person. Who answered is recorded with the answer.
+
 ## Concurrency limits
 
 - **Whole-workflow cap**: Set `concurrency: 4` in workflow options.
@@ -84,7 +105,8 @@ t3 workflow store set <key> '<json>'
 
 ## Triggers
 
-- **Schedules**: `every` runs on an interval; `daily` runs at a local time of day (skipped if missed by >10 minutes while offline).
+- **Schedules**: `every` runs on an interval; `daily` runs at a local time of day; `cron("0 9 * * 1-5", { timezone: "America/New_York" })` runs on a five-field cron expression, on the server's clock when no timezone is named. A time missed by more than 10 minutes while offline is skipped by default.
+- **Catch-up and concurrency**: a schedule can declare `{ catchUp: "skip_missed" | "coalesce" | "queue", concurrency: "skip" | "coalesce" | "queue" }`. Catch-up decides what a tick missed while the server was down is worth: nothing, one run for the latest, or one for each (up to 100). Concurrency decides what a tick does while a run of the workflow is still going: drop it, keep one pending, or start it anyway.
 - **Webhooks**: Run `t3 workflow hooks` to get each hook's secret path (prepend your server URL). Deduplicates retries by delivery header (e.g. `X-GitHub-Delivery`), rejects bodies >1 MiB, and rate-limits to 60 runs/min (`429`). Blocked if managed policy disables webhooks.
 - **Issues & PRs**: Triggers automatically on new issues or PRs via **Settings → Source control & issues** (polled ~every minute; only items opened after the workflow first loads).
 
@@ -92,7 +114,8 @@ t3 workflow store set <key> '<json>'
 
 Open **Open workflows** from the command palette (web/desktop). **Needs you** lists the questions waiting on you and moves to the next one once you answer; **All runs** lists recent runs, along with any older ones that still need you. Either way, pick a run to answer its question right there (press a number, then Enter), open its linked issue or pull request with L, read its steps and agent threads, or resume or cancel it. J and K move through the list.
 
-- **Agent steps**: Each `agent` step runs in a regular thread (hidden from sidebar lists) that you can open live from the run. Supports custom `workspace`, `runtimeMode`, `interactionMode`, `title`, typed `returns`, and [linked environments](./remote-access.md#link-another-environment).
+- **Agent steps**: Each `agent` step runs in a regular thread (hidden from sidebar lists) that you can open live from the run. Supports custom `workspace`, `runtimeMode`, `interactionMode`, `title`, typed `returns`, `profile` (the bot or agent profile the thread runs as, narrowed under the run's own authority, with its instructions, model preference and runtime-mode ceiling), a `budget`, and [linked environments](./remote-access.md#link-another-environment).
 - **Retries & pausing**: Failed code steps auto-retry after 5, 20, and 80 minutes (or immediately on **Resume**). Failed or timed-out agent steps pause for manual resume (offline-start failures auto-retry). Cancelling stops active agent turns and child runs permanently.
+- **Run history**: A run shows each step's latest state, and every try behind it (when it started and ended, what it produced, why it failed), with the run's own result and error.
 - **Skipped runs**: Up to 500 skipped top-level runs are kept per workflow (configurable via **Settings → Labs → Skipped runs kept** or `"workflowSkippedRunsKept"` in `settings.json`).
 - **Always-on requirement**: Runs only advance while the server that started them is online.
