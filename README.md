@@ -1,27 +1,17 @@
 # Praxis
 
-Praxis is an agent workspace: a local-first control plane for coding agents with a persistent
-memory system, a workforce of configurable agents, and workflow automation. It is built on a fork
-of [T3 Code](https://github.com/pingdotgg/t3code).
+Praxis is a local-first workspace for coding agents, built on [T3 Code](https://github.com/pingdotgg/t3code).
+Give a bot a recurring job, such as reviewing diffs, and bring it into a project thread with `@`.
 
-> **Unofficial fork.** Praxis is not affiliated with, endorsed by, or supported by T3 Tools, Inc.
-> "T3 Code", its wordmark, logos and app icons are trademarks of T3 Tools, Inc. The upstream source
-> is MIT-licensed; this fork keeps that license and its copyright notices. See
-> [TRADEMARK.md](./TRADEMARK.md) and [LICENSE](./LICENSE).
+![Praxis shows Reviewer and Scout in the sidebar and in a thread’s mention menu.](docs/praxis/images/hero.png)
 
-## Architecture
+## Working with bots
 
-The product is named **Praxis**; its internal pillars are:
+- Create a bot from the sidebar and give it a name and instructions.
+- Type `@` in a thread to choose a bot alongside files from the project.
+- Open **Settings → Agent profiles** to edit a bot’s role, set its permissions, or archive it.
 
-- **Techne** - the UI: web, desktop and mobile clients.
-- **Logos** - memory, knowledge, the "second brain", and self-learning.
-- **Argos** - workforce and orchestration: agent identity and personalities, bots creating bots,
-  delegation, and workflow automation.
-
-Shared infrastructure - provider adapters, Git and worktrees, terminals, checkpoints,
-authentication and transport - sits outside the pillars. The architecture and repository map live
-in [docs/praxis/architecture.md](./docs/praxis/architecture.md); the upstream sync strategy is in
-[docs/praxis/upstream-sync.md](./docs/praxis/upstream-sync.md).
+![Agent profiles for Reviewer, which flags risks in diffs, and Scout, which researches docs and APIs.](docs/praxis/images/agent-profiles.png)
 
 ## Install
 
@@ -61,6 +51,19 @@ cd android && ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a \
 # app/build/outputs/apk/release/app-release.apk
 ```
 
+## Run locally
+
+With [Vite+](https://viteplus.dev/guide/) installed, run these commands from the repository root.
+
+```sh
+vp i                  # install workspace dependencies
+vp run dev            # run the dev server and web app
+vp run check:changed  # format, lint, types and tests for changed packages
+```
+
+This starts the server and web app. See the [development guide](docs/operations/00_development.md)
+for first-run setup and the [contributor guide](AGENTS.md) for repository conventions.
+
 ## Releases
 
 Releases are published to this repository's GitHub Releases and are what the app updaters read.
@@ -96,18 +99,19 @@ npx vercel --prod                          # after `vercel login`, or with VERCE
 `apps/marketing/vercel.ts` holds the Vercel project configuration, so a Vercel deploy needs only
 credentials. Any static host works with the `dist` folder.
 
-## Development
+## Architecture and docs
 
-Requirements and the first-checkout runbook: [docs/operations/00_development.md](./docs/operations/00_development.md).
-Repository conventions for contributors (human or agent): [AGENTS.md](./AGENTS.md).
+The [architecture plan](docs/praxis/architecture.md) divides Praxis into three pillars.
+**Techne** covers the clients and interactive sessions, **Logos** covers memory and knowledge,
+and **Argos** covers agent profiles, delegation, and workflows.
 
-```sh
-vp i                  # install workspace dependencies
-vp run dev            # run the dev server and web app
-vp run check:changed  # format, lint, types and tests for changed packages
-```
+Browse [Praxis design and planning docs](docs/praxis/) or read the
+[internals guides](docs/internals/) for provider integration, authentication, and transport.
 
-## License
+## Attribution and license
 
-MIT. Upstream T3 Code copyright and license notices are preserved. Praxis branding and
-modifications are separate from T3 Tools, Inc.
+Praxis is an **unofficial fork** of T3 Code. T3 Tools, Inc. does not sponsor, endorse, or support
+Praxis and is not affiliated with it. The T3 Code name, wordmark, logos, and app icons are
+[trademarks of T3 Tools, Inc.](TRADEMARK.md)
+
+The source retains the upstream [MIT license](LICENSE) and copyright notice.
