@@ -56,9 +56,56 @@ private struct ActionPayload: Codable {
 
 /// One agent thread's view of one app. Keying by thread keeps two threads from
 /// overwriting each other's element maps while they drive the same app.
-struct SessionKey: Hashable {
-  let threadId: String
-  let pid: pid_t
+public struct SessionKey: Hashable, Sendable {
+  public let threadId: String
+  public let pid: pid_t
+
+  public init(threadId: String, pid: pid_t) {
+    self.threadId = threadId
+    self.pid = pid
+  }
+}
+
+/// Bounded LRU session store that prunes dead entries before evicting live ones.
+public final class BoundedSessionCache<Key: Hashable, Value> {
+  private struct Entry {
+    var value: Value
+    var lastUsed: UInt64
+  }
+
+  private let capacity: Int
+  private var entries: [Key: Entry] = [:]
+  private var tick: UInt64 = 0
+
+  public init(capacity: Int = 4) {
+    self.capacity = max(1, capacity)
+  }
+
+  public var count: Int { entries.count }
+
+  public func get(_ key: Key, isAlive: (Value) -> Bool) -> Value? {
+    guard var entry = entries[key] else { return nil }
+    guard isAlive(entry.value) else {
+      entries.removeValue(forKey: key)
+      return nil
+    }
+    tick += 1
+    entry.lastUsed = tick
+    entries[key] = entry
+    return entry.value
+  }
+
+  public func insert(_ value: Value, for key: Key, isAlive: (Value) -> Bool) {
+    entries.removeValue(forKey: key)
+    entries = entries.filter { isAlive($0.value.value) }
+    while entries.count >= capacity,
+      let oldest = entries.min(by: { $0.value.lastUsed < $1.value.lastUsed })
+    {
+      entries.removeValue(forKey: oldest.key)
+    }
+    tick += 1
+    entries[key] = Entry(value: value, lastUsed: tick)
+  }
 }
 
 private final class AppSession {
@@ -183,7 +230,7 @@ public enum CoordinateMapper {
 }
 
 public final class ComputerUseService {
-  private var sessions: [SessionKey: AppSession] = [:]
+  private let sessions = BoundedSessionCache<SessionKey, AppSession>(capacity: 4)
   private let accessibilityTrusted: () -> Bool
   private let screenLocked: () -> Bool
 
@@ -415,16 +462,12 @@ public final class ComputerUseService {
   ) throws -> AppSession {
     try requireUsableSession()
     let key = SessionKey(threadId: threadId, pid: app.processIdentifier)
-    if let existing = sessions[key], !app.isTerminated {
+    if let existing = sessions.get(key, isAlive: { !$0.running.isTerminated }) {
       if shouldRefresh {
         try refreshWindow(for: existing)
       }
       existing.lastUsed = Date()
       return existing
-    }
-    sessions.removeValue(forKey: key)
-    while sessions.count >= 4, let oldest = sessions.min(by: { $0.value.lastUsed < $1.value.lastUsed }) {
-      sessions.removeValue(forKey: oldest.key)
     }
     let axApplication = Accessibility.application(pid: app.processIdentifier)
     guard let window = Accessibility.keyWindow(axApplication) else {
@@ -444,7 +487,7 @@ public final class ComputerUseService {
       windowTitle: Accessibility.stringAttribute(window, kAXTitleAttribute as String) ?? "",
       scale: scale
     )
-    sessions[key] = session
+    sessions.insert(session, for: key, isAlive: { !$0.running.isTerminated })
     return session
   }
 
@@ -530,6 +573,12 @@ public final class ComputerUseService {
         "Element \(index) is not in the latest state. Call get_app_state again."
       )
     }
+    guard Accessibility.isValid(element) else {
+      throw ComputerUseFailure(
+        "stale_element",
+        "Element \(index) is no longer valid. Call get_app_state again."
+      )
+    }
     return element
   }
 
@@ -544,8 +593,9 @@ public final class ComputerUseService {
 
   /** A mouse click must land on screen; ask the app to scroll the element into view first. */
   private func revealIfNeeded(_ element: AXUIElement, in session: AppSession) throws {
+    let windowFrame = Accessibility.frame(session.window) ?? session.windowFrame
     guard let frame = Accessibility.frame(element),
-      Interaction.needsReveal(frame: frame, windowFrame: session.windowFrame)
+      Interaction.needsReveal(frame: frame, windowFrame: windowFrame)
     else { return }
     let scrollToVisible = "AXScrollToVisible"
     if Accessibility.actionNames(element).contains(scrollToVisible) {
@@ -582,6 +632,7 @@ public final class ComputerUseService {
   }
 
   private func click(_ params: JSONValue) throws -> JSONValue {
+    try requireUsableSession()
     let app = try runningApp(params)
     let session = try session(for: app, threadId: threadId(params))
     let button = params["mouseButton"]?.stringValue ?? "left"
@@ -638,6 +689,7 @@ public final class ComputerUseService {
   }
 
   private func performSecondaryAction(_ params: JSONValue) throws -> JSONValue {
+    try requireUsableSession()
     let app = try runningApp(params)
     let session = try session(for: app, threadId: threadId(params))
     guard let index = params["elementIndex"]?.stringValue,
@@ -668,6 +720,7 @@ public final class ComputerUseService {
   }
 
   private func setValue(_ params: JSONValue) throws -> JSONValue {
+    try requireUsableSession()
     let app = try runningApp(params)
     let session = try session(for: app, threadId: threadId(params))
     guard let index = params["elementIndex"]?.stringValue,
@@ -704,6 +757,7 @@ public final class ComputerUseService {
   }
 
   private func selectText(_ params: JSONValue) throws -> JSONValue {
+    try requireUsableSession()
     let app = try runningApp(params)
     let session = try session(for: app, threadId: threadId(params))
     guard let index = params["elementIndex"]?.stringValue,
@@ -754,6 +808,7 @@ public final class ComputerUseService {
   }
 
   private func scroll(_ params: JSONValue) throws -> JSONValue {
+    try requireUsableSession()
     let app = try runningApp(params)
     let session = try session(for: app, threadId: threadId(params))
     guard let index = params["elementIndex"]?.stringValue,
@@ -802,6 +857,7 @@ public final class ComputerUseService {
   }
 
   private func drag(_ params: JSONValue) throws -> JSONValue {
+    try requireUsableSession()
     let app = try runningApp(params)
     let session = try session(for: app, threadId: threadId(params))
     guard let fromX = params["fromX"]?.doubleValue,
