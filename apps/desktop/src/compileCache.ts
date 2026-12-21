@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- enables Node's module compile cache at process start, before any Effect runtime exists
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
 import { enableRuntimeCompileCache } from "../../../scripts/lib/compile-cache.ts";
 import { enablePreparedServerCache } from "../../../scripts/lib/server-compile-cache.ts";
 
@@ -13,7 +14,11 @@ try {
       process.platform === "linux"
         ? process.env.XDG_CACHE_HOME || NodePath.join(NodeOS.homedir(), ".cache")
         : NodeOS.tmpdir();
-    const directory = NodePath.join(cacheRoot, "t3code", "compile-cache");
+    const directory = NodePath.join(
+      cacheRoot,
+      PRAXIS_BRAND.identifiers.electronProfileDirName,
+      "compile-cache",
+    );
     const prepared =
       process.env.ELECTRON_RUN_AS_NODE === "1" &&
       enablePreparedServerCache(process.argv[1] ?? "", directory);

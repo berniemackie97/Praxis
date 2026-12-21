@@ -5,7 +5,8 @@ import { CommandAvailability, WindowsShellEnvironment } from "@t3tools/shared/sh
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import { fixPath, PosixShellProbeExecFile, refreshWindowsPath } from "./os-jank.ts";
+import { DEFAULT_PORT } from "./config.ts";
+import { fixPath, PosixShellProbeExecFile, refreshWindowsPath, resolveBaseDir } from "./os-jank.ts";
 
 it.effect("hydrates PATH when the desktop handoff is absent", () =>
   Effect.gen(function* () {
@@ -128,5 +129,16 @@ it.effect("adds a directory an installer wrote to the registry after launch", ()
     );
 
     assert.deepEqual(env, { PATH: `C:\\Tools;C:\\Windows;${installed}` });
+  }),
+);
+
+it.effect("defaults server home to ~/.praxis and port to 4773, clear of upstream T3 Code", () =>
+  Effect.gen(function* () {
+    const baseDir = yield* resolveBaseDir(undefined).pipe(
+      Effect.provideService(HostProcess.HomeDirectory, "/Users/alice"),
+      Effect.provide(NodeServices.layer),
+    );
+    assert.equal(baseDir, "/Users/alice/.praxis");
+    assert.equal(DEFAULT_PORT, 4773);
   }),
 );
