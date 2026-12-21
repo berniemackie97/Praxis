@@ -2326,8 +2326,131 @@ export const copyDirectoryPreservingSymlinks = Effect.fn("copyDirectoryPreservin
   },
 );
 
+const WORKSPACE_RUNTIME_IMPORT_PATTERN =
+  /\b(?:require|import)\s*\(\s*["'](@t3tools\/[^"']+)["']\s*\)/gu;
+
+const findWorkspaceRuntimeImports = Effect.fn("findWorkspaceRuntimeImports")(function* (
+  rootDir: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const violations: string[] = [];
+  const pendingDirs = [rootDir];
+
+  while (pendingDirs.length > 0) {
+    const dir = pendingDirs.pop()!;
+    for (const entry of yield* fs.readDirectoryEntries(dir)) {
+      const entryPath = path.join(dir, entry.name);
+      if (entry.type === "Directory") {
+        pendingDirs.push(entryPath);
+        continue;
+      }
+      if (entry.type !== "File" || !entry.name.endsWith(".cjs")) continue;
+      const source = yield* fs.readFileString(entryPath);
+      const matches = [
+        ...new Set(
+          [...source.matchAll(WORKSPACE_RUNTIME_IMPORT_PATTERN)].map((match) => match[1]!),
+        ),
+      ];
+      if (matches.length > 0) {
+        const relativePath = path.relative(rootDir, entryPath).replaceAll("\\", "/");
+        violations.push(`${relativePath}: ${matches.join(", ")}`);
+      }
+    }
+  }
+
+  return violations;
+});
+
+const verifyPackagedDesktopDistIsSelfContained = Effect.fn(
+  "verifyPackagedDesktopDistIsSelfContained",
+)(function* (input: {
+  readonly probeApp: string;
+  readonly probeRoot: string;
+  readonly verbose: boolean;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const desktopDistDir = path.join(input.probeApp, "apps/desktop/dist-electron");
+  const hasDesktopDist = yield* fs.exists(desktopDistDir).pipe(Effect.orElseSucceed(() => false));
+  if (!hasDesktopDist) {
+    return undefined;
+  }
+
+  const workspaceImportViolations = yield* findWorkspaceRuntimeImports(desktopDistDir).pipe(
+    Effect.mapError(
+      (cause) =>
+        new BundleNotSelfContainedError({
+          exitCode: -1,
+          output: `Could not scan packaged desktop bundles under ${desktopDistDir}: ${String(cause)}`,
+        }),
+    ),
+  );
+  if (workspaceImportViolations.length > 0) {
+    return yield* new BundleNotSelfContainedError({
+      exitCode: -1,
+      output: `Packaged desktop bundles retain runtime imports of workspace packages that are not staged in app.asar:\n${workspaceImportViolations.join("\n")}`,
+    });
+  }
+
+  const compileCachePath = path.join(desktopDistDir, "compileCache.cjs");
+  if (!(yield* fs.exists(compileCachePath).pipe(Effect.orElseSucceed(() => false)))) {
+    return yield* new BundleNotSelfContainedError({
+      exitCode: -1,
+      output: `Expected packaged desktop compile cache entry at ${compileCachePath}.`,
+    });
+  }
+
+  const cacheProbeDir = path.join(input.probeRoot, "compile-cache-probe");
+  yield* fs.makeDirectory(cacheProbeDir, { recursive: true });
+  yield* runCommand(
+    ChildProcess.make(process.execPath, ["--no-global-search-paths", compileCachePath], {
+      cwd: input.probeApp,
+      stdout: "pipe",
+      stderr: "pipe",
+      env: {
+        ...process.env,
+        APPIMAGE: "",
+        NODE_PATH: "",
+        XDG_CACHE_HOME: cacheProbeDir,
+        TMPDIR: cacheProbeDir,
+        TEMP: cacheProbeDir,
+        TMP: cacheProbeDir,
+      },
+    }),
+    {
+      label: "desktop boot preload self-containment check (node compileCache.cjs)",
+      verbose: input.verbose,
+    },
+  ).pipe(
+    Effect.timeout(BUNDLE_SELF_CHECK_TIMEOUT),
+    Effect.catchTags({
+      TimeoutError: () =>
+        Effect.fail(
+          new BundleNotSelfContainedError({
+            exitCode: -1,
+            output: `The packaged desktop compile cache preload did not finish within ${Duration.toSeconds(BUNDLE_SELF_CHECK_TIMEOUT)}s.`,
+          }),
+        ),
+      BuildCommandFailedError: (error) =>
+        Effect.fail(
+          new BundleNotSelfContainedError({
+            exitCode: error.exitCode,
+            output: `${error.stderrTail ?? ""}${error.stdoutTail ?? ""}`.trim(),
+          }),
+        ),
+    }),
+  );
+
+  return { compileCachePath, cacheProbeDir } as const;
+});
+
 export const verifyPackagedBundleIsSelfContained = Effect.fn("verifyPackagedBundleIsSelfContained")(
-  function* (input: { readonly asarPath: string; readonly verbose: boolean }) {
+  function* (input: {
+    readonly asarPath: string;
+    readonly verbose: boolean;
+    readonly checkServer?: boolean;
+  }) {
     // A PR preview's bundle is untrusted and this job may hold signing secrets, so never run it.
     if (yield* Config.Boolean("T3CODE_DESKTOP_UNTRUSTED_BUNDLE").pipe(Config.withDefault(false))) {
       yield* Effect.log(
@@ -2363,6 +2486,15 @@ export const verifyPackagedBundleIsSelfContained = Effect.fn("verifyPackagedBund
       }
     }
 
+    const desktopProbe = yield* verifyPackagedDesktopDistIsSelfContained({
+      probeApp,
+      probeRoot,
+      verbose: input.verbose,
+    });
+    if (input.checkServer === false) {
+      return;
+    }
+
     const entryPoint = path.join(probeApp, "apps/server/dist/bin.mjs");
     if (!(yield* fs.exists(entryPoint).pipe(Effect.orElseSucceed(() => false)))) {
       return yield* new BundleNotSelfContainedError({
@@ -2375,12 +2507,29 @@ export const verifyPackagedBundleIsSelfContained = Effect.fn("verifyPackagedBund
       ChildProcess.make(
         process.execPath,
         // Clearing NODE_PATH leaves CommonJS global fallbacks; disable them so host packages cannot satisfy missing dependencies.
-        ["--no-global-search-paths", entryPoint, "--version"],
+        [
+          "--no-global-search-paths",
+          ...(desktopProbe ? ["--require", desktopProbe.compileCachePath] : []),
+          entryPoint,
+          "--version",
+        ],
         {
           cwd: probeApp,
           stdout: "pipe",
           stderr: "pipe",
-          env: { ...process.env, NODE_PATH: "" },
+          env: {
+            ...process.env,
+            APPIMAGE: "",
+            NODE_PATH: "",
+            ...(desktopProbe
+              ? {
+                  XDG_CACHE_HOME: desktopProbe.cacheProbeDir,
+                  TMPDIR: desktopProbe.cacheProbeDir,
+                  TEMP: desktopProbe.cacheProbeDir,
+                  TMP: desktopProbe.cacheProbeDir,
+                }
+              : {}),
+          },
         },
       ),
       {
@@ -3482,7 +3631,16 @@ export const verifyWindowsPackagedRuntime = Effect.fn(
   readonly targetArch: typeof BuildArch.Type;
   readonly verbose: boolean;
 }) {
+  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const desktopAsarPath = path.join(input.packagedAppDir, "resources", "app.asar");
+  if (yield* fs.exists(desktopAsarPath).pipe(Effect.orElseSucceed(() => false))) {
+    yield* verifyPackagedBundleIsSelfContained({
+      asarPath: desktopAsarPath,
+      verbose: input.verbose,
+      checkServer: false,
+    });
+  }
   const asarPath = path.join(input.packagedAppDir, "resources", WINDOWS_SERVER_ASAR_RESOURCE);
   yield* verifyWindowsPrimaryFffNativeLoad({ ...input, asarPath });
   const hostPlatform = yield* HostProcess.Platform;
