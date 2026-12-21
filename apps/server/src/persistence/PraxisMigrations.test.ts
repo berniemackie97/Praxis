@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
@@ -10,7 +11,7 @@ import * as SqlError from "effect/sql/SqlError";
 import AgentProfilesMigration from "./PraxisMigrations/002_AgentProfiles.ts";
 import AgentProfileLineageMigration from "./PraxisMigrations/003_AgentProfileLineage.ts";
 import AgentProfileLiveNamesMigration from "./PraxisMigrations/004_AgentProfileLiveNames.ts";
-import { praxisMigrationManifest, runMigrations } from "./Migrations.ts";
+import { checkMigrations, praxisMigrationManifest, runMigrations } from "./Migrations.ts";
 import * as SqlitePersistence from "./Sqlite.ts";
 
 describe("fork migration ledger", () => {
@@ -181,6 +182,94 @@ describe("fork migration ledger", () => {
         assert.strictEqual(table?.name, "logos_memory_records");
         yield* assertForkLedgerCurrent;
       }).pipe(Effect.provide(SqlitePersistence.layerFromPath(dbPath)));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  const assertBadState = (
+    error: { readonly _tag: string; readonly message: string },
+    snippet: string,
+  ) => {
+    assert.strictEqual(error._tag, "MigrationError");
+    assert.isTrue("kind" in error && error.kind === "BadState");
+    assert.include(error.message, snippet);
+  };
+
+  it.effect("treats the never-shipped gap id 7 as current and rejects a stray row at 7", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations();
+      assert.isFalse(new Set<number>(praxisMigrationManifest.map(([id]) => id)).has(7));
+
+      const state = yield* checkMigrations();
+      assert.isFalse(state.pending);
+      assert.deepStrictEqual(state.praxisPending, []);
+
+      // Current DB with the manifest gap succeeds without write locks or DDL.
+      yield* sql`PRAGMA query_only = ON`;
+      assert.deepStrictEqual(yield* runMigrations(), []);
+      yield* sql`PRAGMA query_only = OFF`;
+
+      yield* sql`INSERT INTO praxis_sql_migrations (migration_id, name) VALUES (7, 'NeverShipped')`;
+      assertBadState(
+        yield* Effect.flip(runMigrations()),
+        "7_NeverShipped (this build has no fork migration 7)",
+      );
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("refuses renamed or unknown fork migrations before writing or checkpointing WAL", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+
+      // 1. Renamed fork migration: refused before journal_mode = WAL or any upstream migration.
+      const renamedDbPath = yield* openRolledBackDatabase((sql) =>
+        Effect.gen(function* () {
+          yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id = (SELECT MAX(migration_id) FROM effect_sql_migrations)`;
+          yield* sql`UPDATE praxis_sql_migrations SET name = 'OldLogosMemory' WHERE migration_id = 8`;
+        }),
+      );
+      const renamedBefore = yield* fs.readFile(renamedDbPath);
+      assertBadState(
+        yield* Effect.void.pipe(
+          Effect.provide(SqlitePersistence.layerFromPath(renamedDbPath)),
+          Effect.flip,
+        ),
+        "8_LogosMemory (recorded: OldLogosMemory)",
+      );
+      assert.deepEqual(yield* fs.readFile(renamedDbPath), renamedBefore);
+
+      // 2. Newer fork migration committed only in WAL: refused read-only without checkpointing.
+      const walDbPath = yield* openRolledBackDatabase(() => Effect.void);
+      const { main, wal } = yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`PRAGMA journal_mode = WAL`;
+        const main = yield* fs.readFile(walDbPath);
+        yield* sql`INSERT INTO praxis_sql_migrations (migration_id, name) VALUES (10, 'FutureForkFeature')`;
+        return { main, wal: yield* fs.readFile(`${walDbPath}-wal`) };
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: walDbPath })));
+      yield* fs.writeFile(walDbPath, main);
+      yield* fs.writeFile(`${walDbPath}-wal`, wal);
+
+      const opened: Array<NodeSqliteClient.SqliteClientConfig> = [];
+      const recordingLayer = Layer.succeed(SqlitePersistence.SqliteClientLayer, (config) => {
+        opened.push(config);
+        return NodeSqliteClient.layer(config);
+      });
+      assertBadState(
+        yield* Effect.void.pipe(
+          Effect.provide(
+            SqlitePersistence.layerFromPath(walDbPath).pipe(Layer.provide(recordingLayer)),
+          ),
+          Effect.flip,
+        ),
+        "10_FutureForkFeature (this build has no fork migration 10)",
+      );
+      assert.isTrue(
+        opened.some((config) => config.filename === walDbPath && config.readonly === true),
+      );
+      assert.isFalse(opened.some((config) => !config.readonly));
+      assert.deepEqual(yield* fs.readFile(walDbPath), main);
+      assert.deepEqual(yield* fs.readFile(`${walDbPath}-wal`), wal);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
