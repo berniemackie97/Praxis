@@ -22948,6 +22948,6 @@
   "b17016af35d91d2a": [["name"], " の子 · 深さ ", ["number"]],
   "20a7382c69cbb085": [" · 子: ", ["names"]],
   "513e3734f1686563": [["project"], " (削除済み)"],
-  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
-  "0529ffb6aadfac9f": "beta mac macos desktop control apps accessibility screenshot click type key window"
+  "c4b6cacd294ab0e6": "アクセシビリティとスクリーンショットを使って、エージェントがこの Mac 上のアプリを確認・操作できるようにします。フルアクセスモードと macOS の権限も必要です。オフにするとツールは非表示になります。",
+  "0529ffb6aadfac9f": "beta mac macos コンピューター操作 デスクトップ 操作 アプリ アクセシビリティ スクリーンショット クリック 入力 キー ウィンドウ"
 }

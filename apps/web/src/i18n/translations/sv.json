@@ -23852,6 +23852,6 @@
   "b17016af35d91d2a": ["Barn till ", ["name"], " · djup ", ["number"]],
   "20a7382c69cbb085": [" · barn: ", ["names"]],
   "513e3734f1686563": [["project"], " (borttaget)"],
-  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
-  "0529ffb6aadfac9f": "beta mac macos desktop control apps accessibility screenshot click type key window"
+  "c4b6cacd294ab0e6": "Låter agenter se och styra appar på den här Macen via hjälpmedel och skärmdumpar. Kräver även full åtkomst och macOS-behörigheter. Av döljer verktygen.",
+  "0529ffb6aadfac9f": "beta mac macos datoranvändning skrivbord styrning appar hjälpmedel skärmdump klicka skriva tangent fönster"
 }

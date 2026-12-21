@@ -1,4 +1,7 @@
-import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
+import {
+  backgroundCompactionDescription,
+  computerUseDescription,
+} from "@t3tools/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -245,11 +248,7 @@ function LabsSettings() {
         <GroupedSection
           key="computer-use"
           title={m(msg`Beta: ${{ feature: m(msg("Computer use")) }}`)}
-          footer={m(
-            msg(
-              "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
-            ),
-          )}
+          footer={m(computerUseDescription)}
         >
           {environments.map((entry) => (
             <MachineBetaRow

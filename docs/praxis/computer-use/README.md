@@ -48,9 +48,7 @@ entry is needed. See [Tools](../../user/tools.md#computer-use-on-macos).
   tools. `click` has three scenarios; `press_key` and `type_text` share one.
 - Static interface facts: the IPC model, AX strategy and session lifecycle in
   [behavioral-spec.md](behavioral-spec.md) §3.5 come from shipped metadata only.
-- Swift unit tests: 22/22.
+- Swift unit tests: 27/27.
 - Contract tests: 4/4, plus the computer-use Labs setting test.
 - Audit test: 1/1.
-- Full `check:changed`: every task passes except the repository test task,
-  whose remaining failures are unrelated fixtures and a missing Playwright
-  browser. See [conformance.md](conformance.md).
+- Full `check:changed`: passes (exit 0). See [conformance.md](conformance.md).

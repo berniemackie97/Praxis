@@ -25710,6 +25710,6 @@
   "b17016af35d91d2a": ["Dziecko ", ["name"], " · głębokość ", ["number"]],
   "20a7382c69cbb085": [" · dzieci: ", ["names"]],
   "513e3734f1686563": [["project"], " (usunięto)"],
-  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
-  "0529ffb6aadfac9f": "beta mac macos desktop control apps accessibility screenshot click type key window"
+  "c4b6cacd294ab0e6": "Pozwala agentom widzieć i obsługiwać aplikacje na tym Macu przez ułatwienia dostępu i zrzuty ekranu. Wymaga też trybu pełnego dostępu oraz uprawnień macOS. Wyłączenie ukrywa narzędzia.",
+  "0529ffb6aadfac9f": "beta mac macos sterowanie komputerem pulpitem aplikacje ułatwienia dostępu zrzut ekranu kliknij wpisz klawisz okno"
 }

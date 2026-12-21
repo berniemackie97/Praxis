@@ -15521,7 +15521,7 @@
   "eb1790e015a8b351": ["+", ["percent"], "% Сброс через мгновение"],
   "8e371011c030c973": ["+", ["percent"], "% через ", ["duration"]],
   "69b9a667f6add019": ["Ссылка в ", ["source"]],
-  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
-  "8ef75b325801f87b": "computer use",
-  "353c88a30e0ef98e": "desktop control"
+  "c4b6cacd294ab0e6": "Позволяет агентам видеть приложения на этом Mac и управлять ими через Универсальный доступ и снимки экрана. Также требуются режим полного доступа и разрешения macOS. При выключении инструменты скрыты.",
+  "8ef75b325801f87b": "управление компьютером",
+  "353c88a30e0ef98e": "управление рабочим столом"
 }

@@ -13791,7 +13791,7 @@
   "eb1790e015a8b351": ["+", ["percent"], "% 곧 초기화됨"],
   "8e371011c030c973": [["duration"], " 후 +", ["percent"], "%"],
   "69b9a667f6add019": [["source"], "의 참조"],
-  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
-  "8ef75b325801f87b": "computer use",
-  "353c88a30e0ef98e": "desktop control"
+  "c4b6cacd294ab0e6": "에이전트가 손쉬운 사용과 스크린샷을 통해 이 Mac의 앱을 보고 제어할 수 있습니다. 전체 액세스 모드와 macOS 권한도 필요합니다. 끄면 도구가 숨겨집니다.",
+  "8ef75b325801f87b": "컴퓨터 사용",
+  "353c88a30e0ef98e": "데스크톱 제어"
 }

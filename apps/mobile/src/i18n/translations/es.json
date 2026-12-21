@@ -14651,7 +14651,7 @@
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
   "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
   "69b9a667f6add019": ["Referencia en ", ["source"]],
-  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
-  "8ef75b325801f87b": "computer use",
-  "353c88a30e0ef98e": "desktop control"
+  "c4b6cacd294ab0e6": "Permite a los agentes ver y controlar apps en este Mac mediante accesibilidad y capturas de pantalla. También requiere el modo de acceso completo y permisos de macOS. Al desactivarlo, se ocultan las herramientas.",
+  "8ef75b325801f87b": "uso del ordenador",
+  "353c88a30e0ef98e": "control de escritorio"
 }

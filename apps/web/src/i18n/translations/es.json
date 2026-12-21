@@ -24021,6 +24021,6 @@
   "b17016af35d91d2a": ["Hijo de ", ["name"], " · profundidad ", ["number"]],
   "20a7382c69cbb085": [" · hijos: ", ["names"]],
   "513e3734f1686563": [["project"], " (eliminado)"],
-  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
-  "0529ffb6aadfac9f": "beta mac macos desktop control apps accessibility screenshot click type key window"
+  "c4b6cacd294ab0e6": "Permite a los agentes ver y controlar apps en este Mac mediante accesibilidad y capturas de pantalla. También requiere el modo de acceso completo y permisos de macOS. Al desactivarlo, se ocultan las herramientas.",
+  "0529ffb6aadfac9f": "beta mac macos uso del ordenador control escritorio apps accesibilidad captura clic escribir tecla ventana"
 }

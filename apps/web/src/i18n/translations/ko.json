@@ -22792,6 +22792,6 @@
   "b17016af35d91d2a": [["name"], "의 자식 · 깊이 ", ["number"]],
   "20a7382c69cbb085": [" · 자식: ", ["names"]],
   "513e3734f1686563": [["project"], " (제거됨)"],
-  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
-  "0529ffb6aadfac9f": "beta mac macos desktop control apps accessibility screenshot click type key window"
+  "c4b6cacd294ab0e6": "에이전트가 손쉬운 사용과 스크린샷을 통해 이 Mac의 앱을 보고 제어할 수 있습니다. 전체 액세스 모드와 macOS 권한도 필요합니다. 끄면 도구가 숨겨집니다.",
+  "0529ffb6aadfac9f": "beta mac macos 컴퓨터 사용 데스크톱 제어 앱 손쉬운 사용 스크린샷 클릭 입력 키 창"
 }

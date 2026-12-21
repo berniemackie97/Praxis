@@ -48,22 +48,26 @@ host.
 
 ```text
 swift test --package-path native/computer-use
-  22 tests passed (key parsing, aliases, UTF-16 selection, ambiguity, batched
-  frame decode, screen-lock flag, reveal decision, action-name ordering)
+  27 tests passed (key parsing, aliases, UTF-16 selection, ambiguity, batched
+  AX attribute/sentinel decode, typed elementArray filtering, visible-children
+  subset selection, monotonic deadline, fail-closed screen-lock checks across
+  all 9 AX/input ops, per-thread LRU session isolation, reveal decision,
+  action-name ordering)
 
 vp test run packages/contracts/src/computerUse.test.ts packages/contracts/src/settings.test.ts
   4 + the computer-use Labs default/patch test passed
 
 vp test run apps/server/src/computerUse/ComputerUse.test.ts apps/server/src/computerUse/ComputerUseAudit.test.ts
-  bridge correlation, thread forwarding, crash/timeout/limit handling; redacted
-  JSONL + recent-app catalog
+  bridge correlation, thread forwarding, invalid-result decode, interrupt/crash/timeout/limit
+  handling; redacted JSONL + recent-app catalog
 
 vp test run apps/server/src/mcp/toolkits/computerUse/handlers.test.ts
   5 tests passed (outside client, personal vs repository, denied modes, Labs
-  off, state formatting)
+  off/unset direct + McpServer.callTool, state formatting)
 
 vp test run apps/server/src/mcp/McpInvocationContext.test.ts apps/server/src/mcp/McpToolAccess.test.ts apps/server/src/mcp/McpHttpServer.test.ts
-  passed, including the desktop-tool EnabledWhen predicate
+  passed, including end-to-end /mcp Labs off/on, settings-read fail-closed,
+  managed policy lock override, and tool_search/tool_call hiding
 
 vp test run apps/server/src/policy/ManagedPolicy.test.ts
   passed with computerUseEnabled in the manageable-settings fixture

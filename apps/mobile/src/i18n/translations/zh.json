@@ -13466,7 +13466,7 @@
   "eb1790e015a8b351": ["+", ["percent"], "% 即将重置"],
   "8e371011c030c973": [["duration"], " 后 +", ["percent"], "%"],
   "69b9a667f6add019": [["source"], "中的引用"],
-  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
-  "8ef75b325801f87b": "computer use",
-  "353c88a30e0ef98e": "desktop control"
+  "c4b6cacd294ab0e6": "允许代理通过辅助功能和屏幕截图查看并操控此 Mac 上的应用。同时需要完全访问模式和 macOS 权限。关闭后将隐藏相关工具。",
+  "8ef75b325801f87b": "计算机操控",
+  "353c88a30e0ef98e": "桌面控制"
 }

@@ -1,4 +1,7 @@
-import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
+import {
+  backgroundCompactionDescription,
+  computerUseDescription,
+} from "@t3tools/client-runtime/contract-labels";
 import { T, useGT, useMessages } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -150,7 +153,7 @@ export function SettingsLabsRouteScreen() {
           title={gt`Computer use`}
           icon="flask"
           setting="computerUseEnabled"
-          description={gt`Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.`}
+          description={m(computerUseDescription)}
         />
       </ScrollView>
     </SettingsScreen>

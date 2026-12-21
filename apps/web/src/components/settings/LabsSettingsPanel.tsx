@@ -1,5 +1,6 @@
 import {
   backgroundCompactionDescription,
+  computerUseDescription,
   managedCapabilityDenial,
 } from "@t3tools/client-runtime/contract-labels";
 import { useAuth } from "@clerk/react";
@@ -471,12 +472,13 @@ function ComputerUseRow() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
+  const m = useMessages();
   return (
     <SettingsRow
       serverScoped
       {...searchableSetting("computer-use-beta")}
       settingKeys={["computerUseEnabled"]}
-      description={gt`Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.`}
+      description={m(computerUseDescription)}
       control={
         <ScopedSwitch
           settingKeys={["computerUseEnabled"]}

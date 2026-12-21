@@ -13870,7 +13870,7 @@
   "eb1790e015a8b351": ["+", ["percent"], "% まもなくリセット"],
   "8e371011c030c973": [["duration"], "後に +", ["percent"], "%"],
   "69b9a667f6add019": [["source"], "内の参照"],
-  "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
-  "8ef75b325801f87b": "computer use",
-  "353c88a30e0ef98e": "desktop control"
+  "c4b6cacd294ab0e6": "アクセシビリティとスクリーンショットを使って、エージェントがこの Mac 上のアプリを確認・操作できるようにします。フルアクセスモードと macOS の権限も必要です。オフにするとツールは非表示になります。",
+  "8ef75b325801f87b": "コンピューター操作",
+  "353c88a30e0ef98e": "デスクトップ操作"
 }
