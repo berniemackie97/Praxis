@@ -2751,6 +2751,18 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "memory-search": {
+      label = done ? resolve(msg`Searched memory`) : resolve(msg`Searching memory`);
+      break;
+    }
+    case "memory-propose": {
+      label = done ? resolve(msg`Proposed a memory`) : resolve(msg`Proposing a memory`);
+      break;
+    }
+    case "memory-correct": {
+      label = done ? resolve(msg`Corrected a memory`) : resolve(msg`Correcting a memory`);
+      break;
+    }
   }
   return { label, failedCount };
 }

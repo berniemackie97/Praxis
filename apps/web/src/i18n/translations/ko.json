@@ -2378,6 +2378,12 @@
       }
     ]
   ],
+  "0da7f2a3e3669f32": "Searched memory",
+  "c67d1a746d54eb0c": "Searching memory",
+  "768f96be629120e9": "Proposed a memory",
+  "2c56ec1c13811096": "Proposing a memory",
+  "5abe08ad0c3adba3": "Corrected a memory",
+  "2e62410d44bc3ed7": "Correcting a memory",
   "5887433c45d03e78": "스레드 복사됨",
   "f8dd92a3549f906f": "스레드를 복사하지 못했습니다",
   "86dc00963b0c0848": "PR 링크 복사됨",

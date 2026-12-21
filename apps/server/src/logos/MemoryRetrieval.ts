@@ -144,7 +144,7 @@ const RECALL_HEADER =
 const RECALL_FOOTER = "\n</memory_recall>";
 
 /** A memory is data inside a labeled block, so it can never close the block or open a tag. */
-export function memoryRecallText(text: string): string {
+function memoryRecallText(text: string): string {
   return text.replaceAll(/\s+/g, " ").replaceAll("<", "‹").replaceAll(">", "›").trim();
 }
 

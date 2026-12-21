@@ -15,7 +15,7 @@ export interface MemoryRecallRequest {
   readonly turnId?: string | undefined;
 }
 
-export const EMPTY_MEMORY_RECALL: MemoryRecallPack = {
+const EMPTY_MEMORY_RECALL: MemoryRecallPack = {
   text: "",
   memoryIds: [],
   omitted: 0,

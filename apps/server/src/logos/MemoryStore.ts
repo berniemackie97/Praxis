@@ -119,7 +119,7 @@ const iso = (value: DateTime.Utc): string => DateTime.formatIso(value);
 const time = (value: string): DateTime.Utc => DateTime.makeUnsafe(value);
 
 /** The two columns a scope is indexed by. Personal memory belongs to the one owner. */
-export const memoryScopeColumns = (
+const memoryScopeColumns = (
   scope: MemoryScope,
 ): { readonly kind: MemoryScope["kind"]; readonly ref: string } => {
   switch (scope.kind) {

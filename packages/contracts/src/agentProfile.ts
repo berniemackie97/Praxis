@@ -21,7 +21,7 @@ export const AGENT_PROFILE_DESCRIPTION_MAX_LENGTH = 500;
 export const AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH = 8 * 1024;
 export const AGENT_PROFILE_MAX_CHILD_DEPTH = 8;
 export const AGENT_PROFILE_MAX_CHILDREN = 32;
-export const AGENT_PROFILE_MAX_ACCESS_ENTRIES = 64;
+const AGENT_PROFILE_MAX_ACCESS_ENTRIES = 64;
 
 export const AgentProfileName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(AGENT_PROFILE_NAME_MAX_LENGTH),

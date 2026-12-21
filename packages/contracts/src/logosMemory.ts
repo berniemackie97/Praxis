@@ -17,8 +17,8 @@ export const MemoryProposalId = TrimmedNonEmptyString.pipe(Schema.brand("MemoryP
 export type MemoryProposalId = typeof MemoryProposalId.Type;
 
 export const MEMORY_TEXT_MAX_LENGTH = 8000;
-export const MEMORY_EVIDENCE_MAX = 8;
-export const MEMORY_SEARCH_LIMIT_MAX = 20;
+const MEMORY_EVIDENCE_MAX = 8;
+const MEMORY_SEARCH_LIMIT_MAX = 20;
 export const MEMORY_RECALL_MAX_ITEMS = 8;
 export const MEMORY_RECALL_MAX_BYTES = 1_800;
 
@@ -286,7 +286,7 @@ export function memoryScopeKey(scope: MemoryScope): string {
   }
 }
 
-export function sameMemoryScope(left: MemoryScope, right: MemoryScope): boolean {
+function sameMemoryScope(left: MemoryScope, right: MemoryScope): boolean {
   return memoryScopeKey(left) === memoryScopeKey(right);
 }
 

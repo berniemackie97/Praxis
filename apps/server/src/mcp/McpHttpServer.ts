@@ -1744,10 +1744,9 @@ export const layerOrchestratorToolkit = servedToolkitRegistration(
 ).pipe(Layer.provide(OrchestratorMcpService.layer), Layer.provide(ThreadMetadataMcpService.layer));
 
 export const layerThreadToolkit = servedToolkitRegistration(ThreadToolkit, ThreadHandlers.layer);
-export const layerMemoryToolkit = servedToolkitRegistration(
-  MemoryToolkit,
-  MemoryHandlers.layer,
-).pipe(Layer.provide(LogosMemoryService.layer.pipe(Layer.provide(MemoryStore.layer))));
+const layerMemoryToolkit = servedToolkitRegistration(MemoryToolkit, MemoryHandlers.layer).pipe(
+  Layer.provide(LogosMemoryService.layer.pipe(Layer.provide(MemoryStore.layer))),
+);
 const layerWorkflowToolkit = servedToolkitRegistration(WorkflowToolkit, WorkflowHandlers.layer);
 
 export const layerMessageToolkit = servedToolkitRegistration(MessageToolkit, MessageHandlers.layer);
