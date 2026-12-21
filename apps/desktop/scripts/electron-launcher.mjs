@@ -4,7 +4,7 @@ import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-import { PRAXIS_BRAND } from "../../../packages/shared/src/brand.ts";
+import { PRAXIS_BRAND, formatProductDisplayName } from "../../../packages/shared/src/brand.ts";
 import { ensureElectronRuntime } from "./ensure-electron-runtime.mjs";
 
 const isDevelopment = Boolean(process.env.VITE_DEV_SERVER_URL);
@@ -14,7 +14,9 @@ const repoRoot = NodePath.resolve(desktopDir, "..", "..");
 const devBundleIdSuffix = NodePath.basename(repoRoot)
   .toLowerCase()
   .replaceAll(/[^a-z0-9]+/g, "");
-const APP_DISPLAY_NAME = isDevelopment ? "Praxis (Dev)" : "Praxis (Beta)";
+const APP_DISPLAY_NAME = formatProductDisplayName({
+  stageLabel: isDevelopment ? "Dev" : "Beta",
+});
 const configuredDevBundleId = process.env.T3CODE_DESKTOP_APP_USER_MODEL_ID?.trim();
 const APP_BUNDLE_ID = isDevelopment
   ? configuredDevBundleId ||

@@ -101,7 +101,7 @@ const runtimeNameOverride = process.env.T3CODE_DESKTOP_RUNTIME_NAME?.trim();
 Electron.app.setName(
   DesktopEnvironment.resolveDesktopRuntimeName({
     branding: DesktopEnvironment.resolveDesktopAppBranding({
-      isDevelopment: Boolean(process.env.VITE_DEV_SERVER_URL),
+      isDevelopment: Boolean(process.env.VITE_DEV_SERVER_URL?.trim()),
       appVersion: Electron.app.getVersion(),
     }),
     runtimeNameOverride:

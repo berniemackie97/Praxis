@@ -11,11 +11,14 @@ it.effect("uses a Praxis-only profile and never opens or copies upstream T3 prof
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const directory = yield* fs.makeTempDirectoryScoped({ prefix: "praxis-profile-" });
-    const upstream = path.join(directory, "t3code-v2");
     const state = '{"os_crypt":{"encrypted_key":"upstream-key"}}';
-    yield* fs.makeDirectory(path.join(upstream, "IndexedDB"), { recursive: true });
-    yield* fs.writeFileString(path.join(upstream, "Local State"), state);
-    yield* fs.writeFileString(path.join(upstream, "IndexedDB", "LOCK"), "upstream owns this");
+    const upstreamProfiles = ["T3 Code (Alpha)", "t3code", "t3code-v2"] as const;
+    for (const name of upstreamProfiles) {
+      const upstream = path.join(directory, name);
+      yield* fs.makeDirectory(path.join(upstream, "IndexedDB"), { recursive: true });
+      yield* fs.writeFileString(path.join(upstream, "Local State"), state);
+      yield* fs.writeFileString(path.join(upstream, "IndexedDB", "LOCK"), "upstream owns this");
+    }
 
     const packaged = yield* resolveUserDataPath({
       appDataDirectory: directory,
@@ -32,12 +35,15 @@ it.effect("uses a Praxis-only profile and never opens or copies upstream T3 prof
     });
     assert.equal(development, path.join(directory, "praxis-dev"));
 
-    // The upstream profile is untouched: no copy, no move, no lock taken.
-    assert.equal(yield* fs.readFileString(path.join(upstream, "Local State")), state);
-    assert.equal(
-      yield* fs.readFileString(path.join(upstream, "IndexedDB", "LOCK")),
-      "upstream owns this",
-    );
+    // Every upstream profile is untouched: no copy, no move, no lock taken.
+    for (const name of upstreamProfiles) {
+      const upstream = path.join(directory, name);
+      assert.equal(yield* fs.readFileString(path.join(upstream, "Local State")), state);
+      assert.equal(
+        yield* fs.readFileString(path.join(upstream, "IndexedDB", "LOCK")),
+        "upstream owns this",
+      );
+    }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

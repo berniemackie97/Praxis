@@ -187,7 +187,7 @@ To prevent upstream merges or new code from silently reintroducing `"T3 Code"` o
 | Windows app user model id     | `dev.praxis.app` / `dev.praxis.app.dev`                                | `com.t3tools.t3code`                |
 | Default server port           | 3773 + 1000 = **4773** (the desktop scans upward from there)           | 3773                                |
 
-The macOS Keychain item Electron's `safeStorage` uses is named after the runtime application name, so Praxis owns **`Praxis (Beta) Safe Storage`** (or `Praxis (Dev) Safe Storage`) rather than an upstream item. `resolveMacSafeStorageServiceName` in the brand module documents and tests that derivation.
+The macOS Keychain item Electron's `safeStorage` uses is named after the runtime application name, so Praxis owns **`Praxis Beta Safe Storage`** (or `Praxis Dev Safe Storage`) rather than an upstream item. `resolveMacSafeStorageServiceName` in the brand module documents and tests that derivation.
 
 `packages/shared/src/praxisIsolation.ts` deliberately still lists upstream's names (`UPSTREAM_USER_DATA_DIRECTORY_NAMES`, `UPSTREAM_RUNTIME_NAMES`, `UPSTREAM_BUNDLE_ID_PREFIX`). They are the isolation guard's deny list, not Praxis identity: do not remove them when rebranding.
 

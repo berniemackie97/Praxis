@@ -15,14 +15,14 @@
       your projects.
     </p>
     <p>
-      An unofficial fork based on the Praxis source code, not affiliated with
+      An unofficial fork based on the T3 Code source code, not affiliated with
       or endorsed by T3 Tools, Inc.
     </p>
     <p>
       Connect from desktop, web, or mobile to continue working remotely.
     </p>
   </description>
-  <launchable type="desktop-id">dev.praxis.app.desktop</launchable>
+  <launchable type="desktop-id">praxis.desktop</launchable>
   <icon type="stock">praxis</icon>
   <provides>
     <binary>praxis</binary>

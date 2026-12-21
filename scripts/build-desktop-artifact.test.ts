@@ -1044,6 +1044,22 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         linuxOptions.protocols.map((protocol) => protocol.schemes),
         [["praxis", "praxis-dev"]],
       );
+
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const metainfo = yield* fs.readFileString(
+        path.join(
+          import.meta.dirname,
+          "../apps/desktop/resources/linux/dev.praxis.app.metainfo.xml",
+        ),
+      );
+      assert.include(metainfo, `<id>${mac.appId}</id>`);
+      assert.include(
+        metainfo,
+        `<launchable type="desktop-id">${linuxOptions.executableName}.desktop</launchable>`,
+      );
+      assert.include(metainfo, `<icon type="stock">${linuxOptions.executableName}</icon>`);
+      assert.include(metainfo, `<binary>${linuxOptions.executableName}</binary>`);
     }).pipe(Effect.provideService(HostProcess.Platform, "darwin")),
   );
 

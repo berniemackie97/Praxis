@@ -63,10 +63,10 @@ describe("PRAXIS_BRAND", () => {
   });
 
   it("derives a safe-storage service from the Praxis runtime name, never an upstream one", () => {
-    expect(resolveMacSafeStorageServiceName("Praxis (Beta)")).toBe("Praxis (Beta) Safe Storage");
-    expect(resolveMacSafeStorageServiceName("Praxis (Dev)")).toBe("Praxis (Dev) Safe Storage");
-    expect(resolveMacSafeStorageServiceName("Praxis (Beta)")).not.toBe(
-      resolveMacSafeStorageServiceName("T3 Code (Beta)"),
+    expect(resolveMacSafeStorageServiceName("Praxis Beta")).toBe("Praxis Beta Safe Storage");
+    expect(resolveMacSafeStorageServiceName("Praxis Dev")).toBe("Praxis Dev Safe Storage");
+    expect(resolveMacSafeStorageServiceName("Praxis Beta")).not.toBe(
+      resolveMacSafeStorageServiceName("T3 Code Beta"),
     );
   });
 });

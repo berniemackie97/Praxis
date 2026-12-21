@@ -130,9 +130,9 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
       archivePath,
       archiveSha,
       runtimeId,
-      runtimeParent: `${work}/home/.t3/wsl-runtime`,
-      runtimeRoot: `${work}/home/.t3/wsl-runtime/${runtimeId}`,
-      serverEntry: `${work}/home/.t3/wsl-runtime/${runtimeId}/t3`,
+      runtimeParent: `${work}/home/.praxis/wsl-runtime`,
+      runtimeRoot: `${work}/home/.praxis/wsl-runtime/${runtimeId}`,
+      serverEntry: `${work}/home/.praxis/wsl-runtime/${runtimeId}/t3`,
       installScript,
       install: (archive?: string, sha?: string, t3Home?: string | null) =>
         runShell(installScript(archive, sha, t3Home)),
@@ -228,7 +228,7 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         "set -eu",
         "work=$(mktemp -d)",
         'home="$work/home"',
-        'runtime_parent="$home/.t3/wsl-runtime"',
+        'runtime_parent="$home/.praxis/wsl-runtime"',
         'mkdir -p "$runtime_parent"',
         'make_ready() { mkdir -p "$runtime_parent/$1"; printf ready > "$runtime_parent/$1/.praxis-wsl-runtime-ready"; }',
         "make_ready sha256-current",
@@ -439,6 +439,22 @@ describe("makeIsAvailable", () => {
       assert.isFalse(yield* isAvailable(undefined, [], brokenReader));
     }),
   );
+});
+
+describe("WSL runtime scripts", () => {
+  it("default the WSL runtime parent to ~/.praxis/wsl-runtime, never ~/.t3", () => {
+    const install = buildWslRuntimeInstallScript(
+      "/tmp/wsl-runtime.tar.gz",
+      "sha256-test",
+      "0".repeat(64),
+      null,
+    );
+    const prune = buildWslRuntimePruneScript("sha256-test", null);
+    assert.include(install, 'runtime_parent="$HOME/.praxis/wsl-runtime"');
+    assert.notInclude(install, "$HOME/.t3");
+    assert.include(prune, 'runtime_parent="$HOME/.praxis/wsl-runtime"');
+    assert.notInclude(prune, "$HOME/.t3");
+  });
 });
 
 describe("windowsToWslPathImpl", () => {
