@@ -48,51 +48,70 @@ host.
 
 ```text
 swift test --package-path native/computer-use
-  10 tests passed (key parsing, aliases, UTF-16 selection, ambiguity)
+  27 tests passed (key parsing, aliases, UTF-16 selection, ambiguity, batched
+  AX attribute/sentinel decode, typed elementArray filtering, visible-children
+  subset selection, monotonic deadline, fail-closed screen-lock checks across
+  all 9 AX/input ops, per-thread LRU session isolation, reveal decision,
+  action-name ordering)
 
-vp test run packages/contracts/src/computerUse.test.ts
-  4 tests passed (input exclusivity, bounds, snapshot decoding, tagged error)
+vp test run packages/contracts/src/computerUse.test.ts packages/contracts/src/settings.test.ts
+  4 + the computer-use Labs default/patch test passed
 
-vp test run apps/server/src/computerUse/ComputerUseAudit.test.ts
-  1 test passed (redacted JSONL + recent-app catalog)
+vp test run apps/server/src/computerUse/ComputerUse.test.ts apps/server/src/computerUse/ComputerUseAudit.test.ts
+  bridge correlation, thread forwarding, invalid-result decode, interrupt/crash/timeout/limit
+  handling; redacted JSONL + recent-app catalog
 
-vp test run apps/server/src/mcp/McpHttpServer.test.ts apps/server/src/mcp/toolkits/core.test.ts
-  44 tests passed
+vp test run apps/server/src/mcp/toolkits/computerUse/handlers.test.ts
+  5 tests passed (outside client, personal vs repository, denied modes, Labs
+  off/unset direct + McpServer.callTool, state formatting)
 
-vp test run apps/server/src/provider/AgentContextBudget.test.ts
-  2 tests passed; MCP tool-list budget raised 67,117 -> 71,144 bytes for 10 tools
+vp test run apps/server/src/mcp/McpInvocationContext.test.ts apps/server/src/mcp/McpToolAccess.test.ts apps/server/src/mcp/McpHttpServer.test.ts
+  passed, including end-to-end /mcp Labs off/on, settings-read fail-closed,
+  managed policy lock override, and tool_search/tool_call hiding
+
+vp test run apps/server/src/policy/ManagedPolicy.test.ts
+  passed with computerUseEnabled in the manageable-settings fixture
 
 node native/computer-use/conformance.ts --write
-  11/11 scenarios passed
+  11/11 scenarios passed (previous run; not re-run here)
 ```
 
-Final `vp run check:changed` matrix:
+### Static interface evidence
 
-| Task                  | Result | Note                                                                           |
-| --------------------- | ------ | ------------------------------------------------------------------------------ |
-| unused patches        | pass   |                                                                                |
-| format                | pass   |                                                                                |
-| check                 | pass   | full lint/type pass                                                            |
-| knip                  | pass   |                                                                                |
-| graphql (apps/server) | pass   |                                                                                |
-| HTML preview assets   | pass   |                                                                                |
-| i18n                  | pass   |                                                                                |
-| astro check           | pass   |                                                                                |
-| react compiler        | pass   |                                                                                |
-| test (74 files)       | FAIL   | 6 unrelated `OrchestratorMcpService` fixtures and a missing Playwright browser |
+Section 3.5 of [behavioral-spec.md](behavioral-spec.md) records what the
+artifact's own metadata declares: the IPC data model, the AX strategy, the
+session lifecycle and the internal error names. It is marked as declared
+interface facts, never as observed runtime behavior. The evidence is the
+Mach-O load commands, the demangled symbol table and compiled literals of the
+two shipped binaries; no reference text is reproduced in this repository.
 
-The test failures are outside this change: `OrchestratorMcpService.test.ts`
-fails because its fixture projects (`project:mcp-providers`, `project:mcp-stop`,
-`project:task-cancel-and-list`) are absent, and the browser project cannot launch
-because `chromium_headless_shell-1248` is not installed. A standalone
-`vp run check` additionally reports a pre-existing formatting issue in
-`docs/praxis/upstream-sync.md`, a file this change does not touch.
+Final `vp run check:changed` matrix (exit 0):
+
+| Task                  | Result | Note                                  |
+| --------------------- | ------ | ------------------------------------- |
+| format                | pass   |                                       |
+| check                 | pass   | full lint/type pass                   |
+| knip                  | pass   |                                       |
+| graphql (apps/server) | pass   |                                       |
+| HTML preview assets   | pass   |                                       |
+| i18n                  | pass   | catalogs regenerated with new strings |
+| astro check           | pass   |                                       |
+| test (11 files)       | pass   | 155 tests                             |
+| react compiler        | pass   | 4 files                               |
+
+`native/` changes make the changed-file check run everything, so this is the
+full lint/type pass, not a subset. The scripted macOS conformance run was not
+repeated in this environment; the last recorded run is 11/11.
 
 ## Not covered
 
-- Reference action behavior, outputs and error taxonomy (host authentication).
+- Reference action behavior, outputs and wire error taxonomy (host
+  authentication). The internal error names and IPC model are declared facts
+  only; no reference call was executed.
+- The reference's exact text-tree rendering, diffing, settling and approval
+  prompt flow.
 - Windows/UIAutomation.
 - Per-app approval UI.
-- Long-running or multi-display scenarios.
+- Long-running, idle-timeout or multi-display scenarios.
 - Apps that refuse AX actions; the helper falls back to mouse only where the
   click path allows it.

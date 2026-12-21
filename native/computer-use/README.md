@@ -18,4 +18,7 @@ Protocol: one `{id,op,params}` object per stdin line, one `{id,ok,result}` or
 `{id,ok:false,error}` object per stdout line. Logs go to stderr. Operations are
 `ping`, `list_apps`, `get_app_state`, `click`, `perform_secondary_action`,
 `set_value`, `select_text`, `scroll`, `drag`, `press_key`, `type_text` and
-`shutdown`.
+`shutdown`. An optional `threadId` parameter scopes app sessions to one agent
+thread. Snapshots batch AX attribute reads, prefer visible children above the
+child cap, and stop at the node/depth/byte caps or an 8-second deadline. A
+locked Mac returns `screen_locked` before any AX or input work.

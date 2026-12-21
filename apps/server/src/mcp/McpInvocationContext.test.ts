@@ -64,6 +64,40 @@ it.effect("refuses thread-owned capabilities to a caller signed in from outside 
   });
 });
 
+it.effect("hides desktop computer-use tools outside a thread or while Labs turns them off", () =>
+  Effect.gen(function* () {
+    const scope = (computerUse: boolean | undefined, inThread: boolean) => {
+      const invocation: McpInvocationContext.McpInvocationScope = {
+        environmentId: EnvironmentId.make("environment-1"),
+        requestNamespace: inThread ? "provider-session-1" : "client:session-1",
+        thread: inThread
+          ? {
+              threadId: ThreadId.make("thread-1"),
+              providerSessionId: "provider-session-1",
+              providerInstanceId: ProviderInstanceId.make("codex"),
+            }
+          : undefined,
+        client: inThread
+          ? undefined
+          : { sessionId: "session-1", label: "Claude Code", access: "full-access" },
+        capabilities: new Set(["orchestration"]),
+        ...(computerUse === undefined ? {} : { computerUse }),
+        issuedAt: 1,
+      };
+      return invocation;
+    };
+    const visible = (invocation: McpInvocationContext.McpInvocationScope) =>
+      Effect.sync(() => McpInvocationContext.hiddenDesktopTools()).pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
+      );
+
+    expect(yield* visible(scope(true, true))).toBe(true);
+    expect(yield* visible(scope(false, true))).toBe(false);
+    expect(yield* visible(scope(undefined, true))).toBe(false);
+    expect(yield* visible(scope(true, false))).toBe(false);
+  }),
+);
+
 it("acts at an administrator's ceiling for a client approved above it", () => {
   const scope = (
     access: McpInvocationContext.McpClientCaller["access"],

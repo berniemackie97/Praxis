@@ -8,7 +8,8 @@ the same ten MCP tool names as the analyzed reference: `list_apps`,
 The implementation is original. It is a Swift accessibility/input helper behind
 a TypeScript MCP toolkit in T3 Code's own MCP server, with wire contracts in
 `packages/contracts`. It never loads, links or ships the analyzed third-party
-binary.
+binary. The tools sit behind a Labs opt-in (`computerUseEnabled`, default off)
+on top of the thread's full-access local non-bot gate.
 
 ## Documents
 
@@ -45,9 +46,9 @@ entry is needed. See [Tools](../../user/tools.md#computer-use-on-macos).
   `-10000`. We did not bypass that boundary.
 - Ours: 11/11 scripted macOS conformance scenarios pass, covering all ten
   tools. `click` has three scenarios; `press_key` and `type_text` share one.
-- Swift unit tests: 10/10.
-- Contract tests: 4/4.
+- Static interface facts: the IPC model, AX strategy and session lifecycle in
+  [behavioral-spec.md](behavioral-spec.md) §3.5 come from shipped metadata only.
+- Swift unit tests: 27/27.
+- Contract tests: 4/4, plus the computer-use Labs setting test.
 - Audit test: 1/1.
-- Full `check:changed`: every task passes except the repository test task,
-  whose remaining failures are unrelated fixtures and a missing Playwright
-  browser. See [conformance.md](conformance.md).
+- Full `check:changed`: passes (exit 0). See [conformance.md](conformance.md).

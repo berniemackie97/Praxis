@@ -12,6 +12,7 @@ import {
   ProviderInstanceId,
   ProviderInteractionMode,
   RuntimeMode,
+  ServerSettingsError,
   ThreadId,
 } from "@t3tools/contracts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -25,6 +26,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
@@ -38,6 +40,8 @@ import * as AssetSigner from "../assets/AssetSigner.ts";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as McpOAuth from "../auth/McpOAuth.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as ComputerUse from "../computerUse/ComputerUse.ts";
+import * as ComputerUseAudit from "../computerUse/ComputerUseAudit.ts";
 import * as ServerConfig from "../config.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
@@ -2120,4 +2124,306 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
       ]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect(
+  "hides and refuses desktop computer-use tools over /mcp while Labs is off, locked off by policy, or unreadable",
+  () =>
+    Effect.gen(function* () {
+      const clientToken = "outside-client-token";
+      const outsideScope: McpInvocationContext.McpInvocationScope = {
+        environmentId,
+        requestNamespace: "client:outside",
+        thread: undefined,
+        client: { sessionId: "client-outside", label: "Claude Code", access: "full-access" },
+        capabilities: new Set(["orchestration"]),
+        issuedAt: 0,
+      };
+      const withComputerUseServer = <A, E>(
+        settingsLayer: Layer.Layer<ServerSettings.ServerSettingsService, ServerSettingsError>,
+        use: (env: {
+          readonly threadDirect: {
+            readonly listed: Effect.Effect<ReadonlyArray<string>>;
+            readonly call: (
+              name: string,
+              args: object,
+            ) => Effect.Effect<{
+              readonly result?: {
+                readonly isError?: boolean;
+                readonly structuredContent?: unknown;
+              };
+              readonly error?: { readonly message: string };
+            }>;
+          };
+          readonly threadProxy: {
+            readonly listed: Effect.Effect<ReadonlyArray<string>>;
+            readonly call: (
+              name: string,
+              args: object,
+            ) => Effect.Effect<{
+              readonly result?: {
+                readonly isError?: boolean;
+                readonly structuredContent?: unknown;
+              };
+              readonly error?: { readonly message: string };
+            }>;
+          };
+          readonly outside: {
+            readonly listed: Effect.Effect<ReadonlyArray<string>>;
+            readonly call: (
+              name: string,
+              args: object,
+            ) => Effect.Effect<{
+              readonly result?: {
+                readonly isError?: boolean;
+                readonly structuredContent?: unknown;
+              };
+              readonly error?: { readonly message: string };
+            }>;
+          };
+          readonly helperCalls: Ref.Ref<number>;
+        }) => Effect.Effect<A, E>,
+      ) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const helperCalls = yield* Ref.make(0);
+            const registryContext = yield* Layer.build(layerSessionRegistry);
+            const registry = Context.get(registryContext, McpSessionRegistry.McpSessionRegistry);
+            const issued = yield* registry.issue({
+              threadId: ThreadId.make("thread:computer-use-http"),
+              providerInstanceId: ProviderInstanceId.make("codex"),
+              capabilities: new Set(["orchestration"]),
+            });
+            const threadToken = issued.config.authorizationHeader.slice("Bearer ".length);
+            const fakeComputerUse = Layer.mergeAll(
+              Layer.succeed(
+                ComputerUse.ComputerUse,
+                ComputerUse.ComputerUse.of(
+                  ComputerUse.serviceFromCall(() =>
+                    Ref.update(helperCalls, (count) => count + 1).pipe(Effect.as({ apps: [] })),
+                  ),
+                ),
+              ),
+              Layer.succeed(
+                ComputerUseAudit.ComputerUseAudit,
+                ComputerUseAudit.ComputerUseAudit.of({
+                  record: () => Effect.void,
+                  recentApps: Effect.succeed([]),
+                }),
+              ),
+            );
+            const serverLayer = McpHttpServer.layerMcpTransport(
+              Layer.mergeAll(
+                McpHttpServer.layerComputerUseRegistrations,
+                McpHttpServer.layerToolSearch,
+              ),
+            ).pipe(
+              Layer.provide(fakeComputerUse),
+              Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
+              Layer.provide(settingsLayer),
+              Layer.provide(Layer.succeedContext(registryContext)),
+              Layer.provide(
+                Layer.succeed(McpHttpServer.McpClientAuthenticator, {
+                  authenticate: (request) =>
+                    Effect.succeed(
+                      request.headers.authorization === `Bearer ${clientToken}`
+                        ? outsideScope
+                        : undefined,
+                    ),
+                }),
+              ),
+            );
+            yield* HttpRouter.serve(serverLayer, {
+              disableListenLog: true,
+              disableLogger: true,
+            }).pipe(Layer.build);
+            const httpClient = yield* HttpClient.HttpClient;
+
+            const openSession = (token: string, exposure?: "deferred-proxy") =>
+              Effect.gen(function* () {
+                const headers = {
+                  accept: "application/json, text/event-stream",
+                  authorization: `Bearer ${token}`,
+                  ...(exposure === undefined ? {} : { "t3-tool-exposure": exposure }),
+                };
+                const initialize = yield* httpClient.post("/mcp", {
+                  headers,
+                  body: HttpBody.text(
+                    `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1.0.0"}}}`,
+                    "application/json",
+                  ),
+                });
+                expect(initialize.status).toBe(200);
+                const rpc = (method: string, params: object) =>
+                  httpClient
+                    .post("/mcp", {
+                      headers: {
+                        ...headers,
+                        "mcp-session-id": initialize.headers["mcp-session-id"]!,
+                        "mcp-protocol-version": "2025-06-18",
+                      },
+                      body: HttpBody.text(
+                        JSON.stringify({ jsonrpc: "2.0", id: 2, method, params }),
+                        "application/json",
+                      ),
+                    })
+                    .pipe(
+                      Effect.flatMap((response) => response.text),
+                      Effect.orDie,
+                      Effect.map((text): unknown =>
+                        text
+                          .split("\n")
+                          .filter((line) => line.startsWith("data: ") || line.startsWith("{"))
+                          .map(
+                            (line) => JSON.parse(line.replace(/^data: /u, "")) as { id?: number },
+                          )
+                          .find((message) => message.id === 2),
+                      ),
+                    );
+                return {
+                  listed: rpc("tools/list", {}).pipe(
+                    Effect.map((body) =>
+                      (body as { result: { tools: ReadonlyArray<{ name: string }> } }).result.tools
+                        .map((tool) => tool.name)
+                        .sort(),
+                    ),
+                  ),
+                  call: (name: string, args: object) =>
+                    rpc("tools/call", { name, arguments: args }).pipe(
+                      Effect.map(
+                        (body) =>
+                          body as {
+                            readonly result?: {
+                              readonly isError?: boolean;
+                              readonly structuredContent?: unknown;
+                            };
+                            readonly error?: { readonly message: string };
+                          },
+                      ),
+                    ),
+                };
+              });
+
+            const threadDirect = yield* openSession(threadToken);
+            const threadProxy = yield* openSession(threadToken, "deferred-proxy");
+            const outside = yield* openSession(clientToken);
+            return yield* use({ threadDirect, threadProxy, outside, helperCalls });
+          }),
+        ).pipe(Effect.provide(NodeHttpServer.layerTest));
+
+      // 1. Default (computerUseEnabled: false): hidden from list/search and refused on direct call & tool_call.
+      yield* withComputerUseServer(
+        ServerSettings.layerTest(),
+        ({ threadDirect, threadProxy, helperCalls }) =>
+          Effect.gen(function* () {
+            expect(yield* threadDirect.listed).toEqual([]);
+            expect(
+              (yield* threadProxy.call("tool_search", { query: "click list_apps" })).result
+                ?.structuredContent,
+            ).toEqual({ tools: [] });
+            expect((yield* threadDirect.call("list_apps", {})).error?.message).toContain(
+              "Tool 'list_apps' not found",
+            );
+            expect(
+              (yield* threadProxy.call("tool_call", { name: "list_apps", arguments: {} })).error
+                ?.message,
+            ).toContain("Tool 'list_apps' not found");
+            expect(yield* Ref.get(helperCalls)).toBe(0);
+          }),
+      );
+
+      // 2. Settings read error: fails closed to hidden + refused.
+      const brokenSettings = Layer.effect(
+        ServerSettings.ServerSettingsService,
+        Effect.map(ServerSettings.ServerSettingsService, (real) =>
+          ServerSettings.ServerSettingsService.of({
+            ...real,
+            getSettings: Effect.fail(
+              new ServerSettingsError({
+                settingsPath: "/broken/settings.json",
+                operation: "read-file",
+              }),
+            ),
+          }),
+        ),
+      ).pipe(Layer.provide(ServerSettings.layerTest()));
+      yield* withComputerUseServer(brokenSettings, ({ threadDirect, helperCalls }) =>
+        Effect.gen(function* () {
+          expect(yield* threadDirect.listed).toEqual([]);
+          expect((yield* threadDirect.call("list_apps", {})).error?.message).toContain(
+            "Tool 'list_apps' not found",
+          );
+          expect(yield* Ref.get(helperCalls)).toBe(0);
+        }),
+      );
+
+      // 3. Managed policy locking computerUseEnabled: false overrides a saved true on disk and blocks updates.
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const configLayer = ServerConfig.layerTest(process.cwd(), {
+            prefix: "t3-mcp-cu-policy-",
+          }).pipe(Layer.provideMerge(NodeServices.layer));
+          const configCtx = yield* Layer.build(configLayer);
+          const fs = Context.get(configCtx, FileSystem.FileSystem);
+          const config = Context.get(configCtx, ServerConfig.ServerConfig);
+          yield* fs.writeFileString(
+            config.settingsPath,
+            JSON.stringify({ computerUseEnabled: true }),
+          );
+          const lockedPolicyLayer = ServerSettings.layer.pipe(
+            Layer.provide(ServerSecretStore.layer),
+            Layer.provide(
+              ManagedPolicy.layerTest({
+                schemaVersion: 1,
+                organization: "Example Corp",
+                settings: { computerUseEnabled: { value: false, locked: true } },
+              }),
+            ),
+            Layer.provide(Sqlite.layerMemory),
+            Layer.provide(NodeCrypto.layer),
+            Layer.provide(Layer.succeedContext(configCtx)),
+          );
+          const lockedCtx = yield* Layer.build(lockedPolicyLayer);
+          const lockedService = Context.get(lockedCtx, ServerSettings.ServerSettingsService);
+          expect((yield* lockedService.getSettings).computerUseEnabled).toBe(false);
+          const rejectedWrite = yield* lockedService
+            .updateSettings({ computerUseEnabled: true })
+            .pipe(Effect.flip);
+          expect(rejectedWrite).toMatchObject({
+            _tag: "ServerSettingsError",
+            operation: "write-managed-setting",
+            managedSetting: "computerUseEnabled",
+          });
+          yield* withComputerUseServer(
+            Layer.succeedContext(lockedCtx),
+            ({ threadDirect, helperCalls }) =>
+              Effect.gen(function* () {
+                expect(yield* threadDirect.listed).toEqual([]);
+                expect((yield* threadDirect.call("list_apps", {})).error?.message).toContain(
+                  "Tool 'list_apps' not found",
+                );
+                expect(yield* Ref.get(helperCalls)).toBe(0);
+              }),
+          );
+        }),
+      );
+
+      // 4. Labs enabled: thread sees and can call desktop tools, while outside client still cannot.
+      yield* withComputerUseServer(
+        ServerSettings.layerTest({ computerUseEnabled: true }),
+        ({ threadDirect, outside, helperCalls }) =>
+          Effect.gen(function* () {
+            expect(yield* threadDirect.listed).toContain("list_apps");
+            expect(yield* threadDirect.listed).toContain("get_app_state");
+            expect(yield* outside.listed).toEqual([]);
+            expect((yield* outside.call("list_apps", {})).error?.message).toContain(
+              "Tool 'list_apps' not found",
+            );
+            expect((yield* threadDirect.call("list_apps", {})).result?.structuredContent).toEqual({
+              apps: [],
+            });
+            expect(yield* Ref.get(helperCalls)).toBe(1);
+          }),
+      );
+    }),
 );

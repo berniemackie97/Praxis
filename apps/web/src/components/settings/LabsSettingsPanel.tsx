@@ -1,5 +1,6 @@
 import {
   backgroundCompactionDescription,
+  computerUseDescription,
   managedCapabilityDenial,
 } from "@t3tools/client-runtime/contract-labels";
 import { useAuth } from "@clerk/react";
@@ -127,6 +128,7 @@ function LabsSettings() {
         <WorkflowSkippedRunsRow />
         <BackgroundCompactionRow />
         <McpGatewayRow />
+        <ComputerUseRow />
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
       </SettingsSection>
@@ -459,6 +461,30 @@ function McpGatewayRow() {
           checked={settings.mcpGatewayEnabled}
           onCheckedChange={(checked) => updateSettings({ mcpGatewayEnabled: Boolean(checked) })}
           aria-label={gt`MCP gateway`}
+        />
+      }
+    />
+  );
+}
+
+function ComputerUseRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  const m = useMessages();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("computer-use-beta")}
+      settingKeys={["computerUseEnabled"]}
+      description={m(computerUseDescription)}
+      control={
+        <ScopedSwitch
+          settingKeys={["computerUseEnabled"]}
+          checked={settings.computerUseEnabled}
+          onCheckedChange={(checked) => updateSettings({ computerUseEnabled: Boolean(checked) })}
+          aria-label={gt`Computer use`}
         />
       }
     />

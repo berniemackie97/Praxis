@@ -14675,5 +14675,8 @@
   "35191466396e93e0": ["+", ["percent"], " % jetzt"],
   "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
   "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
-  "69b9a667f6add019": ["Referenz in ", ["source"]]
+  "69b9a667f6add019": ["Referenz in ", ["source"]],
+  "c4b6cacd294ab0e6": "Ermöglicht Agenten, Apps auf diesem Mac über Bedienungshilfen und Bildschirmfotos zu sehen und zu steuern. Erfordert außerdem den Vollzugriffsmodus und macOS-Berechtigungen. Deaktiviert blendet die Tools aus.",
+  "8ef75b325801f87b": "Computersteuerung",
+  "353c88a30e0ef98e": "Desktop-Steuerung"
 }

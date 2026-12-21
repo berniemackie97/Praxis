@@ -30,6 +30,11 @@ runtime.
    dispatch metadata. REA's native provider is available here even though no
    decompiler provider is configured; the analysis therefore stays at
    interface and metadata facts, not source reconstruction.
+6. A second static pass read the shipped symbol tables (`nm`, demangled with
+   the platform Swift demangler), the compiled string literals (`strings`),
+   the load commands and the linked frameworks. It confirms the internal IPC
+   data model, the AX strategy and the session lifecycle recorded in section 3.5.
+   No code was executed and the sender-authentication boundary was not touched.
 
 Evidence IDs from the REA records:
 
@@ -39,6 +44,8 @@ Evidence IDs from the REA records:
 | `inspect_signature` on the app | `ev_5451d4d83a99d3b2e0806bb8af00830ef05f27ec35eeb139782cf146ad2b9200` |
 | dispatch metadata, client      | `ev_7882759c8a20c01ffbd0d81653c74d6e68437647a9e2389538caeea906a16c62` |
 | dispatch metadata, service     | `ev_2bffd15a2114f0726aae4d2d15e8513d76a754dc878cf7a5e3526764a58280c2` |
+| `inspect_macho`, client binary | `ev_bc0d20f3bc016d79d80990d117816fffe686e1e08745f1570c7667f0aaeae7d1` |
+| `inspect_plist`, client bundle | `ev_7ca06b629a8d2ce474793ae089f352b170304075571be84e28dc83fe0de5eb98` |
 
 ## 3. Advertised MCP surface
 
@@ -64,6 +71,77 @@ surface file.
 
 The reference's returned payloads, error taxonomy, screenshot encoding and tree
 shape were not observable. No claim is made about them.
+
+## 3.5 Static interface evidence (REA, symbols and compiled literals)
+
+This pass did not decompile code. It read shipped metadata: the symbol table,
+the compiled string literals and the linked frameworks. The facts below are
+therefore **observed declarations**, not observed runtime behavior. They say
+what the binary is built to represent, not what a given call returns.
+
+### Process split and IPC model
+
+- The MCP server (`ComputerUseMCPServer`) lives in the nested
+  `SkyComputerUseClient` (`com.openai.sky.CUAService.cli`). The app-control
+  work is in `SkyComputerUseService` (`com.openai.sky.CUAService`).
+- The client speaks an XPC protocol with a generic request envelope
+  (request type name, request data, Codex metadata, file descriptors) plus
+  foreground-context subscribe/unsubscribe. The service answers it.
+- The client's IPC types describe app sessions: start, stop, and modify with
+  activate/deactivate. App state is an `active` flag plus a current app
+  (pid, bundle identifier, optional path).
+- A discovered app carries display name, bundle identifier, optional path,
+  optional last-used date, optional use count, running and frontmost flags.
+- An app-policy result carries a decision (allowed, denied, forbidden), a
+  target descriptor (bundle identifier, display name, path, risk level,
+  optional warning subtitle) and an `allowPersistentApproval` flag.
+- A capture update carries a type, the app, optional rendered text, an optional
+  screenshot, an optional transition-snapshot URL, an optional failure reason,
+  and an optional appshot selection. The selection carries the window id,
+  window bounds and elements with frame, text and an `isControl` flag.
+- A screenshot is a file URL plus a MIME type, not inline bytes, at the IPC
+  layer. A skyshot result is rendered text plus an optional screenshot and
+  optional observed hostnames.
+- Capture updates carry thread and turn identifiers, and the service has a
+  session tracker that can deactivate a thread's apps when its turn ends.
+
+### Accessibility and element strategy
+
+- Children are read in navigation order when available, with a visible-children
+  subset used for very large child arrays.
+- Attribute reads are batched: the AX layer exposes a "values for several
+  attributes" primitive and a subtree transaction, rather than one call per
+  attribute.
+- The AX tree is cached, refetchable, and diffed between revisions with a line
+  budget. Element IDs are integers assigned by the tree, and an element handle
+  can be re-fetched and validated before use.
+- Clicking locates a clickable point, scrolls the element into view when
+  needed, focuses the field when needed, and supports hold duration, a held
+  modifier key and drag-to for one click.
+- Text selection maps rendered (possibly truncated) text back to a source
+  range, which is why the reference can select text that the model sees in
+  shortened form.
+- Synthesized mouse events are targeted into a window and take the window
+  bounds and a flipped-coordinate flag. The controller tracks a scaled screen
+  size and a cursor position in scaled coordinates, with a virtual cursor
+  overlay.
+
+### Bounds observed in the artifact
+
+- Foreground-context subscriptions are limited to 16 per connection.
+- The capture path has a maximum pixel dimension.
+- An idle-timeout path exists (an analytics event carries the timeout in
+  seconds), so the reference does not keep an idle session forever.
+
+### Internal error taxonomy
+
+The service's error enum declares: app not allowed, running application not
+found, accessibility error, invalid app, no active session, user stopped
+session, blocked URL, user intervened, ambiguous app, server error, could not
+find service app, screen locked, permissions pending, permissions not granted,
+incompatible client version, request rejected, request timed out, invalid
+argument and unknown tool. These are internal names, not MCP wire codes; only
+the sender-authentication refusal (`-10000`) has been observed on the wire.
 
 ## 4. Praxis semantics
 
@@ -108,6 +186,11 @@ the calling thread's `computerUse` capability. Every call is audited.
 - **Screen Recording** is required for the PNG and therefore for coordinate
   mapping. Without it, `get_app_state` still returns the tree with
   `permissions.screenRecording:false` and `screenshot:null`.
+- **Labs opt-in**: the desktop tools are registered only while the
+  server-scoped `computerUseEnabled` setting is on (Settings → Labs →
+  Computer use, default off). Off hides the tools from discovery and refuses
+  direct calls with `capability_denied`; it is an additional gate, not a
+  replacement for the checks below.
 - **Thread capability and local full-access gate**: Every desktop computer-use
   tool (both observation and mutation) requires a live local non-bot calling
   thread holding `computerUse` (`repository` workspace, not read-only), running
@@ -122,11 +205,34 @@ the calling thread's `computerUse` capability. Every call is audited.
 - **No per-app approval prompt** is implemented yet. The full-access local gate
   plus macOS TCC is the current consent boundary; see [risks.md](risks.md).
 
+### Native helper hardening
+
+- **Per-thread sessions**: app sessions are keyed by `(threadId, pid)`, not pid
+  alone, so two threads driving the same app keep separate element maps. At
+  most four sessions exist in total, evicted least-recently-used.
+- **Batched AX reads**: one `AXUIElementCopyMultipleAttributeValues` call per
+  node for role, subrole, title, description, placeholder, value, enabled,
+  focused, selected, position, size, children, navigation-order children,
+  visible children and custom actions, plus one action-name call. The 2-second
+  messaging timeout is applied to every visited element, not only the app.
+- **Bounded traversal**: a node cap, depth cap, byte cap and an 8-second
+  wall-clock deadline; hitting any of them marks the snapshot truncated.
+- **Visible children first**: when a container has more than 100 children and
+  exposes a smaller visible subset, the visible children fill the cap.
+- **Scroll into view**: a mouse click first asks the app to perform
+  `AXScrollToVisible` when the element's center is outside the window.
+- **Locked screen**: a locked session fails with `screen_locked` before AX or
+  input work instead of surfacing an opaque AX error.
+- **Typed bridge**: the TypeScript bridge exposes one typed method per
+  operation (`listApps`, `getAppState`, `click`, …), so a handler cannot pair
+  an operation with another tool's fields. Results are still schema-decoded at
+  the bridge.
+
 ### Resource and audit behavior
 
-- One helper process per MCP server registration, at most four app sessions,
-  one request at a time, 30-second request timeout, at most eight pending
-  requests.
+- One helper process per MCP server registration, at most four app sessions
+  (per thread and app), one request at a time, 30-second request timeout, at
+  most eight pending requests.
 - Audit records go to `<logs>/computer-use/audit.ndjson`, rotate at 5 MiB and
   retain one previous file. They contain time, thread, tool, app, element index,
   outcome and error code. They never contain typed text, field values, selected
@@ -145,20 +251,26 @@ the calling thread's `computerUse` capability. Every call is audited.
   protocol with request, foreground-context subscribe and unsubscribe methods.
 - Service metadata includes AppKit, Accessibility and ScreenCaptureKit classes
   such as app controllers, AX tree refetching, window observation and capture.
+- The declared IPC data model in section 3.5: app sessions and policy results,
+  capture updates with thread and turn ids, screenshot file URLs, batched AX
+  values, tree diffing, per-app approval storage and the internal error enum.
 
 **Inferred**
 
 - The client translates MCP calls into XPC requests handled by the service.
 - The service owns app sessions, AX traversal, screenshots and low-level input.
 - Element indices are snapshot-scoped handles rather than durable identifiers.
+- The model-facing result is the rendered text tree plus an optional screenshot,
+  since a skyshot is text plus an optional screenshot.
 
 **Unknown**
 
-- Exact reference output JSON, screenshot format, tree fields and truncation.
-- Reference error codes besides the authentication failure.
-- How the reference ranks apps, handles approvals, or implements click, drag,
-  scroll and key synthesis.
-- Whether the reference uses per-app approval in every configuration.
+- Exact reference output text format, screenshot format and truncation rules.
+- Reference MCP error codes besides the authentication failure.
+- How the reference ranks apps or decides risk levels, and the exact approval
+  prompt flow.
+- How click, drag, scroll and key synthesis behave at runtime, and how the
+  reference's diffing and settling interact in practice.
 
 ## 6. Clean-room boundary
 

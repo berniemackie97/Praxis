@@ -89,8 +89,10 @@ scrolling, dragging, key presses and literal typing. The tools are part of T3
 Code's own MCP server, so every provider session that reaches that server gets
 them; there is no `mcpServers` entry to add.
 
-Computer use follows the thread's **computerUse** capability and an additional
-desktop safety gate. Every desktop computer-use tool (both observation and
+Computer use is a Labs feature, off by default: turn on **Settings → Labs →
+Computer use** for the machine first. It then follows the thread's
+**computerUse** capability and an additional desktop safety gate. Every desktop
+computer-use tool (both observation and
 input) requires a live, local, non-bot repository thread running in
 **full-access** / **default** mode with no narrower administrator runtime-mode
 ceiling. Threads in **plan**, **approval-required**, **auto-accept-edits**, or

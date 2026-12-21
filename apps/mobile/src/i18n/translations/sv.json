@@ -14494,5 +14494,8 @@
   "35191466396e93e0": ["+", ["percent"], " % nu"],
   "eb1790e015a8b351": ["+", ["percent"], " % Återställs strax"],
   "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]],
-  "69b9a667f6add019": ["Referens i ", ["source"]]
+  "69b9a667f6add019": ["Referens i ", ["source"]],
+  "c4b6cacd294ab0e6": "Låter agenter se och styra appar på den här Macen via hjälpmedel och skärmdumpar. Kräver även full åtkomst och macOS-behörigheter. Av döljer verktygen.",
+  "8ef75b325801f87b": "datoranvändning",
+  "353c88a30e0ef98e": "skrivbordskontroll"
 }

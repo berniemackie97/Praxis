@@ -86,3 +86,46 @@ loop. Records describe decisions, not a chronological transcript.
   six `OrchestratorMcpService` fixture failures and missing Playwright browser
   are unrelated to this change.
 - **Next:** Owner decisions in [risks.md](risks.md).
+
+## 0007 - Read the shipped interface model statically
+
+- **Question:** What can the artifact itself establish without running it?
+- **Evidence:** Mach-O load commands, linked frameworks, the demangled symbol
+  table and compiled string literals of the client and service. No decompiler
+  provider was available, so no code was reconstructed.
+- **Findings:** The client is an MCP front end over XPC. Its IPC model has app
+  start/stop/modify, app policy and approval, capture updates with thread and
+  turn ids, screenshot file URLs, rendered skyshot text, and a rich internal
+  error enum. The AX layer batches attribute reads, prefers navigation-order
+  and visible children, caches and diffs the tree, enforces focus, scrolls to
+  visible, and targets synthesized events into windows with flipped-coordinate
+  handling.
+- **Decision:** Record these as declared interface facts in
+  [behavioral-spec.md](behavioral-spec.md) §3.5 and change no runtime behavior
+  from them alone. The sender-authentication boundary stays untouched.
+- **Next:** Apply the facts that answer an already-known Praxis weakness.
+
+## 0008 - Harden the helper from the static evidence
+
+- **Question:** Which known weaknesses do the declared facts actually support
+  fixing?
+- **Changes:** Per-thread app sessions keyed by `(threadId, pid)`;
+  batched multi-attribute AX reads; visible-children preference above the child
+  cap; a per-element AX messaging timeout and an 8-second traversal deadline;
+  scroll-to-visible before a mouse click; a `screen_locked` error before AX
+  work on a locked Mac.
+- **Verification:** `swift test --package-path native/computer-use` -> 22/22.
+- **Next:** Turn the feature on behind an explicit opt-in.
+
+## 0009 - Gate computer use behind Labs and type the bridge
+
+- **Question:** How does a user opt in, and how do handlers stop passing
+  arbitrary operation strings?
+- **Decision:** Add the server-scoped `computerUseEnabled` setting (default
+  off). The MCP auth scope carries it per request; all ten tools are hidden
+  from discovery while it is off, and direct calls are refused with
+  `capability_denied` in addition to the existing thread/full-access gate. The
+  Labs switch ships on web, `apps/mobile` and `apps/mobile-nitro`. The bridge
+  now exposes one typed method per operation, built from the same raw `call`
+  the tests use, and thread ids flow into the helper protocol.
+- **Verification:** See [conformance.md](conformance.md).

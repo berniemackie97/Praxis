@@ -1,4 +1,7 @@
-import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
+import {
+  backgroundCompactionDescription,
+  computerUseDescription,
+} from "@t3tools/client-runtime/contract-labels";
 import { T, useGT, useMessages } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -145,6 +148,12 @@ export function SettingsLabsRouteScreen() {
           icon="arrow.down.right.and.arrow.up.left"
           setting="backgroundCompactionEnabled"
           description={m(backgroundCompactionDescription)}
+        />
+        <MachineBetaSection
+          title={gt`Computer use`}
+          icon="flask"
+          setting="computerUseEnabled"
+          description={m(computerUseDescription)}
         />
       </ScrollView>
     </SettingsScreen>
@@ -360,7 +369,8 @@ export function NewThreadSettingsSection() {
 type MachineBetaSetting =
   | "fastWorktreeCheckout"
   | "threadGroupsEnabled"
-  | "backgroundCompactionEnabled";
+  | "backgroundCompactionEnabled"
+  | "computerUseEnabled";
 
 /** One switch per connected machine that offers the beta, since each machine's own setting decides. */
 function MachineBetaSection({

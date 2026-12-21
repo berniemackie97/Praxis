@@ -32,7 +32,7 @@ const dependencies = [
   ThreadManagementService.ThreadManagementService,
 ];
 
-const threadOnly = McpInvocationContext.hiddenFromOutsideClients;
+const threadOnly = McpInvocationContext.hiddenDesktopTools;
 
 const ListAppsTool = Tool.make("list_apps", {
   description:

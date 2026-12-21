@@ -15763,5 +15763,8 @@
   "35191466396e93e0": ["+", ["percent"], "% teraz"],
   "eb1790e015a8b351": ["+", ["percent"], "% resetuje się za chwilę"],
   "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]],
-  "69b9a667f6add019": ["Odwołanie w ", ["source"]]
+  "69b9a667f6add019": ["Odwołanie w ", ["source"]],
+  "c4b6cacd294ab0e6": "Pozwala agentom widzieć i obsługiwać aplikacje na tym Macu przez ułatwienia dostępu i zrzuty ekranu. Wymaga też trybu pełnego dostępu oraz uprawnień macOS. Wyłączenie ukrywa narzędzia.",
+  "8ef75b325801f87b": "sterowanie komputerem",
+  "353c88a30e0ef98e": "sterowanie pulpitem"
 }

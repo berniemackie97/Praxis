@@ -251,11 +251,66 @@ export const ComputerUseActionResult = Schema.Struct({
 });
 export type ComputerUseActionResult = typeof ComputerUseActionResult.Type;
 
+/**
+ * One entry per operation the native helper and the MCP toolkit share. The bridge
+ * exposes a typed method for each, so a handler cannot pair an operation with
+ * another tool's fields.
+ */
+export interface ComputerUseOperationMap {
+  readonly list_apps: {
+    readonly params: ComputerUseListAppsInput;
+    readonly result: ComputerUseListAppsResult;
+  };
+  readonly get_app_state: {
+    readonly params: ComputerUseGetAppStateInput;
+    readonly result: ComputerUseStateSnapshot;
+  };
+  readonly click: {
+    readonly params: ComputerUseClickInput;
+    readonly result: ComputerUseActionResult;
+  };
+  readonly perform_secondary_action: {
+    readonly params: ComputerUseSecondaryActionInput;
+    readonly result: ComputerUseActionResult;
+  };
+  readonly set_value: {
+    readonly params: ComputerUseSetValueInput;
+    readonly result: ComputerUseActionResult;
+  };
+  readonly select_text: {
+    readonly params: ComputerUseSelectTextInput;
+    readonly result: ComputerUseActionResult;
+  };
+  readonly scroll: {
+    readonly params: ComputerUseScrollInput;
+    readonly result: ComputerUseActionResult;
+  };
+  readonly drag: {
+    readonly params: ComputerUseDragInput;
+    readonly result: ComputerUseActionResult;
+  };
+  readonly press_key: {
+    readonly params: ComputerUsePressKeyInput;
+    readonly result: ComputerUseActionResult;
+  };
+  readonly type_text: {
+    readonly params: ComputerUseTypeTextInput;
+    readonly result: ComputerUseActionResult;
+  };
+}
+
+export type ComputerUseOperation = keyof ComputerUseOperationMap;
+export type ComputerUseOperationParams<Operation extends ComputerUseOperation> =
+  ComputerUseOperationMap[Operation]["params"];
+export type ComputerUseOperationResult<Operation extends ComputerUseOperation> =
+  ComputerUseOperationMap[Operation]["result"];
+
 export const ComputerUseErrorCode = Schema.Literals([
   "invalid_argument",
   "unsupported_platform",
   "helper_unavailable",
   "permission_denied",
+  "screen_locked",
   "app_not_found",
   "app_ambiguous",
   "app_not_running",

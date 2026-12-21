@@ -24020,5 +24020,7 @@
   "14314076c320215c": ["Bot raíz · profundidad ", ["number"]],
   "b17016af35d91d2a": ["Hijo de ", ["name"], " · profundidad ", ["number"]],
   "20a7382c69cbb085": [" · hijos: ", ["names"]],
-  "513e3734f1686563": [["project"], " (eliminado)"]
+  "513e3734f1686563": [["project"], " (eliminado)"],
+  "c4b6cacd294ab0e6": "Permite a los agentes ver y controlar apps en este Mac mediante accesibilidad y capturas de pantalla. También requiere el modo de acceso completo y permisos de macOS. Al desactivarlo, se ocultan las herramientas.",
+  "0529ffb6aadfac9f": "beta mac macos uso del ordenador control escritorio apps accesibilidad captura clic escribir tecla ventana"
 }

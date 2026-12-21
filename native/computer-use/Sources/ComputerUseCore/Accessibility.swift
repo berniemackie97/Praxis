@@ -49,16 +49,86 @@ public enum Accessibility {
     return result == .success ? value : nil
   }
 
-  public static func stringAttribute(_ element: AXUIElement, _ name: String) -> String? {
-    guard let value = copyAttribute(element, name) else { return nil }
+  /**
+   * Decodes the CFArray returned by `AXUIElementCopyMultipleAttributeValues`.
+   * Unsupported or missing attributes arrive as `CFNull` or `AXValue(.axError)` and are omitted.
+   */
+  public static func decodeAttributeValues(
+    _ raw: CFArray,
+    names: [String]
+  ) -> [String: CFTypeRef] {
+    var values: [String: CFTypeRef] = [:]
+    for index in 0..<min(CFArrayGetCount(raw), names.count) {
+      guard let pointer = CFArrayGetValueAtIndex(raw, index) else { continue }
+      let value = unsafeBitCast(pointer, to: CFTypeRef.self)
+      if CFGetTypeID(value) == CFNullGetTypeID() { continue }
+      if CFGetTypeID(value) == AXValueGetTypeID() {
+        let axValue = unsafeBitCast(value, to: AXValue.self)
+        if AXValueGetType(axValue) == .axError { continue }
+      }
+      values[names[index]] = value
+    }
+    return values
+  }
+
+  /**
+   * Reads several attributes in one AX round trip. Unsupported attributes are absent
+   * from the result; falls back to single reads only when the target does not implement batching.
+   */
+  public static func attributeValues(
+    _ element: AXUIElement,
+    _ names: [String],
+    deadline: Deadline? = nil
+  ) -> [String: CFTypeRef] {
+    guard !names.isEmpty else { return [:] }
+    var raw: CFArray?
+    let result = AXUIElementCopyMultipleAttributeValues(
+      element,
+      names as CFArray,
+      AXCopyMultipleAttributeOptions(rawValue: 0),
+      &raw
+    )
+    if result == .success, let raw {
+      return decodeAttributeValues(raw, names: names)
+    }
+    if result == .notImplemented {
+      var values: [String: CFTypeRef] = [:]
+      for name in names {
+        if deadline?.hasPassed() == true { break }
+        if let value = copyAttribute(element, name) {
+          values[name] = value
+        }
+      }
+      return values
+    }
+    return [:]
+  }
+
+  public static func isValid(_ element: AXUIElement) -> Bool {
+    _ = AXUIElementSetMessagingTimeout(element, 2.0)
+    var value: CFTypeRef?
+    let result = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &value)
+    return result != .invalidUIElement && result != .cannotComplete
+  }
+
+  public static func string(from value: CFTypeRef?) -> String? {
+    guard let value else { return nil }
     if let string = value as? String { return string }
     if let number = value as? NSNumber { return number.stringValue }
     if let attributed = value as? NSAttributedString { return attributed.string }
     return nil
   }
 
+  public static func bool(from value: CFTypeRef?) -> Bool? {
+    (value as? NSNumber)?.boolValue
+  }
+
+  public static func stringAttribute(_ element: AXUIElement, _ name: String) -> String? {
+    string(from: copyAttribute(element, name))
+  }
+
   public static func boolAttribute(_ element: AXUIElement, _ name: String) -> Bool? {
-    (copyAttribute(element, name) as? NSNumber)?.boolValue
+    bool(from: copyAttribute(element, name))
   }
 
   public static func element(_ value: CFTypeRef?) -> AXUIElement? {
@@ -73,19 +143,34 @@ public enum Accessibility {
     result.reserveCapacity(CFArrayGetCount(array))
     for index in 0..<CFArrayGetCount(array) {
       guard let raw = CFArrayGetValueAtIndex(array, index) else { continue }
-      result.append(unsafeBitCast(raw, to: AXUIElement.self))
+      let item = unsafeBitCast(raw, to: CFTypeRef.self)
+      guard CFGetTypeID(item) == AXUIElementGetTypeID() else { continue }
+      result.append(unsafeBitCast(item, to: AXUIElement.self))
     }
     return result
   }
 
+  /** Very large containers expose a visible subset; prefer it so the cap keeps what is on screen. */
+  public static func selectChildren<T>(
+    raw: [T],
+    visible: [T],
+    cap: Int = 100
+  ) -> (children: [T], truncated: Bool) {
+    let selected =
+      raw.count > cap && !visible.isEmpty && visible.count < raw.count
+      ? Array(visible.prefix(cap))
+      : Array(raw.prefix(cap))
+    return (selected, raw.count > selected.count)
+  }
+
+  /** Navigation order wins over the raw child array, as in the reference's AX traversal. */
+  public static func children(in values: [String: CFTypeRef]) -> [AXUIElement] {
+    let ordered = elementArray(values["AXChildrenInNavigationOrder"])
+    return ordered.isEmpty ? elementArray(values[kAXChildrenAttribute as String]) : ordered
+  }
+
   public static func children(_ element: AXUIElement) -> [AXUIElement] {
-    if let ordered = copyAttribute(element, "AXChildrenInNavigationOrder") {
-      let orderedElements = elementArray(ordered)
-      if !orderedElements.isEmpty {
-        return orderedElements
-      }
-    }
-    return elementArray(copyAttribute(element, kAXChildrenAttribute as String))
+    children(in: attributeValues(element, ["AXChildrenInNavigationOrder", kAXChildrenAttribute as String]))
   }
 
   public static func actionNames(_ element: AXUIElement) -> [String] {
@@ -94,15 +179,39 @@ public enum Accessibility {
     return (names as? [String]) ?? []
   }
 
-  public static func customActionNames(_ element: AXUIElement) -> [String] {
-    elementArray(copyAttribute(element, "AXCustomActions")).compactMap { action in
-      stringAttribute(action, kAXDescriptionAttribute as String)
+  public static func customActionNames(
+    from value: CFTypeRef?,
+    deadline: Deadline? = nil
+  ) -> [String] {
+    var names: [String] = []
+    for action in elementArray(value) {
+      if deadline?.hasPassed() == true { break }
+      let timeout = Float(min(2.0, max(0.05, deadline?.remaining() ?? 2.0)))
+      _ = AXUIElementSetMessagingTimeout(action, timeout)
+      if let name =
+        stringAttribute(action, kAXDescriptionAttribute as String)
         ?? stringAttribute(action, kAXTitleAttribute as String)
+      {
+        names.append(name)
+      }
     }
+    return names
+  }
+
+  public static func customActionNames(_ element: AXUIElement) -> [String] {
+    customActionNames(from: copyAttribute(element, "AXCustomActions"))
   }
 
   public static func allActionNames(_ element: AXUIElement) -> [String] {
     Array(Set(actionNames(element) + customActionNames(element))).sorted()
+  }
+
+  public static func sortedActionNames(
+    _ actions: [String],
+    customActions: CFTypeRef?,
+    deadline: Deadline? = nil
+  ) -> [String] {
+    Array(Set(actions + customActionNames(from: customActions, deadline: deadline))).sorted()
   }
 
   public static func perform(_ element: AXUIElement, action: String) -> AXError {
@@ -152,63 +261,112 @@ public enum Accessibility {
     )
   }
 
-  public static func frame(_ element: AXUIElement) -> CGRect? {
-    guard let positionRaw = copyAttribute(element, kAXPositionAttribute as String),
-      let sizeRaw = copyAttribute(element, kAXSizeAttribute as String),
-      CFGetTypeID(positionRaw) == AXValueGetTypeID(),
-      CFGetTypeID(sizeRaw) == AXValueGetTypeID()
+  public static func frame(position: CFTypeRef?, size: CFTypeRef?) -> CGRect? {
+    guard let position, let size,
+      CFGetTypeID(position) == AXValueGetTypeID(),
+      CFGetTypeID(size) == AXValueGetTypeID()
     else { return nil }
     var point = CGPoint.zero
-    var size = CGSize.zero
-    let position = unsafeBitCast(positionRaw, to: AXValue.self)
-    let dimensions = unsafeBitCast(sizeRaw, to: AXValue.self)
-    guard AXValueGetValue(position, .cgPoint, &point),
-      AXValueGetValue(dimensions, .cgSize, &size)
+    var dimensions = CGSize.zero
+    let positionValue = unsafeBitCast(position, to: AXValue.self)
+    let sizeValue = unsafeBitCast(size, to: AXValue.self)
+    guard AXValueGetValue(positionValue, .cgPoint, &point),
+      AXValueGetValue(sizeValue, .cgSize, &dimensions)
     else { return nil }
-    return CGRect(origin: point, size: size)
+    return CGRect(origin: point, size: dimensions)
+  }
+
+  public static func frame(_ element: AXUIElement) -> CGRect? {
+    let values = attributeValues(element, [kAXPositionAttribute as String, kAXSizeAttribute as String])
+    return frame(
+      position: values[kAXPositionAttribute as String],
+      size: values[kAXSizeAttribute as String]
+    )
   }
 
   public static func keyWindow(_ application: AXUIElement) -> AXUIElement? {
-    if let focused = element(copyAttribute(application, kAXFocusedWindowAttribute as String)) {
-      return focused
+    let window =
+      element(copyAttribute(application, kAXFocusedWindowAttribute as String))
+      ?? element(copyAttribute(application, kAXMainWindowAttribute as String))
+      ?? elementArray(copyAttribute(application, kAXWindowsAttribute as String)).first
+    if let window {
+      _ = AXUIElementSetMessagingTimeout(window, 2.0)
     }
-    if let main = element(copyAttribute(application, kAXMainWindowAttribute as String)) {
-      return main
-    }
-    return elementArray(copyAttribute(application, kAXWindowsAttribute as String)).first
+    return window
   }
 
   public static func snapshot(
     window: AXUIElement,
     maxNodes: Int,
     maxDepth: Int,
-    maxBytes: Int
+    maxBytes: Int,
+    maxSeconds: Double = 8
   ) -> AXSnapshot {
     var nodes: [AXNodeRecord] = []
     var elements: [String: AXUIElement] = [:]
     var bytes = 0
     var truncated = false
+    let deadline = Deadline(seconds: maxSeconds)
 
     func visit(_ element: AXUIElement, path: String, depth: Int) {
-      if nodes.count >= maxNodes || bytes >= maxBytes {
+      if nodes.count >= maxNodes || bytes >= maxBytes || deadline.hasPassed() {
         truncated = true
         return
       }
-      let role = stringAttribute(element, kAXRoleAttribute as String) ?? "AXUnknown"
-      let subrole = stringAttribute(element, kAXSubroleAttribute as String)
-      let title = stringAttribute(element, kAXTitleAttribute as String)
-      let description = stringAttribute(element, kAXDescriptionAttribute as String)
-      let placeholder = stringAttribute(element, kAXPlaceholderValueAttribute as String)
+      // Children inherit no timeout; cap each element's AX IPC to the smaller of 2s and the remaining budget.
+      let callTimeout = Float(min(2.0, max(0.05, deadline.remaining())))
+      _ = AXUIElementSetMessagingTimeout(element, callTimeout)
+      let values = attributeValues(
+        element,
+        [
+          kAXRoleAttribute as String,
+          kAXSubroleAttribute as String,
+          kAXTitleAttribute as String,
+          kAXDescriptionAttribute as String,
+          kAXPlaceholderValueAttribute as String,
+          kAXValueAttribute as String,
+          kAXEnabledAttribute as String,
+          kAXFocusedAttribute as String,
+          kAXSelectedAttribute as String,
+          kAXPositionAttribute as String,
+          kAXSizeAttribute as String,
+          kAXChildrenAttribute as String,
+          "AXChildrenInNavigationOrder",
+          "AXVisibleChildren",
+          "AXCustomActions",
+        ],
+        deadline: deadline
+      )
+      let role = string(from: values[kAXRoleAttribute as String]) ?? "AXUnknown"
+      let subrole = string(from: values[kAXSubroleAttribute as String])
+      let title = string(from: values[kAXTitleAttribute as String])
+      let description = string(from: values[kAXDescriptionAttribute as String])
+      let placeholder = string(from: values[kAXPlaceholderValueAttribute as String])
       let secure =
         role == (kAXTextFieldRole as String)
         && subrole == (kAXSecureTextFieldSubrole as String)
-      let rawValue = secure ? nil : value(element)
+      let rawValue = secure ? nil : string(from: values[kAXValueAttribute as String])
       let valueText = rawValue.map { String($0.prefix(2_000)) }
-      let enabled = boolAttribute(element, kAXEnabledAttribute as String)
-      let focused = boolAttribute(element, kAXFocusedAttribute as String)
-      let selected = boolAttribute(element, kAXSelectedAttribute as String)
-      let actions = allActionNames(element)
-      let frameValue = frame(element).map {
+      let enabled = bool(from: values[kAXEnabledAttribute as String])
+      let focused = bool(from: values[kAXFocusedAttribute as String])
+      let selected = bool(from: values[kAXSelectedAttribute as String])
+      let actions: [String]
+      if deadline.hasPassed() {
+        truncated = true
+        actions = []
+      } else {
+        let actionTimeout = Float(min(2.0, max(0.05, deadline.remaining())))
+        _ = AXUIElementSetMessagingTimeout(element, actionTimeout)
+        actions = sortedActionNames(
+          actionNames(element),
+          customActions: values["AXCustomActions"],
+          deadline: deadline
+        )
+      }
+      let frameValue = frame(
+        position: values[kAXPositionAttribute as String],
+        size: values[kAXSizeAttribute as String]
+      ).map {
         AXFrame(
           x: Double($0.origin.x),
           y: Double($0.origin.y),
@@ -217,9 +375,11 @@ public enum Accessibility {
         )
       }
 
-      let rawChildren = children(element)
-      let childElements = rawChildren.prefix(100)
-      if rawChildren.count > childElements.count { truncated = true }
+      let rawChildren = children(in: values)
+      let visibleChildren = elementArray(values["AXVisibleChildren"])
+      let selection = selectChildren(raw: rawChildren, visible: visibleChildren, cap: 100)
+      let childElements = selection.children
+      if selection.truncated { truncated = true }
       var childPaths: [String] = []
       childPaths.reserveCapacity(childElements.count)
       for (index, _) in childElements.enumerated() {
@@ -250,6 +410,10 @@ public enum Accessibility {
         return
       }
       for (index, child) in childElements.enumerated() {
+        if nodes.count >= maxNodes || bytes >= maxBytes || deadline.hasPassed() {
+          truncated = true
+          break
+        }
         visit(child, path: "\(path).\(index)", depth: depth + 1)
       }
     }

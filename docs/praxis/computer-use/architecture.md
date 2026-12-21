@@ -10,7 +10,8 @@ Build a **native macOS helper behind a TypeScript MCP toolkit**:
    executable speaks newline-delimited JSON over stdio.
 2. `apps/server/src/computerUse/ComputerUse.ts` supervises that helper with
    Effect, correlates requests by id, enforces one in-flight request and a
-   30-second timeout, and exposes a small `ComputerUse` service.
+   30-second timeout, and exposes one typed method per operation on the
+   `ComputerUse` service (plus a raw `call` for protocol probes).
 3. `apps/server/src/mcp/toolkits/computerUse/` declares the ten MCP tools and
    their handlers using T3's existing toolkit/access pattern.
 4. `packages/contracts/src/computerUse.ts` holds input bounds, result schemas,
@@ -44,8 +45,9 @@ agent session
 ```
 
 The helper is per MCP server registration. It keeps at most four app sessions,
-each with the elements from its latest snapshot. The handler never exposes raw
-AX objects to TypeScript; it exchanges schema-decoded JSON.
+keyed by calling thread and process id, each with the elements from its latest
+snapshot. The handler never exposes raw AX objects to TypeScript; it exchanges
+schema-decoded JSON.
 
 ## Helper protocol
 
@@ -78,7 +80,11 @@ documentation in `docs/user/tools.md` says this explicitly.
 
 Tool names and MCP input field spellings match the reference surface:
 `element_index`, `click_count`, `mouse_button`, `from_x`, `from_y`, `to_x`,
-`to_y`. The handler maps them to the helper's internal camelCase fields.
+`to_y`. The typed bridge maps them to the helper's internal camelCase fields.
+
+The tools are also behind a Labs opt-in: `computerUseEnabled` (default off) is
+read per `/mcp` request, the tools are hidden from discovery while it is off,
+and the handler refuses direct calls with `capability_denied`.
 
 ## Permissions and consent
 
@@ -87,6 +93,9 @@ Tool names and MCP input field spellings match the reference surface:
 - Every tool is thread-only and requires the thread's `computerUse`
   capability. Mutating tools additionally pass through `McpToolAccess`'s
   read-only client refusal.
+- The server-scoped `computerUseEnabled` Labs setting must be on. It is an
+  additional gate for the desktop tools; the browser and device toolkits keep
+  their existing `computerUse` capability behavior.
 - The helper refuses unknown apps, ambiguous names, stale element indices and
   unsupported AX actions with typed errors.
 - A future UI approval layer can sit at the handler boundary without changing

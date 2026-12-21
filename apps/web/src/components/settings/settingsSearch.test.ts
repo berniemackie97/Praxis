@@ -198,6 +198,13 @@ describe("searchSettings", () => {
     expect(blockedInAllScope).toEqual(["worktree-fast-checkout"]);
   });
 
+  it("finds the computer-use Labs setting", () => {
+    expect(searchSettings("computer use")[0]).toMatchObject({
+      id: "computer-use-beta",
+      to: "/settings/labs",
+    });
+  });
+
   it("opens commit and pull request writing targets from project and checkout scopes", () => {
     for (const id of ["source-control-writing-style", "follow-change-request-templates"]) {
       const scope = getSettingsSearchTargetScope(id)!.scope;

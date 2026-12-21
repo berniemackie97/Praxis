@@ -370,6 +370,15 @@ describe("requiredScopesForProjectMutation", () => {
   });
 });
 
+describe("computer use Labs setting", () => {
+  it("is off by default and round-trips through the patch", () => {
+    expect(decodeServerSettings({}).computerUseEnabled).toBe(false);
+    expect(decodeServerSettingsPatch({ computerUseEnabled: true })).toEqual({
+      computerUseEnabled: true,
+    });
+  });
+});
+
 describe("server model preferences", () => {
   it("distinguishes unmigrated lists from deliberately cleared lists", () => {
     expect(decodeServerSettings({})).toMatchObject({

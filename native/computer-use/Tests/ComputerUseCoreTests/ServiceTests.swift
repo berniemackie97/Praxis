@@ -1,4 +1,6 @@
+import ApplicationServices
 import CoreGraphics
+import Foundation
 import XCTest
 
 @testable import ComputerUseCore
@@ -43,6 +45,225 @@ final class ServiceTests: XCTestCase {
       screens: screens
     )
     XCTAssertEqual(externalScale, 1)
+  }
+
+  func testLockedScreenIsReportedBeforeAnyAXOrAppLookup() async {
+    let service = ComputerUseService(
+      accessibilityTrusted: { true },
+      screenLocked: { true }
+    )
+
+    let requests = [
+      #"{"id":1,"op":"get_app_state","params":{"app":"NotRunningApp"}}"#,
+      #"{"id":2,"op":"click","params":{"app":"NotRunningApp","elementIndex":"0"}}"#,
+      #"{"id":3,"op":"perform_secondary_action","params":{"app":"NotRunningApp","elementIndex":"0","action":"AXShowMenu"}}"#,
+      #"{"id":4,"op":"set_value","params":{"app":"NotRunningApp","elementIndex":"0","value":"x"}}"#,
+      #"{"id":5,"op":"select_text","params":{"app":"NotRunningApp","elementIndex":"0","text":"x"}}"#,
+      #"{"id":6,"op":"scroll","params":{"app":"NotRunningApp","elementIndex":"0","direction":"down"}}"#,
+      #"{"id":7,"op":"drag","params":{"app":"NotRunningApp","fromX":1,"fromY":1,"toX":2,"toY":2}}"#,
+      #"{"id":8,"op":"press_key","params":{"app":"NotRunningApp","key":"a"}}"#,
+      #"{"id":9,"op":"type_text","params":{"app":"NotRunningApp","text":"hi"}}"#,
+    ]
+    for line in requests {
+      let response = await service.handle(line: line)
+      XCTAssertFalse(response.ok, "Expected failure for \(line)")
+      XCTAssertEqual(response.error?.code, "screen_locked", "Expected screen_locked for \(line)")
+    }
+  }
+
+  func testScreenLockFailsClosedUnlessOnConsoleAndUnlocked() {
+    let unlocked: [String: Any] = [
+      ScreenLock.onConsoleKey: NSNumber(value: true),
+      ScreenLock.loginDoneKey: NSNumber(value: true),
+    ]
+    XCTAssertFalse(ScreenLock.isLocked(unlocked))
+    XCTAssertFalse(
+      ScreenLock.isLocked([
+        ScreenLock.onConsoleKey: NSNumber(value: true),
+        ScreenLock.loginDoneKey: NSNumber(value: true),
+        ScreenLock.sessionKey: NSNumber(value: false),
+      ])
+    )
+    XCTAssertTrue(
+      ScreenLock.isLocked([
+        ScreenLock.onConsoleKey: NSNumber(value: true),
+        ScreenLock.loginDoneKey: NSNumber(value: true),
+        ScreenLock.sessionKey: NSNumber(value: true),
+      ])
+    )
+    XCTAssertTrue(
+      ScreenLock.isLocked([
+        ScreenLock.onConsoleKey: NSNumber(value: false),
+        ScreenLock.loginDoneKey: NSNumber(value: true),
+      ])
+    )
+    XCTAssertTrue(
+      ScreenLock.isLocked([
+        ScreenLock.onConsoleKey: NSNumber(value: true),
+        ScreenLock.loginDoneKey: NSNumber(value: false),
+      ])
+    )
+    XCTAssertTrue(ScreenLock.isLocked([:]))
+    XCTAssertTrue(ScreenLock.isLocked(nil))
+  }
+
+  func testDecodeAttributeValuesSkipsCFNullAndAXErrorSentinels() {
+    var unsupported = AXError.attributeUnsupported
+    let errorSentinel = AXValueCreate(.axError, &unsupported)!
+    var point = CGPoint(x: 4, y: 8)
+    let pointValue = AXValueCreate(.cgPoint, &point)!
+    let raw: [AnyObject] = [
+      "AXButton" as NSString,
+      errorSentinel,
+      kCFNull,
+      pointValue,
+    ]
+    let decoded = Accessibility.decodeAttributeValues(
+      raw as CFArray,
+      names: ["AXRole", "AXPlaceholderValue", "AXTitle", "AXPosition"]
+    )
+    XCTAssertEqual(Accessibility.string(from: decoded["AXRole"]), "AXButton")
+    XCTAssertNil(decoded["AXPlaceholderValue"])
+    XCTAssertNil(decoded["AXTitle"])
+    XCTAssertNotNil(decoded["AXPosition"])
+  }
+
+  func testElementArrayIgnoresNonAXUIElementEntries() {
+    let app = AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier)
+    var err = AXError.noValue
+    let errorSentinel = AXValueCreate(.axError, &err)!
+    let mixed: [AnyObject] = [app, kCFNull, "not-an-element" as NSString, errorSentinel]
+    let elements = Accessibility.elementArray(mixed as CFArray)
+    XCTAssertEqual(elements.count, 1)
+  }
+
+  func testSelectChildrenPrefersVisibleSubsetOnlyAboveCap() {
+    let small = Accessibility.selectChildren(raw: [1, 2, 3], visible: [2], cap: 100)
+    XCTAssertEqual(small.children, [1, 2, 3])
+    XCTAssertFalse(small.truncated)
+
+    let largeWithVisible = Accessibility.selectChildren(
+      raw: Array(0..<200),
+      visible: [10, 11, 12],
+      cap: 100
+    )
+    XCTAssertEqual(largeWithVisible.children, [10, 11, 12])
+    XCTAssertTrue(largeWithVisible.truncated)
+
+    let largeWithManyVisible = Accessibility.selectChildren(
+      raw: Array(0..<300),
+      visible: Array(50..<200),
+      cap: 100
+    )
+    XCTAssertEqual(largeWithManyVisible.children, Array(50..<150))
+    XCTAssertTrue(largeWithManyVisible.truncated)
+
+    let largeWithoutVisible = Accessibility.selectChildren(
+      raw: Array(0..<200),
+      visible: [],
+      cap: 100
+    )
+    XCTAssertEqual(largeWithoutVisible.children, Array(0..<100))
+    XCTAssertTrue(largeWithoutVisible.truncated)
+  }
+
+  func testDeadlineTracksMonotonicRemainingAndBoundsSnapshot() {
+    let deadline = Deadline(seconds: 8, now: 100)
+    XCTAssertFalse(deadline.hasPassed(now: 107.9))
+    XCTAssertEqual(deadline.remaining(now: 107.5), 0.5, accuracy: 0.001)
+    XCTAssertTrue(deadline.hasPassed(now: 108.0))
+    XCTAssertEqual(deadline.remaining(now: 112.0), 0)
+
+    let app = AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier)
+    let snapshot = Accessibility.snapshot(
+      window: app,
+      maxNodes: 100,
+      maxDepth: 5,
+      maxBytes: 65_536,
+      maxSeconds: 0
+    )
+    XCTAssertTrue(snapshot.truncated)
+    XCTAssertTrue(snapshot.nodes.isEmpty)
+    XCTAssertNil(snapshot.rootIndex)
+  }
+
+  func testSessionCacheIsolatesThreadsPrunesDeadAndEvictsLRU() {
+    final class FakeSession {
+      var alive = true
+      var elements: [String: String]
+      init(_ elements: [String: String]) { self.elements = elements }
+    }
+
+    let cache = BoundedSessionCache<SessionKey, FakeSession>(capacity: 4)
+    let threadA = SessionKey(threadId: "thread-a", pid: 42)
+    let threadB = SessionKey(threadId: "thread-b", pid: 42)
+    let sessionA = FakeSession(["0.1": "save-a"])
+    let sessionB = FakeSession(["0.1": "cancel-b"])
+
+    cache.insert(sessionA, for: threadA, isAlive: \.alive)
+    cache.insert(sessionB, for: threadB, isAlive: \.alive)
+    XCTAssertEqual(cache.get(threadA, isAlive: \.alive)?.elements["0.1"], "save-a")
+    XCTAssertEqual(cache.get(threadB, isAlive: \.alive)?.elements["0.1"], "cancel-b")
+    XCTAssertNil(cache.get(SessionKey(threadId: "thread-c", pid: 42), isAlive: \.alive))
+
+    let deadKey = SessionKey(threadId: "thread-dead", pid: 99)
+    let deadSession = FakeSession(["0": "gone"])
+    let liveC = SessionKey(threadId: "thread-c", pid: 100)
+    cache.insert(deadSession, for: deadKey, isAlive: \.alive)
+    cache.insert(FakeSession(["0": "c"]), for: liveC, isAlive: \.alive)
+    XCTAssertEqual(cache.count, 4)
+
+    // Terminating deadSession should prune it instead of evicting live threadA.
+    deadSession.alive = false
+    let liveD = SessionKey(threadId: "thread-d", pid: 101)
+    cache.insert(FakeSession(["0": "d"]), for: liveD, isAlive: \.alive)
+    XCTAssertEqual(cache.count, 4)
+    XCTAssertNotNil(cache.get(threadA, isAlive: \.alive))
+    XCTAssertNil(cache.get(deadKey, isAlive: \.alive))
+
+    // Touch threadB, liveC, liveD, threadA so threadB becomes oldest, then insert a 5th live session.
+    _ = cache.get(liveC, isAlive: \.alive)
+    _ = cache.get(liveD, isAlive: \.alive)
+    _ = cache.get(threadA, isAlive: \.alive)
+    let liveE = SessionKey(threadId: "thread-e", pid: 102)
+    cache.insert(FakeSession(["0": "e"]), for: liveE, isAlive: \.alive)
+    XCTAssertEqual(cache.count, 4)
+    XCTAssertNil(cache.get(threadB, isAlive: \.alive))
+    XCTAssertNotNil(cache.get(threadA, isAlive: \.alive))
+    XCTAssertNotNil(cache.get(liveE, isAlive: \.alive))
+  }
+
+  func testRevealOnlyWhenTheElementCenterIsOutsideTheWindow() {
+    let window = CGRect(x: 100, y: 100, width: 400, height: 300)
+    XCTAssertFalse(
+      Interaction.needsReveal(frame: CGRect(x: 150, y: 150, width: 20, height: 20), windowFrame: window)
+    )
+    XCTAssertTrue(
+      Interaction.needsReveal(frame: CGRect(x: 150, y: 450, width: 20, height: 20), windowFrame: window)
+    )
+    XCTAssertFalse(
+      Interaction.needsReveal(frame: .zero, windowFrame: window)
+    )
+  }
+
+  func testBatchedFrameDecodesPointAndSizeValues() {
+    var point = CGPoint(x: 12, y: 34)
+    var size = CGSize(width: 56, height: 78)
+    let position = AXValueCreate(.cgPoint, &point)
+    let dimensions = AXValueCreate(.cgSize, &size)
+
+    XCTAssertEqual(
+      Accessibility.frame(position: position, size: dimensions),
+      CGRect(x: 12, y: 34, width: 56, height: 78)
+    )
+    XCTAssertNil(Accessibility.frame(position: nil, size: dimensions))
+  }
+
+  func testActionNamesAreDeduplicatedAndSorted() {
+    XCTAssertEqual(
+      Accessibility.sortedActionNames(["AXPress", "AXShowMenu", "AXPress"], customActions: nil),
+      ["AXPress", "AXShowMenu"]
+    )
   }
 
   func testCoordinateMapperUsesUpdatedFrameAndRejectsClearedScreenshot() throws {

@@ -14687,5 +14687,8 @@
   "35191466396e93e0": ["+", ["percent"], " % maintenant"],
   "eb1790e015a8b351": ["+", ["percent"], " % Réinitialisation imminente"],
   "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]],
-  "69b9a667f6add019": ["Référence dans ", ["source"]]
+  "69b9a667f6add019": ["Référence dans ", ["source"]],
+  "c4b6cacd294ab0e6": "Permet aux agents de voir et de contrôler les apps sur ce Mac via l’accessibilité et les captures d’écran. Nécessite aussi le mode accès complet et les autorisations macOS. Désactivé, les outils sont masqués.",
+  "8ef75b325801f87b": "contrôle de l’ordinateur",
+  "353c88a30e0ef98e": "contrôle du bureau"
 }

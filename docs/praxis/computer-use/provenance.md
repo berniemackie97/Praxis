@@ -14,6 +14,7 @@ into this repository.
 | MCP `initialize` / `tools/list` from the installed reference | Tool names, input field names, required sets and MCP annotations                             |
 | One `tools/call` probe                                       | Established the host-authentication boundary; no action was performed                        |
 | REA Mach-O, signature and dispatch metadata                  | Binary identity, signing/entitlement facts, class/protocol structure and architectural roles |
+| Shipped symbol tables and compiled literals (static, no run) | Declared IPC data model, AX strategy, session lifecycle and internal error names             |
 | Apple public frameworks                                      | AppKit, ApplicationServices/AX, CoreGraphics and ScreenCaptureKit APIs                       |
 | Praxis's own fixture app and conformance run                 | Our behavior, limits and error semantics                                                     |
 
@@ -25,7 +26,9 @@ not reproduced. Praxis tool descriptions were written independently.
 - No decompiled reference source was copied, and no decompiler provider was
   available in this environment.
 - No strings, assets, nibs, plists or bundled libraries from the reference were
-  copied into the build.
+  copied into the build. Compiled literals were read as evidence; the only
+  reference vocabulary that appears in Praxis is the public MCP tool and field
+  names, plus the protocol-visible AX action names defined by Apple.
 - No attempt was made to bypass code signing, XPC sender authentication, TCC,
   licensing or payments.
 - The reference binary is not required, loaded, linked or invoked by Praxis at

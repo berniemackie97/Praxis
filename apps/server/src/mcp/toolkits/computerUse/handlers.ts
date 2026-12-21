@@ -1,6 +1,5 @@
 import {
-  ComputerUseActionKind,
-  ComputerUseActionResult,
+  type ComputerUseActionKind,
   type ComputerUseApp,
   ComputerUseClickInput,
   ComputerUseDragInput,
@@ -13,8 +12,8 @@ import {
   ComputerUseSecondaryActionInput,
   ComputerUseSelectTextInput,
   ComputerUseSetValueInput,
-  ComputerUseStateSnapshot,
   ComputerUseTypeTextInput,
+  OrchestratorMcpFailure,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -24,45 +23,6 @@ import * as ComputerUseAudit from "../../../computerUse/ComputerUseAudit.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { ComputerUseStandardToolkit, ComputerUseStateToolkit } from "./tools.ts";
-
-const decode = <A>(
-  schema: Schema.Codec<A, unknown, never, never>,
-  raw: unknown,
-  operation: string,
-): Effect.Effect<A, ComputerUseError> =>
-  Schema.decodeUnknownEffect(schema)(raw).pipe(
-    Effect.tapError((cause) =>
-      Effect.logWarning("invalid computer-use helper result", { operation, cause }),
-    ),
-    Effect.mapError(
-      () =>
-        new ComputerUseError({
-          code: "internal_error",
-          message: `The computer-use helper returned an invalid ${operation} result.`,
-        }),
-    ),
-  );
-
-const NATIVE_FIELD: Readonly<Record<string, string>> = {
-  element_index: "elementIndex",
-  click_count: "clickCount",
-  mouse_button: "mouseButton",
-  from_x: "fromX",
-  from_y: "fromY",
-  to_x: "toX",
-  to_y: "toY",
-};
-
-const params = (input: object): Record<string, unknown> =>
-  Object.fromEntries(
-    Object.entries(input).map(([key, value]) => [NATIVE_FIELD[key] ?? key, value]),
-  );
-
-const call = (
-  operation: string,
-  input: object,
-): Effect.Effect<unknown, ComputerUseError, ComputerUse.ComputerUse> =>
-  Effect.flatMap(ComputerUse.ComputerUse, (computer) => computer.call(operation, params(input)));
 
 const isComputerUseError = Schema.is(ComputerUseError);
 
@@ -147,15 +107,46 @@ const mergeRecent = (
   };
 };
 
+/** The bridge call plus the calling thread, which scopes native app sessions. */
+const withComputer = Effect.fn("ComputerUse.withComputer")(function* <A, E>(
+  use: (
+    computer: ComputerUse.ComputerUse["Service"],
+    options: ComputerUse.ComputerUseCallOptions,
+  ) => Effect.Effect<A, E>,
+) {
+  const scope = yield* McpInvocationContext.McpInvocationContext;
+  const computer = yield* ComputerUse.ComputerUse;
+  return yield* use(computer, { threadId: scope.thread?.threadId });
+});
+
+/** The Labs opt-in is a second gate, checked even for in-process callers that skip discovery. */
+const requireComputerUseLabs = McpInvocationContext.McpInvocationContext.pipe(
+  Effect.flatMap((scope) =>
+    scope.computerUse === true
+      ? Effect.void
+      : Effect.fail(
+          new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message:
+              "Computer use is turned off in Labs on this server. Turn it on in Settings → Labs → Computer use.",
+          }),
+        ),
+  ),
+);
+
 /**
  * Desktop computer use acts with OS-user GUI privileges, so every tool (observation and
- * mutation) requires a live local non-bot thread in full-access/default mode holding `computerUse`.
+ * mutation) requires a live local non-bot thread in full-access/default mode holding `computerUse`,
+ * and the Labs opt-in.
  */
 const desktopAction = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
-  McpToolAccess.actsAsFullAccessLocalCaller(handle, {
-    requiredThreadCapability: "computerUse",
-    what: "use desktop computer controls",
-  });
+  McpToolAccess.actsAsFullAccessLocalCaller(
+    (params: P) => requireComputerUseLabs.pipe(Effect.andThen(handle(params))),
+    {
+      requiredThreadCapability: "computerUse",
+      what: "use desktop computer controls",
+    },
+  );
 
 const list_apps = desktopAction((_input: ComputerUseListAppsInput) =>
   Effect.gen(function* () {
@@ -163,9 +154,7 @@ const list_apps = desktopAction((_input: ComputerUseListAppsInput) =>
     const result = yield* audited(
       "list_apps",
       {},
-      call("list_apps", {}).pipe(
-        Effect.flatMap((raw) => decode(ComputerUseListAppsResult, raw, "list_apps")),
-      ),
+      withComputer((computer, options) => computer.listApps(options)),
     );
     return mergeRecent(result, yield* audit.recentApps);
   }),
@@ -175,41 +164,74 @@ const get_app_state = desktopAction((input: ComputerUseGetAppStateInput) =>
   audited(
     "get_app_state",
     input,
-    call("get_app_state", input).pipe(
-      Effect.flatMap((raw) => decode(ComputerUseStateSnapshot, raw, "get_app_state")),
-    ),
+    withComputer((computer, options) => computer.getAppState(input, options)),
     (state) => state.app,
   ),
 );
 
-const action =
-  <Input extends object>(operation: ComputerUseActionKind) =>
-  (input: Input) =>
-    audited(
-      operation,
-      input,
-      call(operation, input).pipe(
-        Effect.flatMap((raw) => decode(ComputerUseActionResult, raw, operation)),
-      ),
-    );
-
-const click = desktopAction(action<ComputerUseClickInput>("click"));
-
-const perform_secondary_action = desktopAction(
-  action<ComputerUseSecondaryActionInput>("perform_secondary_action"),
+const click = desktopAction((input: ComputerUseClickInput) =>
+  audited(
+    "click",
+    input,
+    withComputer((computer, options) => computer.click(input, options)),
+  ),
 );
 
-const set_value = desktopAction(action<ComputerUseSetValueInput>("set_value"));
+const perform_secondary_action = desktopAction((input: ComputerUseSecondaryActionInput) =>
+  audited(
+    "perform_secondary_action",
+    input,
+    withComputer((computer, options) => computer.performSecondaryAction(input, options)),
+  ),
+);
 
-const select_text = desktopAction(action<ComputerUseSelectTextInput>("select_text"));
+const set_value = desktopAction((input: ComputerUseSetValueInput) =>
+  audited(
+    "set_value",
+    input,
+    withComputer((computer, options) => computer.setValue(input, options)),
+  ),
+);
 
-const scroll = desktopAction(action<ComputerUseScrollInput>("scroll"));
+const select_text = desktopAction((input: ComputerUseSelectTextInput) =>
+  audited(
+    "select_text",
+    input,
+    withComputer((computer, options) => computer.selectText(input, options)),
+  ),
+);
 
-const drag = desktopAction(action<ComputerUseDragInput>("drag"));
+const scroll = desktopAction((input: ComputerUseScrollInput) =>
+  audited(
+    "scroll",
+    input,
+    withComputer((computer, options) => computer.scroll(input, options)),
+  ),
+);
 
-const press_key = desktopAction(action<ComputerUsePressKeyInput>("press_key"));
+const drag = desktopAction((input: ComputerUseDragInput) =>
+  audited(
+    "drag",
+    input,
+    withComputer((computer, options) => computer.drag(input, options)),
+  ),
+);
 
-const type_text = desktopAction(action<ComputerUseTypeTextInput>("type_text"));
+const press_key = desktopAction((input: ComputerUsePressKeyInput) =>
+  audited(
+    "press_key",
+    input,
+    withComputer((computer, options) => computer.pressKey(input, options)),
+  ),
+);
+
+const type_text = desktopAction((input: ComputerUseTypeTextInput) =>
+  audited(
+    "type_text",
+    input,
+    withComputer((computer, options) => computer.typeText(input, options)),
+  ),
+);
 
 export const layerStandard = McpToolAccess.toLayer(ComputerUseStandardToolkit, {
   list_apps,
