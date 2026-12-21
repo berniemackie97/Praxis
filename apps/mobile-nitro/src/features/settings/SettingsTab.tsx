@@ -27,6 +27,7 @@ import { AddEnvironmentScreen } from "./AddEnvironmentScreen.tsx";
 import { AppearanceScreen } from "./AppearanceScreen.tsx";
 import { ArchiveScreen } from "./ArchiveScreen.tsx";
 import { BotsScreen } from "./BotsScreen.tsx";
+import { MemoryScreen } from "./MemoryScreen.tsx";
 import { ConnectOnboardingScreen } from "./ConnectOnboardingScreen.tsx";
 import { EnvironmentScreen } from "./EnvironmentScreen.tsx";
 import { EnvironmentsScreen } from "./EnvironmentsScreen.tsx";
@@ -159,6 +160,12 @@ export function SettingsTab() {
         component={BotsScreen}
         getId={() => "Bots"}
         options={{ title: m(msg("Bots")) }}
+      />
+      <SettingsStack.Screen
+        name="Memory"
+        component={MemoryScreen}
+        getId={() => "Memory"}
+        options={{ title: m(msg("Memory")) }}
       />
       <SettingsStack.Screen
         name="NavigationTabs"

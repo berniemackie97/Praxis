@@ -44,6 +44,7 @@ import * as Stream from "effect/Stream";
 
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
+import * as MemoryRecall from "../logos/MemoryRecall.ts";
 import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as CheckpointService from "./CheckpointService.ts";
@@ -811,6 +812,7 @@ export const layer: Layer.Layer<
       Effect.orElseSucceed(() => true),
     );
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
+    const memoryRecall = yield* MemoryRecall.MemoryRecall;
     const previewAgentActivity = yield* PreviewAgentActivity.PreviewAgentActivity;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const finalizationObserver = yield* RunFinalizationService.RunFinalizationObserver;
@@ -2619,10 +2621,41 @@ export const layer: Layer.Layer<
           (providerEventFiber) =>
             Effect.gen(function* () {
               yield* touchMcpCredential;
-              const appContext = yield* McpAppModelContext.forProvider(
+              const mcpContext = yield* McpAppModelContext.forProvider(
                 mcpAppModelContext,
                 input.run.threadId,
               );
+              // Recall is configuration, never the user's text, and it is bounded by its own
+              // byte budget. Memory is best-effort: a failure leaves the turn without a block.
+              const recall = yield* memoryRecall
+                .forTurn({
+                  query: input.message.text,
+                  projectId: input.appThread.projectId,
+                  ...(input.appThread.agentProfile === undefined
+                    ? {}
+                    : {
+                        profileId: input.appThread.agentProfile.profileId,
+                        ...(input.appThread.agentProfile.parentProfileId === undefined
+                          ? {}
+                          : {
+                              grantedProfileIds: [input.appThread.agentProfile.parentProfileId],
+                            }),
+                      }),
+                  threadId: input.run.threadId,
+                  turnId: input.run.id,
+                })
+                .pipe(
+                  Effect.catchCause((cause) =>
+                    Effect.logWarning("Logos recall failed; the turn continues without it", {
+                      threadId: input.run.threadId,
+                      cause,
+                    }).pipe(Effect.as({ text: "", memoryIds: [], omitted: 0, bytes: 0 })),
+                  ),
+                );
+              const appContext =
+                recall.text === ""
+                  ? mcpContext
+                  : [...mcpContext, { key: "memory_recall", text: recall.text }];
               // Ingestion can settle the run during the context read. A failed
               // ownership read fails the start below.
               const shouldStart =

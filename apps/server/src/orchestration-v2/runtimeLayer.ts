@@ -43,6 +43,10 @@ import * as ProjectionMaintenance from "./ProjectionMaintenance.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
 import * as AgentProfileStore from "../argos/agentProfiles/AgentProfileStore.ts";
+import * as LogosMemoryService from "../logos/LogosMemoryService.ts";
+import * as MemoryRecall from "../logos/MemoryRecall.ts";
+import * as MemorySettlement from "../logos/MemorySettlement.ts";
+import * as MemoryStore from "../logos/MemoryStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ProviderContinuationService from "./ProviderContinuationService.ts";
@@ -82,6 +86,16 @@ import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
 export const layerEventInfrastructure = Layer.mergeAll(
   OrchestrationEventStore.layer,
   OrchestrationCommandReceipts.layer,
+);
+
+const layerMemoryService = LogosMemoryService.layer.pipe(Layer.provide(MemoryStore.layer));
+const layerMemoryProvided = Layer.mergeAll(
+  layerMemoryService,
+  MemoryRecall.layer.pipe(Layer.provide(layerMemoryService)),
+  MemorySettlement.layer.pipe(
+    Layer.provide(layerMemoryService),
+    Layer.provide(ProjectionStore.layer),
+  ),
 );
 
 const layerWorkspaceFoldersProvided = WorkspaceFolders.layer.pipe(
@@ -443,6 +457,8 @@ const layerLeaves = Layer.mergeAll(
   ProviderAdapterRegistry.layerFromProviderInstanceRegistry,
   // Argos agent profiles: shared by thread launches, MCP spawns and the profile RPCs.
   AgentProfileService.layer.pipe(Layer.provide(AgentProfileStore.layer)),
+  // Logos memory: recall before a turn, extraction after it, and the review RPCs.
+  layerMemoryProvided,
   // The adapters' drivers take this same layer, so memoization shares one queue.
   ProviderContinuationRequests.layer,
   layerRuntimePolicyProvided,

@@ -29,6 +29,7 @@ export type SettingsPath =
   | "/settings/snap-shot"
   | "/settings/providers"
   | "/settings/agents"
+  | "/settings/memory"
   | "/settings/tools"
   | "/settings/threads"
   | "/settings/browser"
@@ -113,6 +114,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers"),
   "/settings/agents": msg("Agent profiles"),
+  "/settings/memory": msg("Memory"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
@@ -163,6 +165,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     paths: [
       "/settings/providers",
       "/settings/agents",
+      "/settings/memory",
       "/settings/tools",
       "/settings/threads",
       "/settings/browser",
@@ -276,6 +279,14 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
   .join(" ");
 
 const SETTINGS_SEARCH_ITEMS = [
+  {
+    id: "memory-review",
+    title: msg("Memory review"),
+    to: "/settings/memory",
+    searchTerms: [
+      msg("logos recall proposal accept reject evidence scope bot project forget correct"),
+    ],
+  },
   {
     id: "storage-worktree-keep-when",
     targetId: "storage-worktrees",
@@ -1779,6 +1790,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/agents": "environment",
+  "/settings/memory": "environment",
   "/settings/threads": null,
   "/settings/browser": null,
   "/settings/devices": null,
