@@ -307,6 +307,52 @@ describe("ComputerUse", () => {
     }),
   );
 
+  it.effect("fails with internal_error when a typed helper response breaks its schema", () =>
+    Effect.gen(function* () {
+      const { spawner } = yield* makeFakeSpawner((request, instance) =>
+        instance.sendStdout(JSON.stringify({ id: request.id, ok: true, result: { apps: "bad" } })),
+      );
+
+      const failure = yield* Effect.gen(function* () {
+        const computer = yield* ComputerUse.ComputerUse;
+        return yield* computer.listApps();
+      }).pipe(Effect.provide(layerBridgeWithFakeHelper(spawner)), Effect.flip);
+
+      expect(failure).toMatchObject({
+        _tag: "ComputerUseError",
+        code: "internal_error",
+      });
+      expect(failure.message).toContain("list_apps");
+    }),
+  );
+
+  it.effect("stops the helper on request interruption so the next call restarts cleanly", () =>
+    Effect.gen(function* () {
+      const receivedFirst = yield* Deferred.make<void>();
+      const { spawner, spawns, instances } = yield* makeFakeSpawner(
+        (request, instance, spawnNumber) =>
+          spawnNumber === 1
+            ? Deferred.succeed(receivedFirst, undefined).pipe(Effect.asVoid)
+            : instance.sendStdout(
+                JSON.stringify({ id: request.id, ok: true, result: { apps: [] } }),
+              ),
+      );
+
+      yield* Effect.gen(function* () {
+        const computer = yield* ComputerUse.ComputerUse;
+        const fiber = yield* computer.listApps().pipe(Effect.forkChild);
+        yield* Deferred.await(receivedFirst);
+        yield* Fiber.interrupt(fiber);
+
+        const firstInstance = (yield* Ref.get(instances))[0]!;
+        expect(yield* Ref.get(firstInstance.killed)).toBe(true);
+
+        expect(yield* computer.listApps()).toEqual({ apps: [] });
+        expect(yield* Ref.get(spawns)).toBe(2);
+      }).pipe(Effect.provide(layerBridgeWithFakeHelper(spawner)));
+    }),
+  );
+
   it.effect("fails in-flight calls on child exit and restarts the helper on the next call", () =>
     Effect.gen(function* () {
       const { spawner, spawns } = yield* makeFakeSpawner((request, instance, spawnNumber) =>

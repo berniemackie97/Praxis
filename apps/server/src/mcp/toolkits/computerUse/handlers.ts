@@ -110,7 +110,7 @@ const mergeRecent = (
 /** The bridge call plus the calling thread, which scopes native app sessions. */
 const withComputer = Effect.fn("ComputerUse.withComputer")(function* <A, E>(
   use: (
-    computer: ComputerUse.ComputerUseService,
+    computer: ComputerUse.ComputerUse["Service"],
     options: ComputerUse.ComputerUseCallOptions,
   ) => Effect.Effect<A, E>,
 ) {

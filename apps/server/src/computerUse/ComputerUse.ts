@@ -92,57 +92,56 @@ export interface ComputerUseCallOptions {
   readonly threadId?: string | undefined;
 }
 
-export interface ComputerUseService {
-  /** Protocol escape hatch (`ping`, `shutdown`); toolkit code uses the typed methods. */
-  readonly call: (
-    operation: string,
-    params: Readonly<Record<string, unknown>>,
-    options?: ComputerUseCallOptions,
-  ) => Effect.Effect<unknown, ComputerUseError>;
-  readonly listApps: (
-    options?: ComputerUseCallOptions,
-  ) => Effect.Effect<ComputerUseListAppsResult, ComputerUseError>;
-  readonly getAppState: (
-    input: ComputerUseGetAppStateInput,
-    options?: ComputerUseCallOptions,
-  ) => Effect.Effect<ComputerUseStateSnapshot, ComputerUseError>;
-  readonly click: (
-    input: ComputerUseClickInput,
-    options?: ComputerUseCallOptions,
-  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
-  readonly performSecondaryAction: (
-    input: ComputerUseSecondaryActionInput,
-    options?: ComputerUseCallOptions,
-  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
-  readonly setValue: (
-    input: ComputerUseSetValueInput,
-    options?: ComputerUseCallOptions,
-  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
-  readonly selectText: (
-    input: ComputerUseSelectTextInput,
-    options?: ComputerUseCallOptions,
-  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
-  readonly scroll: (
-    input: ComputerUseScrollInput,
-    options?: ComputerUseCallOptions,
-  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
-  readonly drag: (
-    input: ComputerUseDragInput,
-    options?: ComputerUseCallOptions,
-  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
-  readonly pressKey: (
-    input: ComputerUsePressKeyInput,
-    options?: ComputerUseCallOptions,
-  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
-  readonly typeText: (
-    input: ComputerUseTypeTextInput,
-    options?: ComputerUseCallOptions,
-  ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
-}
-
-export class ComputerUse extends Context.Service<ComputerUse, ComputerUseService>()(
-  "t3/computerUse/ComputerUse",
-) {}
+export class ComputerUse extends Context.Service<
+  ComputerUse,
+  {
+    /** Protocol escape hatch (`ping`, `shutdown`); toolkit code uses the typed methods. */
+    readonly call: (
+      operation: string,
+      params: Readonly<Record<string, unknown>>,
+      options?: ComputerUseCallOptions,
+    ) => Effect.Effect<unknown, ComputerUseError>;
+    readonly listApps: (
+      options?: ComputerUseCallOptions,
+    ) => Effect.Effect<ComputerUseListAppsResult, ComputerUseError>;
+    readonly getAppState: (
+      input: ComputerUseGetAppStateInput,
+      options?: ComputerUseCallOptions,
+    ) => Effect.Effect<ComputerUseStateSnapshot, ComputerUseError>;
+    readonly click: (
+      input: ComputerUseClickInput,
+      options?: ComputerUseCallOptions,
+    ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+    readonly performSecondaryAction: (
+      input: ComputerUseSecondaryActionInput,
+      options?: ComputerUseCallOptions,
+    ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+    readonly setValue: (
+      input: ComputerUseSetValueInput,
+      options?: ComputerUseCallOptions,
+    ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+    readonly selectText: (
+      input: ComputerUseSelectTextInput,
+      options?: ComputerUseCallOptions,
+    ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+    readonly scroll: (
+      input: ComputerUseScrollInput,
+      options?: ComputerUseCallOptions,
+    ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+    readonly drag: (
+      input: ComputerUseDragInput,
+      options?: ComputerUseCallOptions,
+    ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+    readonly pressKey: (
+      input: ComputerUsePressKeyInput,
+      options?: ComputerUseCallOptions,
+    ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+    readonly typeText: (
+      input: ComputerUseTypeTextInput,
+      options?: ComputerUseCallOptions,
+    ) => Effect.Effect<ComputerUseActionResult, ComputerUseError>;
+  }
+>()("t3/computerUse/ComputerUse") {}
 
 const NATIVE_FIELD: Readonly<Record<string, string>> = {
   element_index: "elementIndex",
@@ -166,9 +165,8 @@ const decodeNativeResult = <A>(
   raw: unknown,
 ): Effect.Effect<A, ComputerUseError> =>
   Schema.decodeUnknownEffect(schema)(raw).pipe(
-    Effect.tapError((cause) =>
-      Effect.logWarning("invalid computer-use helper result", { operation, cause }),
-    ),
+    // Omit SchemaError payload details so screenshots or AX text never land in server logs.
+    Effect.tapError(() => Effect.logWarning("invalid computer-use helper result", { operation })),
     Effect.mapError(
       () =>
         new ComputerUseError({
@@ -182,7 +180,7 @@ const decodeNativeResult = <A>(
  * Types one helper call per operation. The layer and the tests both build from a
  * raw `call`, so every typed method decodes the same payload the helper sends.
  */
-export const serviceFromCall = (call: ComputerUseService["call"]): ComputerUseService => {
+export const serviceFromCall = (call: ComputerUse["Service"]["call"]): ComputerUse["Service"] => {
   const typed =
     <Operation extends ComputerUseOperation>(
       operation: Operation,
@@ -482,6 +480,7 @@ const make = Effect.gen(function* () {
     yield* Queue.offer(helper.input, new TextEncoder().encode(line)).pipe(Effect.ignore);
     const maybeResponse = yield* Deferred.await(deferred).pipe(
       Effect.timeoutOption(HELPER_TIMEOUT_MS),
+      Effect.onInterrupt(() => stopHelper(helper, "The computer-use request was cancelled.")),
       Effect.ensuring(
         Ref.update(helper.pending, (state) => {
           if (!state.requests.has(id)) return state;

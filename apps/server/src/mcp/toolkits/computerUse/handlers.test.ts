@@ -482,45 +482,61 @@ it.effect(
     }),
 );
 
-it.effect("refuses computer-use tools while the Labs setting is off", () =>
+it.effect("refuses computer-use tools while the Labs setting is off or unset", () =>
   Effect.gen(function* () {
     const threadId = ThreadId.make("thread:computer-use-labs");
     const helperCalls = yield* Ref.make(0);
     const auditRecords = yield* Ref.make(0);
-    const scope = { ...threadCaller(threadId), computerUse: false };
+    const counters = { helperCalls, auditRecords };
+    const { computerUse: _omitted, ...unsetScope } = threadCaller(threadId);
+    const scopes = [
+      { ...threadCaller(threadId), computerUse: false },
+      unsetScope,
+    ] as ReadonlyArray<McpInvocationContext.McpInvocationScope>;
 
-    const refusal = yield* pressKey.pipe(
-      Effect.provide(
-        handlersFor(
-          scope,
-          { capabilities: deriveThreadCapabilities("repository") },
-          {
-            helperCalls,
-            auditRecords,
-          },
+    for (const scope of scopes) {
+      const refusal = yield* pressKey.pipe(
+        Effect.provide(
+          handlersFor(scope, { capabilities: deriveThreadCapabilities("repository") }, counters),
         ),
-      ),
-      Effect.flip,
-    );
-    expect(refusal).toMatchObject({ _tag: "OrchestratorMcpFailure", code: "capability_denied" });
-    expect(refusal.message).toContain("Labs");
+        Effect.flip,
+      );
+      expect(refusal).toMatchObject({ _tag: "OrchestratorMcpFailure", code: "capability_denied" });
+      expect(refusal.message).toContain("Labs");
+
+      const listed = yield* listApps.pipe(
+        Effect.provide(
+          handlersFor(scope, { capabilities: deriveThreadCapabilities("repository") }, counters),
+        ),
+        Effect.flip,
+      );
+      expect(listed).toMatchObject({ _tag: "OrchestratorMcpFailure", code: "capability_denied" });
+
+      const directState = yield* getAppStateDirect.pipe(
+        Effect.provide(
+          stateHandlersFor(
+            scope,
+            { capabilities: deriveThreadCapabilities("repository") },
+            counters,
+          ),
+        ),
+        Effect.flip,
+      );
+      expect(directState).toMatchObject({
+        _tag: "OrchestratorMcpFailure",
+        code: "capability_denied",
+      });
+
+      // Through McpServer.callTool, EnabledWhen hides and rejects before entering the handler.
+      const serverState = yield* callGetAppState(
+        scope,
+        { capabilities: deriveThreadCapabilities("repository") },
+        counters,
+      ).pipe(Effect.flip);
+      expect(serverState).toMatchObject({ _tag: "InvalidParams" });
+    }
     expect(yield* Ref.get(helperCalls)).toBe(0);
     expect(yield* Ref.get(auditRecords)).toBe(0);
-
-    const listed = yield* listApps.pipe(
-      Effect.provide(
-        handlersFor(
-          scope,
-          { capabilities: deriveThreadCapabilities("repository") },
-          {
-            helperCalls,
-            auditRecords,
-          },
-        ),
-      ),
-      Effect.flip,
-    );
-    expect(listed).toMatchObject({ _tag: "OrchestratorMcpFailure", code: "capability_denied" });
   }),
 );
 
