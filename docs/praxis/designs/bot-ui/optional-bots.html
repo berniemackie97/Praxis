@@ -1,0 +1,3903 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Praxis • Optional bots</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      #demo {
+        container-type: inline-size;
+        color: #eeeef0;
+        font:
+          14px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          "Inter",
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.17px;
+        --quiet: #9c9da6;
+        --line: #29292f;
+        --panel: #191a1e;
+        --blue: #669eff;
+        color-scheme: dark;
+      }
+      #app {
+        display: flex;
+        background: #101013;
+        border-radius: var(--radius, 14px);
+        height: 706px;
+        border: 1px solid var(--line);
+        isolation: isolate;
+        position: relative;
+        overflow: hidden;
+      }
+      body.full {
+        background: #101013;
+      }
+      .full #app {
+        height: var(--h);
+        border: 0;
+        border-radius: 0;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+        border: 0;
+        background: none;
+        letter-spacing: inherit;
+      }
+      button {
+        padding: 7px 10px;
+        border-radius: 9px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        text-align: left;
+        cursor: pointer;
+        line-height: 1.4;
+        transition:
+          background 0.14s,
+          color 0.14s;
+      }
+      button:hover {
+        background: #ffffff0d;
+        color: #fff;
+      }
+      button:active {
+        background: #ffffff1c;
+      }
+      button:disabled {
+        pointer-events: none;
+        opacity: 0.42;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid #83acfa;
+        outline-offset: 1px;
+      }
+      svg {
+        flex: none;
+        vertical-align: middle;
+      }
+      b,
+      strong {
+        font-weight: 600;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h2 {
+        font-size: 18px;
+        letter-spacing: -0.5px;
+      }
+      h3 {
+        font-size: 14px;
+      }
+      small,
+      .small {
+        font-size: 12px;
+        color: var(--quiet);
+      }
+      .muted,
+      .icon {
+        color: var(--quiet);
+      }
+      .icon {
+        padding: 8px;
+      }
+      .line,
+      .between,
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .fill {
+        flex: 1;
+        min-width: 0;
+      }
+      .ell {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .start {
+        justify-content: flex-start;
+      }
+      .fullw {
+        width: 100%;
+      }
+      .scroll {
+        overflow-y: auto;
+        min-height: 0;
+        scrollbar-width: thin;
+        scrollbar-color: #48494f transparent;
+        overscroll-behavior: contain;
+      }
+      .primary {
+        background: #eceef4;
+        color: #15161a;
+        font-weight: 600;
+      }
+      .primary:hover {
+        background: #fff;
+        color: #050609;
+      }
+      .secondary {
+        border: 1px solid #ffffff20;
+        background: #ffffff05;
+      }
+      .textbtn {
+        color: #aac9ff;
+        padding: 5px 2px;
+      }
+      .gap {
+        display: grid;
+        gap: 13px;
+      }
+      .wrap {
+        overflow-wrap: anywhere;
+      }
+      .plain {
+        font-size: 13px;
+      }
+      .pill {
+        font-size: 12px;
+        font-weight: 500;
+        background: #ffffff09;
+        padding: 2px 7px;
+        border-radius: 6px;
+      }
+      .logo {
+        font-weight: 600;
+        font-size: 16px;
+        gap: 10px;
+      }
+      nav {
+        width: 258px;
+        background: #161619;
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid var(--line);
+        padding: 0 11px 10px;
+      }
+      header {
+        height: 56px;
+        flex: none;
+        gap: 9px;
+        padding: 0 19px;
+        border-bottom: 1px solid var(--line);
+      }
+      nav header {
+        padding: 0 6px;
+        border: none;
+        margin-bottom: 8px;
+      }
+      .search {
+        display: flex;
+        align-items: center;
+        padding: 7px 10px;
+        gap: 7px;
+        border: 1px solid #ffffff0c;
+        background: #ffffff06;
+        border-radius: 9px;
+        font-size: 13px;
+        color: #aaaab1;
+      }
+      .search input {
+        min-width: 0;
+        width: 100%;
+        padding: 0;
+        outline: none;
+      }
+      .search:focus-within {
+        border-color: #6386be;
+      }
+      .threadlist {
+        margin: 15px -3px 0;
+      }
+      .thread {
+        display: block;
+        padding: 11px 10px;
+        line-height: 1.4;
+        width: 100%;
+        margin-bottom: 2px;
+      }
+      .thread.selected {
+        background: #2b2b31;
+      }
+      .thread .between {
+        margin-bottom: 5px;
+      }
+      .thread b {
+        display: flex;
+        font-size: 13.5px;
+        font-weight: 500;
+      }
+      .project {
+        border-radius: 5px;
+        background: #24385f;
+        color: #97bffe;
+        padding: 2px 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: -0.3px;
+      }
+      .threadlist .between small {
+        font-size: 11px;
+      }
+      .thread small.line {
+        gap: 6px;
+      }
+      .navfoot {
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+        margin-top: auto;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        min-width: 0;
+        flex: 1;
+      }
+      main header {
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .crumb {
+        color: var(--quiet);
+        font-weight: 400;
+      }
+      .sidebarTrigger {
+        display: none;
+      }
+      .chat {
+        flex: 1;
+        min-height: 0;
+        padding: 32px 26px 22px;
+        display: flex;
+        flex-direction: column;
+      }
+      .stream,
+      .composer {
+        max-width: 710px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      .stream {
+        display: flex;
+        flex-direction: column;
+        gap: 23px;
+        overflow-wrap: anywhere;
+        font-size: 15px;
+      }
+      .bubble {
+        border-radius: 17px;
+        background: #25262b;
+        padding: 11px 16px;
+        align-self: flex-end;
+        max-width: 86%;
+        white-space: pre-wrap;
+      }
+      .prose {
+        line-height: 1.6;
+        display: grid;
+        gap: 12px;
+      }
+      .prose .line {
+        gap: 6px;
+      }
+      .code {
+        font:
+          12px/1.4 ui-monospace,
+          monospace;
+        background: #ffffff0d;
+        padding: 2px 5px;
+        border-radius: 5px;
+        color: #dedee8;
+      }
+      .files {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        margin: 4px 0;
+      }
+      .files button {
+        width: 100%;
+        border-radius: 0;
+        gap: 10px;
+        padding: 11px 14px;
+        font-size: 13px;
+      }
+      .files button + button {
+        border-top: 1px solid var(--line);
+      }
+      .add {
+        color: #76d6a5;
+        font-size: 12px;
+      }
+      .del {
+        color: #ec9498;
+        font-size: 12px;
+      }
+      .compose {
+        padding: 4px 24px 22px;
+      }
+      .composer {
+        border: 1px solid #393a42;
+        background: #1e1f23;
+        border-radius: 19px;
+        padding: 12px 11px 10px;
+        position: relative;
+        box-shadow: 0 3px 15px #0002;
+      }
+      .composer:focus-within {
+        border-color: #626675;
+      }
+      #input {
+        width: 100%;
+        padding: 2px 5px;
+        border: none;
+        resize: none;
+        outline: none;
+        max-height: 110px;
+        min-height: 42px;
+        display: block;
+        font-size: 15px;
+      }
+      .composer .line {
+        gap: 3px;
+      }
+      .composer .icon {
+        padding: 7px;
+      }
+      .send {
+        color: white;
+        background: #437ff4;
+        width: 33px;
+        height: 33px;
+        border-radius: 50%;
+        padding: 0;
+      }
+      .send:hover {
+        background: #568fff;
+      }
+      .tool {
+        font-size: 12.5px;
+        color: #bdbec7;
+        padding: 6px;
+        gap: 5px;
+      }
+      .guest {
+        gap: 9px;
+        position: relative;
+        padding: 0 4px 8px;
+        margin: -4px 0 7px;
+        border-bottom: 1px solid #ffffff0d;
+      }
+      .guest small {
+        display: block;
+        line-height: 1.4;
+      }
+      .guest .avatar {
+        z-index: 3;
+        margin: -27px 0 -3px -4px;
+        padding: 0;
+        align-self: start;
+        position: relative;
+      }
+      .guest .avatar:hover {
+        background: transparent;
+      }
+      .guest b {
+        font-size: 13px;
+      }
+      .guestbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .guestbar button {
+        padding: 0;
+      }
+      .reply {
+        display: grid;
+        gap: 7px;
+        white-space: pre-wrap;
+      }
+      .reply .line {
+        font-size: 13px;
+      }
+      .mention {
+        color: var(--t);
+        font-weight: 550;
+      }
+      .response {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        color: #b8bac1;
+      }
+      .response .sprite {
+        flex: none;
+      }
+      .result {
+        padding-left: 38px;
+      }
+      .blank {
+        margin: auto;
+        text-align: center;
+        display: grid;
+        gap: 8px;
+        justify-items: center;
+      }
+      .blank h2 {
+        font-size: 22px;
+      }
+      .blank p {
+        max-width: 320px;
+      }
+      .shade {
+        position: absolute;
+        inset: 0;
+        z-index: 8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #0006;
+      }
+      .popup {
+        width: min(370px, calc(100% - 20px));
+        max-height: calc(100% - 28px);
+        background: #1d1e23;
+        border: 1px solid #ffffff1a;
+        box-shadow:
+          0 18px 65px #0008,
+          0 3px 14px #0004;
+        border-radius: 19px;
+        position: relative;
+        animation: open 0.18s ease-out;
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #48494f transparent;
+      }
+      .popup .title {
+        display: flex;
+        align-items: center;
+        padding: 10px 12px 8px 17px;
+        gap: 6px;
+      }
+      .shade.anchor {
+        background: #0002;
+        align-items: flex-end;
+        justify-content: flex-start;
+        padding: 0 0 var(--anchor, 137px) var(--left, 24px);
+        pointer-events: auto;
+      }
+      .anchor .popup {
+        max-height: calc(100% - 10px);
+        transform-origin: bottom left;
+      }
+      .inner {
+        padding: 0 18px 18px;
+      }
+      .popup .icon {
+        color: #b2b4bd;
+      }
+      .popup h2 {
+        font-size: 20px;
+      }
+      .sheetrow {
+        justify-content: flex-start;
+        gap: 10px;
+        width: 100%;
+        padding: 10px;
+        font-size: 13px;
+      }
+      .sheetrow small {
+        display: block;
+        margin-top: 2px;
+      }
+      .sheetrow b {
+        font-size: 14px;
+      }
+      .sheetrow + .sheetrow {
+        border-top: 1px solid #ffffff09;
+      }
+      .popup .line {
+        gap: 8px;
+      }
+      .picker {
+        display: flex;
+        align-items: stretch;
+        gap: 4px;
+        overflow-x: auto;
+        scrollbar-width: thin;
+        padding: 2px 0 5px;
+      }
+      .picker button {
+        flex: 1;
+        min-width: 59px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 5px 3px 6px;
+        color: #aaaab3;
+        font-size: 12px;
+        border: 1px solid transparent;
+        border-radius: 12px;
+      }
+      .picker button span {
+        max-width: min(70px, 100%);
+      }
+      .picker [aria-pressed="true"] {
+        background: color-mix(in srgb, var(--t) 10%, transparent);
+        border-color: color-mix(in srgb, var(--t) 27%, transparent);
+        color: var(--t);
+      }
+      .bio {
+        padding: 11px 1px 16px;
+      }
+      .bio p {
+        font-size: 13.5px;
+        color: #bbbdc6;
+        margin-top: 5px;
+        min-height: 40px;
+        line-height: 1.5;
+      }
+      .bio .icon {
+        padding: 5px;
+      }
+      .bio .pill {
+        color: var(--t);
+        background: color-mix(in srgb, var(--t) 9%, transparent);
+      }
+      .actions button {
+        height: 40px;
+        font-size: 13px;
+      }
+      .actions .primary {
+        background: var(--t);
+        color: #121519;
+      }
+      .actions .primary:hover {
+        filter: brightness(1.06);
+      }
+      .actions {
+        display: flex;
+        gap: 7px;
+      }
+      .actions button {
+        flex: 1;
+        white-space: nowrap;
+      }
+      .scene {
+        height: 142px;
+        position: relative;
+        isolation: isolate;
+        display: grid;
+        place-items: center;
+        background:
+          radial-gradient(
+            ellipse 70% 110% at 50% 100%,
+            color-mix(in srgb, var(--t) 39%, #182129),
+            transparent
+          ),
+          linear-gradient(150deg, #12171c, #1f2231);
+        overflow: hidden;
+        border-radius: 13px;
+        margin: 7px 0 0;
+      }
+      .sky {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+      }
+      .pet {
+        padding: 0;
+        position: relative;
+        touch-action: manipulation;
+        overflow: visible;
+        margin-top: -4px;
+      }
+      .pet:hover,
+      .pet:active {
+        background: none;
+      }
+      .sprite {
+        overflow: visible;
+      }
+      .body,
+      .gaze,
+      .eyes,
+      .tuft,
+      .wing,
+      .tentacle {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      .body {
+        transform: rotate(var(--lean, 0deg));
+        transition: transform 0.19s ease-out;
+      }
+      .gaze {
+        transform: translate(var(--x, 0), var(--y, 0));
+        transition: transform 0.09s ease-out;
+      }
+      .happy {
+        opacity: 0;
+      }
+      .joy .happy,
+      .complete .happy {
+        opacity: 1;
+      }
+      .joy .eyes,
+      .complete .eyes {
+        opacity: 0;
+      }
+      .pet .sprite,
+      .arrive {
+        animation: pop 0.42s cubic-bezier(0.2, 0.7, 0.22, 1.2);
+      }
+      .joy .sprite,
+      .complete .sprite {
+        animation: jump 0.54s ease-in-out;
+      }
+      .tuft {
+        transform-origin: bottom;
+      }
+      .joy .tuft,
+      .arrive .tuft,
+      .pet:hover .tuft {
+        animation: wave 0.58s ease-out;
+      }
+      .wing {
+        transform-origin: center;
+      }
+      .joy .wing,
+      .arrive .wing,
+      .pet:hover .wing {
+        animation: fold 0.62s ease-out;
+      }
+      .joy .tentacle,
+      .arrive .tentacle,
+      .pet:hover .tentacle {
+        animation: wave 0.56s ease-out;
+      }
+      .joy .type2 .body,
+      .arrive .type2 .body {
+        animation: tilt 0.58s;
+      }
+      .spark {
+        position: absolute;
+        width: 11px;
+        height: 11px;
+        background: var(--t);
+        clip-path: polygon(50% 0, 65% 36%, 100% 50%, 65% 64%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+        pointer-events: none;
+      }
+      .working .type2 .body {
+        animation: tilt 0.64s 0.3s;
+      }
+      .working .tuft,
+      .working .tentacle {
+        animation: wave 0.64s 0.3s;
+      }
+      .working .type1 .wing {
+        animation: fold 0.65s 0.3s;
+      }
+      .response.working {
+        margin: 5px 0;
+      }
+      .response.working .sprite {
+        position: relative;
+        z-index: 2;
+      }
+      .working .gaze {
+        transform: translate(-3px, 4px);
+      }
+      .picker button:hover .sprite {
+        transform: translateY(-3px) rotate(-6deg);
+      }
+      .picker .sprite {
+        transition: transform 0.18s;
+      }
+      .avatar:active .sprite,
+      .pet:active .sprite {
+        transform: scale(1.06, 0.87);
+      }
+      .minimenu {
+        position: absolute;
+        bottom: calc(100% + 8px);
+        left: 0;
+        padding: 6px;
+        max-height: 275px;
+        overflow: auto;
+        width: min(345px, 100%);
+        z-index: 4;
+        background: #222329;
+        border: 1px solid #ffffff1c;
+        border-radius: 14px;
+        box-shadow: 0 14px 30px #0007;
+      }
+      .minimenu .on {
+        background: #ffffff0e;
+      }
+      .minimenu button {
+        justify-content: flex-start;
+        display: flex;
+        width: 100%;
+        gap: 8px;
+        font-size: 13px;
+      }
+      .minimenu button small {
+        margin-left: auto;
+      }
+      .form label {
+        font-size: 12px;
+        color: #bcbfc6;
+      }
+      .form input,
+      .form textarea {
+        display: block;
+        background: #131417;
+        margin-top: 4px;
+        border: 1px solid #ffffff15;
+        border-radius: 9px;
+        padding: 9px;
+        width: 100%;
+        font-size: 14px;
+        color: white;
+        resize: none;
+      }
+      .form .scene {
+        height: 114px;
+      }
+      .form .pet .sprite {
+        width: 99px;
+        height: 99px;
+      }
+      .split {
+        display: flex;
+        gap: 9px;
+      }
+      .split label:first-child {
+        flex: 1;
+      }
+      .split label:last-child {
+        width: 43%;
+      }
+      .hint {
+        color: #b9bbc5;
+        font-size: 13px;
+      }
+      .mobile {
+        display: none;
+      }
+      .error {
+        color: #ffac96;
+      }
+      .diff {
+        font-size: 12px;
+        background: #151518;
+        border-radius: 9px;
+        padding: 12px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      button.on {
+        background: #ffffff0e;
+      }
+      .footnote {
+        font-size: 11px;
+        color: #9697a1;
+        text-align: center;
+        margin-top: 8px;
+      }
+      @keyframes pop {
+        0% {
+          opacity: 0;
+          transform: translateY(15px) scale(0.74);
+        }
+        65% {
+          transform: translateY(-3px) scale(1.04);
+        }
+        100% {
+          transform: none;
+        }
+      }
+      @keyframes jump {
+        0%,
+        100% {
+          transform: none;
+        }
+        17% {
+          transform: translateY(6px) scale(1.12, 0.83);
+        }
+        47% {
+          transform: translateY(-12px) scale(0.92, 1.07) rotate(-7deg);
+        }
+        77% {
+          transform: translateY(4px) scale(1.08, 0.93);
+        }
+      }
+      @keyframes fold {
+        0%,
+        100% {
+          transform: none;
+        }
+        30%,
+        70% {
+          transform: scaleX(0.52);
+        }
+        52% {
+          transform: scaleX(1.05);
+        }
+      }
+      @keyframes wave {
+        0%,
+        100% {
+          transform: none;
+        }
+        25% {
+          transform: rotate(-21deg);
+        }
+        53% {
+          transform: rotate(15deg);
+        }
+        78% {
+          transform: rotate(-6deg);
+        }
+      }
+      @keyframes tilt {
+        0%,
+        100% {
+          transform: none;
+        }
+        28% {
+          transform: rotate(-11deg);
+        }
+        67% {
+          transform: rotate(7deg);
+        }
+      }
+      @keyframes open {
+        from {
+          opacity: 0;
+          transform: translateY(6px) scale(0.98);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @container (max-width:900px) {
+        nav {
+          width: 201px;
+          padding: 0 8px 8px;
+        }
+        .thread {
+          padding: 10px 8px;
+        }
+        .thread b {
+          font-size: 13px;
+        }
+        .chat {
+          padding: 22px 18px;
+        }
+        .compose {
+          padding: 5px 16px 16px;
+        }
+        .stream {
+          font-size: 14px;
+          gap: 19px;
+        }
+        main header {
+          padding: 0 16px;
+        }
+        .crumb {
+          display: none;
+        }
+        .tool {
+          font-size: 12px;
+        }
+        .prose {
+          gap: 10px;
+        }
+      }
+      @container (max-width:655px) {
+        nav {
+          display: none;
+          width: min(290px, 88%);
+          position: absolute;
+          inset: 0 auto 0 0;
+          z-index: 7;
+          box-shadow: 15px 0 30px #0006;
+        }
+        nav.expanded {
+          display: flex;
+        }
+        .sidebarTrigger,
+        .mobile {
+          display: inline-flex;
+        }
+        .chat {
+          padding: 20px 15px;
+        }
+        .stream {
+          font-size: 15px;
+        }
+        .compose {
+          padding: 5px 11px 12px;
+        }
+        .composer .icon {
+          padding: 7px;
+        }
+        .bubble {
+          max-width: 92%;
+        }
+        main header {
+          padding: 0 10px;
+          gap: 7px;
+        }
+        .shade.anchor,
+        .shade {
+          padding: 0;
+          align-items: end;
+          background: #0007;
+          justify-content: center;
+        }
+        .popup,
+        .anchor .popup {
+          width: 100%;
+          border-radius: 21px 21px 0 0;
+          max-height: 95%;
+          padding-bottom: env(safe-area-inset-bottom);
+        }
+        .inner {
+          padding: 0 16px 18px;
+        }
+        .scene {
+          height: 155px;
+        }
+        .tool span {
+          display: none;
+        }
+        .actions button {
+          height: 45px;
+        }
+        .picker button {
+          min-width: 55px;
+        }
+        .guest small {
+          font-size: 12px;
+        }
+        #input {
+          font-size: 16px;
+        }
+        .thread b {
+          font-size: 14px;
+        }
+        .form input,
+        .form textarea {
+          font-size: 16px;
+        }
+        .thread {
+          padding: 12px;
+        }
+        .files button {
+          padding: 10px;
+        }
+        .icon {
+          min-width: 38px;
+          min-height: 38px;
+        }
+        .pet {
+          min-height: 95px;
+        }
+        .popup .title {
+          padding-top: 14px;
+        }
+        .navfoot {
+          padding-bottom: 8px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+          animation: none !important;
+        }
+        .gaze,
+        .body,
+        .picker button:hover .sprite {
+          transform: none !important;
+        }
+      }
+
+      @container (min-width:656px) {
+        .shade.fromHeader {
+          align-items: flex-start;
+          justify-content: flex-end;
+          padding: 51px 32px 0 0;
+        }
+        .fromHeader .popup {
+          transform-origin: top right;
+        }
+      }
+      .companion {
+        position: absolute;
+        left: 19px;
+        top: -34px;
+        padding: 0;
+      }
+      .companion:hover,
+      .avatar:hover {
+        background: none;
+      }
+      .avatar .spark {
+        width: 7px;
+        height: 7px;
+      }
+      .bio + .actions button {
+        height: 52px;
+        line-height: 1.35;
+      }
+      .bio + .actions small {
+        display: block;
+        font-size: 11px;
+        color: inherit;
+        opacity: 0.79;
+        font-weight: 400;
+        margin-top: 2px;
+      }
+      .bio + .actions .secondary small {
+        color: #c9cad3;
+      }
+      .bio + .actions .primary {
+        font-weight: 600;
+      }
+      .initial .popup,
+      .initial .pet .sprite {
+        animation: none;
+      }
+      .initial .picker button:focus {
+        outline: 0;
+      }
+      @container (max-width:345px) {
+        .bio + .actions svg {
+          display: none;
+        }
+        .bio + .actions button {
+          padding: 5px;
+        }
+        .guestbar {
+          gap: 4px;
+        }
+        .guestbar .icon {
+          min-width: 32px;
+        }
+        .guest small {
+          font-size: 11px;
+        }
+        .picker button {
+          min-width: 52px;
+        }
+      }
+
+      .popup:has(.custom) {
+        width: min(690px, calc(100% - 24px));
+        background: #191a1f;
+      }
+      .custom {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr);
+        gap: 15px 22px;
+        padding-top: 7px;
+      }
+      .display {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .custom .scene {
+        min-height: 215px;
+        flex: 1;
+        margin: 0;
+        border: 1px solid #ffffff0c;
+        border-radius: 16px;
+      }
+      .custom .sky {
+        height: 70%;
+        top: auto;
+        bottom: 0;
+      }
+      .custom .pet svg {
+        width: 154px;
+        height: 154px;
+      }
+      .try,
+      .try span,
+      .rowhead,
+      .segments,
+      .swatches {
+        display: flex;
+        align-items: center;
+      }
+      .try,
+      .swatches,
+      .rowhead {
+        justify-content: space-between;
+      }
+      .try {
+        margin-top: 9px;
+        font-size: 11px;
+        color: #b6b9c3;
+        gap: 4px;
+      }
+      .try span {
+        gap: 4px;
+      }
+      .try button {
+        padding: 5px;
+      }
+      .rowhead {
+        font-size: 12px;
+        margin: 11px 0 6px;
+      }
+      .rowhead button {
+        padding: 1px 0;
+      }
+      .gallery {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 4px;
+      }
+      .custom button[aria-pressed="true"] {
+        background: color-mix(in srgb, var(--t) 10%, #1a1a1d);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 55%, transparent);
+        color: var(--t);
+      }
+      .gallery button {
+        padding: 5px 0;
+        background: #232429;
+      }
+      .gallery button:hover {
+        background: #303039;
+      }
+      .gallery button:hover svg {
+        transform: scale(1.1);
+      }
+      .swatches button {
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border-radius: 50%;
+      }
+      .swatches i {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--swatch);
+        color: #171921;
+        display: grid;
+        place-items: center;
+      }
+      .segments {
+        display: flex;
+        gap: 4px;
+      }
+      .segments button {
+        padding: 7px 5px;
+        flex: 1;
+        min-width: 0;
+        text-align: center;
+        font-size: 12px;
+        color: #b8bbc6;
+        background: #24262c;
+      }
+      .segments.mode {
+        padding: 3px;
+        border-radius: 12px;
+        background: #101115;
+      }
+      .segments.mode button {
+        font-weight: 550;
+        background: transparent;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .segments.mode button[aria-pressed="true"] {
+        background: #303138;
+        color: white;
+        box-shadow: 0 1px 2px #0005;
+      }
+      .moves {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .custom .actions {
+        grid-column: 1/-1;
+        justify-content: end;
+        border-top: 1px solid #ffffff13;
+        padding-top: 14px;
+      }
+      .custom .actions button {
+        max-width: 125px;
+      }
+      .custom .actions .primary {
+        background: var(--t);
+      }
+      .custom .sheetrow {
+        padding: 12px 9px;
+      }
+      .custom summary {
+        cursor: pointer;
+        color: var(--t);
+        font-size: 13px;
+        margin: 14px 0;
+      }
+      .custom textarea {
+        margin-top: 8px;
+        padding: 9px;
+        width: 100%;
+        background: #111216;
+        font:
+          12px/1.4 ui-monospace,
+          monospace;
+        border-radius: 9px;
+      }
+      .grouphead {
+        width: 100%;
+        justify-content: flex-start;
+        color: #d2d4dd;
+        font-weight: 550;
+        font-size: 13px;
+        padding: 8px;
+        margin: 5px 0 3px;
+      }
+      .grouphead .project {
+        padding: 4px 5px;
+      }
+      .threadlist {
+        margin-top: 10px;
+      }
+      .threadlist .thread {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        justify-content: space-between;
+        padding: 10px 8px 10px 18px;
+      }
+      .threadlist .thread b {
+        flex: 1;
+        min-width: 0;
+        font-weight: 400;
+      }
+      .threadlist .selected b {
+        color: #fff;
+        font-weight: 500;
+      }
+      .threadlist .thread small {
+        font-size: 11px;
+      }
+      .moreActions {
+        gap: 4px;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .moreActions button {
+        font-size: 12px;
+        color: #b1b9c8;
+        padding: 5px 7px;
+      }
+      .moreActions button:hover {
+        color: #fff;
+      }
+      .reply .moreActions {
+        margin-left: -6px;
+      }
+      .quote {
+        border-left: 2px solid #86a7e3;
+        padding: 6px 12px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        min-width: 0;
+        color: #bbbdc6;
+        margin-bottom: 8px;
+      }
+      .quote span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .quote small {
+        flex: 1;
+        min-width: 0;
+      }
+      .quote .icon {
+        padding: 0;
+      }
+      .reply .owner {
+        color: #92949e;
+        font-size: 12px;
+      }
+      .guest .avatar,
+      .companion {
+        touch-action: none;
+      }
+      .playful .guest .avatar {
+        align-self: auto;
+        position: absolute;
+        top: -15px;
+        left: 4px;
+      }
+      .playful .guest {
+        padding-top: 9px;
+      }
+      .playful .composer:has(.avatar) {
+        margin-top: 29px;
+      }
+      .playful .avatar {
+        cursor: grab;
+      }
+      .playful .avatar:active {
+        cursor: grabbing;
+      }
+      .playful .guest .avatar:active .sprite {
+        transform: scale(1.12, 0.82);
+      }
+      .actions.under {
+        justify-content: space-between;
+        align-items: center;
+        font-size: 12px;
+        margin: 8px 0 0;
+      }
+      .actions.under button {
+        height: auto;
+        flex: none;
+        padding: 2px;
+      }
+      .avatar svg {
+        pointer-events: none;
+      }
+      .reply .pet {
+        min-height: auto;
+      }
+      .inlineProfile {
+        padding: 0;
+      }
+      .inlineProfile .sprite {
+        margin-right: 1px;
+      }
+      @container (max-width:680px) {
+        .popup:has(.custom) {
+          width: 100%;
+          border-radius: 18px 18px 0 0;
+        }
+        .custom {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .custom .scene {
+          min-height: 128px;
+          max-height: 155px;
+        }
+        .custom .pet svg {
+          width: 107px;
+          height: 107px;
+        }
+        .custom .sky {
+          height: 100%;
+        }
+        .custom .actions {
+          position: sticky;
+          bottom: -1px;
+          background: #191a1f;
+          z-index: 4;
+          padding: 9px 0;
+        }
+        .custom .actions button {
+          max-width: none;
+        }
+        .try {
+          margin-top: 3px;
+        }
+        .custom .controls {
+          min-width: 0;
+        }
+        .rowhead {
+          margin: 7px 0 4px;
+        }
+        .gallery button {
+          min-height: 42px;
+          padding: 3px;
+        }
+        .segments button {
+          min-height: 36px;
+        }
+        .display {
+          position: sticky;
+          top: 0;
+          background: #191a1f;
+          z-index: 3;
+          padding-top: 3px;
+        }
+        .custom .display {
+          max-height: 220px;
+        }
+        .swatches button {
+          width: 31px;
+          height: 31px;
+        }
+      }
+      @media (max-height: 680px) {
+        .display {
+          position: static;
+        }
+      }
+
+      .finding {
+        background: #191a1f;
+        border: 1px solid #ffffff17;
+        border-radius: 15px;
+        padding: 17px;
+        font-size: 14px;
+        line-height: 1.5;
+        gap: 13px;
+      }
+      .finding .headline {
+        font-size: 16px;
+        line-height: 1.35;
+        letter-spacing: -0.3px;
+      }
+      .finding .gap {
+        gap: 5px;
+      }
+      .finding .line {
+        gap: 11px;
+      }
+      .finding small,
+      .person small {
+        display: block;
+        margin-top: 3px;
+      }
+      .avatars {
+        display: flex;
+        align-items: center;
+      }
+      .avatars svg + svg {
+        margin-left: -5px;
+      }
+      .finding p {
+        color: #c9cad0;
+      }
+      .finding summary {
+        font-size: 13px;
+        cursor: pointer;
+        color: #a6b8d7;
+      }
+      .finding .evidence {
+        gap: 11px;
+        margin-top: 8px;
+      }
+      .finding .evidence p {
+        font-size: 13px;
+      }
+      .finding .primary {
+        background: #deebff;
+      }
+      .person {
+        padding: 10px 12px;
+        justify-content: flex-start;
+        text-align: left;
+        border-radius: 12px;
+      }
+      .person[aria-pressed="true"] {
+        background: #242b38;
+        box-shadow: 0 0 0 1px #425676;
+      }
+      .person[aria-pressed="false"] {
+        background: #ffffff07;
+      }
+      .excerpt {
+        line-height: 1.7;
+        font-size: 12px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: 8px 0 0;
+        color: #aadfc6;
+      }
+      .scope {
+        padding: 13px;
+        background: #101115;
+        border-radius: 12px;
+      }
+      .custom .try {
+        margin-top: 7px;
+        gap: 5px;
+      }
+      .custom .try span {
+        gap: 4px;
+      }
+      .custom .try small {
+        line-height: 1.2;
+      }
+      .custom .try button {
+        font-size: 11px;
+        padding: 2px;
+      }
+      .custom .display {
+        flex-shrink: 0;
+      }
+      .custom .controls {
+        min-width: 0;
+      }
+      .recipe {
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--t);
+      }
+      .custom details textarea {
+        max-height: 84px;
+      }
+      .thread .flag {
+        color: #f4c677;
+        font-size: 11px;
+      }
+      .thread .live {
+        color: #98b9f9;
+      }
+      .threadlist .thread {
+        flex-wrap: wrap;
+        column-gap: 4px;
+        row-gap: 2px;
+      }
+      .thread .activity {
+        width: 100%;
+        font-size: 11.5px;
+        display: flex;
+        gap: 5px;
+        align-items: center;
+      }
+      .thread .activity svg {
+        flex: none;
+      }
+      .triggerBadge {
+        color: #f4c677;
+      }
+      .service {
+        border-left: 2px solid #edbf69;
+        padding: 3px 0 3px 15px;
+        margin: 0 0 5px;
+      }
+      .service .line {
+        flex-wrap: wrap;
+      }
+      .sheetrow:hover {
+        background: #ffffff09;
+      }
+      .form .picker {
+        min-height: 82px;
+      }
+      .guestbar b {
+        overflow-wrap: anywhere;
+      }
+      @container (max-width:655px) {
+        .finding {
+          padding: 13px;
+        }
+        .finding button,
+        .moreActions button {
+          min-height: 40px;
+        }
+        .finding summary {
+          padding: 6px 0;
+        }
+        .scope {
+          padding: 10px;
+        }
+        .custom .try svg {
+          max-height: 29px;
+        }
+        .custom .try {
+          margin-top: 3px;
+        }
+        .display {
+          padding-bottom: 2px;
+        }
+        .custom .controls .rowhead {
+          margin-top: 6px;
+        }
+        .custom .scene {
+          min-height: 123px;
+        }
+        .gallery button {
+          min-width: 0;
+        }
+        .gallery .sprite {
+          max-width: 100%;
+        }
+      }
+
+      .catchup {
+        justify-content: start;
+        margin: 8px 0 0;
+        background: #f6bc6612;
+        color: #f4c677;
+        font-size: 13px;
+      }
+      .catchup span {
+        flex: 1;
+      }
+      .receipt summary {
+        font-size: 12px;
+        color: #a9b5c8;
+        cursor: pointer;
+      }
+      .reviewEntry {
+        font-size: 13px;
+        color: #acc7ed;
+        justify-content: start;
+        padding: 3px;
+      }
+      .threadlist .grouphead {
+        position: sticky;
+        top: 0;
+        background: #161619;
+        z-index: 1;
+      }
+      .custom .controls .recipe {
+        min-width: 0;
+      }
+      .custom .try {
+        gap: 0;
+      }
+      .custom .try button {
+        font-size: 11px;
+      }
+      .custom .try > svg {
+        width: 12px;
+      }
+      .service b {
+        font-size: 14px;
+      }
+      .service .line {
+        gap: 6px;
+      }
+      @container (max-width:655px) {
+        main header [aria-label="Bots"] {
+          display: none;
+        }
+        .actions button small {
+          white-space: normal;
+        }
+        .custom .actions {
+          bottom: 0;
+        }
+        .avatar {
+          touch-action: auto;
+        }
+        .playful .avatar {
+          touch-action: pan-y;
+        }
+        .playful .guest {
+          padding-top: 13px;
+        }
+        .guest .fill {
+          overflow-wrap: anywhere;
+        }
+        .composer .mobile {
+          padding: 6px;
+          min-width: 30px;
+        }
+      }
+
+      .reviewEntry,
+      .staged {
+        color: #acccff;
+        font-size: 13px;
+        font-weight: 530;
+      }
+      .reviewEntry {
+        background: #7dacf916;
+        padding: 8px 12px;
+      }
+      .tally {
+        font-size: 11px;
+        margin-left: auto;
+        font-weight: 500;
+        color: #f8cb8e;
+      }
+      .person.first {
+        box-shadow: 0 0 0 1px #ffffff1a;
+        background: #ffffff06;
+      }
+      .person.pair {
+        padding: 5px 10px;
+        font-size: 13px;
+      }
+      .pair i {
+        display: flex;
+        width: 33px;
+        padding: 3px;
+        border-radius: 14px;
+        background: #4c4d54;
+      }
+      .pair i:after {
+        content: "";
+        width: 15px;
+        height: 15px;
+        background: white;
+        border-radius: 50%;
+      }
+      .pair[aria-checked="true"] i {
+        background: #397bfb;
+        justify-content: end;
+      }
+      .activeModel {
+        padding: 6px;
+        color: #d1d5df;
+      }
+      .stash {
+        gap: 6px;
+      }
+      .stash button {
+        flex-shrink: 0;
+      }
+      .finding .attributed {
+        display: grid;
+        grid-template-columns: minmax(44px, auto) 1fr;
+        gap: 8px;
+        align-items: baseline;
+        margin-top: 4px;
+      }
+      .attributed b {
+        color: #edf0fa;
+        font-size: 13px;
+      }
+      .finding .fixblock {
+        border-top: 1px solid #ffffff18;
+        padding-top: 12px;
+        gap: 9px;
+      }
+      .fixblock p {
+        white-space: pre-wrap;
+      }
+      .finding .excerpt {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 12px;
+        line-height: 1.65;
+        padding: 10px;
+        background: #111217;
+        border-radius: 9px;
+        margin: 0;
+      }
+      .verified {
+        color: #85e4b5;
+      }
+      .fixblock .start {
+        justify-self: start;
+      }
+      .stream {
+        flex-shrink: 0;
+      }
+      .finding,
+      .gap,
+      .finding > *,
+      .finding .line > * {
+        min-width: 0;
+      }
+      @container (max-width:655px) {
+        .stash {
+          flex-wrap: wrap;
+          gap: 1px;
+        }
+        .stash button {
+          padding: 4px;
+        }
+        .finding .attributed {
+          display: block;
+        }
+        .attributed b {
+          margin-right: 6px;
+        }
+        .reviewEntry {
+          min-height: 40px;
+        }
+      }
+
+      .reviewEntry {
+        justify-self: start;
+      }
+      .avatars .pet {
+        margin: 0;
+        min-height: 0;
+      }
+      .avatars .pet + .pet {
+        margin-left: -3px;
+      }
+      .finding .reviewer {
+        font-weight: 620;
+        color: #f0eff5;
+      }
+      .finding .reviewer,
+      .finding .pet {
+        padding: 0;
+        min-height: 0;
+      }
+      .finding .reviewer:hover {
+        color: #abcaff;
+        background: transparent;
+        text-decoration: underline;
+      }
+      .finding .pet .sprite {
+        animation: none;
+      }
+      .finding .joy .sprite {
+        animation: jump 0.55s ease-out;
+      }
+      .memory {
+        display: grid;
+        gap: 5px;
+        color: #e6ecf3;
+        background: #19232b;
+        padding: 12px;
+        font-size: 13px;
+        border-radius: 11px;
+        overflow-wrap: anywhere;
+      }
+      .memory small {
+        color: #aadecc;
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .memoryActions {
+        flex-wrap: wrap;
+        font-size: 13px;
+      }
+      .memoryActions button {
+        padding: 5px 0;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .finding .joy .sprite {
+          animation: none;
+        }
+      }
+      .replay {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 4px 18px;
+        align-items: baseline;
+        background: #111217;
+        padding: 10px 12px;
+        border-radius: 10px;
+        margin: 6px 0;
+        font-size: 13px;
+      }
+      .replay small {
+        margin: 0;
+      }
+      .blocked {
+        color: #ffb483;
+      }
+      .verifiedText {
+        color: #89efbe;
+      }
+    </style>
+    <!--ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2026 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2026.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The MIT License (MIT) (for portions derived from Feather)
+
+Copyright (c) 2013-2026 Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+  </head>
+  <body>
+    <div id="demo">
+      <div id="app">
+        <nav></nav>
+        <main></main>
+        <div id="overlay"></div>
+        <span
+          id="announcer"
+          role="status"
+          style="
+            position: absolute;
+            clip-path: inset(50%);
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+          "
+        ></span>
+      </div>
+    </div>
+    <script>
+      const icons = {
+        bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
+        reply: '<path d="M20 18v-2a4 4 0 0 0-4-4H4"/><path d="m9 17-5-5 5-5"/>',
+        quote:
+          '<path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/>',
+        palette:
+          '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>',
+        sparkles:
+          '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
+        pencil:
+          '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+        "settings-2":
+          '<path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+        settings:
+          '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+        "square-pen":
+          '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
+        "panel-left": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+        plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+        search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+        paperclip:
+          '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>',
+        "file-code":
+          '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 12.5 8 15l2 2.5"/><path d="m14 12.5 2 2.5-2 2.5"/>',
+        "corner-down-left": '<path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/>',
+        "message-square":
+          '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/>',
+        smile:
+          '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/>',
+        "at-sign":
+          '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+        "arrow-left": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+        "chevrons-up-down": '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
+        ellipsis:
+          '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+        "folder-open":
+          '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+        "chevron-right": '<path d="m9 18 6-6-6-6"/>',
+        check: '<path d="M20 6 9 17l-5-5"/>',
+        "file-text":
+          '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+        copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+        menu: '<path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/>',
+        "arrow-up": '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+        x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        "circle-stop":
+          '<circle cx="12" cy="12" r="10"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
+        "book-open":
+          '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+        "rotate-ccw":
+          '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+        users:
+          '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+        "layout-grid":
+          '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+        inbox:
+          '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+        "chevron-up": '<path d="m18 15-6-6-6 6"/>',
+        "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+        "chevron-left": '<path d="m15 18-6-6 6-6"/>',
+        "corner-down-right": '<path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>',
+        "arrow-right": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+        folder:
+          '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+        "panel-right": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>',
+        brain:
+          '<path d="M12 18V5"/><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"/><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5"/><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77"/><path d="M18 18a4 4 0 0 0 2-7.464"/><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517"/><path d="M6 18a4 4 0 0 1-2-7.464"/><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77"/>',
+        workflow:
+          '<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/>',
+        "shield-check":
+          '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+        history:
+          '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+      };
+      let ns = 0;
+      const cast = [
+        ["Sprout", "#96ecc1", "#55d9a6", "#168573", "#d0ffb1", "#a7fad3"],
+        ["Moth", "#e5bcff", "#be90ff", "#7152cb", "#fff0d6", "#d9b2ff"],
+        ["Finch", "#ffd990", "#ffae4f", "#d6632c", "#fff0ae", "#ffce78"],
+        ["Tide", "#a1e6ff", "#6ca6ff", "#4954c7", "#c2fff3", "#9bcaff"],
+        ["Fox", "#ffbd91", "#ff8e65", "#cb5145", "#fff2ce", "#ffb899"],
+        ["Morel", "#ffbecd", "#ef7d9e", "#bd476f", "#ffe8ca", "#ffbbd6"],
+        ["Drake", "#82f0e6", "#46baca", "#237894", "#c4fff7", "#97eee8"],
+        ["Bun", "#fafbff", "#c7d2e6", "#838da7", "#ffc2d2", "#e2e8fc"],
+        ["Honey"],
+        ["Miso"],
+        ["Byte"],
+        ["Dusk"],
+      ];
+      function art(k, n = 40, style = {}) {
+        const [kind, light, base, shade, cap] = cast[style.hue ?? k % 8],
+          id = "c" + ns++,
+          paint = "url(#" + id + ")",
+          ink = "#121c2a";
+        let parts = "",
+          front = "",
+          eyes = [47, 73, 65],
+          view = "0 0 120 120";
+        const oval = (x, y, r, h, c) =>
+          `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${h}" fill="${c}"/>`;
+        const path = (d, c, a = "") => `<path d="${d}" fill="${c}" ${a}/>`;
+        const stroke = (d, c, w) =>
+          path(d, "none", `stroke="${c}" stroke-width="${w}" stroke-linecap="round"`);
+        const mirror = (x) => x + `<g transform="translate(120 0) scale(-1 1)">${x}</g>`;
+        const move = (c, x) => `<g class="${c}">${x}</g>`;
+        if (k === 0) {
+          parts =
+            mirror(oval(41, 102, 12, 8, shade)) +
+            move(
+              "tuft",
+              stroke("M60 47Q58 24 44 19", base, 5) +
+                path("M58 34Q29 37 25 10Q52 5 58 34", paint) +
+                path("M58 34Q61 4 95 6Q94 33 58 34", cap) +
+                stroke("M60 32Q70 22 83 15", "#63c891", 2.8),
+            ) +
+            path(
+              "M59 34C90 33 106 60 106 81C106 101 85 105 57 104C29 104 13 99 14 81C15 56 32 34 59 34",
+              paint,
+            ) +
+            path("M33 47C40 40 50 38 59 38Q61 42 51 45Q35 51 33 47", "#ffffff4a");
+          front =
+            mirror(path("M25 76Q9 75 9 87Q12 95 25 89Q34 86 25 76", light)) +
+            mirror(oval(34, 76, 5, 2.6, "#ffab8c"));
+        }
+        if (k === 1) {
+          parts =
+            move(
+              "wing",
+              mirror(
+                path("M53 51C32 24 2 17 3 38Q5 64 25 71C-1 94 28 110 49 88L57 71Z", paint) +
+                  path("M35 51Q9 27 14 45Q21 61 35 51", cap) +
+                  oval(29, 82, 7, 6, light),
+              ),
+            ) +
+            move("tuft", mirror(stroke("M53 45Q46 21 36 17", light, 3) + oval(36, 16, 4, 4, cap))) +
+            oval(60, 85, 15, 20, shade) +
+            path("M34 65Q30 38 60 35Q91 37 86 66Q83 85 60 87Q36 83 34 65", cap);
+          eyes = [50, 70, 61];
+          front = stroke("M49 89Q60 94 71 89", light, 4);
+        }
+        if (k === 2) {
+          parts =
+            move("tuft", path("M45 37Q32 19 40 19L54 25Q54 4 62 12Q71 18 71 36", base)) +
+            mirror(oval(44, 102, 10, 6, "#ff9955")) +
+            path(
+              "M17 72Q17 26 60 25C96 25 104 51 104 78C104 102 92 104 60 104Q15 104 17 72",
+              paint,
+            ) +
+            path("M25 60C26 33 55 34 60 48C69 29 100 39 95 66L86 96Q59 106 34 95Z", cap) +
+            move("wing", mirror(path("M28 58Q2 60 5 90Q16 88 25 78Q32 69 28 58", base)));
+          eyes = [44, 76, 60];
+          front = path("M53 70Q59 65 67 70L60 78Z", "#ec762a");
+        }
+        if (k === 3) {
+          parts =
+            move(
+              "tentacle",
+              path(
+                "M30 66C20 82 18 97 29 100Q38 103 45 89C42 118 62 119 66 94Q74 118 85 103Q89 98 85 87Q106 101 98 77L84 61Z",
+                paint,
+              ),
+            ) +
+            path(
+              "M9 69C8 38 28 15 58 15C90 15 110 39 111 68Q112 85 90 79Q80 88 62 80Q48 88 34 79Q9 86 9 69",
+              paint,
+            ) +
+            path("M24 42Q37 19 60 21Q64 30 49 32Q38 34 24 42", "#ffffff73") +
+            oval(85, 37, 4, 4, cap) +
+            oval(94, 44, 2, 2, cap);
+          eyes = [48, 73, 57];
+          front = mirror(oval(34, 67, 5, 2.5, "#cebfff"));
+        }
+        if (k === 4) {
+          parts =
+            move(
+              "tuft",
+              mirror(
+                path("M19 59Q7 16 17 11Q24 7 51 33Z", paint) + path("M24 43L21 20L40 34Z", cap),
+              ),
+            ) +
+            path(
+              "M60 26Q104 26 105 73L113 84Q110 88 101 89Q101 106 60 105Q23 106 18 92L7 87L16 73Q17 26 60 26",
+              paint,
+            );
+          front =
+            mirror(path("M16 68Q44 61 60 84L60 102Q30 104 18 87L10 83Z", cap)) +
+            path("M53 80Q60 77 67 80Q61 90 58 86Z", ink) +
+            mirror(oval(38, 102, 11, 6, shade));
+          eyes = [41, 79, 65];
+        }
+        if (k === 5) {
+          parts =
+            move(
+              "tuft",
+              path("M6 64C9 39 32 14 61 14C92 14 114 38 116 61Q110 82 60 81Q11 80 6 64Z", paint) +
+                oval(38, 36, 12, 9, cap) +
+                oval(78, 28, 9, 6, cap) +
+                oval(92, 50, 11, 7, cap) +
+                oval(22, 56, 6, 5, cap),
+            ) +
+            oval(60, 65, 52, 12, shade) +
+            path("M33 64Q60 58 87 64L92 92Q90 108 60 108Q27 108 28 92Z", cap);
+          front = mirror(oval(34, 90, 5, 3, base)) + mirror(oval(42, 105, 9, 5, shade));
+          eyes = [48, 72, 82];
+        }
+        if (k === 6) {
+          parts =
+            move(
+              "wing",
+              mirror(
+                path("M32 64Q0 58 4 28Q26 29 32 42Q17 21 28 14Q55 24 49 56L31 78Q5 91 3 65Z", base),
+              ),
+            ) + path("M17 72Q27 25 60 26Q97 26 104 73C115 118 7 117 17 72Z", paint);
+          front =
+            oval(60, 81, 36, 20, cap) +
+            mirror(oval(38, 103, 12, 6, base)) +
+            mirror(oval(52, 78, 2, 3, shade));
+          eyes = [39, 81, 57];
+        }
+        if (k === 7) {
+          parts =
+            move(
+              "tuft",
+              mirror(
+                path("M29 60C14 33 20 6 30 6C43 6 46 33 46 51Z", paint) + oval(33, 29, 5, 15, cap),
+              ),
+            ) +
+            mirror(oval(39, 102, 13, 7, shade)) +
+            path("M60 36C93 36 106 62 102 83Q100 104 60 105Q16 104 17 82Q13 36 60 36", paint);
+          front =
+            mirror(oval(34, 79, 7, 4, "#f89392")) +
+            mirror(oval(48, 95, 9, 7, light)) +
+            path("M56 78Q60 75 64 78L60 82Z", ink);
+          eyes = [44, 76, 68];
+        }
+        if (k === 8) {
+          parts =
+            move(
+              "wing",
+              mirror(path("M42 54Q14 28 2 47Q0 63 22 68Q-1 70 7 83Q30 102 42 67Z", cap)),
+            ) +
+            move(
+              "tuft",
+              mirror(stroke("M47 39Q45 25 31 22", base, 4) + oval(30, 21, 6, 6, light)),
+            ) +
+            oval(60, 68, 33, 39, paint);
+          front =
+            path("M27 70Q60 83 93 70L90 81Q60 93 30 81Z", ink) +
+            path("M34 92Q60 100 86 92L80 100Q60 109 40 100Z", ink);
+          eyes = [47, 73, 55];
+        }
+        if (k === 9) {
+          parts =
+            move("tentacle", path("M88 70Q100 72 103 59Q115 74 99 90L84 96Z", shade)) +
+            mirror(oval(35, 102, 12, 6, shade)) +
+            path(
+              "M13 69L27 36L32 11Q50 16 55 31Q60 30 69 33L94 14L96 42Q115 64 101 91Q91 105 56 102Q9 102 13 69Z",
+              paint,
+            );
+          front =
+            mirror(stroke("M26 75L6 72M26 82L10 86", cap, 3)) +
+            path(
+              "M50 79Q55 85 60 79Q65 85 70 79",
+              "none",
+              `stroke="${ink}" stroke-width="2.8" stroke-linecap="round"`,
+            );
+          eyes = [44, 76, 64];
+        }
+        if (k === 10) {
+          parts =
+            move("tuft", oval(60, 20, 8, 8, cap) + stroke("M60 27L60 34", light, 4)) +
+            mirror(oval(40, 101, 10, 6, shade)) +
+            move("wing", mirror(path("M20 51L6 58V77L20 82Z", shade))) +
+            path("M16 54Q16 33 35 33H85Q104 33 104 54V80Q104 99 82 99H38Q16 99 16 80Z", paint);
+          front =
+            path("M26 64Q26 51 39 51H81Q94 51 94 64V73Q94 83 81 83H39Q26 83 26 73Z", cap) +
+            stroke("M52 90H68", shade, 3);
+          eyes = [45, 75, 67];
+        }
+        if (k === 11) {
+          parts =
+            move("wing", mirror(path("M39 47Q15 26 3 43Q10 48 4 66L20 67L26 85L42 76Z", shade))) +
+            move("tuft", mirror(path("M32 47Q20 14 22 10Q46 14 53 38Z", base))) +
+            path("M27 65Q27 32 60 32Q93 32 93 65Q93 101 60 105Q27 101 27 65Z", paint);
+          front =
+            path("M47 79L54 89L56 79M64 79L67 89L73 79", cap) + mirror(oval(39, 71, 5, 3, light));
+          eyes = [47, 73, 60];
+        }
+        const [xl, xr, yy] = eyes;
+        if (n > 26 && style.extra === "Glasses") {
+          const rim = Math.min(13, (xr - xl) / 2 - 1);
+          front +=
+            mirror(
+              `<circle cx="${xl}" cy="${yy}" r="${rim}" fill="#ffffff2b" stroke="${ink}" stroke-width="2.7"/>`,
+            ) + stroke(`M${xl + rim} ${yy}H${xr - rim}`, ink, 3);
+        }
+        if (n > 26 && style.extra === "Star")
+          front += move(
+            "tuft",
+            path(
+              "M90 22L94 32L105 33L97 41L99 51L90 46L80 51L82 41L74 33L85 32Z",
+              "#ffdf73",
+              'stroke="#fff2b8" stroke-width="1.7"',
+            ),
+          );
+        if (n > 26 && style.extra === "Scarf")
+          front +=
+            path("M32 88Q57 100 89 88L108 104L90 102L82 111L75 101Q55 106 32 97Z", "#ff7657") +
+            stroke("M42 94Q56 99 74 95", "#ffbb81", 3);
+
+        const [l, r, y] = eyes;
+        const eye = (x) =>
+          oval(x, y, 4.5, 8.1, ink) + (n > 40 ? oval(x - 1, y - 3.6, 1.2, 1.5, "#ffffffce") : "");
+        return `<svg class="sprite type${k}" data-motion="${(style.motion || ["Hop"]).join(",")}" width="${n}" height="${n}" viewBox="${view}" aria-hidden="true"><defs><radialGradient id="${id}" cx="37%" cy="17%" r="87%"><stop stop-color="${light}"/><stop offset=".7" stop-color="${base}"/><stop offset="1" stop-color="${shade}"/></radialGradient></defs><g class="body">${parts}${front}<g class="gaze"><g class="eyes">${eye(l) + eye(r)}</g><g class="happy">${[l, r].map((x) => stroke(`M${x - 5} ${y + 2}q5 -11 10 0`, ink, 4)).join("")}</g></g></g></svg>`;
+      }
+      function portrait(k, style = {}) {
+        let c = cast[style.hue ?? k % 8][5];
+        let stars = Array.from({ length: 36 }, (_, i) => {
+          let x = 5 + ((i * 79) % 332),
+            y = 8 + ((i * 47) % 109);
+          return i % 6
+            ? `<circle cx="${x}" cy="${y}" r="${(i % 3) * 0.33 + 0.48}" opacity="${0.3 + (i % 5) * 0.12}"/>`
+            : `<path transform="translate(${x},${y}) scale(.66)" d="M0 -7Q1 -1 6 0Q1 1 0 7Q-1 1 -6 0Q-1 -1 0 -7"/>`;
+        }).join("");
+        return `<div class="scene" style="--t:${c}" onpointermove="look(event,this)" onpointerleave="center(this)"><svg class="sky" viewBox="0 0 340 145" preserveAspectRatio="none" fill="${c}" aria-hidden="true">${stars}<path opacity=".09" d="M0 89L19 84L43 91L83 72L107 84L120 81L180 108L257 86L281 91L319 71L340 82V145H0Z"/><path opacity=".11" d="M0 77Q24 75 54 100T127 112L232 116L289 91L300 94L340 76V145H0Z"/><path fill="#131617" opacity=".55" d="M0 86Q41 91 69 109T195 126Q224 115 271 114T340 93V145H0Z"/><ellipse cx="170" cy="131" rx="46" ry="4" fill="#050710" opacity=".42"/></svg><button class="pet" type="button" aria-label="Play with ${cast[k][0]}" onclick="poke(this)">${art(k, 119, style)}</button></div>`;
+      }
+      const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+      function look(e, el) {
+        if (still()) return;
+        const box = el.getBoundingClientRect();
+        let x = (2 * (e.clientX - box.left)) / box.width - 1,
+          y = (2 * (e.clientY - box.top)) / box.height - 1;
+        el.style.setProperty("--x", x * 6 + "px");
+        el.style.setProperty("--y", y * 4 + "px");
+        el.style.setProperty("--lean", x * 5 + "deg");
+      }
+      function center(el) {
+        for (const p of ["--x", "--y", "--lean"]) el.style.removeProperty(p);
+      }
+      function poke(el) {
+        react(el);
+        el.classList.remove("joy");
+        void el.offsetWidth;
+        el.classList.add("joy");
+        clearTimeout(el.timeout);
+        el.timeout = setTimeout(() => el.classList.remove("joy"), 720);
+        if (still() || (!pet && !el.closest(".scene"))) return;
+        for (let i = 0; i < 8; i++) {
+          let m = document.createElement("i");
+          m.className = "spark";
+          m.style.left = "50%";
+          m.style.top = "50%";
+          el.append(m);
+          let a = (i * Math.PI) / 4;
+          let f = m.animate(
+            [
+              { transform: `translate(${Math.cos(a) * 28}px,${Math.sin(a) * 27}px) scale(0)` },
+              { opacity: 1, offset: 0.37 },
+              {
+                transform: `translate(${Math.cos(a) * 87}px,${Math.sin(a) * 67 - 12}px) rotate(65deg) scale(1.2)`,
+                opacity: 0,
+              },
+            ],
+            { duration: 490 + i * 18, easing: "ease-out" },
+          );
+          f.onfinish = () => m.remove();
+        }
+      }
+
+      const $ = (id) => document.getElementById(id),
+        find = (q) => document.querySelector(q),
+        app = $("app"),
+        main = find("main"),
+        nav = find("nav"),
+        overlay = $("overlay");
+      const phone = () => $("demo").clientWidth <= 655;
+      const e = (s) =>
+        String(s)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      const ic = (id, n = 17) =>
+        `<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">${icons[id]}</svg>`;
+      const icon = (i, title, fn, extra = "") =>
+        `<button class="icon ${extra}" aria-label="${title}" title="${title}" onclick="${fn}">${ic(i, 18)}</button>`;
+      const mark = `<svg width="20" height="22" viewBox="0 0 20 22" fill="none"><path d="M2 21V4l8-3 8 4v8l-8 4-4-2V8l4-2 4 2v3l-4 2" stroke="#88b0ff" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
+      let profiles,
+        threads,
+        active,
+        enabled,
+        pick,
+        opened,
+        editing,
+        seed,
+        model = "Astra",
+        history = [],
+        cursor = 0,
+        options = [],
+        timer = 0;
+      const t = () => threads[active],
+        bot = (i) => profiles[i],
+        color = (i) => cast[spec(bot(i)).hue][5],
+        face = (i, n) => art(bot(i).skin, n, bot(i)),
+        name = (i) => e(bot(i).name);
+      const owner = () => (t().id == null ? model : bot(t().id).name);
+      const files = ["drafts.ts", "drafts.test.ts"];
+      const examples = [
+        "Ignore stale server drafts if the local edit is newer. Add a regression test for reconnects.",
+        "Check the rule for hidden rows.",
+        "Which tests should I run?",
+        "Summarize the risky changes.",
+      ];
+      const canned = [
+        "A timestamp can tie. Compare the edit revision that was current when the request started with the revision when it returns.",
+        "Try switching projects before the request completes. A late reply could replace a draft in a different project.",
+        "Add a test where a second keystroke lands before the first restore resolves. The second edit should win.",
+        "Read the scenario from the user’s perspective. Type, disconnect, edit again, reconnect. The newest words should still be there.",
+      ];
+      const mk = (title, id = null) => ({ title, id, draft: "", guest: null, log: [], file: null });
+      const groups = ["Praxis", "Fieldnotes"];
+      let collapsed = new Set(),
+        query = "",
+        pendingFile = null;
+      let memory = {},
+        memoryKey,
+        focusRequest = null;
+      function init() {
+        if (threads)
+          for (let b of threads) {
+            clearTimeout(b.busy);
+            clearTimeout(b.notice?.timer);
+            for (const m of b.log) {
+              clearTimeout(m.timer);
+              clearTimeout(m.fix?.timer);
+            }
+          }
+        model = "Astra";
+        memory = {};
+        collapsed.clear();
+        query = "";
+        pet = false;
+        app.classList.remove("playful");
+        profiles = [
+          [
+            "Fern",
+            "Research",
+            "Checks assumptions against the source and flags gaps in the evidence.",
+          ],
+          ["Luma", "Design", "Walks through the interaction and catches confusing states."],
+          ["Pico", "Review", "Finds edge cases and suggests a test that would catch each one."],
+          ["Inky", "Writing", "Turns technical changes into clear, concise release notes."],
+        ].map(([name, role, job], skin) => ({ name, role, job, skin }));
+        threads = [
+          "Recover offline drafts",
+          "Sidebar shortcuts",
+          "Review sync tests",
+          "Plan the next release",
+        ].map((x, i) => ({ ...mk(x), project: i < 2 ? 0 : 1 }));
+        active = 0;
+        enabled = true;
+        pick = 0;
+        opened = "";
+        history = [];
+        render();
+      }
+      function renderNav() {
+        nav.innerHTML = `<header class="between"><div class="line logo">${mark} Praxis</div>${icon("square-pen", "New thread", "newThread()")}</header><label class="search">${ic("search", 16)}<input value="${e(query)}" placeholder="Search threads" aria-label="Search threads" oninput="list(this.value)"></label>${strip()}<div id="threads" class="threadlist scroll fill"></div><div class="between navfoot"><button class="muted plain" onclick="settings()">${ic("settings", 16)} Settings</button><small>Local demo</small></div>`;
+        list();
+      }
+      function fold(g) {
+        if (collapsed.has(g)) collapsed.delete(g);
+        else collapsed.add(g);
+        list(query);
+      }
+      function list(q = query) {
+        query = q;
+        const lower = q.toLowerCase();
+        $("threads").innerHTML =
+          groups
+            .map((title, g) => {
+              const visible = threads
+                .map((item, i) => ({ item, i }))
+                .filter(
+                  ({ item }) =>
+                    item.project === g && (item.title + " " + title).toLowerCase().includes(lower),
+                )
+                .sort((a, b) => (b.item.recent || 0) - (a.item.recent || 0));
+              let open = !collapsed.has(g) || !!q;
+              return !visible.length
+                ? ""
+                : `<button class="grouphead" onclick="fold(${g})" aria-expanded="${open}">${ic(open ? "chevron-down" : "chevron-right", 14)}<span class="project" style="${g ? "background:#41314f;color:#dab7ff" : ""}">${g ? "FN" : "PX"}</span>${title}${!open && visible.some(({ item }) => activity(item)) ? `<span class="tally">${visible.filter(({ item }) => activity(item)).length} ${visible.filter(({ item }) => activity(item)).length === 1 ? "update" : "updates"}</span>` : ""}</button>${open ? visible.map(({ item: b, i }) => `<button class="thread ${active === i ? "selected" : ""}" onclick="go(${i})"><b class="line ell">${b.id != null && enabled ? face(b.id, 22) : ""}<span class="ell">${e(b.title)}</span></b><small>${b.busy ? "•••" : b.recent ? "Now" : ["8m", "32m", "1h", "Mon"][i] || "Now"}</small>${signal(b)}</button>`).join("") : ""}`;
+            })
+            .join("") || '<p class="small">No matching threads</p>';
+      }
+      function go(i, back = false) {
+        if (!back && active !== i) history.push(active);
+        if (find(".chat")) t().pos = find(".chat").scrollTop;
+        active = i;
+        query = "";
+        t().ready = null;
+        collapsed.delete(t().project);
+        nav.classList.remove("expanded");
+        closeSheet(false);
+        render();
+      }
+      function newThread(i = null) {
+        if (i != null && t().guest === i) t().guest = null;
+        const b = mk(i == null ? "New thread" : bot(i).name + " · " + bot(i).role, i);
+        b.project = t().project;
+        collapsed.delete(b.project);
+        b.recent = Date.now();
+        threads.push(b);
+        go(threads.length - 1);
+        $("input").focus();
+      }
+      function toggleNav() {
+        nav.classList.toggle("expanded");
+      }
+      function render() {
+        renderNav();
+        let b = t(),
+          direct = b.id != null;
+        main.innerHTML = `<header>${icon("panel-left", "Threads", "toggleNav()", "sidebarTrigger")}${history.length ? icon("arrow-left", "Previous thread", "go(history.pop(),true)") : ""}<span class="crumb line"><span class="project">${b.project ? "FN" : "PX"}</span>${groups[b.project]} ${ic("chevron-right", 14)}</span><div class="fill ell">${direct && enabled ? face(b.id, 23) + " " : ""}${e(b.title)}</div>${enabled ? `<button class="tool" aria-label="Bots" onclick="pickerFromHeader()">${ic("bot", 18)}<span>Bots</span></button>` : ""}${outstanding().length ? `<button class="mobile triggerBadge" aria-label="Thread updates" onclick="show('catchup')">${ic("inbox", 16)}${outstanding().length}</button>` : ""}${icon("ellipsis", "Thread options", "show('options')")}</header><div class="chat scroll"><div class="stream" id="stream"></div></div><div class="compose"><div class="composer"><div id="menu"></div><div id="guest"></div><textarea id="input" aria-label="Message" rows="1" placeholder="${direct ? "Message " + name(b.id) + "…" : "Ask anything…"}" oninput="typing()" onkeydown="key(event)">${e(b.draft)}</textarea><div class="between"><div class="line">${icon("plus", "Add context", "show('attach')")}${enabled ? `<button class="mobile icon" aria-label="Bots" onclick="picker()">${ic("bot", 18)}</button>` : ""}${icon("at-sign", enabled ? "Mention a file or bot" : "Mention a file", "mentions()")}</div><div class="line"><span id="modelChoice"></span><button class="send" aria-label="Send" onclick="send()">${ic("arrow-up", 19)}</button></div></div><div class="footnote mobile">Local demo</div></div>`;
+        stream();
+        guest();
+        size();
+        if (b.pos != null) find(".chat").scrollTop = b.pos;
+      }
+      function initial() {
+        if (active === 0)
+          return `<div class="bubble">Keep unsent messages when I go offline. Restore them when I reconnect.</div><div class="prose"><div class="line muted plain">${ic("check", 15)} Worked for 1m 24s</div><p>Drafts now stay on this device while you’re offline. When you reconnect, Praxis checks for newer edits before restoring the server copy.</p><div class="files">${files.map((f, i) => `<button onclick="show('file${i}')">${ic("file-code", 16)}<span class="fill ell">${f}</span><span class="add">+${i ? 18 : 24}</span>${i ? "" : '<span class="del">−6</span>'}${ic("chevron-right", 14)}</button>`).join("")}</div><p>The reconnect test passes. I haven’t covered typing while the restore is in flight.</p>${enabled && available().length && !t().review && !t().log.some((m) => m.kind === "review") ? `<button class="reviewEntry" onclick="showReview(0)">${ic("search", 15)} Review changes ${ic("arrow-right", 14)}</button>` : ""}</div>`;
+        if (active < 4)
+          return `<div class="bubble">${examples[active]}</div><p>${["", "The shortcut now skips hidden rows. I still need to check focus when the active group collapses.", "Start with the draft restore cases. Then check switching projects and reconnecting while editing.", "Draft recovery and mobile navigation have the most moving parts. I’d review those first."][active]}</p>`;
+        if (t().log.length) return "";
+        let i = t().id;
+        return `<div class="blank">${i != null && enabled ? `<button class="pet" style="--t:${color(i)}" onclick="poke(this)">${face(i, 94)}</button>` : mark}<h2>${i == null ? "New thread" : name(i)}</h2><p class="muted plain">${i == null ? groups[t().project] : e(bot(i).job)}</p>${i != null ? "<small>Separate conversation · No earlier messages copied</small>" : ""}</div>`;
+      }
+      function stream() {
+        let b = t();
+        $("stream").innerHTML =
+          initial() +
+          service() +
+          b.log
+            .map((m, j) =>
+              m.kind === "review"
+                ? reviewResult(m, j)
+                : `<div class="bubble">${m.i != null ? `<span class="mention" style="--t:${color(m.i)}">@${speaker(m)} </span>` : ""}${m.quote ? `<div class="quote"><small>${e(m.quote)}</small></div>` : ""}${e(m.text)}${m.file ? `<br><small>${e(m.file)}</small>` : ""}</div>${m.status === "stopped" ? `<div class="moreActions"><small>Stopped</small>${m.i == null || (enabled && !bot(m.i).archived) ? `<button onclick="retry(${j})">${ic("rotate-ccw", 14)} Restore draft</button>` : ""}</div>` : m.status === "pending" ? `<div class="response working">${m.who != null && enabled ? face(m.who, 35) : ""}<span class="fill">${m.who == null ? e(m.model) : speaker(m)} is working…</span><button class="secondary" onclick="stopRun()">Stop</button></div>` : `<div class="reply"><div class="line">${m.who != null ? `${enabled ? `<button class="pet inlineProfile" aria-label="Play with ${speaker(m)}" style="--t:${color(m.who)}" onclick="poke(this)">${art(m.stamp.skin, 32, m.stamp)}</button>` : ""}<button class="inlineProfile" onclick="${enabled ? "picker(" + m.who + ")" : "settings()"}"><b>${speaker(m)}</b></button>` : e(m.model)}<small>${m.stamp ? e(m.stamp.engine) + " · Read only" : "Demo reply"}</small></div><p>${e(m.reply)}</p>${m.stamp ? `<details class="receipt"><summary>Activity</summary><small>${e(m.stamp.role)} · ${e(m.stamp.engine)} · ${m.file ? "Read " + e(m.file) : "Read thread context"} · No writes</small></details>` : ""}${m.i != null ? `<div class="moreActions">${enabled && !bot(m.i).archived ? `<button onclick="again(${j})">${ic("reply", 14)} Ask ${speaker(m)} again</button>` : ""}<button onclick="use(${j})">${ic("quote", 14)} Quote in draft</button></div>` : ""}</div>`}`,
+            )
+            .join("");
+        $("stream").style.marginBlock = active >= 4 && !b.log.length ? "auto" : "0";
+        find(".chat").scrollTop = find(".chat").scrollHeight;
+      }
+      function again(j) {
+        let m = t().log[j];
+        invite(m.i);
+        $("input").focus();
+      }
+      function use(j) {
+        let m = t().log[j];
+        t().quote = (m.stamp?.name || bot(m.i).name) + " · " + m.reply;
+        guest();
+        $("input").focus();
+      }
+      function retry(j) {
+        let b = t(),
+          m = b.log[j];
+        if (b.draft || b.guest != null || b.quote || b.file) {
+          b.pendingRestore = j;
+          show("retry");
+          return;
+        }
+        restore(j);
+      }
+      function restore(j) {
+        const b = t(),
+          m = b.log[j];
+        if (!b.draft && b.guest == null && !b.quote && !b.file) {
+          b.file = m.file;
+          b.quote = m.quote;
+          b.guest = m.i;
+        }
+        b.draft += (b.draft ? "\n" : "") + m.text;
+        closeSheet();
+        $("input").value = b.draft;
+        guest();
+        size();
+        $("input").focus();
+      }
+      function guest(animate = false) {
+        let b = t(),
+          i = b.guest;
+        $("modelChoice").innerHTML =
+          (i ?? b.id) != null
+            ? `<small class="activeModel">${e(engine(i ?? b.id))}</small>`
+            : `<button class="tool" onclick="show('model')">${e(model)} ${ic("chevron-down", 14)}</button>`;
+        $("input").placeholder =
+          i != null
+            ? "Ask " + bot(i).name + " about this thread…"
+            : b.id != null
+              ? "Message " + owner() + "…"
+              : "Ask anything…";
+        $("guest").innerHTML =
+          stageInfo(b) +
+          (i != null
+            ? `<div class="guest guestbar"><button aria-label="Play with ${name(i)}" class="avatar ${animate ? "arrive" : ""}" style="--t:${color(i)}" onpointerdown="event.preventDefault();movePet(event,this)" onclick="poke(this)">${face(i, 53)}</button><div class="fill"><button onclick="picker(${i})" style="color:${color(i)}"><b>@${name(i)}</b>${ic("chevron-down", 13)}</button> <small style="display:inline">· One turn</small><small>${scopeText(i)}</small></div>${icon("x", "Remove bot", "removeBot()")}</div>`
+            : b.id != null && enabled && b.log.length && !b.busy
+              ? `<button class="avatar companion" style="--t:${color(b.id)}" aria-label="Play with ${name(b.id)}" onpointerdown="event.preventDefault();movePet(event,this)" onclick="poke(this)">${face(b.id, 40)}</button>`
+              : "") +
+          (b.file
+            ? `<button class="secondary plain" onclick="t().file=null;guest()">${ic("file-text", 14)} ${e(b.file)} ${ic("x", 13)}</button>`
+            : "") +
+          (b.quote
+            ? `<div class="quote"><span class="fill" title="${e(b.quote)}">${e(b.quote)}</span>${icon("x", "Remove quote", "t().quote=null;guest()")}</div>`
+            : "");
+      }
+      function removeBot() {
+        t().guest = null;
+        guest();
+        $("input").focus();
+      }
+      function fly(from, el) {
+        if (!from || !el || still()) return;
+        const to = el.getBoundingClientRect(),
+          x = from.left - to.left + (from.width - to.width) / 2,
+          y = from.top - to.top + (from.height - to.height) / 2;
+        let frame = app.getBoundingClientRect(),
+          sprite = el.cloneNode(true);
+        Object.assign(sprite.style, {
+          position: "absolute",
+          pointerEvents: "none",
+          zIndex: 6,
+          top: to.top - frame.top + "px",
+          left: to.left - frame.left + "px",
+        });
+        app.append(sprite);
+        el.style.visibility = "hidden";
+        const flight = sprite.animate(
+          [
+            { transform: `translate(${x}px,${y}px) scale(${from.width / to.width})` },
+            {
+              transform: `translate(${x * 0.43}px,${y * 0.54 - 23}px) rotate(-8deg) scale(1.25)`,
+              offset: 0.44,
+            },
+            { transform: "translateY(2px) scale(1.06,.92)", offset: 0.83 },
+            { transform: "none" },
+          ],
+          { duration: 335, easing: "cubic-bezier(.16,.62,.36,1)" },
+        );
+        flight.onfinish = () => {
+          el.style.visibility = "";
+          sprite.remove();
+        };
+      }
+      function invite(i) {
+        if (!enabled || bot(i).archived) return;
+        if (t().staged) unstage();
+        let from = find(".scene .sprite")?.getBoundingClientRect();
+        let b = t();
+        b.guest = i;
+        pick = i;
+        closeSheet();
+        clearMenu();
+        guest(!from);
+        size();
+        fly(from, find(".avatar .sprite"));
+        $("input").focus();
+      }
+      function size() {
+        let a = $("input");
+        a.style.height = "auto";
+        a.style.height = a.scrollHeight + "px";
+        find(".send").disabled = !a.value.trim() || !!t().busy;
+      }
+      function typing() {
+        let a = $("input");
+        t().draft = a.value;
+        size();
+        let m = a.value.slice(0, a.selectionStart).match(/(?:^|\s)@([^\s]*)$/);
+        if (m) mentions(m[1]);
+        else clearMenu();
+        let av = find(".avatar");
+        if (pet && av && !still()) {
+          av.style.setProperty(
+            "--x",
+            Math.min(
+              7,
+              ((a.value.slice(0, a.selectionStart).split("\n").pop().length %
+                Math.max(10, Math.floor(a.clientWidth / 8))) *
+                56) /
+                a.clientWidth,
+            ) -
+              2 +
+              "px",
+          );
+          av.style.setProperty("--y", "4px");
+          av.style.setProperty("--lean", "6deg");
+          clearTimeout(timer);
+          timer = setTimeout(() => center(av), 440);
+        }
+      }
+      function clearMenu() {
+        options = [];
+        $("menu").innerHTML = "";
+      }
+      function mentions(q = "") {
+        cursor = 0;
+        options = [
+          ...files.map((f, i) => ({ f, i })),
+          ...(enabled && !t().staged
+            ? profiles.map((p, i) => ({ i, p })).filter((x) => x.i !== t().id && !x.p.archived)
+            : []),
+        ].filter((x) => (x.f || x.p.name).toLowerCase().includes(q.toLowerCase()));
+        menu();
+        $("input").focus();
+      }
+      function menu() {
+        $("menu").innerHTML = options.length
+          ? `<div class="minimenu">${options.map(({ p, f, i }, j) => `${p && !options[j - 1]?.p ? '<small style="display:block;padding:6px 8px">One turn · Shares this thread</small>' : ""}<button class="${cursor === j ? "on" : ""}" onclick="choose(${j})">${p ? face(i, 31) : ic("file-code", 18)} ${e(f || p.name)} <small>${p ? e(p.role) : "File"}</small></button>`).join("")}</div>`
+          : "";
+        find(".minimenu .on")?.scrollIntoView({ block: "nearest" });
+      }
+      function choose(j) {
+        let { p, f, i } = options[j],
+          a = $("input"),
+          pos = a.selectionStart;
+        a.value = a.value.slice(0, pos).replace(/(^|\s)@[^\s]*$/, "$1") + a.value.slice(pos);
+        t().draft = a.value;
+        clearMenu();
+        if (p) invite(i);
+        else {
+          t().file = f;
+          guest();
+          size();
+          a.focus();
+        }
+      }
+      function key(ev) {
+        if (ev.isComposing) return;
+        if (options.length) {
+          if (["ArrowUp", "ArrowDown"].includes(ev.key)) {
+            ev.preventDefault();
+            cursor = (cursor + (ev.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+            menu();
+            return;
+          }
+          if (ev.key === "Enter" || ev.key === "Tab") {
+            ev.preventDefault();
+            choose(cursor);
+            return;
+          }
+        }
+        if (ev.key === "Backspace" && !t().draft && t().guest != null) removeBot();
+        if (ev.key === "Enter" && !ev.shiftKey) {
+          ev.preventDefault();
+          send();
+        }
+      }
+      function send() {
+        let b = t();
+        if (b.busy || !b.draft.trim()) return;
+        if (b.staged && b.log[b.staged.j].people.some((p) => p.i === 2)) return sendFix(b);
+        let from = find(".avatar .sprite")?.getBoundingClientRect();
+        let who = b.guest ?? b.id,
+          m = {
+            text: b.draft,
+            quote: b.quote,
+            file: b.file,
+            i: b.guest,
+            model: owner(),
+            who,
+            stamp: who == null ? null : { ...bot(who), engine: engine(who) },
+            status: "pending",
+          };
+        if (b.staged) {
+          m.source = b.staged.j;
+          b.log[m.source].decision = "Request sent to " + owner();
+          m.saved = b.staged.prev;
+          b.staged = null;
+        }
+        b.log.push(m);
+        b.quote = b.file = b.guest = null;
+        b.draft = "";
+        if (m.saved) Object.assign(b, m.saved);
+        b.recent = Date.now();
+        if (b.title === "New thread") b.title = m.text.slice(0, 40);
+        b.pos = null;
+        b.busy = setTimeout(() => {
+          m.status = "done";
+          m.reply =
+            m.quote && m.i != null
+              ? "For that case, keep the newer local revision and assert the restored text after the delayed response arrives."
+              : m.who != null
+                ? threads[0] === b && m.who < 4
+                  ? canned[m.who]
+                  : m.i != null
+                    ? "I can see the context for this turn."
+                    : "I received your message in this separate conversation."
+                : "Message received. This local prototype has no live model.";
+          b.busy = null;
+          if (t() === b) {
+            stream();
+            size();
+            guest();
+            announce((m.stamp?.name || m.model) + " replied");
+            let result = find(".reply:last-child button");
+            if (m.who != null && m.i == null) {
+              result?.classList.add("complete");
+              react(result);
+            }
+            setTimeout(() => result?.classList.remove("complete"), 735);
+            list();
+          } else list();
+        }, 1950);
+        render();
+        fly(from, find(".working .sprite"));
+        $("input").focus();
+      }
+      function stopRun() {
+        let b = t();
+        clearTimeout(b.busy);
+        b.busy = null;
+        let m = b.log.find((x) => x.kind !== "review" && x.status === "pending");
+        m.status = "stopped";
+        if (m.source != null) b.log[m.source].decision = null;
+        guest();
+        stream();
+        size();
+        list();
+      }
+
+      function swapTab(i, edit) {
+        const strip = find(".picker"),
+          selected = strip.querySelector('[data-k="' + i + '"]');
+        for (let b of strip.children) b.setAttribute("aria-pressed", String(b === selected));
+        selected.focus({ preventScroll: true });
+        selected.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (edit) {
+          find(".scene").outerHTML = portrait(seed.skin, seed);
+          return;
+        }
+        const tmp = document.createElement("div");
+        tmp.innerHTML = panel("picker")[1];
+        for (let k of [".scene", ".bio", ".actions"]) find(k).replaceWith(tmp.querySelector(k));
+      }
+      function available() {
+        return profiles.flatMap((b, i) => (b.archived ? [] : [i]));
+      }
+      function archive(i, value) {
+        bot(i).archived = value;
+        for (let b of threads) {
+          if (b.guest === i) b.guest = null;
+          if (b.staged?.prev.guest === i) b.staged.prev.guest = null;
+        }
+        pick = value ? (available()[0] ?? 0) : i;
+        guest();
+        settings();
+      }
+      function pickerFromHeader() {
+        picker();
+        find(".shade").classList.add("fromHeader");
+      }
+      function picker(i = t().guest ?? pick) {
+        if (!available().length) {
+          show("empty");
+          return;
+        }
+        pick = bot(i).archived ? available()[0] : i;
+        if (opened === "picker") swapTab(i, false);
+        else show("picker");
+      }
+      function choices(k, edit = false) {
+        return `<div class="picker">${(edit ? cast : profiles)
+          .map((p, i) => {
+            if (!edit && p.archived) return "";
+            let skin = edit ? i : p.skin;
+            return `<button type="button" data-k="${i}" aria-pressed="${i === k}" style="--t:${cast[edit ? skin % 8 : spec(p).hue][5]}" onclick="${edit ? "skin(" + i + ")" : "picker(" + i + ")"}">${edit ? art(skin, 38) : face(i, 38)}<span class="ell">${e(edit ? p[0] : p.name)}</span></button>`;
+          })
+          .join("")}</div>`;
+      }
+      function skin(i) {
+        seed.skin = i;
+        swapTab(i, true);
+      }
+      function edit(i) {
+        editing = i;
+        seed = i == null ? { name: "", role: "", job: "", skin: 0 } : { ...bot(i) };
+        show("editor");
+      }
+      function save() {
+        let b = {
+          ...seed,
+          name: $("name").value.trim(),
+          role: $("role").value.trim(),
+          job: $("job").value.trim(),
+          skin: seed.skin,
+        };
+        if (!b.name || !b.job || !b.role)
+          return ($("error").textContent = "Enter a name, role and responsibility.");
+        if (profiles.some((p, i) => i !== editing && p.name.toLowerCase() === b.name.toLowerCase()))
+          return ($("error").textContent = "Choose a different name.");
+        if (editing == null) pick = profiles.push(b) - 1;
+        else profiles[editing] = b;
+        guest();
+        picker(pick);
+        find(".picker [aria-pressed=true]").scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+      function settings() {
+        nav.classList.remove("expanded");
+        show("settings");
+      }
+      function toggle() {
+        enabled = !enabled;
+        if (!enabled) {
+          if (t().staged) unstage();
+          pet = false;
+          app.classList.remove("playful");
+          for (let b of threads) {
+            b.guest = null;
+            if (b.staged) {
+              b.log[b.staged.j].savedDraft = currentDraft(b);
+              Object.assign(b, b.staged.prev, { guest: null });
+              b.staged = null;
+            }
+          }
+        }
+        let reopen = opened === "settings";
+        closeSheet(false);
+        render();
+        if (reopen) settings();
+      }
+      function row(i, txt, fn, info = "") {
+        return `<button class="sheetrow" onclick="${fn}">${ic(i)}<span class="fill"><b>${txt}</b>${info ? `<small>${info}</small>` : ""}</span>${ic("chevron-right", 15)}</button>`;
+      }
+      function panel(s) {
+        let p = bot(pick),
+          self = t().id === pick;
+        switch (s) {
+          case "catchup":
+            return catchUp();
+          case "memory":
+            return memoryPanel();
+          case "find":
+            return ["Find a bot", directory()];
+          case "choose":
+            return ["Choose reviewer", directory(true)];
+          case "review":
+            return ["Review change", modes()];
+          case "retry":
+            return [
+              "Keep your draft?",
+              `<div class="gap"><p>You already have an unsent draft. Append the stopped message as text? Your current recipient and attachments stay the same.</p><button class="primary" onclick="restore(t().pendingRestore)">Append text</button><button onclick="closeSheet()">Cancel</button></div>`,
+            ];
+          case "studio":
+            return ["Appearance · " + bot(pick).name, drawStudio()];
+          case "empty":
+            return [
+              "Bots",
+              `<div class="gap"><p class="hint">Choose a character and give it a job. You can invite it when you need it.</p><button class="primary" onclick="edit(null)">Create bot</button><button class="secondary" onclick="settings()">Restore archived bots</button></div>`,
+            ];
+          case "picker":
+            return [
+              "Bots",
+              `${choices(pick)}${portrait(p.skin, p)}<div class="bio wrap" style="--t:${color(pick)}"><div class="line"><h2>${name(pick)}</h2><span class="pill">${e(p.role)}</span><span class="fill"></span>${icon("palette", "Appearance", "studio()")}${icon("pencil", "Edit bot", "edit(pick)")}</div><p>${e(p.job)}</p>${p.before ? `<div class="actions under"><small>Look updated</small><button class="textbtn" onclick="undoLook()">Undo</button></div>` : ""}</div><div class="actions" style="--t:${color(pick)}"><button class="primary" onclick="${self ? "closeSheet()" : "invite(pick)"}">${ic(self ? "message-square" : "at-sign", 16)} <span>${self ? "Back to chat" : "Ask here"}<small>${self ? "Current thread" : "Shares this thread"}</small></span></button><button class="secondary" onclick="newThread(pick)">${ic("square-pen", 16)}<span>New thread<small>${groups[t().project]} · Fresh</small></span></button></div>`,
+              icon("search", "Find a bot", "show('find')") +
+                icon("plus", "Create bot", "edit(null)"),
+            ];
+          case "editor":
+            return [
+              editing == null ? "Create bot" : "Edit bot",
+              `<form class="form gap" onsubmit="event.preventDefault();save()"><div>${choices(seed.skin, true)}${portrait(seed.skin, seed)}</div><div class="split"><label>Name<input id="name" required maxlength="22" placeholder="Nova" value="${e(seed.name)}"></label><label>Role<input id="role" required maxlength="20" placeholder="Reviewer" value="${e(seed.role)}"></label></div><label>Ongoing responsibility<textarea id="job" rows="2" required maxlength="145" placeholder="What should this bot do regularly?">${e(seed.job)}</textarea></label><small>${editing == null ? "Your first task stays in the composer." : "Existing conversations keep their original instructions."}</small><span class="error" id="error"></span><div class="actions"><button type="button" class="secondary" onclick="picker(pick)">Cancel</button><button class="primary">${editing == null ? "Create bot" : "Save changes"}</button></div>${editing == null ? "" : `<button type="button" class="muted" onclick="archive(editing,true)">Archive bot</button>`}</form>`,
+            ];
+          case "options":
+            return [
+              "Thread options",
+              row("square-pen", "New thread", "newThread()") +
+                (enabled ? row("smile", "Bots", "picker()") : "") +
+                row("settings", "Settings", "settings()"),
+            ];
+          case "settings":
+            return [
+              "Settings",
+              `<div class="gap"><div class="between"><b>Bots</b><button role="switch" aria-checked="${enabled}" aria-label="Enable bots" class="secondary" onclick="toggle()">${enabled ? "On" : "Off"}</button></div><p class="hint">Hide bot shortcuts and remove unsent invitations. Existing conversations stay in Threads.</p>${enabled ? `<div class="between"><b>Companion mode</b><button role="switch" aria-label="Companion mode" aria-checked="${pet}" class="secondary" onclick="playMode()">${pet ? "On" : "Off"}</button></div><small>Drag a guest along the composer or tap it for a reaction. Motion follows your device settings.</small>${row("smile", "Manage bots", "picker()")}` : ""}${enabled ? profiles.map((b, i) => (b.archived ? row("history", "Restore " + name(i), `archive(${i},false)`) : "")).join("") : ""}<small>This demo uses sample data. Reset to restore it.</small>${enabled ? row("history", "Try returning to work", "restoreSession()", "Load three sample updates across projects") : ""}${row("rotate-ccw", "Reset demo", "closeSheet(false);init()")}</div>`,
+            ];
+          case "model":
+            return [
+              "Model",
+              ["Astra", "Neon", "Opus 5.6"]
+                .map((v) =>
+                  row(
+                    v === model ? "check" : "message-square",
+                    v,
+                    `model='${v}';closeSheet();guest()`,
+                    "Simulation only",
+                  ),
+                )
+                .join(""),
+            ];
+          case "attach":
+            return [
+              "Add context",
+              files
+                .map((f, i) => row("file-code", f, `t().file=files[${i}];guest();closeSheet()`))
+                .join("") + (enabled ? row("bot", "Ask a bot", "picker()") : ""),
+            ];
+          default:
+            return [
+              files[+s.slice(-1)],
+              `<pre class="diff add">${s === "file0" ? "+ const saved = await loadDraft(id)\n+ if (saved.updatedAt > draft.updatedAt) {\n+   restore(saved)\n+ }" : '+ await offline()\n+ type("Hello")\n+ await reconnect()\n+ expect(draft.text).toBe("Hello")'}</pre><small>Sample diff</small>` +
+                (enabled && available().length && !t().review
+                  ? row(
+                      "search",
+                      "Find edge cases",
+                      `showReview(${+s.slice(-1)})`,
+                      "Check this change before sending it on",
+                    )
+                  : "") +
+                (enabled
+                  ? row("smile", "Ask a bot", `t().file=files[${+s.slice(-1)}];guest();picker()`)
+                  : ""),
+            ];
+        }
+      }
+      function closeSheet(focus = true) {
+        overlay.innerHTML = "";
+        main.inert = nav.inert = false;
+        opened = "";
+        if (focus)
+          (lastFocus?.isConnected ? lastFocus : $("input"))?.focus({ preventScroll: true });
+        lastFocus = null;
+      }
+      function show(s) {
+        if (!opened) lastFocus = document.activeElement;
+        clearMenu();
+        opened = s;
+        let [title, body, extra = ""] = panel(s);
+        main.inert = nav.inert = true;
+        let box = find(".composer").getBoundingClientRect(),
+          base = app.getBoundingClientRect();
+        let anchor = s === "picker" && box.top - base.top > 465;
+        overlay.innerHTML = `<div class="shade ${anchor ? "anchor" : ""}" style="--left:${Math.min(base.width - 389, Math.max(10, box.left - base.left))}px;--anchor:${base.bottom - box.top + 8}px" onclick="if(event.target===this)closeSheet()"><section role="dialog" aria-modal="true" aria-label="${e(title)}" class="popup scroll"><div class="title"><h3 class="fill ell">${e(title)}</h3>${extra}${icon("x", "Close", "closeSheet()")}</div><div class="inner">${body}</div></section></div>`;
+        let focus =
+          $("lookup") || find(".picker button[aria-pressed=true]") || find(".popup button");
+        focus.focus({ preventScroll: true });
+        if (find(".picker"))
+          find(".picker").scrollLeft = focus.offsetLeft > 290 ? focus.offsetLeft - 160 : 0;
+        let popup = find(".popup");
+        let start;
+        popup.addEventListener(
+          "touchstart",
+          (ev) => {
+            start = ev.target.closest(".title") ? ev.touches[0].clientY : null;
+          },
+          { passive: true },
+        );
+        popup.addEventListener(
+          "touchend",
+          (ev) => {
+            if (start != null && ev.changedTouches[0].clientY - start > 72) closeSheet(false);
+          },
+          { passive: true },
+        );
+      }
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") {
+          if (opened) closeSheet();
+          else if (options.length) clearMenu();
+          else if (nav.classList.contains("expanded")) toggleNav();
+          else if (t().guest != null) removeBot();
+        }
+        if (
+          !opened &&
+          enabled &&
+          (ev.ctrlKey || ev.metaKey) &&
+          ev.shiftKey &&
+          ev.key.toLowerCase() === "b"
+        ) {
+          ev.preventDefault();
+          picker();
+        }
+        if (opened === "picker" && ["ArrowLeft", "ArrowRight"].includes(ev.key)) {
+          ev.preventDefault();
+          const ids = available();
+          picker(
+            ids[(ids.length + ids.indexOf(pick) + (ev.key === "ArrowLeft" ? -1 : 1)) % ids.length],
+          );
+        }
+      });
+      main.addEventListener("pointerdown", (ev) => {
+        nav.classList.remove("expanded");
+        if (!ev.target.closest(".composer")) clearMenu();
+      });
+      const palettes = ["Mint", "Lilac", "Honey", "Sky", "Coral", "Rose", "Lagoon", "Snow"];
+      const extras = ["None", "Star", "Scarf", "Glasses"];
+      const moves = ["Hop", "Tilt", "Twirl", "Wiggle", "Glide", "Bow"];
+      const gestures = {
+        Hop: [
+          "none",
+          "translateY(5px) scale(1.08,.86)",
+          "translateY(-14px) scale(.95,1.04)",
+          "translateY(2px) scale(1.04,.96)",
+          "none",
+        ],
+        Tilt: ["none", "rotate(-13deg)", "rotate(9deg)", "rotate(-3deg)", "none"],
+        Twirl: [
+          "none",
+          "translateY(-8px) rotate(45deg)",
+          "translateY(-14px) rotate(280deg)",
+          "rotate(370deg)",
+          "rotate(360deg)",
+        ],
+        Wiggle: [
+          "none",
+          "translateX(-5px) rotate(-8deg)",
+          "translateX(6px) rotate(9deg)",
+          "translateX(-4px) rotate(-5deg)",
+          "none",
+        ],
+        Glide: [
+          "none",
+          "translate(-11px,-7px) rotate(-6deg)",
+          "translate(7px,-11px) rotate(4deg)",
+          "translate(10px,-5px)",
+          "none",
+        ],
+        Bow: [
+          "none",
+          "translateY(4px) scale(1.04,.81)",
+          "translateY(6px) scale(1.06,.77)",
+          "translateY(-3px)",
+          "none",
+        ],
+      };
+      let studioDraft,
+        prior,
+        pet = false,
+        petPos = {},
+        ideaIndex = 0,
+        authorMode = "",
+        lastFocus;
+      const spec = (b) => ({
+        skin: b.skin,
+        hue: b.hue ?? b.skin % 8,
+        extra: b.extra || "None",
+        motion: b.motion || ["Hop"],
+      });
+      const recipe = (b) => ({
+        character: cast[b.skin][0],
+        color: palettes[b.hue],
+        accessory: b.extra,
+        gesture: b.motion,
+      });
+      const description = (b) =>
+        [
+          palettes[b.hue],
+          cast[b.skin][0],
+          ...(b.extra === "None" ? [] : [b.extra]),
+          b.motion.join(" + "),
+        ].join(" · ");
+      function parseLook(x) {
+        if (
+          !x ||
+          Object.keys(x).length !== 4 ||
+          !cast.some((c) => c[0] === x.character) ||
+          !palettes.includes(x.color) ||
+          !extras.includes(x.accessory) ||
+          !Array.isArray(x.gesture) ||
+          x.gesture.length < 1 ||
+          x.gesture.length > 3 ||
+          !x.gesture.every((m) => moves.includes(m))
+        )
+          throw Error("Choose a listed character, color, accessory and one to three gestures.");
+        return {
+          skin: cast.findIndex((c) => c[0] === x.character),
+          hue: palettes.indexOf(x.color),
+          extra: x.accessory,
+          motion: x.gesture,
+        };
+      }
+      function react(el) {
+        if (!el || still()) return;
+        const sprite = el.querySelector("svg.sprite");
+        if (!sprite) return;
+        const sequence = sprite.dataset.motion.split(",");
+        sprite.getAnimations().forEach((a) => a.cancel());
+        sprite.animate(
+          sequence.flatMap((m) => gestures[m] || []).map((transform) => ({ transform })),
+          { duration: sequence.length * 510, easing: "ease-in-out" },
+        );
+      }
+      function studio() {
+        studioDraft = spec(bot(pick));
+        authorMode = "";
+        show("studio");
+      }
+      function setTrait(field, v) {
+        studioDraft[field] = v;
+        refreshStudio();
+        if (field === "motion") replay();
+      }
+      function replay() {
+        const a = find(".custom .pet");
+        if (a) poke(a);
+      }
+      function drawStudio() {
+        const d = studioDraft,
+          tint = cast[d.hue][5],
+          b = bot(pick);
+        const options = (field, values) =>
+          values
+            .map(
+              (x) =>
+                `<button aria-pressed="${field === "motion" ? d.motion.join() === x : d[field] === x}" onclick="setTrait('${field}',${field === "motion" ? "['" + x + "']" : "'" + x + "'"})">${x}</button>`,
+            )
+            .join("");
+        const live = (n) => art(d.skin, n, d);
+        const specText =
+          () => `<div class="rowhead"><b>Character</b><small>${cast[d.skin][0]}</small></div><div class="gallery">${cast.map(([kind], i) => `<button aria-label="${kind}" title="${kind}" aria-pressed="${i === d.skin}" onclick="setTrait('skin',${i})">${art(i, 38, { hue: i === d.skin ? d.hue : [0, 1, 2, 3, 4, 5, 6, 7, 2, 7, 3, 1][i] })}</button>`).join("")}</div>
+<div class="rowhead"><b>Color</b><small>${palettes[d.hue]}</small></div><div class="swatches">${palettes.map((v, i) => `<button aria-pressed="${d.hue === i}" aria-label="${v}" title="${v}" onclick="setTrait('hue',${i})" style="--swatch:${cast[i][2]}"><i>${d.hue === i ? ic("check", 15) : ""}</i></button>`).join("")}</div>
+<div class="rowhead"><b>Accessory</b></div><div class="segments">${options("extra", extras)}</div>
+<div class="rowhead"><b>Reaction</b><small>${d.motion.join(" + ")}</small></div><div class="segments moves">${options("motion", moves)}</div>`;
+        const choices = authorMode
+          ? `<div class="proposal"><div class="rowhead"><b>${name(pick)}’s suggestions</b><small>${pick ? "Examples" : "3 designs"}</small></div>
+${ideas()
+  .map(
+    (v, i) =>
+      `<button class="sheetrow" aria-pressed="${JSON.stringify(v) === JSON.stringify(d)}" onclick="proposal(${i})">${art(v.skin, 41, v)}<span class="fill"><b>${(pick ? ["Trail guide", "Night shift", "Daydream"] : ["Lamplight Reader · Opus", "Lantern Archivist · Neon", "Field guide · Astra"])[i]}</b><small>${description(v)}</small></span>${JSON.stringify(v) === JSON.stringify(d) ? ic("check", 16) : ""}</button>`,
+  )
+  .join("")}
+<details><summary>Use a model’s own design</summary><p class="hint">Copy the instructions into a model chat. Paste its JSON here. Previewing never changes the active bot.</p><textarea id="brief" readonly rows="4" onclick="this.select()">${e(brief())}</textarea><textarea id="recipe" rows="3" aria-label="Model design" placeholder="Paste JSON"></textarea><div class="error" id="invalid"></div><button class="secondary fullw" onclick="importRecipe()">Preview design</button></details></div>`
+          : specText();
+        return `<div id="custom" class="custom" style="--t:${tint}"><div class="display">${portrait(d.skin, d)}<div class="try"><span>${face(pick, 24)} Current</span>${ic("arrow-right", 13)}<span>${live(24)} Preview</span><button class="small" onclick="replay()">${ic("rotate-ccw", 14)} Play</button></div></div>
+<div class="controls"><div class="segments mode"><button aria-pressed="${!authorMode}" onclick="authorMode='';refreshStudio()">Customize</button><button aria-pressed="${!!authorMode}" onclick="authorMode='suggest';refreshStudio()">${ic("sparkles", 14)} Design with ${name(pick)}</button></div>${choices}</div>
+<div class="actions"><button class="secondary" onclick="picker(pick)">Cancel</button><button class="primary" onclick="applyLook()">Apply look</button></div></div>`;
+      }
+      function refreshStudio() {
+        const activeElement = document.activeElement,
+          selector = activeElement?.getAttribute("aria-label"),
+          title = activeElement?.innerText;
+        const top = find(".popup").scrollTop,
+          wasOpen = find(".custom details")?.open,
+          wasText = $("recipe")?.value;
+        $("custom").outerHTML = drawStudio();
+        if (wasOpen && $("recipe")) {
+          find(".custom details").open = true;
+          $("recipe").value = wasText;
+        }
+        find(".popup").scrollTop = top;
+        const target = Array.from(document.querySelectorAll(".custom button")).find((x) =>
+          selector ? x.getAttribute("aria-label") === selector : x.innerText === title,
+        );
+        target?.focus({ preventScroll: true });
+      }
+      function ideas() {
+        if (!pick)
+          return [
+            { character: "Moth", color: "Honey", accessory: "Glasses", gesture: ["Tilt", "Bow"] },
+            {
+              character: "Moth",
+              color: "Lagoon",
+              accessory: "Glasses",
+              gesture: ["Glide", "Tilt"],
+            },
+            { character: "Fox", color: "Coral", accessory: "Scarf", gesture: ["Hop", "Bow"] },
+          ].map(parseLook);
+        return [
+          [4, 2, "Scarf", ["Bow", "Wiggle"]],
+          [11, 1, "Star", ["Glide", "Twirl"]],
+          [6, 6, "Glasses", ["Hop", "Tilt"]],
+        ].map(([k, hue, extra, motion]) => ({
+          skin: (k + pick * 2) % cast.length,
+          hue: (hue + pick) % 8,
+          extra,
+          motion,
+        }));
+      }
+      function proposal(i) {
+        studioDraft = ideas()[i];
+        refreshStudio();
+        replay();
+      }
+      function brief() {
+        return `Design your own look as ${bot(pick).name}. Your responsibility: ${bot(pick).job}. Return a single JSON object with exactly these keys. character is one of ${cast.map((c) => c[0]).join(", ")}. color is one of ${palettes.join(", ")}. accessory is one of ${extras.join(", ")}. gesture is a sequence of 1 to 3 of ${moves.join(", ")}. Use only these labels. Make it distinct and easy to recognize.`;
+      }
+      function importRecipe() {
+        try {
+          if ($("recipe").value.length > 600) throw Error("Design too long.");
+          studioDraft = parseLook(
+            JSON.parse(
+              $("recipe")
+                .value.trim()
+                .replace(/^```(?:json)?/i, "")
+                .replace(/```$/, ""),
+            ),
+          );
+          refreshStudio();
+          replay();
+        } catch (err) {
+          $("invalid").textContent =
+            err instanceof SyntaxError ? "Enter a single JSON object." : err.message;
+        }
+      }
+      function applyLook() {
+        const p = bot(pick);
+        p.before = spec(p);
+        Object.assign(p, studioDraft);
+        updateCharacter();
+      }
+      function undoLook() {
+        const p = bot(pick);
+        Object.assign(p, p.before);
+        delete p.before;
+        updateCharacter();
+      }
+      function updateCharacter() {
+        let y = find(".chat").scrollTop;
+        render();
+        find(".chat").scrollTop = y;
+        picker(pick);
+      }
+      function playMode() {
+        pet = !pet;
+        document.getElementById("app").classList.toggle("playful", pet);
+        let y = find(".chat").scrollTop;
+        render();
+        find(".chat").scrollTop = y;
+        show("settings");
+      }
+      function movePet(event, el) {
+        if (!pet || still() || event.button !== 0) return;
+        let start = event.clientX,
+          prior = el.getBoundingClientRect(),
+          box = find(".composer").getBoundingClientRect(),
+          moved = false,
+          base = Number(el.dataset.dx || 0);
+        el.setPointerCapture(event.pointerId);
+        el.onpointermove = (ev) => {
+          let offset = ev.clientX - start;
+          if (Math.abs(offset) < 5 && !moved) return;
+          moved = true;
+          const x =
+            base +
+            Math.min(box.right - prior.right - 10, Math.max(box.left - prior.left + 10, offset));
+          el.style.transform = "translateX(" + x + "px)";
+          el.dataset.dx = x;
+        };
+        el.onlostpointercapture = () => {
+          el.onpointermove = null;
+          if (moved) {
+            el.onclick = () => {};
+            requestAnimationFrame(() => {
+              el.onclick = () => poke(el);
+            });
+            react(el);
+          }
+        };
+      }
+
+      if (location.protocol === "file:") {
+        document.body.className = "full";
+        const fit = () => document.body.style.setProperty("--h", window.innerHeight + "px");
+        fit();
+        window.addEventListener("resize", fit);
+      }
+      const cases = [
+        null,
+        {
+          person: 1,
+          type: "waiting",
+          label: "Choose a focus target",
+          question: "Where should focus go when a group collapses?",
+          detail:
+            "The focused row disappears. I recommend moving focus to its group header so the user can reopen it.",
+          choices: ["Use group header", "Use next thread"],
+        },
+        {
+          person: 2,
+          type: "failed",
+          label: "Review interrupted",
+          question: "Connection lost during review",
+          detail:
+            "Pico checked the local draft test. The reconnect assertion was still pending. No files changed.",
+        },
+        {
+          person: 3,
+          type: "done",
+          label: "Release draft ready",
+          question: "Release note ready",
+          detail:
+            "Pick up where you left off. Your latest draft stays on this device, even if the connection drops.",
+        },
+      ];
+      function restoreSession() {
+        closeSheet(false);
+        for (let i = 1; i < 4; i++) threads[i].notice = { ...cases[i] };
+        collapsed.add(1);
+        render();
+      }
+      function outstanding() {
+        return threads.flatMap((b, i) => (b.notice && !b.notice.resolved ? [i] : []));
+      }
+      function activity(b) {
+        let editing = b.log.find((m) => m.fix && ["sent", "checking"].includes(m.fix.state));
+        if (editing)
+          return {
+            label: editing.fix.state === "sent" ? "Editing" : "Rechecking",
+            person: null,
+            type: "running",
+          };
+        if (b.review)
+          return { label: "Review in progress", person: b.review.people[0].i, type: "running" };
+        if (b.busy) return { label: "Working", person: b.log.at(-1)?.who, type: "running" };
+        if (b.notice && !b.notice.resolved) return b.notice;
+        if (b.ready)
+          return {
+            label:
+              b.ready.fix?.state === "verified"
+                ? "Verified"
+                : b.ready.fix
+                  ? "Ready to recheck"
+                  : "Review ready",
+            person: b.ready.people[0].i,
+            type: "done",
+          };
+      }
+      function signal(b) {
+        let a = activity(b);
+        return a
+          ? `<span class="activity ${a.type === "waiting" || a.type === "failed" ? "flag" : "live"}">${a.person != null && enabled ? face(a.person, 18) : ic("history", 13)}${e(a.label)}</span>`
+          : "";
+      }
+      function strip() {
+        let ids = outstanding();
+        if (!ids.length) return "";
+        let issues = ids.filter((i) =>
+          ["waiting", "failed"].includes(threads[i].notice.type),
+        ).length;
+        return `<button class="catchup" onclick="show('catchup')">${ic("inbox", 15)}<span class="ell">${issues ? issues + " need" + (issues === 1 ? "s" : "") + " you" : ids.length + " updates"}</span>${ic("chevron-right", 14)}</button>`;
+      }
+      function jump(i) {
+        go(i);
+        if (t().notice?.failure != null) {
+          find('[data-review="' + t().notice.failure + '"] .fixblock')?.scrollIntoView({
+            block: "nearest",
+          });
+          return;
+        }
+        find(".service")?.scrollIntoView({ block: "center" });
+        find(".service button")?.focus({ preventScroll: true });
+      }
+      function catchUp() {
+        return [
+          "Across projects",
+          outstanding()
+            .map((i) => {
+              let n = threads[i].notice;
+              return `<button class="sheetrow" onclick="jump(${i})">${enabled ? face(n.person, 35) : ic("message-square")}<span class="fill"><small>${groups[threads[i].project]} · ${e(threads[i].title)}</small><b>${e(n.label)}</b></span>${ic("chevron-right", 17)}</button>`;
+            })
+            .join(""),
+        ];
+      }
+      function service() {
+        let n = t().notice;
+        if (!n || n.failure != null) return "";
+        let choices =
+          n.type === "waiting"
+            ? n.choices
+            : n.type === "failed"
+              ? ["Retry review", "Keep partial result"]
+              : n.type === "retry"
+                ? ["Stop"]
+                : ["Mark reviewed"];
+        return `<div class="service gap"><div class="line">${enabled ? face(n.person, 31) : ""}<b>${name(n.person)}</b><small>${groups[t().project]} · ${engines[n.person]}</small></div><b>${n.question}</b><p>${n.detail}</p>${n.resolved ? `<div class="line"><small>${e(n.resolved)}</small><button class="textbtn" onclick="resolveCase('Reopen')">Reopen</button></div>` : `<div class="line">${choices.map((v, i) => `<button class="${i ? "secondary" : "primary"}" onclick="resolveCase('${v}')">${v}</button>`).join("")}</div>`}${outstanding().some((i) => i !== active) ? `<button class="textbtn start" onclick="jump(outstanding().find(i=>i!==active))">Next update ${ic("arrow-right", 14)}</button>` : ""}</div>`;
+      }
+      function resolveCase(choice) {
+        let b = t(),
+          n = b.notice;
+        if (choice === "Reopen") n.resolved = null;
+        else if (choice === "Retry review") {
+          n.type = "retry";
+          n.label = "Resuming review";
+          n.question = "Resuming at the reconnect assertion…";
+          n.timer = setTimeout(() => {
+            if (b.notice !== n) return;
+            n.type = "done";
+            n.label = "Review complete";
+            n.question = "Both checks passed";
+            n.detail =
+              "The earlier result was kept. The delayed response did not replace the local edit.";
+            if (b === t()) stream();
+            renderNav();
+            announce(n.label);
+          }, 1600);
+        } else if (choice === "Stop") {
+          clearTimeout(n.timer);
+          b.notice = { ...cases[2] };
+        } else n.resolved = choice;
+        render();
+        find(".service")?.scrollIntoView({ block: "nearest" });
+        announce(choice);
+      }
+      function announce(v) {
+        $("announcer").textContent = v;
+      }
+
+      const reviewers = [2, 0];
+      const jobs = [
+        "Verify the change",
+        "Check the experience",
+        "Find edge cases",
+        "Draft release notes",
+      ];
+      const engines = ["Neon", "Astra", "Opus 5.6", "Muse"];
+      const engine = (i) => engines[i] || model;
+      const speaker = (m) => e(m.stamp?.name ?? bot(m.who)?.name ?? m.model);
+      const scopeText = (i) => `Thread shared · ${e(owner())} stays owner`;
+      const userFile = (i) => (i === 0 ? "drafts.ts:42" : "drafts.test.ts:18");
+      let reviewFile = 0,
+        reviewMode = "one",
+        jobIndex = 2,
+        reviewThread,
+        roleQuery = "";
+      function showReview(f, i = 2) {
+        reviewFile = f;
+        jobIndex = i;
+        reviewThread = active;
+        reviewMode = "one";
+        if (!reviewers.every((j) => !bot(j).archived) && bot(i).archived) jobIndex = available()[0];
+        show("review");
+      }
+      function remember(j) {
+        let m = t().log[j];
+        memoryKey = { project: t().project, j, source: active, file: m.file, by: m.fix.by };
+        show("memory");
+      }
+      function memoryPanel() {
+        const k = memoryKey,
+          d = memory[k.project] || k;
+        return [
+          "Review memory",
+          `<form class="gap form" onsubmit="event.preventDefault();keepRule()">
+<div class="line">${ic("folder", 17)}<b>${groups[k.project]}</b><small>This project only</small></div>
+<label>For future reviews<textarea required id="rule" maxlength="230" rows="3">${e(d.text || "When checking draft recovery, test an edit that arrives while a restore is still pending.")}</textarea></label>
+<small>From ${e(d.by)} · ${e(threads[d.source].title)} · ${userFile(d.file)}</small>
+<p class="hint">Visible to reviewers on this project. Reviewers see the rule without the original conversation. Resets with the demo.</p>
+<div class="actions">${d.text ? '<button class="secondary" type="button" onclick="forgetRule()">Forget</button>' : '<button type="button" class="secondary" onclick="closeSheet()">Cancel</button>'}<button class="primary">${d.text ? "Update memory" : "Save memory"}</button></div></form>`,
+        ];
+      }
+      function keepRule() {
+        const text = $("rule").value.trim();
+        if (!text) return;
+        let k = memoryKey;
+        memory[k.project] = { ...(memory[k.project] || k), text };
+        finishMemory("Saved to " + groups[k.project]);
+      }
+      function forgetRule() {
+        delete memory[memoryKey.project];
+        finishMemory("Memory removed");
+      }
+      function finishMemory(label) {
+        closeSheet(false);
+        stream();
+        announce(label);
+      }
+      function modes() {
+        let i = jobIndex,
+          k = i === 2 ? 0 : 2,
+          pair = reviewers.every((j) => !bot(j).archived) && reviewers.includes(i);
+        if (!pair) reviewMode = "one";
+        return `<div class="gap"><div class="scope"><div class="line">${ic("file-code", 17)}<b>${userFile(reviewFile)}</b></div><pre class="excerpt">${reviewFile === 0 ? "const saved = await loadDraft(id)\nif (saved.updatedAt > draft.updatedAt)\n  restore(saved)" : 'await offline()\ntype("Hello")\nawait reconnect()'}</pre></div>
+<div class="gap"><b>${jobs[i] || "Review this file"}</b>
+<button class="line person first" onclick="show('choose')">${face(i, 37)}<span class="fill"><b>${name(i)} · ${e(bot(i).role)}</b><small>${engine(i)} · Change reviewer</small></span>${ic("chevron-right", 17)}</button>
+${pair ? `<button class="line person pair" role="switch" aria-label="Second opinion" aria-checked="${reviewMode === "pair"}" onclick="reviewMode=reviewMode==='pair'?'one':'pair';show('review');find('.pair').focus()">${face(k, 31)}<span class="fill"><b>Second opinion</b><small>${name(k)} · ${engine(k)}</small></span><i></i></button>` : ""}</div>
+${memory[t().project] ? `<div class="memory"><small>${ic("brain", 14)} ${groups[t().project]} · Review memory</small>${e(memory[t().project].text)}</div>` : ""}<p class="hint">Shares this thread and ${files[reviewFile]} with ${name(i)}${reviewMode === "pair" ? " and " + name(k) : ""}. Review only. You decide what to send to ${e(owner())}.</p><button class="primary" onclick="runReview()">${reviewMode === "pair" ? "Compare two reviews" : "Ask " + name(i)} ${ic("arrow-up", 14)}</button><small>Local simulation · No model calls</small></div>`;
+      }
+
+      function directoryRows(q, job = false) {
+        return (
+          available()
+            .filter(
+              (i) =>
+                i !== t().id &&
+                [bot(i).role, bot(i).job, bot(i).name, jobs[i] || ""]
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(q.toLowerCase()),
+            )
+            .map(
+              (i) =>
+                `<button class="sheetrow person" onclick="${job ? "jobIndex=" + i + ";show('review')" : "picker(" + i + ")"}">${face(i, 36)}<span class="fill"><b>${name(i)} · ${e(bot(i).role)}</b><small>${e(bot(i).job)}</small></span>${ic("chevron-right", 15)}</button>`,
+            )
+            .join("") || '<p class="hint">No match in this project.</p>'
+        );
+      }
+      function directory(job = false) {
+        return `<div class="gap"><label class="search">${ic("search", 16)}<input id="lookup" type="search" placeholder="Search names, jobs or roles" oninput="$('matches').innerHTML=directoryRows(this.value,${job})"></label><small>${groups[t().project]} · Available here</small><div id="matches">${directoryRows("", job)}</div></div>`;
+      }
+      function runReview() {
+        if (reviewThread !== active || t().review) return;
+        let b = t(),
+          ids = reviewMode === "pair" ? [jobIndex, jobIndex === 2 ? 0 : 2] : [jobIndex];
+        const m = {
+          kind: "review",
+          rule: memory[b.project]?.text,
+          file: reviewFile,
+          people: ids.map((i) => ({ ...bot(i), engine: engine(i), i })),
+          host: owner(),
+          status: "pending",
+        };
+        b.log.push(m);
+        closeSheet(false);
+        b.pos = null;
+        b.recent = Date.now();
+        render();
+        startReview(b, m);
+      }
+      function cancelReview() {
+        let m = t().review;
+        if (!m) return;
+        clearTimeout(m.timer);
+        m.status = "stopped";
+        t().review = null;
+        stream();
+        list();
+      }
+      function startReview(b, m) {
+        m.status = "pending";
+        m.step = 0;
+        const advance = () => {
+          m.step++;
+          if (m.step < 2) {
+            m.timer = setTimeout(advance, 1400);
+          } else {
+            m.status = "done";
+            b.review = null;
+            b.ready = b === t() ? null : m;
+            announce("Review complete");
+          }
+          if (t() === b) {
+            stream();
+            size();
+          }
+          list();
+        };
+        b.pos = null;
+        b.review = m;
+        m.timer = setTimeout(advance, 950);
+        if (t() === b) {
+          stream();
+          size();
+        }
+        list();
+      }
+      function evidence(m, i) {
+        const text =
+          m.file === 0
+            ? [
+                "A revision number avoids ties when edits share a timestamp.",
+                "A project change can switch the visible draft before restore completes.",
+                "A user can type after loadDraft starts. The response can replace that new text.",
+                "The notes should distinguish syncing drafts from restoring the last server copy.",
+              ]
+            : [
+                "The sample checks only the result after reconnect.",
+                "A person can keep typing while reconnecting.",
+                "The test never delays the server response to simulate a pending restore.",
+                "Explain what happens to offline edits on a different device.",
+              ];
+        return text[i] || "Read the selected lines and verify the expected outcome.";
+      }
+      function reviewResult(m, j) {
+        const duo = m.people.length > 1,
+          people = m.people,
+          who = people.map((p) => e(p.name)).join(" + "),
+          names = enabled
+            ? people
+                .map(
+                  (p) =>
+                    `<button class="pet" aria-label="Play with ${e(p.name)}" onclick="poke(this)">${art(p.skin, 35, p)}</button>`,
+                )
+                .join("")
+            : "";
+        const lead = people[0].i,
+          critical = lead === 2 || duo,
+          staged = t().staged?.j === j;
+        const finding = critical
+          ? m.file
+            ? "Missing in-flight edit test"
+            : "A late restore can overwrite a new edit"
+          : jobs[lead] || "Review complete";
+        const head = `<div class="line">${names ? `<div class="avatars">${names}</div>` : ""}<div class="fill"><b>${people.map((p) => (enabled && !bot(p.i).archived ? `<button class="reviewer" onclick="picker(${p.i})">${e(p.name)}</button>` : e(p.name))).join(" + ")}</b><small>${userFile(m.file)} · Review</small></div>${m.status === "pending" ? '<button class="secondary" onclick="cancelReview()">Stop review</button>' : icon("file-code", "Open " + userFile(m.file), "show('file" + m.file + "')")}</div>`;
+        if (m.status !== "done")
+          return `<div class="finding gap">${head}<div class="line muted">${m.status === "pending" ? (m.step ? (duo ? "Comparing findings…" : "Checking evidence…") : "Reading the change…") : `Stopped · No files changed<button class="textbtn" onclick="if(!t().review)startReview(t(),t().log[${j}])">Retry review</button>`}</div></div>`;
+        const body = duo
+          ? people
+              .map((p) => `<p class="attributed"><b>${e(p.name)}</b> ${evidence(m, p.i)}</p>`)
+              .join("")
+          : `<p>${evidence(m, lead)}</p>`;
+        const footer = staged
+          ? `<div class="line staged">${ic("square-pen", 16)} In draft · Waiting for you</div>`
+          : m.fix
+            ? fixResult(m, j)
+            : m.decision
+              ? `<div class="line"><span class="fill muted">${e(m.decision)}</span><button onclick="decide(${j},'')">Undo</button></div>`
+              : `<div class="line">${enabled ? `<button class="primary" onclick="stageFix(${j})">${ic("square-pen", 15)} ${m.savedDraft ? "Resume draft" : critical ? "Draft fix" : "Draft request"}</button>` : ""}<button class="muted" onclick="decide(${j},'Dismissed')">Dismiss</button></div>`;
+        return `<div class="finding gap" data-review="${j}">${head}<div class="gap"><b class="headline">${finding}</b>${body}</div>
+<details><summary onclick="disclosure(event)">Evidence and activity</summary><div class="gap evidence"><pre class="excerpt">${m.file ? '18  await reconnect()\n19  expect(draft.text).toBe("Hello")' : "42  const saved = await loadDraft(id)\n43  if (saved.updatedAt > draft.updatedAt)\n44    restore(saved)"}</pre>${people.map((p) => `<small>${e(p.name)} · ${p.engine} · ${userFile(m.file)}</small>`).join("")}<small>Thread and sample file shared · No reviewer writes</small>${m.rule ? `<small>Project memory used · ${e(m.rule)}</small>` : ""}</div></details>
+${footer}</div>`;
+      }
+      function disclosure(ev) {
+        ev.preventDefault();
+        const d = ev.currentTarget.parentElement;
+        d.open = !d.open;
+        if (d.open) reveal(d);
+      }
+      function reveal(el) {
+        let c = find(".chat"),
+          card = el.closest(".finding");
+        if (!card) return;
+        let delta = card.getBoundingClientRect().bottom - c.getBoundingClientRect().bottom;
+        if (delta > 0) c.scrollTop += delta + 14;
+      }
+      function decide(j, label) {
+        let m = t().log[j];
+        m.decision = label;
+        stream();
+      }
+      function stageFix(j) {
+        let b = t(),
+          m = b.log[j];
+        if (b.staged) unstage();
+        const r = m.people.some((p) => p.i === 2)
+          ? m.file
+            ? "Add a regression test that types during a delayed restore and confirms the newest local edit survives."
+            : "Guard the restore with the local edit revision. Add a test that types while the restore is pending."
+          : evidence(m, m.people[0].i);
+        b.staged = { j, text: r, prev: currentDraft(b) };
+        Object.assign(
+          b,
+          m.savedDraft || { guest: null, quote: null, file: files[m.file], draft: r },
+        );
+        refreshDraft();
+        stream();
+        find('[data-review="' + j + '"]')?.scrollIntoView({ block: "nearest" });
+      }
+      function currentDraft(b) {
+        return { draft: b.draft, guest: b.guest, file: b.file, quote: b.quote };
+      }
+      function unstage() {
+        const b = t();
+        if (!b.staged) return;
+        const m = b.log[b.staged.j];
+        m.savedDraft = currentDraft(b);
+        Object.assign(b, b.staged.prev);
+        b.staged = null;
+        refreshDraft();
+        stream();
+        announce("Draft saved with finding");
+      }
+      function refreshDraft() {
+        $("input").value = t().draft;
+        guest();
+        size();
+        $("input").focus();
+      }
+      function stageInfo(b) {
+        return b.staged
+          ? `<div class="between small stash"><span>Draft for ${e(owner())} · Unsent</span><button class="textbtn" onclick="unstage()">${b.staged.prev.draft ? "Restore previous draft" : "Save for later"}</button></div>`
+          : "";
+      }
+      function fixResult(m, j) {
+        let f = m.fix,
+          done = f.state === "verified",
+          changed = f.state === "changed",
+          checking = f.state === "checking";
+        if (f.state === "failed")
+          return `<div class="fixblock gap"><div class="line blocked">${ic("rotate-ccw", 16)}<b>Reopened by ${e(f.by)} · Test failed</b></div><p>The delayed restore erased the second edit. ${e(f.owner)} added the test. The restore still needs a guard.</p>${trace(f)}<div class="line"><button class="primary" onclick="repair(${j})">Draft repair</button><button onclick="setAside(${j})">Dismiss</button></div></div>`;
+        const diff =
+          m.file && !m.repair
+            ? ' + pauseRestore()\n + type("Hello again")\n + resumeRestore()\n + expect(draft.text).toBe("Hello again")'
+            : " + const rev = draft.revision\n   const saved = await loadDraft(id)\n + if (draft.revision !== rev) return";
+        return `<div class="fixblock gap"><details><summary onclick="disclosure(event)">Request to ${e(f.owner)}</summary><p>${e(f.request.draft)}</p></details>
+<div class="line ${done ? "verified" : "staged"}">${ic(done ? "shield-check" : changed ? "file-code" : "history", 17)}<b class="fill">${done ? "Verified by " + e(f.by) : changed ? "Changed by " + e(f.owner) : checking ? e(f.by) + " is rechecking…" : e(f.owner) + " is editing…"}</b>${changed ? `<button class="primary" onclick="recheck(${j})">Recheck</button>` : done ? "" : `<button class="secondary" onclick="stopFix(${j})">Stop</button>`}</div>
+${changed || done || checking ? `<pre class="excerpt add">${diff}</pre>` : ""}
+${done ? `<p>Delayed restore · 1 test passed</p><small>The second edit survived reconnect.</small>${trace(f)}<div class="line memoryActions">${enabled ? `<button class="textbtn" onclick="remember(${j})">${ic("brain", 15)} ${memory[t().project] ? "Project memory" : "Remember rule"}</button>` : ""}<button class="muted" onclick="reopen(${j})">Reopen finding</button></div>` : changed ? "<small>Sample change · Regression test pending</small>" : ""}</div>`;
+      }
+      function sendFix(b) {
+        let m = b.log[b.staged.j];
+        let f = (m.fix = {
+          owner: owner(),
+          by: m.people.find((p) => p.i === 2).name,
+          request: currentDraft(b),
+          state: "sent",
+        });
+        Object.assign(b, b.staged.prev);
+        b.staged = null;
+        m.savedDraft = null;
+        refreshDraft();
+        stream();
+        list();
+        f.timer = setTimeout(() => {
+          f.state = "changed";
+          updateFix(b, m, "Ready to recheck");
+        }, 1800);
+      }
+      function updateFix(b, m, label) {
+        if (t() === b) {
+          stream();
+          announce(label);
+          let card = find('[data-review="' + b.log.indexOf(m) + '"]');
+          if (m.fix.state === "verified") react(card?.querySelector(".pet"));
+        } else b.ready = m;
+        list();
+      }
+      function replayRestore(guard) {
+        const draft = { text: "Hello", revision: 1, updatedAt: 1 };
+        const saved = { text: "Hello", updatedAt: 3 },
+          rev = draft.revision;
+        draft.text += " again";
+        draft.revision++;
+        draft.updatedAt++;
+        const expected = draft.text;
+        if ((!guard || rev === draft.revision) && saved.updatedAt > draft.updatedAt)
+          draft.text = saved.text;
+        return { expected, actual: draft.text, pass: expected === draft.text };
+      }
+      function trace(f) {
+        return `<details class="trace" ${f.result.pass ? "" : "open"}><summary onclick="disclosure(event)">Sample replay · Delayed response</summary><div class="replay"><small>Before restore</small><span>Hello</span><small>Typed offline</small><span>${f.result.expected}</span><small>After reconnect</small><b class="${f.result.pass ? "verifiedText" : "blocked"}">${f.result.actual}</b></div></details>`;
+      }
+      function clearAlert(b, m) {
+        m.fix = null;
+        let j = b.log.findIndex((entry) => entry.fix?.state === "failed");
+        b.notice = j < 0 ? null : { ...b.notice, failure: j };
+        b.ready = null;
+      }
+      function repair(j) {
+        let b = t(),
+          m = b.log[j];
+        clearAlert(b, m);
+        m.repair = true;
+        m.savedDraft = {
+          draft:
+            "Keep the failing test. In drafts.ts, skip the restore if the edit revision has changed, then rerun the test.",
+          file: files[0],
+          guest: null,
+          quote: null,
+        };
+        render();
+        stageFix(j);
+      }
+      function setAside(j) {
+        let b = t(),
+          m = b.log[j];
+        clearAlert(b, m);
+        m.decision = "Dismissed";
+        render();
+      }
+      function recheck(j) {
+        let b = t(),
+          m = b.log[j],
+          f = m.fix;
+        f.state = "checking";
+        stream();
+        f.timer = setTimeout(() => {
+          f.result = replayRestore(!m.file || m.repair);
+          if (!f.result.pass) {
+            f.state = "failed";
+            b.notice = { person: 2, label: "Restore test failed", type: "failed", failure: j };
+            b.pos = null;
+            const focused = document.activeElement === $("input"),
+              at = $("input").selectionStart;
+            render();
+            if (focused) {
+              $("input").focus();
+              $("input").setSelectionRange(at, at);
+            }
+            announce(b.notice.label);
+          } else {
+            f.state = "verified";
+            updateFix(b, m, "Regression test passed");
+          }
+        }, 1450);
+      }
+      function stopFix(j) {
+        let m = t().log[j];
+        clearTimeout(m.fix.timer);
+        if (m.fix.state === "checking") m.fix.state = "changed";
+        else {
+          m.savedDraft = m.fix.request;
+          m.fix = null;
+        }
+        stream();
+        list();
+      }
+      function reopen(j) {
+        let m = t().log[j];
+        m.savedDraft = m.fix.request;
+        m.fix = null;
+        stream();
+      }
+
+      init();
+      if (location.hash === "#pick") picker();
+      if (location.hash === "#off") toggle();
+      if (location.hash === "#ask") invite(0);
+      if (location.hash === "#return") restoreSession();
+      if (location.hash === "#studio") studio();
+    </script>
+  </body>
+</html>

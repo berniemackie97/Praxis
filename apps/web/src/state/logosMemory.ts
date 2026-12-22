@@ -32,3 +32,8 @@ export const memoryForgetCommand = createEnvironmentRpcCommand(connectionAtomRun
   label: "environment-data:memory:forget",
   tag: WS_METHODS.memoryForget,
 });
+
+export const memoryRememberCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:memory:remember",
+  tag: WS_METHODS.memoryRemember,
+});

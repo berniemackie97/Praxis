@@ -48,6 +48,13 @@ const handlers = {
       return yield* service.botCreate(scope, input);
     }),
   ),
+  bot_set_look: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+      return yield* service.botSetLook(scope, input);
+    }),
+  ),
   bot_list: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;

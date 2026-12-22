@@ -1,17 +1,24 @@
 import {
+  BOT_CALL_IN_MAX,
   collectBotMentions,
-  type AgentProfileSummary,
   type AgentProfileId,
+  type AgentProfileSummary,
+  type BotAppearance,
   type BotMention,
 } from "@t3tools/contracts";
 import { markdownLinkExclusionRanges } from "@t3tools/shared/composerContextReferences";
 
-import type { ComposerCommandItem } from "./ComposerCommandMenu";
-
 const BOT_MENTION_RESULT_LIMIT = 6;
 const BOT_DESCRIPTION_MAX_CHARS = 90;
 
-export type ComposerBotItem = Extract<ComposerCommandItem, { type: "bot" }>;
+export interface ComposerBotItem {
+  readonly id: string;
+  readonly type: "bot";
+  readonly profileId: AgentProfileId;
+  readonly appearance?: BotAppearance;
+  readonly label: string;
+  readonly description: string;
+}
 
 function botDescription(profile: AgentProfileSummary): string {
   const text = (profile.description ?? "").replace(/\s+/g, " ").trim();
@@ -95,7 +102,19 @@ export function matchComposerBotItems(input: {
       id: `bot:${profile.id}`,
       type: "bot",
       profileId: profile.id,
+      ...(profile.appearance ? { appearance: profile.appearance } : {}),
       label: profile.name,
       description: botDescription(profile),
     }));
+}
+
+/** What a message sends: the text the thread's agent reads, and the bots the server calls in. */
+export function prepareBotCallIns(
+  text: string,
+  profiles: ReadonlyArray<Pick<AgentProfileSummary, "id" | "name">>,
+): { readonly text: string; readonly botCallIns?: ReadonlyArray<AgentProfileId> } {
+  const botCallIns = botCallInProfileIds(text).slice(0, BOT_CALL_IN_MAX);
+  if (botCallIns.length === 0) return { text };
+  const names = new Map(profiles.map((profile) => [profile.id, profile.name]));
+  return { text: parentTextForBotCallIns(text, (id) => names.get(id)), botCallIns };
 }

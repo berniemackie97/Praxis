@@ -578,7 +578,7 @@ function ComposerBotNodeView({ node }: NodeViewProps) {
         data-composer-bot-chip="true"
         title={profile?.description}
       >
-        <BotAvatar profile={{ id: AgentProfileId.make(profileId), name }} size="xs" />
+        <BotAvatar profile={profile ?? { id: AgentProfileId.make(profileId), name }} size="xs" />
         <ContextChipLabel>{name}</ContextChipLabel>
       </ContextChip>
     </NodeViewWrapper>

@@ -1,3 +1,4 @@
+import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
 import {
   type ActiveTurnComposerAction,
   resolveComposerDispatchMode,
@@ -43,6 +44,7 @@ import { connectionAtomRuntime } from "../connection/runtime.ts";
 import { currentAppState, onAppStateChange } from "../platform/deviceSignals.ts";
 import { randomUUID } from "../platform/native.ts";
 import { environmentCatalog, environmentPresentations, environmentShell } from "./environments.ts";
+import { readAgentProfiles } from "./agentProfiles.ts";
 import { readPreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";
@@ -419,6 +421,10 @@ export function sendMessage(
         },
       })
     : null;
+  const { text, ...callIns } = prepareBotCallIns(
+    input.text,
+    readAgentProfiles(input.environmentId),
+  );
   const send = () =>
     runAtomCommand(appAtomRegistry, threadEnvironment.startTurn, {
       environmentId: input.environmentId,
@@ -427,10 +433,7 @@ export function sendMessage(
         message: {
           messageId: MessageId.make(randomUUID()),
           role: "user",
-          text: restoreAttachmentOnlyBootstrapPrompt(
-            input.text,
-            (input.attachments ?? []).length > 0,
-          ),
+          text: restoreAttachmentOnlyBootstrapPrompt(text, (input.attachments ?? []).length > 0),
           attachments: input.attachments ?? [],
           ...(input.context === undefined ? {} : { context: input.context }),
         },
@@ -439,6 +442,7 @@ export function sendMessage(
         interactionMode,
         dispatchMode,
         ...(input.freshContext ? { freshContext: true } : {}),
+        ...callIns,
       },
     });
   return (

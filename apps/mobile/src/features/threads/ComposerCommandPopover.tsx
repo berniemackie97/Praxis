@@ -22,12 +22,15 @@ import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachine
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { usePreventHeaderMinimization } from "../../components/ui/useBarInset";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
+import type { ComposerBotItem } from "@t3tools/client-runtime/state/bot-call-ins";
+import { BotPortrait } from "../../components/BotPortrait";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/cn";
 import type { ModelOption } from "../../lib/modelOptions";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 export type ComposerCommandItem =
+  | ComposerBotItem
   | {
       readonly id: string;
       readonly type: "pull-request";
@@ -134,6 +137,7 @@ function itemIcon(item: ComposerCommandItem, m: M): AppSymbolName | null {
       return SKILL_SOURCE_SYMBOL_BY_KIND[resolveProviderSkillSourceKind(item.skill)];
     case "path":
     case "model":
+    case "bot":
       return null;
     case "thread":
       return "text.bubble";
@@ -209,6 +213,8 @@ const CommandRow = memo(function CommandRow(props: {
           provider={props.item.option.providerDriver}
           size={16}
         />
+      ) : props.item.type === "bot" ? (
+        <BotPortrait id={props.item.profileId} appearance={props.item.appearance} size={20} />
       ) : iconName ? (
         <SymbolView
           name={iconName}

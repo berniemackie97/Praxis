@@ -214,6 +214,18 @@ export const MemoryReviewResult = Schema.Struct({
 });
 export type MemoryReviewResult = typeof MemoryReviewResult.Type;
 
+/** The owner writes a memory directly; no agent can reach this without a review. */
+export const MemoryRememberInput = Schema.Struct({
+  kind: MemoryKind,
+  text: MemoryText,
+  scope: MemoryScope,
+  evidence: Schema.Array(MemoryEvidence).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(MEMORY_EVIDENCE_MAX),
+  ),
+});
+export type MemoryRememberInput = typeof MemoryRememberInput.Type;
+
 export const MemoryCorrectInput = Schema.Struct({
   memoryId: MemoryId,
   text: MemoryText,

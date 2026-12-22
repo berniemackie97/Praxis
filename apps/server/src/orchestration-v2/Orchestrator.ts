@@ -11699,6 +11699,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerInstanceId: command.modelSelection.instanceId,
         providerThreadId: null,
         childThreadId,
+        ...(command.agentProfile === undefined
+          ? {}
+          : { agentProfileId: command.agentProfile.profileId }),
         nativeTaskRef: null,
         prompt: command.task,
         title: command.title ?? null,

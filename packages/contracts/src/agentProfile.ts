@@ -107,7 +107,45 @@ export const AgentProfileCreator = Schema.Union([
 ]);
 export type AgentProfileCreator = typeof AgentProfileCreator.Type;
 
+export const BOT_CHARACTERS = [
+  "Sprout",
+  "Moth",
+  "Finch",
+  "Tide",
+  "Fox",
+  "Morel",
+  "Drake",
+  "Bun",
+  "Honey",
+  "Miso",
+  "Byte",
+  "Dusk",
+] as const;
+export const BOT_COLORS = [
+  "Mint",
+  "Lilac",
+  "Honey",
+  "Sky",
+  "Coral",
+  "Rose",
+  "Lagoon",
+  "Snow",
+] as const;
+export const BOT_ACCESSORIES = ["None", "Star", "Scarf", "Glasses"] as const;
+export const BOT_GESTURES = ["Hop", "Tilt", "Twirl", "Wiggle", "Glide", "Bow"] as const;
+export const BotAppearance = Schema.Struct({
+  character: Schema.Literals(BOT_CHARACTERS),
+  color: Schema.Literals(BOT_COLORS),
+  accessory: Schema.Literals(BOT_ACCESSORIES),
+  gesture: Schema.Array(Schema.Literals(BOT_GESTURES)).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(3),
+  ),
+});
+export type BotAppearance = typeof BotAppearance.Type;
+
 export const AgentProfile = Schema.Struct({
+  appearance: Schema.optional(BotAppearance),
   id: AgentProfileId,
   name: AgentProfileName,
   description: Schema.optional(AgentProfileDescription),
@@ -484,11 +522,13 @@ export const AgentProfileChildCreateInput = Schema.Struct({
   runtimeModeCeiling: Schema.optional(RuntimeMode),
   modelPreference: Schema.optional(ModelSelection),
   toolAccess: Schema.optional(AgentProfileToolAccess),
+  appearance: Schema.optional(BotAppearance),
 });
 export type AgentProfileChildCreateInput = typeof AgentProfileChildCreateInput.Type;
 
 /** A profile as a list row: identity and lineage, without instructions or the prompt block. */
 export const AgentProfileSummary = Schema.Struct({
+  appearance: Schema.optional(BotAppearance),
   id: AgentProfileId,
   name: AgentProfileName,
   description: Schema.optional(AgentProfileDescription),
@@ -513,6 +553,7 @@ export type AgentProfileSummary = typeof AgentProfileSummary.Type;
 export const agentProfileSummaryOf = (profile: AgentProfile): AgentProfileSummary => ({
   id: profile.id,
   name: profile.name,
+  ...(profile.appearance === undefined ? {} : { appearance: profile.appearance }),
   ...(profile.description === undefined ? {} : { description: profile.description }),
   depth: profile.depth,
   ...(profile.parentProfileId === undefined ? {} : { parentProfileId: profile.parentProfileId }),
@@ -584,6 +625,7 @@ export const AgentProfilesCreateInput = Schema.Struct({
 export type AgentProfilesCreateInput = typeof AgentProfilesCreateInput.Type;
 
 export const AgentProfilesUpdateInput = Schema.Struct({
+  appearance: Schema.optional(Schema.NullOr(BotAppearance)),
   profileId: AgentProfileId,
   name: Schema.optional(AgentProfileName),
   /** `null` clears it. */

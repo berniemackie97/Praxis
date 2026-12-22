@@ -2724,6 +2724,10 @@ export function summarizeT3ToolCalls(
       label = done ? "Listed bots" : "Listing bots";
       break;
     }
+    case "bot-set-look": {
+      label = done ? "Changed its look" : "Changing its look";
+      break;
+    }
     case "bot-get": {
       label = done ? "Read a bot" : "Reading a bot";
       break;

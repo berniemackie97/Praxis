@@ -1,4 +1,25 @@
-# Bot UI: three directions
+# Optional bots in Praxis
+
+The workspace keeps its existing projects, threads, composer, and panels. In web and desktop,
+use Settings → Agent profiles to manage bots, their appearance, the chat picker, and the optional
+sidebar shortcuts. A profile must be available in the current project to appear in the picker.
+Choosing **Ask here** inserts an editable mention. Sending the message starts a call-in with
+thread context alongside the thread’s agent. **New thread** opens a separate draft.
+
+## Interactive design study
+
+Download [the standalone study](./optional-bots.html) and open it locally. The sample workspace
+resets on reload. It is independent of the clients and uses simulated responses. Try the picker,
+a second opinion from **Review changes**, or **Try returning to work** in Settings.
+
+The finding-to-recheck flow, project memory rule, project attention counts and draggable companion
+also ship in the product, described in [Bots and agent profiles](../../../user/bots.md). The study cannot run models, modify files, or store memories.
+The [original checkpoint](https://github.com/berniemackie97/Praxis/blob/321662eaa5835bcf41bca26bc80dd7959043764c/docs/praxis/designs/bot-ui/optional-bots.html)
+remains available.
+
+## Earlier design directions
+
+The following proposals capture the earlier design discussion.
 
 Status: design proposal. No production code changes. Grounded in `main` at `b68732bfe1` (A1 agent
 profiles and A2 bot spawning merged).

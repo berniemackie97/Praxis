@@ -5,6 +5,7 @@ import {
   AgentProfileArchivedError,
   AgentProfileAuditEvent,
   AgentProfileChildCreateInput,
+  BotAppearance,
   type AgentProfileCreator,
   AgentProfileId,
   AgentProfileNameConflictError,
@@ -76,6 +77,13 @@ const canonicalAccess = (access: AgentProfileChildCreateInput["toolAccess"]) =>
     ? null
     : { tools: [...access.tools].sort(), skills: [...access.skills].sort() };
 
+const canonicalLook = (look: BotAppearance) => [
+  look.character,
+  look.color,
+  look.accessory,
+  look.gesture,
+];
+
 /**
  * The request a spawn receipt replays: every field that decides the child, in a fixed order, so
  * an unchanged retry matches and a changed one conflicts. The parent and caller are included so
@@ -96,6 +104,8 @@ const agentProfileSpawnFingerprint = (input: {
     input.request.runtimeModeCeiling ?? null,
     canonicalModel(input.request.modelPreference),
     canonicalAccess(input.request.toolAccess),
+    // Only when present, so a receipt written before looks existed still matches its retry.
+    ...(input.request.appearance === undefined ? [] : [canonicalLook(input.request.appearance)]),
   ]);
 
 /** The stored parent as its calling thread may use it: the narrower of the two in every limit. */
@@ -355,6 +365,7 @@ const make = Effect.gen(function* () {
         ...(input.projectIds === undefined
           ? {}
           : { projectIds: uniqueProjectIds(input.projectIds) }),
+        ...(input.appearance === undefined ? {} : { appearance: input.appearance ?? undefined }),
         ...(input.orchestration === undefined ? {} : { orchestration: input.orchestration }),
         updatedAt: now,
       });
@@ -558,6 +569,7 @@ const make = Effect.gen(function* () {
             const child: AgentProfile = {
               id: childId,
               name: input.name,
+              ...(input.appearance === undefined ? {} : { appearance: input.appearance }),
               ...(input.description === undefined ? {} : { description: input.description }),
               instructions: input.instructions,
               ...(modelPreference === undefined ? {} : { modelPreference }),

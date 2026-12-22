@@ -3202,6 +3202,29 @@
   "cc3d010d1b665183": "Föredragen orkestrerare",
   "eb4ad484128f1064": "Orkestrerar aldrig",
   "2e14079611245fdb": "Kan orkestrera",
+  "4d14d8caebafbee3": [
+    "Granska de aktuella ändringarna efter gränsfall. Hänvisa till relevanta rader och föreslå ett regressionstest. Börja svaret med ”",
+    ["clear"],
+    "” eller ”",
+    ["changes"],
+    "”."
+  ],
+  "04b0871d25741b1b": [
+    "Kontrollera om problemen du rapporterade är åtgärdade och leta efter nya. Börja svaret med ”",
+    ["clear"],
+    "” eller ”",
+    ["changes"],
+    "”."
+  ],
+  "57d1fd13ba89cf99": "Arbetar",
+  "2c229d28bd400f2c": "Ändringar krävs",
+  "1706e713d6077b61": "Inga anmärkningar",
+  "a0889dd0d50e690d": "Har svarat",
+  "19bfe9fa16eca54d": "Slutfördes inte",
+  "cecc8775ffd2d28e": "behöver dig",
+  "4a207d31bf7eb32e": "arbetar",
+  "2bf897115ab973a8": "klar",
+  "ba6df96fba37b6af": "här",
   "b4761d662bed1fc9": "Det går inte att forka från det senaste svaret.",
   "57751c18098ce5bc": "Kunde inte nå den miljön via Praxis Connect med det här kontot.",
   "2cab5cc58b8bf952": "Versionerna av enhetsverktygen har inte kontrollerats.",
@@ -3705,6 +3728,16 @@
   "2623428ac6566efa": [["count"], " h"],
   "0494da6b334ce1dc": [["count"], " d"],
   "99176868269d7231": "Mer",
+  "a8c85cb7b6deb343": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", ", ["count"], " behöver dig"],
+        "other": [", ", ["count"], " behöver dig"]
+      }
+    ]
+  ],
   "768276567a03861e": "Markera som klar",
   "9d8419ae066f8832": "Ändra ordning",
   "a0e3354bdf2fe7d5": "Fäst",
@@ -6313,6 +6346,9 @@
   "a7bcc4ed3e4e3383": "VS Code-temat har ingen ”editor.background”-färg, så det finns inget att bygga en palett från.",
   "d8c6ecae71665200": "Det här projektet förbereder worktrees med ett eget kommando, som ingen har godkänt som det är skrivet nu. Den här anslutningen kan inte godkänna det: godkänn det från en klient som får använda terminalen.",
   "10daa080e8af2b4c": "Det gick inte att godkänna layoutkommandot för worktrees.",
+  "a8fe96557edf70f8": "Botväljare i chatten",
+  "1e8f8f72ebe572a3": "Visa botar i sidofältet",
+  "35b0c26048706eed": "Botkompis",
   "7870d94bcd6f41e8": [
     "Kan skapa agenter: ",
     ["maxChildren"],
@@ -12304,6 +12340,13 @@
   "2bccae03f036416f": "Simulator",
   "48c33209546ba35a": "Emulator",
   "6e5333e2ae0c75fd": "Utseende",
+  "42c550438a206e01": "Färg",
+  "bc8c7b1586dbb144": "Tillbehör",
+  "0968b11226c22d7c": "Reaktion",
+  "2b8dbfcf3c0a08c8": "Modelldesign",
+  "5276402d59f6fddc": "Förhandsvisa en design från en modell",
+  "dcffec8b969048bd": "Använd namnen ovan och upp till tre reaktioner. Klistra in en JSON-design för att prova den innan du sparar.",
+  "6879a73dfbd2f16a": "Kontrollera namnen och JSON-formatet.",
   "f4ae9e9654a0e0dc": "Textstorlek",
   "0b93534fb5045600": "Färgfilter",
   "8a180a194cd718f9": "Orientering",
@@ -19646,6 +19689,7 @@
   "53943fffe1a49f5a": "Släpp ett objekt här för att dölja det.",
   "a6fdb122dbfc803d": "mellanrum",
   "fa7abddc6635a0c7": "Förhandsvisning",
+  "830e85294dea19bf": "Använd utseendet",
   "25432b92f63341de": "Slumpa",
   "819b8358f449c6c2": "Radhöjd",
   "c29d5f2a4c4e6870": "Lägg till Simlock-värd",
@@ -22705,6 +22749,33 @@
   "b64bad46b0393fcc": "läs körningen",
   "8779da9f65deb1b4": "filtrera",
   "115c69de3202f664": "Öppna",
+  "65f850d490058582": "Kom ihåg en regel",
+  "109a710562fda190": [
+    "Alla agenter i ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kan minnas detta. Redigera eller glöm det i Inställningar → Minne."
+  ],
+  "0582c51dc0edabab": [
+    "Sparad för ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "fb31ffff5d4dd5ce": [
+    "Från ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ":"
+  ],
+  "51829d20001814fb": "Spara regel",
+  "f510356291976f4f": "Ångra",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -23893,6 +23964,13 @@
   "d6f17990ff6c0213": "Största djup",
   "3343aa865332afdb": "Högsta antal underordnade",
   "8c30ddf6dd76a319": "Spara profil",
+  "c33e91a5750c38f2": ["Lek med ", ["name"]],
+  "1b5fc6a02df486b9": [
+    ["name"],
+    ", ",
+    ["mood"],
+    ". Dra eller använd piltangenterna för att flytta."
+  ],
   "6eff0e0f4ee7ad85": "Letar efter konversationen…",
   "cc694b0d1e54b3ba": "Inga meddelanden än",
   "9f83d68c2b760a94": ["Du: ", ["message"]],
@@ -23908,6 +23986,28 @@
     ]
   ],
   "03027d58fe8e299a": "Botar",
+  "956783a8f12c2707": "Sök efter namn eller ansvarsområde",
+  "6016ce1171d38b2f": "Trådens modell",
+  "6807bfa18e5c46b6": "I utkastet",
+  "f62d5adfcccc8e43": "Lägg till en bot till",
+  "dc50eafd1db0e7d3": "Fråga här",
+  "998b13c084aee184": "Boten får trådens sammanhang under en tur. Din nuvarande agent körs också. Du kan redigera innan du skickar.",
+  "a05b828b9b0ed481": "Be om granskning av ändringarna",
+  "9188f0608a8ebb58": "Inga matchande botar",
+  "15803be23a4fc975": "Ny bot",
+  "aed763efb0a6d555": "Ny tråd",
+  "fdb07d6509f37d90": "Bot",
+  "5abb554ea475a149": "Botar i den här tråden",
+  "cd4dfd359217397e": ["Åtgärda problemen som ", ["name"], " rapporterade."],
+  "a1141cdc78e20ca5": ["Öppna tråden för ", ["name"]],
+  "80413a510d15c049": ["Stäng ", ["name"]],
+  "9251ccc5daf015ed": "det här projektet",
+  "871a23ac9044dbae": "Regel",
+  "527df2d87d96b93f": "Ändringar i parsern kräver ett regressionstest",
+  "c7d4baedf4f204dd": "Utkast till fix",
+  "4f0b69908bd4d2a5": "Kontrollera igen",
+  "d32afc5aa06ee030": "Kom ihåg",
+  "a36ad57e67a4b611": ["Utseende för ", ["name"]],
   "22bce906cfb793b2": "Ny bot",
   "c6e1d4f94545dc5a": "Arkivera",
   "0eca67867baff532": "Serverfel",
@@ -23920,6 +24020,13 @@
   "fdb25cd64c020cf0": "All tools and skills",
   "73ad60b228caddf8": ["Tools: ", ["tools"], " · Skills: ", ["skills"]],
   "513e3734f1686563": [["project"], " (borttaget)"],
+  "b6363a52eb8619d8": "Botar",
+  "00a9da5b9e1ba17a": "Botväljare i chatten",
+  "bfbd5e979e7d94ad": "Visa väljaren och föreslå botar när du skriver @. Befintliga utkast behåller sina omnämnanden.",
+  "3a09821bab83279d": "Visa botar i sidofältet",
+  "c130d22dce81ad5d": "Behåll konversationerna i sina projekt och lägg till genvägar ovanför.",
+  "e3b4a2b14a8f33f6": "Botkompis",
+  "78c8c6cc004f523b": "Ha en bot ovanpå konversationen. Dra den vart du vill och klicka för att leka.",
   "c4b6cacd294ab0e6": "Låter agenter se och styra appar på den här Macen via hjälpmedel och skärmdumpar. Kräver även full åtkomst och macOS-behörigheter. Av döljer verktygen.",
   "0529ffb6aadfac9f": "beta mac macos datoranvändning skrivbord styrning appar hjälpmedel skärmdump klicka skriva tangent fönster"
 }

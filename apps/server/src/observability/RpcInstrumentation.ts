@@ -313,6 +313,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.memoryHistory]: "memory",
   [WS_METHODS.memoryCorrect]: "memory",
   [WS_METHODS.memoryForget]: "memory",
+  [WS_METHODS.memoryRemember]: "memory",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";

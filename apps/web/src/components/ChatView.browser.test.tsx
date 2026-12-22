@@ -1,3 +1,4 @@
+import appCss from "~/index.css?inline";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
   scopeProjectRef,
@@ -23,6 +24,8 @@ import * as Stream from "effect/Stream";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { agentProfileAtoms } from "~/state/agentProfiles";
 import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
@@ -1444,4 +1447,64 @@ it("/fork in an embedded side chat forks from its last completed response", asyn
     .element(page.getByRole("textbox", { name: `Message ${sideChat.title} fork`, exact: true }))
     .toBeVisible();
   expect(readComposerDraftPrompt(sideChatRef)).toBe("");
+});
+
+it("bot invitations keep the project thread, draft and open diff", async () => {
+  using stack = new DisposableStack();
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  stack.defer(() => style.remove());
+  const thread = threadWithHistory("recover-drafts", 1);
+  using _environment = installFakeEnvironment([thread]);
+  using _profiles = answerRpc(WS_METHODS.agentProfilesSubscribe, () =>
+    Stream.make({
+      profiles: [
+        {
+          id: "profile:fern",
+          name: "Fern",
+          description: "Review the code.",
+          depth: 0,
+          projectIds: [],
+          orchestration: "capable",
+          runtimeModeCeiling: "approval-required",
+          spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+          archivedAt: null,
+        },
+      ],
+    }),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1240, 800);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(editor).toBeVisible();
+  await userEvent.click(editor);
+  await userEvent.keyboard("Can typing during reconnect overwrite my draft?");
+  act(() => useRightPanelStore.getState().open(scopeThreadRef(ENVIRONMENT_ID, thread.id), "diff"));
+  await vi.waitFor(() =>
+    expect(document.querySelector("[data-active-tab='true']")).toHaveTextContent("Diff"),
+  );
+  act(() => appAtomRegistry.refresh(agentProfileAtoms.profiles(ENVIRONMENT_ID)));
+  const bots = page.getByRole("button", { name: "Bots", exact: true });
+  await expect.element(bots).toBeVisible();
+  await userEvent.click(bots);
+  await expect.element(page.getByText("Ask here", { exact: true })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Ask here", exact: true }));
+  await vi.waitFor(() =>
+    expect(editor.element().textContent?.replace(/\s+/gu, " ")).toContain(
+      "Can typing during reconnect overwrite my draft?",
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(document.querySelector("[data-composer-bot-chip]")?.textContent).toContain("Fern"),
+  );
+  expect(document.querySelector("[data-active-tab='true']")?.textContent).toContain("Diff");
 });

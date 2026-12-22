@@ -171,10 +171,8 @@ import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/pro
 import { threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
 import { useAgentProfilesList } from "../agentProfiles/useAgentProfilesList";
-import {
-  botLaunchProjectId,
-  currentBotConversationIds,
-} from "@t3tools/client-runtime/state/bot-conversations";
+import { botLaunchProjectId } from "@t3tools/client-runtime/state/bot-conversations";
+import { useBotRoster } from "../agentProfiles/botPreferences";
 import { SidebarBots } from "../agentProfiles/SidebarBots";
 import { useThreadSearch } from "../state/queries";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -1119,7 +1117,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Row callbacks capture only the handler; the rest of the context changes with the route.
   const { handleNewThread } = newThreadContext;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const agentProfiles = useAgentProfilesList(primaryEnvironmentId);
+  const [showBotRoster] = useBotRoster();
+  const agentProfiles = useAgentProfilesList(showBotRoster ? primaryEnvironmentId : null);
   const clearSelection = useThreadSelectionStore((s) => s.clearSelection);
   const toggleThreadSelection = useThreadSelectionStore((s) => s.toggleThread);
   const rangeSelectTo = useThreadSelectionStore((s) => s.rangeSelectTo);
@@ -1355,17 +1354,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             .filter((ref) => ref.environmentId === primaryEnvironmentId)
             .map((ref) => ref.projectId),
         );
-  const botConversationIds = currentBotConversationIds({
-    bots: agentProfiles,
-    threads:
-      primaryEnvironmentId === null
-        ? []
-        : listedThreads.filter((thread) => thread.environmentId === primaryEnvironmentId),
-    ...(botProjectIds === undefined ? {} : { projectIds: botProjectIds }),
-  });
-  // The bot row already shows its current conversation, so the thread list leaves it out.
-  const isCurrentBotConversation = (thread: EnvironmentThreadShell) =>
-    thread.environmentId === primaryEnvironmentId && botConversationIds.has(thread.id);
   const botProjectRef =
     newThreadContext.defaultProjectRef !== null &&
     newThreadContext.defaultProjectRef.environmentId === primaryEnvironmentId
@@ -1528,7 +1516,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     serverConfigs,
     connectedEnvironmentIds,
     optimisticDrop,
-    threads: listedThreads.filter((thread) => !isCurrentBotConversation(thread)),
+    threads: listedThreads,
     delegatedUnderParent,
     routeRowThreadKey,
     departingThreadKey,
@@ -4101,7 +4089,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               )}
             </div>
           ) : null}
-          {showThreadList ? (
+          {showThreadList && showBotRoster ? (
             <SidebarBots
               environmentId={primaryEnvironmentId}
               profiles={agentProfiles}

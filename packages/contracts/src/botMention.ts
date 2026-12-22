@@ -64,7 +64,7 @@ export function botMentionProfileIds(text: string): AgentProfileId[] {
 }
 
 /** A message calls in a handful of bots, each a full agent run; more is a mistake or abuse. */
-const BOT_CALL_IN_MAX = 8;
+export const BOT_CALL_IN_MAX = 8;
 
 /** The bots a message calls into its thread. The server starts them once the message commits. */
 export const BotCallIns = Schema.Array(AgentProfileId).check(Schema.isMaxLength(BOT_CALL_IN_MAX));

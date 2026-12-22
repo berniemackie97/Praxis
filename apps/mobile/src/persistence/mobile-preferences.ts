@@ -1,3 +1,4 @@
+import { clampCompanion, type CompanionPosition } from "@t3tools/client-runtime/state/bot-reviews";
 import { ThreadSwipePreferences } from "@t3tools/client-runtime/state/thread-list";
 import { ReadAloudSettings } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -218,6 +219,10 @@ export interface Preferences {
   readonly workspaceSelections?: WorkspaceSelections;
   readonly pullRequestSavedViews?: ReadonlyArray<PullRequestSavedView>;
   readonly issueSavedViews?: ReadonlyArray<IssueSavedView>;
+  /** Unset means off: a draggable bot over the open thread. */
+  readonly botCompanionEnabled?: boolean;
+  readonly botCompanionPosition?: CompanionPosition;
+  readonly dismissedBotReviews?: ReadonlyArray<string>;
 }
 
 export class MobilePreferencesLoadError extends Schema.TaggedError<MobilePreferencesLoadError>()(
@@ -331,6 +336,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     workspaceSelections?: WorkspaceSelections;
     pullRequestSavedViews?: ReadonlyArray<PullRequestSavedView>;
     issueSavedViews?: ReadonlyArray<IssueSavedView>;
+    botCompanionEnabled?: boolean;
+    botCompanionPosition?: CompanionPosition;
+    dismissedBotReviews?: ReadonlyArray<string>;
   } = {};
 
   if (isReadAloudSettings(parsed.readAloud)) preferences.readAloud = parsed.readAloud;
@@ -502,6 +510,20 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (isToolCallVisibility(parsed.toolCallVisibility)) {
     preferences.toolCallVisibility = parsed.toolCallVisibility;
+  }
+  if (typeof parsed.botCompanionEnabled === "boolean") {
+    preferences.botCompanionEnabled = parsed.botCompanionEnabled;
+  }
+  if (
+    typeof parsed.botCompanionPosition?.x === "number" &&
+    typeof parsed.botCompanionPosition.y === "number"
+  ) {
+    preferences.botCompanionPosition = clampCompanion(parsed.botCompanionPosition);
+  }
+  if (Array.isArray(parsed.dismissedBotReviews)) {
+    preferences.dismissedBotReviews = parsed.dismissedBotReviews.filter(
+      (id): id is string => typeof id === "string",
+    );
   }
   if (typeof parsed.openThreadsAtLastUserMessage === "boolean") {
     preferences.openThreadsAtLastUserMessage = parsed.openThreadsAtLastUserMessage;

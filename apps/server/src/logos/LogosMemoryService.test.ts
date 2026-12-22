@@ -129,6 +129,30 @@ describe("Logos memory store and service", () => {
     ),
   );
 
+  it.effect("remembers an owner's rule at once, and refuses the same write from an agent", () =>
+    withMigration(
+      Effect.gen(function* () {
+        const service = yield* LogosMemoryService.LogosMemoryService;
+        const rule = {
+          kind: "procedural.rule",
+          text: "Parser changes need a regression test.",
+          scope: { kind: "project", projectId: projectA },
+          evidence: [{ kind: "thread", ref: threadId }],
+        } as const;
+        const refused = yield* service.remember(rule, callerIn(projectA)).pipe(Effect.flip);
+        expect(refused.state).toBe("owner-required");
+        const memory = yield* service.remember(rule, owner);
+        expect(memory).toMatchObject({ kind: "procedural.rule", status: "active", revision: 1 });
+        expect(
+          (yield* service.recall({ query: "parser regression", projectId: projectA })).text,
+        ).toContain(rule.text);
+        expect(
+          (yield* service.recall({ query: "parser regression", projectId: projectB })).text,
+        ).toBe("");
+      }),
+    ),
+  );
+
   it.effect("isolates project and bot scopes: no sibling or cross-project bleed", () =>
     withMigration(
       Effect.gen(function* () {

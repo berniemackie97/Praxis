@@ -49,6 +49,8 @@ import {
   retainAcknowledgedThreadMessage,
   forgetAcknowledgedThreadMessage,
 } from "./acknowledged-thread-messages";
+import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
+import { readAgentProfiles } from "./agentProfiles";
 import { appAtomRegistry } from "./atom-registry";
 import { restoredNewTaskDraftKey } from "./new-task-draft-key";
 import {
@@ -1036,6 +1038,10 @@ export function createThreadOutboxDelivery(): {
       if (!isQueuedMessagePayloadCurrent(persistedMessage, deliveryRevision)) return;
     }
     if (!hasAccess()) return;
+    const { text, ...callIns } = prepareBotCallIns(
+      queuedMessage.text,
+      readAgentProfiles(queuedMessage.environmentId),
+    );
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
       input: {
@@ -1046,7 +1052,7 @@ export function createThreadOutboxDelivery(): {
           messageId: queuedMessage.messageId,
           role: "user",
           ...serializeComposerMessageForServer(
-            queuedMessage.text,
+            text,
             uploadedComposerContext(
               queuedMessage.context,
               queuedMessage.attachments,
@@ -1065,6 +1071,7 @@ export function createThreadOutboxDelivery(): {
         createdAt: queuedMessage.createdAt,
         dispatchMode: queuedMessage.dispatchMode ?? "start",
         ...(queuedMessage.freshContext ? { freshContext: true } : {}),
+        ...callIns,
         resendAfterSocketLoss: false,
       },
     });
@@ -1228,6 +1235,10 @@ export function createThreadOutboxDelivery(): {
       };
     }
     launchedCreations.set(persistedMessage.messageId, { revision: deliveryRevision, workspace });
+    const { text, ...callIns } = prepareBotCallIns(
+      trimMessageText(queuedMessage.text),
+      readAgentProfiles(queuedMessage.environmentId),
+    );
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
       input: buildProjectThreadStartTurnInput(
@@ -1238,9 +1249,10 @@ export function createThreadOutboxDelivery(): {
           commandId: queuedMessage.commandId,
           messageId: queuedMessage.messageId,
           createdAt: queuedMessage.createdAt,
-          titleText: queuedMessage.text,
+          titleText: text,
+          ...callIns,
           ...serializeComposerMessageForServer(
-            trimMessageText(queuedMessage.text),
+            text,
             uploadedComposerContext(
               queuedMessage.context,
               queuedMessage.attachments,

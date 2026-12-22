@@ -12,7 +12,12 @@ import { textDirection } from "~/textDirection";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
-import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import {
+  countThreadsNeedingAttention,
+  projectFolderAttentionLabel,
+  resolveSidebarFolderDot,
+  resolveThreadLastVisitedAt,
+} from "../Sidebar.logic";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -89,6 +94,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         })),
       )
     : null;
+  const attentionCount = dot === "attention" ? countThreadsNeedingAttention(hiddenThreads) : 0;
   const hasCount = collapsed && hiddenThreads.length > 0;
   return (
     <li
@@ -171,8 +177,18 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           />
         ) : null}
         {dot ? (
-          <span className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}>
-            <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>
+          <span className="flex shrink-0 items-center gap-1">
+            <span className={cn("size-1.5 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}>
+              {attentionCount > 0 ? null : (
+                <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>
+              )}
+            </span>
+            {attentionCount > 0 ? (
+              <span className="text-xs tabular-nums text-warning">
+                <span aria-hidden>{attentionCount}</span>
+                <span className="sr-only">{m(projectFolderAttentionLabel(attentionCount))}</span>
+              </span>
+            ) : null}
           </span>
         ) : null}
         {/* Widens to the new-thread button while it shows; empty, it also gives back its flex gap. */}

@@ -50,6 +50,7 @@ const CONTEXT_CHIP_PRESENTATIONS = {
   },
   // A key saved out of chat; the reference names its file, never the value.
   secret: { accent: "#009f6e", icon: "lock" },
+  bot: { icon: "bot" },
   // A machine: the record carries only its identity, so every machine wears one glyph.
   environment: { accent: "#3f9a4f", icon: "server" },
   // An earlier response the message replies to. Mobile shows it as a plain labelled chip.

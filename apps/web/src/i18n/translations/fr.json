@@ -3248,6 +3248,29 @@
   "cc3d010d1b665183": "Orchestrateur privilégié",
   "eb4ad484128f1064": "N’orchestre jamais",
   "2e14079611245fdb": "Peut orchestrer",
+  "4d14d8caebafbee3": [
+    "Examine les modifications actuelles à la recherche de cas limites. Cite les lignes concernées et propose un test de régression. Commence ta réponse par « ",
+    ["clear"],
+    " » ou « ",
+    ["changes"],
+    " »."
+  ],
+  "04b0871d25741b1b": [
+    "Vérifie si les problèmes que tu as signalés sont corrigés et cherches-en de nouveaux. Commence ta réponse par « ",
+    ["clear"],
+    " » ou « ",
+    ["changes"],
+    " »."
+  ],
+  "57d1fd13ba89cf99": "En cours",
+  "2c229d28bd400f2c": "Modifications requises",
+  "1706e713d6077b61": "Rien à signaler",
+  "a0889dd0d50e690d": "A répondu",
+  "19bfe9fa16eca54d": "Non terminé",
+  "cecc8775ffd2d28e": "a besoin de vous",
+  "4a207d31bf7eb32e": "travaille",
+  "2bf897115ab973a8": "terminé",
+  "ba6df96fba37b6af": "présent",
   "b4761d662bed1fc9": "Impossible de créer un fork depuis la dernière réponse.",
   "57751c18098ce5bc": "Impossible de joindre cet environnement via Praxis Connect avec ce compte.",
   "2cab5cc58b8bf952": "Les versions des outils d’appareil n’ont pas été vérifiées.",
@@ -3759,6 +3782,17 @@
   "2623428ac6566efa": [["count"], " h"],
   "0494da6b334ce1dc": [["count"], " j"],
   "99176868269d7231": "Plus",
+  "a8c85cb7b6deb343": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", ", ["count"], " a besoin de vous"],
+        "many": [", ", ["count"], " ont besoin de vous"],
+        "other": [", ", ["count"], " ont besoin de vous"]
+      }
+    ]
+  ],
   "768276567a03861e": "Clore",
   "9d8419ae066f8832": "Réordonner",
   "a0e3354bdf2fe7d5": "Épingler",
@@ -6395,6 +6429,9 @@
   "a7bcc4ed3e4e3383": "Ce thème VS Code n’a pas de couleur « editor.background » ; impossible d’en dériver une palette.",
   "d8c6ecae71665200": "Ce projet prépare ses worktrees avec sa propre commande, que personne n’a approuvée telle qu’elle est écrite actuellement. Cette connexion ne peut pas l’approuver : approuvez-la depuis un client qui peut utiliser le terminal.",
   "10daa080e8af2b4c": "Impossible d’approuver la commande de disposition des worktrees.",
+  "a8fe96557edf70f8": "Sélecteur de bots dans le chat",
+  "1e8f8f72ebe572a3": "Afficher les bots dans la barre latérale",
+  "35b0c26048706eed": "Bot compagnon",
   "7870d94bcd6f41e8": [
     "Peut créer des agents : ",
     ["maxChildren"],
@@ -12438,6 +12475,13 @@
   "2bccae03f036416f": "Simulateur",
   "48c33209546ba35a": "Émulateur",
   "6e5333e2ae0c75fd": "Apparence",
+  "42c550438a206e01": "Couleur",
+  "bc8c7b1586dbb144": "Accessoire",
+  "0968b11226c22d7c": "Réaction",
+  "2b8dbfcf3c0a08c8": "Création du modèle",
+  "5276402d59f6fddc": "Aperçu d’une création de modèle",
+  "dcffec8b969048bd": "Utilisez les noms ci-dessus et trois réactions maximum. Collez une création JSON pour la tester avant de l’enregistrer.",
+  "6879a73dfbd2f16a": "Vérifiez les noms et le format JSON.",
   "f4ae9e9654a0e0dc": "Taille du texte",
   "0b93534fb5045600": "Filtre de couleur",
   "8a180a194cd718f9": "Orientation",
@@ -19851,6 +19895,7 @@
   "53943fffe1a49f5a": "Déposez un élément ici pour le masquer.",
   "a6fdb122dbfc803d": "espace",
   "fa7abddc6635a0c7": "Aperçu",
+  "830e85294dea19bf": "Appliquer le style",
   "25432b92f63341de": "Aléatoire",
   "819b8358f449c6c2": "Hauteur des lignes",
   "c29d5f2a4c4e6870": "Ajouter un hôte Simlock",
@@ -22970,6 +23015,33 @@
   "b64bad46b0393fcc": "lire l'exécution",
   "8779da9f65deb1b4": "filtrer",
   "115c69de3202f664": "Ouvrir",
+  "65f850d490058582": "Mémoriser une règle",
+  "109a710562fda190": [
+    "Chaque agent de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " peut s’en souvenir. Modifiez-la ou oubliez-la dans Réglages → Mémoire."
+  ],
+  "0582c51dc0edabab": [
+    "Enregistrée pour ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "fb31ffff5d4dd5ce": [
+    "De ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " :"
+  ],
+  "51829d20001814fb": "Enregistrer la règle",
+  "f510356291976f4f": "Annuler",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -24161,6 +24233,13 @@
   "d6f17990ff6c0213": "Profondeur maximale des enfants",
   "3343aa865332afdb": "Nombre maximal d’enfants",
   "8c30ddf6dd76a319": "Enregistrer le profil",
+  "c33e91a5750c38f2": ["Jouer avec ", ["name"]],
+  "1b5fc6a02df486b9": [
+    ["name"],
+    ", ",
+    ["mood"],
+    ". Faites glisser ou utilisez les flèches pour déplacer."
+  ],
   "6eff0e0f4ee7ad85": "Recherche de sa conversation…",
   "cc694b0d1e54b3ba": "Aucun message pour l’instant",
   "9f83d68c2b760a94": ["Vous : ", ["message"]],
@@ -24177,6 +24256,28 @@
     ]
   ],
   "03027d58fe8e299a": "Bots",
+  "956783a8f12c2707": "Rechercher par nom ou mission",
+  "6016ce1171d38b2f": "Modèle du fil",
+  "6807bfa18e5c46b6": "Dans le brouillon",
+  "f62d5adfcccc8e43": "Ajouter un autre bot",
+  "dc50eafd1db0e7d3": "Demander ici",
+  "998b13c084aee184": "Le bot reçoit le contexte du fil pour un tour. Votre agent actuel participe aussi. Vous pouvez modifier le message avant l’envoi.",
+  "a05b828b9b0ed481": "Demander une revue des modifications",
+  "9188f0608a8ebb58": "Aucun bot trouvé",
+  "15803be23a4fc975": "Nouveau bot",
+  "aed763efb0a6d555": "Nouveau fil",
+  "fdb07d6509f37d90": "Bot",
+  "5abb554ea475a149": "Bots dans ce fil",
+  "cd4dfd359217397e": ["Corrige les problèmes signalés par ", ["name"], "."],
+  "a1141cdc78e20ca5": ["Ouvrir le fil de ", ["name"]],
+  "80413a510d15c049": ["Masquer ", ["name"]],
+  "9251ccc5daf015ed": "ce projet",
+  "871a23ac9044dbae": "Règle",
+  "527df2d87d96b93f": "Les modifications du parseur nécessitent un test de régression",
+  "c7d4baedf4f204dd": "Rédiger la correction",
+  "4f0b69908bd4d2a5": "Revérifier",
+  "d32afc5aa06ee030": "Mémoriser",
+  "a36ad57e67a4b611": ["Apparence de ", ["name"]],
   "22bce906cfb793b2": "Nouveau bot",
   "c6e1d4f94545dc5a": "Archiver",
   "0eca67867baff532": "Erreur du serveur",
@@ -24189,6 +24290,13 @@
   "fdb25cd64c020cf0": "All tools and skills",
   "73ad60b228caddf8": ["Tools: ", ["tools"], " · Skills: ", ["skills"]],
   "513e3734f1686563": [["project"], " (supprimé)"],
+  "b6363a52eb8619d8": "Bots",
+  "00a9da5b9e1ba17a": "Sélecteur de bots dans le chat",
+  "bfbd5e979e7d94ad": "Afficher le sélecteur et les suggestions de bots en tapant @. Les brouillons gardent leurs mentions.",
+  "3a09821bab83279d": "Afficher les bots dans la barre latérale",
+  "c130d22dce81ad5d": "Garder les conversations dans leurs projets et ajouter des raccourcis au-dessus.",
+  "e3b4a2b14a8f33f6": "Bot compagnon",
+  "78c8c6cc004f523b": "Gardez un bot au-dessus de la conversation. Déplacez-le où vous voulez et cliquez dessus pour jouer.",
   "c4b6cacd294ab0e6": "Permet aux agents de voir et de contrôler les apps sur ce Mac via l’accessibilité et les captures d’écran. Nécessite aussi le mode accès complet et les autorisations macOS. Désactivé, les outils sont masqués.",
   "0529ffb6aadfac9f": "beta mac macos contrôle ordinateur bureau apps accessibilité capture écran clic saisir touche fenêtre"
 }

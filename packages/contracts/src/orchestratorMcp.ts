@@ -7,6 +7,7 @@ import {
   AgentProfile,
   AgentProfileAuditEvent,
   AgentProfileChildCreateInput,
+  BotAppearance,
   AgentProfileId,
   AgentProfileInstructions,
   AgentProfileSummary,
@@ -403,6 +404,12 @@ export const OrchestratorMcpBotCreateResult = Schema.Struct({
   auditEvent: AgentProfileAuditEvent,
 });
 export type OrchestratorMcpBotCreateResult = typeof OrchestratorMcpBotCreateResult.Type;
+
+export const OrchestratorMcpBotSetLookInput = Schema.Struct({ appearance: BotAppearance });
+export type OrchestratorMcpBotSetLookInput = typeof OrchestratorMcpBotSetLookInput.Type;
+
+export const OrchestratorMcpBotSetLookResult = Schema.Struct({ profile: AgentProfileSummary });
+export type OrchestratorMcpBotSetLookResult = typeof OrchestratorMcpBotSetLookResult.Type;
 
 export const OrchestratorMcpBotListInput = Schema.Struct({
   includeArchived: Schema.optional(Schema.Boolean),

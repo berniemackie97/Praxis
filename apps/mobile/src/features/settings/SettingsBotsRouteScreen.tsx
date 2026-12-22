@@ -1,3 +1,10 @@
+import {
+  botAppearance,
+  botPortrait,
+  cycleBotAppearance,
+} from "@t3tools/client-runtime/state/bot-appearance";
+import type { BotAppearance } from "@t3tools/contracts";
+import { SvgXml } from "react-native-svg";
 import { useAtomValue } from "@effect/atom-react";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import {
@@ -5,7 +12,6 @@ import {
   botConversationScope,
   botConversationThread,
   botLaunchProjectId,
-  botMonogram,
   botOrchestrationLabel,
   botProjectChoices,
   botRowMeta,
@@ -32,24 +38,15 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { appAtomRegistry } from "../../state/atom-registry";
 import { agentProfileAtoms, agentProfilesUpdateCommand } from "../../state/agentProfiles";
 import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
-import { mobilePreferencesAtom } from "../../state/preferences";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { olderSettledThreads, threadFamilies } from "../../state/threads";
 import { createNewTaskDraft, updateComposerDraftSettings } from "../../state/use-composer-drafts";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
-
-/** A bot's face: its initial in the app's accent, as the web's BotAvatar does with a palette. */
-function BotMonogram(props: { readonly profile: Pick<AgentProfileSummary, "name"> }) {
-  return (
-    <View className="size-6 items-center justify-center rounded-full bg-accent">
-      <Text textRole="footnote" className="font-t3-medium text-accent-foreground">
-        {botMonogram(props.profile.name)}
-      </Text>
-    </View>
-  );
-}
 
 /**
  * One bot's latest conversation, from the loaded thread list and then from the server by profile
@@ -108,6 +105,9 @@ function BotRow(props: {
     thread === null
       ? gt`Start a conversation`
       : (meta.lastMessage?.text ?? meta.title ?? gt`Conversation`);
+  const [preview, setPreview] = useState<BotAppearance | null>(null);
+  const look = preview ?? botAppearance(props.bot);
+  const cycle = (field: keyof BotAppearance) => setPreview(cycleBotAppearance(look, field));
   const projectLabel =
     props.bot.projectIds.length === 0
       ? gt`Everywhere`
@@ -134,7 +134,7 @@ function BotRow(props: {
                 },
               )}`,
             })}
-        leading={<BotMonogram profile={props.bot} />}
+        leading={<SvgXml xml={botPortrait(look)} width={34} height={34} />}
         onPress={() => props.onPressBot(props.bot, thread)}
         {...(activity === "idle"
           ? {}
@@ -146,6 +146,62 @@ function BotRow(props: {
               ),
             })}
       />
+      {props.canUpdate ? (
+        <>
+          <ListActionRow
+            label={gt`Appearance`}
+            detail={preview ? "▾" : "▸"}
+            onPress={() => {
+              setPreview(preview ? null : botAppearance(props.bot));
+            }}
+          />
+          {preview ? (
+            <>
+              <ListActionRow
+                label={gt`Character`}
+                detail={look.character}
+                onPress={() => {
+                  cycle("character");
+                }}
+              />
+              <ListActionRow
+                label={gt`Color`}
+                detail={look.color}
+                onPress={() => {
+                  cycle("color");
+                }}
+              />
+              <ListActionRow
+                label={gt`Accessory`}
+                detail={look.accessory}
+                onPress={() => {
+                  cycle("accessory");
+                }}
+              />
+              <ListActionRow
+                label={gt`Reaction`}
+                detail={look.gesture.join(" + ")}
+                onPress={() => {
+                  cycle("gesture");
+                }}
+              />
+              <ListActionRow
+                label={gt`Apply look`}
+                onPress={() => {
+                  props.onUpdate({ appearance: preview });
+                  setPreview(null);
+                }}
+              />
+              <ListActionRow
+                label={gt`Cancel`}
+                onPress={() => {
+                  setPreview(null);
+                }}
+              />
+            </>
+          ) : null}
+        </>
+      ) : null}
       <ListActionRow
         label={gt`Projects`}
         description={`${projectLabel}${
@@ -256,6 +312,8 @@ function BotRows(props: {
 export function SettingsBotsRouteScreen() {
   const gt = useGT();
   const { selectedTargets } = useSettingsEnvironmentFilter();
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
   const projects = useProjects();
   const serverConfigs = useServerConfigs();
   const threads = useThreadShells();
@@ -276,7 +334,6 @@ export function SettingsBotsRouteScreen() {
       });
       return;
     }
-    const preferences = appAtomRegistry.get(mobilePreferencesAtom);
     const last = AsyncResult.isSuccess(preferences)
       ? preferences.value.lastThreadProject
       : undefined;
@@ -328,6 +385,16 @@ export function SettingsBotsRouteScreen() {
         className="flex-1"
         contentContainerClassName="gap-6 px-5 pt-4 pb-8"
       >
+        <SettingsSection title={gt`Bot companion`}>
+          <SettingsSwitchRow
+            label={gt`Show in threads`}
+            subtitle={gt`Keep a bot over the conversation. Drag it anywhere, and tap it to play.`}
+            value={
+              AsyncResult.isSuccess(preferences) && preferences.value.botCompanionEnabled === true
+            }
+            onValueChange={(botCompanionEnabled) => void savePreferences({ botCompanionEnabled })}
+          />
+        </SettingsSection>
         {selectedTargets.map((target) => {
           const environmentProjects = projects
             .filter((project) => project.environmentId === target.environmentId)

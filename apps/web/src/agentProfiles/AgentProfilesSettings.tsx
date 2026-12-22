@@ -46,10 +46,16 @@ import {
   type AgentProfileDraft,
 } from "./agentProfileDraft";
 import { agentProfileLineage } from "./agentProfileLineage";
+import { BotAvatar } from "./BotAvatar";
+import { BotStudio } from "./BotStudio";
+import { useBotCompanionEnabled, useBotRoster, useBotShortcuts } from "./botPreferences";
 import { useAgentProfiles } from "./useAgentProfiles";
 
 export function AgentProfilesSettings() {
   const gt = useGT();
+  const [roster, setRoster] = useBotRoster();
+  const [shortcuts, setShortcuts] = useBotShortcuts();
+  const [companion, setCompanion] = useBotCompanionEnabled();
   const m = useMessages();
   const environmentId = usePrimaryEnvironmentId();
   const { profiles, error, get, create, update, setArchived } = useAgentProfiles(environmentId);
@@ -112,6 +118,48 @@ export function AgentProfilesSettings() {
 
   return (
     <SettingsPageContainer>
+      <SettingsSection title={<T>Bots</T>}>
+        <SettingsRow
+          title={<T>Bot picker in chat</T>}
+          description={
+            <T>
+              Show the picker and bot suggestions when typing @. Existing drafts keep their
+              mentions.
+            </T>
+          }
+          control={
+            <Switch
+              aria-label={gt`Bot picker in chat`}
+              checked={shortcuts}
+              onCheckedChange={(v) => setShortcuts(v)}
+            />
+          }
+        />
+        <SettingsRow
+          title={<T>Show bots in the sidebar</T>}
+          description={<T>Keep conversations in their projects and add shortcuts above them.</T>}
+          control={
+            <Switch
+              aria-label={gt`Show bots in the sidebar`}
+              checked={roster}
+              onCheckedChange={(v) => setRoster(v)}
+            />
+          }
+        />
+        <SettingsRow
+          title={<T>Bot companion</T>}
+          description={
+            <T>Keep a bot over the conversation. Drag it anywhere, and click it to play.</T>
+          }
+          control={
+            <Switch
+              aria-label={gt`Bot companion`}
+              checked={companion}
+              onCheckedChange={(v) => setCompanion(v)}
+            />
+          }
+        />
+      </SettingsSection>
       <SettingsSection
         title={<T>Agent profiles</T>}
         description={
@@ -155,7 +203,8 @@ export function AgentProfilesSettings() {
                     key={`${group.projectId ?? "unassigned"}:${profile.id}`}
                     title={
                       <span className="flex items-center gap-2">
-                        {profile.name}
+                        <BotAvatar profile={profile} size="lg" />
+                        <span>{profile.name}</span>
                         {profile.archivedAt != null ? <T>· archived</T> : null}
                       </span>
                     }
@@ -202,6 +251,7 @@ export function AgentProfilesSettings() {
                         </Button>
                       ) : (
                         <span className="flex items-center gap-2">
+                          <BotStudio profile={profile} environmentId={environmentId} />
                           <Button
                             size="sm"
                             variant="ghost"

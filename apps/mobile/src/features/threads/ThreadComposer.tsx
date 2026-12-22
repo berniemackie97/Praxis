@@ -1,3 +1,6 @@
+import { BOT_REVIEW_REQUEST, botRequestDraft } from "@t3tools/client-runtime/state/bot-reviews";
+import { useProjectBots } from "../../state/agentProfiles";
+import { insertBotDraft } from "./insertBotDraft";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
@@ -304,6 +307,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const messages = useMessages();
   const project = useProject(scopeProjectRef(props.environmentId, props.selectedThread.projectId));
   const projects = useProjects();
+  const bots = useProjectBots(props.environmentId, props.selectedThread.projectId);
   const { themeVariables: materialTheme } = useAppearancePreferences();
   const composerPanel = materialTheme["--color-composer-panel"];
   const navigation = useNavigation();
@@ -505,6 +509,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   };
   const composerMenu = useComposerCommandMenu({
     projects,
+    bots,
     draftMessage: draftMessage,
     ownerKey: composerDraftKey,
     environmentId: props.environmentId,
@@ -1120,6 +1125,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 }
                 onPickMedia={props.onPickDraftMedia}
                 onPickFiles={props.onPickDraftFiles}
+                bots={bots}
+                onAskBot={(profileId, review) => {
+                  insertBotDraft(
+                    composerDraftKey,
+                    botRequestDraft(profileId, review ? messages(BOT_REVIEW_REQUEST) : ""),
+                  );
+                  inputRef.current?.focus();
+                }}
                 {...(canAddSecret
                   ? {
                       onAddSecret: () =>

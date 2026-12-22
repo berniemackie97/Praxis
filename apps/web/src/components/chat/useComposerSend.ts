@@ -116,7 +116,7 @@ import {
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { agentProfilesCreateCommand } from "../../state/agentProfiles";
 import { useAgentProfilesList } from "~/agentProfiles/useAgentProfilesList";
-import { botCallInProfileIds, parentTextForBotCallIns } from "./composerBotMentions";
+import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
 import { botLaunchAfterCreate, planBotSend } from "../../agentProfiles/botDraftSend";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { startComposerTurn, threadEnvironment } from "../../state/threads";
@@ -1236,10 +1236,9 @@ export function useComposerSend(input: ComposerSendInput) {
     const messageCreatedAt = new Date().toISOString();
     // The server calls mentioned bots in with the message. The parent reads each mention as a
     // name, not as the chip's profile-id token.
-    const calledInBots = botCallInProfileIds(messageTextForSend);
-    const parentMessageText = parentTextForBotCallIns(
+    const { text: parentMessageText, botCallIns } = prepareBotCallIns(
       messageTextForSend,
-      (profileId) => botProfiles.find((profile) => profile.id === profileId)?.name,
+      botProfiles,
     );
     const outgoingMessageText = formatOutgoingPrompt({
       provider: ctxSelectedProvider,
@@ -1815,7 +1814,7 @@ export function useComposerSend(input: ComposerSendInput) {
           interactionMode: DEFAULT_INTERACTION_MODE,
           dispatchMode: turnDispatchMode,
           ...(agentProfileId === null ? {} : { agentProfileId }),
-          ...(calledInBots.length === 0 ? {} : { botCallIns: calledInBots }),
+          ...(botCallIns === undefined ? {} : { botCallIns }),
           ...(freshArm === undefined ? {} : { freshContext: true }),
           ...(bootstrap ? { bootstrap } : {}),
           createdAt: messageCreatedAt,

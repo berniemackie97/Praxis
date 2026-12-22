@@ -5,11 +5,50 @@ conversation with a bot opens an ordinary thread that runs as that profile, and 
 copy of the profile from when it started, so editing the bot later never changes a live
 conversation. Start a fresh conversation to pick up the edit.
 
+Bots are optional. Ordinary threads work the same whether or not you use them.
+
+## Ask a bot from a thread
+
+On web and desktop, the bot button beside the attach button appears once a bot is available in the
+current project. Pick a bot, then:
+
+- **Ask here** adds its mention to your draft. Sending the message shares the thread with the bot
+  for one turn, and the thread's own agent also runs.
+- **New thread** opens a separate draft with that bot, without this thread's history.
+
+On mobile, the **+** button beside the message box has **Ask a bot** and **Ask for a review**.
+
+You can also type `@` and the bot's name on any device. To hide the web and desktop button and the `@` suggestions, turn off
+**Bot picker in chat** in **Settings → Agent profiles**.
+
+## Reviews and rechecks
+
+Bots you asked in appear above the message box with what they are doing and the start of their
+answer. A bot asked for a review ends up as **Clear** or **Changes needed**. From there:
+
+- **Draft fix** writes a request for the thread's agent into your message. Nothing is sent until
+  you send it.
+- **Recheck** asks the same bot to look again. **Changes needed** stays until it does, or until you
+  dismiss it. Other answers leave with your next message.
+- **Remember** saves a rule for the project, written by you, that its agents can recall. The bot's
+  answer is kept with the rule as its source. Remove rules in **Settings → Memory**.
+- **Open** shows the bot's own thread.
+
+## Bot companion
+
+A bot can sit over the open conversation and show whether the thread is working, done or needs you.
+Drag it anywhere, and click or tap it to play its reaction. It is off until you turn on **Bot
+companion** in **Settings → Agent profiles**, or in **Settings → Agents → Bots** on mobile.
+
 ## Bots in the sidebar
 
-The bots above your thread lists each show their latest conversation. Select one to open it, or
-select **New bot** to make another. Bots are grouped by the projects they work in, with unassigned
-bots first; there is no single lead bot.
+Bot conversations are listed with the other threads in their project. To also show your bots above
+the thread lists, turn on **Show bots in the sidebar** in **Settings → Agent profiles**. Each bot
+there shows its latest conversation. Select one to open it, or select **New bot** to make another.
+Bots are grouped by the projects they work in, with unassigned bots first; there is no single lead
+bot.
+
+Both settings apply to the browser or desktop app you change them in.
 
 On mobile, **Settings → Agents → Bots** lists each bot of every connected environment, grouped the
 same way. Expand a bot's projects to assign or unassign it, and tap its orchestration line to cycle
@@ -17,6 +56,18 @@ the hint.
 
 Mention a bot in a message with `@` and its name to call it into the current turn as a delegated
 helper. The helper runs with the same limits as the thread that called it.
+
+## Appearance
+
+Each bot has a character, color, accessory and reaction. Change them with the palette button in the
+bot picker or in **Settings → Agent profiles**, or under the bot in the mobile **Bots** list. On web
+and desktop, select a bot's portrait to play its reaction.
+
+A bot can also change its own look: ask it to in a conversation with it. It cannot change another
+bot's.
+
+To let another model design a look, ask it for JSON that uses the names shown in the editor, then paste it
+under **Preview a design from a model**. Nothing is saved until you select **Apply look**.
 
 ## Projects
 
