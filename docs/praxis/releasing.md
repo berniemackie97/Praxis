@@ -14,9 +14,14 @@ T3CODE_DESKTOP_UPDATE_REPOSITORY=berniemackie97/Praxis vp run dist:desktop:dmg:a
 # 3. Re-sign with the local certificate and regenerate latest-mac.yml.
 scripts/sign-local-mac.sh
 
-# 4. Publish.
+# 4. Rebuild the blockmaps, because signing replaced the ZIP and DMG they describe.
+node -e 'const {buildBlockMap}=require(process.argv[1]);(async()=>{for(const f of process.argv.slice(2))await buildBlockMap(f,"gzip",f+".blockmap")})()' \
+  "$(ls -d "$PWD"/node_modules/.pnpm/app-builder-lib*/node_modules/app-builder-lib/out/targets/blockmap/blockmap.js | head -1)" \
+  "$PWD"/release/Praxis-<version>-arm64.zip "$PWD"/release/Praxis-<version>-arm64.dmg
+
+# 5. Publish.
 gh release create v<version> --repo berniemackie97/Praxis \
-  release/Praxis-<version>-arm64.dmg release/Praxis-<version>-arm64.zip release/latest-mac.yml
+  release/Praxis-<version>-arm64.{dmg,zip}{,.blockmap} release/latest-mac.yml
 ```
 
 The updater follows the **stable** channel. The release must be a normal GitHub release, not a
@@ -44,6 +49,14 @@ cd android && ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a \
 
 The APK keeps upstream's `com.t3tools.t3code` package name and is signed with the local Android debug
 keystore. It cannot install over the Google Play build and only updates over itself.
+
+The Nitro client is a separate app, `com.t3tools.nitrotrial`. Raise the version code by one each release:
+
+```sh
+vp run --filter @t3tools/mobile-nitro prepare:native
+cd apps/mobile-nitro/android && ./gradlew :app:assembleRelease \
+  -PnitroUIAbis=arm64-v8a -PnitroVersionCode=<code> -PnitroVersionName=<version>
+```
 
 ## Marketing site
 
