@@ -5,6 +5,7 @@ import {
   type ProviderSkillSourceKind,
 } from "@t3tools/client-runtime/providerSkills";
 import {
+  type BotAppearance,
   type AgentProfileId,
   type EnvironmentId,
   type EnvironmentMachineKind,
@@ -63,7 +64,7 @@ export type ComposerCommandItem =
       id: string;
       type: "bot";
       profileId: AgentProfileId;
-      appearance?: import("@t3tools/contracts").BotAppearance;
+      appearance?: BotAppearance;
       label: string;
       description: string;
     }

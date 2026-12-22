@@ -80,9 +80,7 @@ function Editor({ profile, environmentId, close }: StudioProps & { readonly clos
         </DialogHeader>
         <DialogPanel>
           <div className="grid gap-3 text-sm">
-            <div className="rounded-2xl bg-linear-to-b from-muted/30 to-muted py-3">
-              <BotPortrait key={JSON.stringify(look)} look={look} name={profile.name} />
-            </div>
+            <BotPortrait key={JSON.stringify(look)} look={look} name={profile.name} />
             <div className="grid grid-cols-6 gap-1">
               {BOT_CHARACTERS.map((character) => (
                 <button
@@ -124,7 +122,7 @@ function Editor({ profile, environmentId, close }: StudioProps & { readonly clos
                   </button>
                 ))}
               </div>
-            </fieldset>{" "}
+            </fieldset>
             {(
               [
                 ["accessory", gt`Accessory`, BOT_ACCESSORIES],
