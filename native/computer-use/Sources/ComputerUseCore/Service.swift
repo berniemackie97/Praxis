@@ -342,6 +342,11 @@ public final class ComputerUseService {
     )
   }
 
+  private func allowed(_ app: NSRunningApplication) throws -> NSRunningApplication {
+    try SensitiveApps.check(app.bundleIdentifier)
+    return app
+  }
+
   private func resolveApp(_ query: String, launch: Bool) async throws -> NSRunningApplication {
     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else {
@@ -368,13 +373,13 @@ public final class ComputerUseService {
       }
       if matches.count > 1 {
         let active = matches.filter(\.isActive)
-        if active.count == 1 { return active[0] }
+        if active.count == 1 { return try allowed(active[0]) }
         throw ComputerUseFailure(
           "app_ambiguous",
           "Several running apps are named \(name). Pass a bundle identifier or full app path."
         )
       }
-      if let match = matches.first { return match }
+      if let match = matches.first { return try allowed(match) }
       for directory in [
         "/Applications", "/System/Applications", "/System/Applications/Utilities",
         NSHomeDirectory() + "/Applications",
@@ -390,8 +395,8 @@ public final class ComputerUseService {
 
     if let bundleIdentifier {
       let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
-      if let active = running.first(where: \.isActive) { return active }
-      if let first = running.first { return first }
+      if let active = running.first(where: \.isActive) { return try allowed(active) }
+      if let first = running.first { return try allowed(first) }
     }
     guard launch else {
       throw ComputerUseFailure(
@@ -405,12 +410,13 @@ public final class ComputerUseService {
         "No installed app matches \(trimmed). Pass a full .app path or bundle identifier."
       )
     }
+    let launchURL = try SensitiveApps.launchURL(candidate: candidateURL, expected: bundleIdentifier)
+    let launched: NSRunningApplication
     do {
       let configuration = NSWorkspace.OpenConfiguration()
       configuration.activates = true
-      return try await NSWorkspace.shared.openApplication(
-        at: candidateURL,
-        configuration: configuration
+      launched = try await NSWorkspace.shared.openApplication(
+        at: launchURL, configuration: configuration
       )
     } catch {
       throw ComputerUseFailure(
@@ -418,6 +424,7 @@ public final class ComputerUseService {
         "Could not start \(candidateURL.lastPathComponent): \(error.localizedDescription)"
       )
     }
+    return try allowed(launched)
   }
 
   private func requireAccessibility() throws {
@@ -462,14 +469,17 @@ public final class ComputerUseService {
   ) throws -> AppSession {
     try requireUsableSession()
     let key = SessionKey(threadId: threadId, pid: app.processIdentifier)
-    if let existing = sessions.get(key, isAlive: { !$0.running.isTerminated }) {
+    try SensitiveApps.validateProcess(
+      app, current: NSRunningApplication(processIdentifier: key.pid)
+    )
+    if let existing = sessions.get(key, isAlive: { !$0.running.isTerminated && $0.running == app }) {
       if shouldRefresh {
         try refreshWindow(for: existing)
       }
       existing.lastUsed = Date()
       return existing
     }
-    let axApplication = Accessibility.application(pid: app.processIdentifier)
+    let axApplication = Accessibility.application(pid: key.pid)
     guard let window = Accessibility.keyWindow(axApplication) else {
       throw ComputerUseFailure(
         "window_unavailable",
@@ -891,8 +901,7 @@ public final class ComputerUseService {
       throw ComputerUseFailure("invalid_argument", "press_key needs key.")
     }
     let parsed = try KeyParser.parse(key)
-    try Input.activate(app)
-    try Input.press(parsed)
+    try Input.press(parsed, post: Input.keyboardPoster(for: app))
     return try JSONBridge.value(
       actionPayload(
         app: app,
@@ -912,8 +921,7 @@ public final class ComputerUseService {
     guard text.count <= 4_000 else {
       throw ComputerUseFailure("invalid_argument", "text exceeds the 4000-character limit.")
     }
-    try Input.activate(app)
-    try Input.type(text)
+    try Input.type(text, post: Input.keyboardPoster(for: app))
     return try JSONBridge.value(
       actionPayload(
         app: app,
@@ -936,16 +944,17 @@ public final class ComputerUseService {
     } else if trimmed.contains("."), !trimmed.contains(" ") {
       bundleIdentifier = trimmed
     }
+    try SensitiveApps.check(bundleIdentifier)
     if let bundleIdentifier {
       if let active = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
         .first(where: \.isActive)
       {
-        return active
+        return try allowed(active)
       }
       if let first = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
         .first
       {
-        return first
+        return try allowed(first)
       }
     }
     let matches = NSWorkspace.shared.runningApplications.filter {
@@ -955,7 +964,7 @@ public final class ComputerUseService {
           || $0.bundleURL?.path == trimmed)
     }
     if matches.count > 1 {
-      if let active = matches.first(where: \.isActive) { return active }
+      if let active = matches.first(where: \.isActive) { return try allowed(active) }
       throw ComputerUseFailure(
         "app_ambiguous",
         "Several running apps match \(trimmed). Pass a bundle identifier or full app path."
@@ -967,7 +976,7 @@ public final class ComputerUseService {
         "\(trimmed) is not running. Call get_app_state first."
       )
     }
-    return app
+    return try allowed(app)
   }
 
   private func emit(_ response: HelperResponse) {

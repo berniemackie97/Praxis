@@ -157,7 +157,21 @@ public enum Input {
     return segments
   }
 
-  public static func press(_ parsed: ParsedKey) throws {
+  static func keyboardPoster(
+    for app: NSRunningApplication,
+    frontmost: @escaping () -> NSRunningApplication? = { NSWorkspace.shared.frontmostApplication },
+    send: @escaping (CGEvent, pid_t) -> Void = { $0.postToPid($1) }
+  ) throws -> (CGEvent) throws -> Void {
+    try SensitiveApps.check(frontmost()?.bundleIdentifier)
+    try activate(app)
+    return { event in
+      try SensitiveApps.validateProcess(app, current: frontmost())
+      // Focus can change between the check and delivery. Never route keys globally.
+      send(event, app.processIdentifier)
+    }
+  }
+
+  static func press(_ parsed: ParsedKey, post: (CGEvent) throws -> Void) throws {
     let source = CGEventSource(stateID: .hidSystemState)
     var active: CGEventFlags = []
     for code in parsed.modifierKeyCodes {
@@ -166,7 +180,7 @@ public enum Input {
         throw ComputerUseFailure("internal_error", "Could not create a modifier key event.")
       }
       event.flags = active
-      event.post(tap: .cghidEventTap)
+      try post(event)
     }
     guard
       let down = CGEvent(keyboardEventSource: source, virtualKey: parsed.keyCode, keyDown: true),
@@ -175,9 +189,9 @@ public enum Input {
       throw ComputerUseFailure("internal_error", "Could not create a keyboard event.")
     }
     down.flags = parsed.flags
-    down.post(tap: .cghidEventTap)
+    try post(down)
     up.flags = parsed.flags
-    up.post(tap: .cghidEventTap)
+    try post(up)
     for code in parsed.modifierKeyCodes.reversed() {
       active.remove(flag(for: code))
       guard let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)
@@ -185,17 +199,17 @@ public enum Input {
         throw ComputerUseFailure("internal_error", "Could not create a modifier release event.")
       }
       event.flags = active
-      event.post(tap: .cghidEventTap)
+      try post(event)
     }
   }
 
-  public static func type(_ text: String) throws {
+  static func type(_ text: String, post: (CGEvent) throws -> Void) throws {
     for segment in typeSegments(for: text) {
       switch segment {
       case .returnKey:
-        try press(try KeyParser.parse("Return"))
+        try press(try KeyParser.parse("Return"), post: post)
       case .tabKey:
-        try press(try KeyParser.parse("Tab"))
+        try press(try KeyParser.parse("Tab"), post: post)
       case let .unicode(chunk):
         let source = CGEventSource(stateID: .hidSystemState)
         guard
@@ -205,8 +219,8 @@ public enum Input {
           throw ComputerUseFailure("internal_error", "Could not create a Unicode keyboard event.")
         }
         down.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: chunk)
-        down.post(tap: .cghidEventTap)
-        up.post(tap: .cghidEventTap)
+        try post(down)
+        try post(up)
         usleep(2_000)
       }
     }
