@@ -44,6 +44,36 @@ public struct Deadline: Sendable {
 }
 
 public enum Interaction {
+  static func clickCount(_ value: JSONValue?) throws -> Int {
+    guard let count = (value ?? .number(1)).intValue, (1...3).contains(count) else {
+      throw ComputerUseFailure("invalid_argument", "clickCount must be between 1 and 3.")
+    }
+    return count
+  }
+
+  static func scrollPages(_ value: JSONValue?) throws -> Double {
+    guard let pages = (value ?? .number(1)).doubleValue, (0.01...20).contains(pages) else {
+      throw ComputerUseFailure("invalid_argument", "pages must be between 0.01 and 20.")
+    }
+    return pages
+  }
+
+  static func scrollDelta(frame: CGRect, direction: String, pages: Double) throws -> CGVector {
+    let span = direction == "up" || direction == "down" ? frame.size.height : frame.size.width
+    guard span.isFinite, span > 0, frame.midX.isFinite, frame.midY.isFinite else {
+      throw ComputerUseFailure("action_not_supported", "The element has invalid scroll bounds.")
+    }
+    let pixels = min(max(span * pages, 1), 10_000)
+    switch direction {
+    case "up": return CGVector(dx: 0, dy: pixels)
+    case "down": return CGVector(dx: 0, dy: -pixels)
+    case "left": return CGVector(dx: pixels, dy: 0)
+    case "right": return CGVector(dx: -pixels, dy: 0)
+    default:
+      throw ComputerUseFailure("invalid_argument", "direction must be up, down, left or right.")
+    }
+  }
+
   /** Whether an element's center lies outside the window and must be scrolled into view first. */
   public static func needsReveal(frame: CGRect, windowFrame: CGRect) -> Bool {
     guard frame.width > 0, frame.height > 0, windowFrame.width > 0, windowFrame.height > 0 else {

@@ -266,6 +266,68 @@ final class ServiceTests: XCTestCase {
     )
   }
 
+  func testCaptureFitsBothPixelLimitsWithoutUpscaling() throws {
+    for (width, height, scale, expectedWidth, expectedHeight) in [
+      (400, 300, 2, 800, 600), (400, 300, 1, 400, 300),
+      (2000, 500, 2, 1568, 392), (500, 2000, 1, 392, 1568),
+      (1000, 1000, 2, 1072, 1072), (1, 4000, 1, 1, 1568),
+    ] {
+      let frame = CGRect(x: 0, y: 0, width: width, height: height)
+      let config = try Screenshot.configuration(frame: frame, scale: CGFloat(scale))
+      XCTAssertEqual(config.width, expectedWidth)
+      XCTAssertEqual(config.height, expectedHeight)
+      XCTAssertTrue(config.ignoreShadowsSingleWindow)
+    }
+    XCTAssertThrowsError(try Screenshot.configuration(frame: .zero, scale: 2))
+    let frame = CGRect(x: 0, y: 0, width: 10, height: 20)
+    XCTAssertThrowsError(try Screenshot.configuration(frame: frame, scale: .infinity))
+  }
+
+  func testDownscaledCoordinatesUseBothRoundedAxesAndExcludeFarEdges() throws {
+    let frame = CGRect(x: -1700, y: 100, width: 1512, height: 982)
+    let config = try Screenshot.configuration(frame: frame, scale: 2)
+    let size = CGSize(width: config.width, height: config.height)
+    XCTAssertLessThanOrEqual(config.width * config.height, 1_150_000)
+    func map(_ x: CGFloat, _ y: CGFloat) throws -> CGPoint {
+      try CoordinateMapper.screenPoint(windowFrame: frame, screenshotSize: size, x: x, y: y)
+    }
+    XCTAssertEqual(try map(0, 0), frame.origin)
+    let center = try map(size.width / 2, size.height / 2)
+    XCTAssertEqual(center.x, frame.midX, accuracy: 0.0001)
+    XCTAssertEqual(center.y, frame.midY, accuracy: 0.0001)
+    XCTAssertTrue(frame.contains(try map(size.width - 1, size.height - 1)))
+    XCTAssertThrowsError(try map(size.width, 0))
+    XCTAssertThrowsError(try map(0, size.height))
+    XCTAssertThrowsError(try map(-1, 0))
+    XCTAssertThrowsError(try map(0, .nan))
+  }
+
+  func testMalformedMouseAmountsNeverDefaultToAnAction() throws {
+    XCTAssertEqual(try Interaction.clickCount(nil), 1)
+    XCTAssertEqual(try Interaction.clickCount(.number(3)), 3)
+    for value in [0, 1.5, 4, Double.greatestFiniteMagnitude] {
+      XCTAssertThrowsError(try Interaction.clickCount(.number(value)))
+    }
+    XCTAssertEqual(try Interaction.scrollPages(nil), 1)
+    XCTAssertEqual(try Interaction.scrollPages(.number(0.01)), 0.01)
+    XCTAssertThrowsError(try Interaction.scrollPages(.null))
+    XCTAssertThrowsError(try Interaction.scrollPages(.number(0)))
+    XCTAssertThrowsError(try Interaction.scrollPages(.number(21)))
+  }
+
+  func testScrollUsesElementPagesOnTheRequestedAxisWithinBounds() throws {
+    let frame = CGRect(x: 0, y: 0, width: 800, height: 40)
+    func delta(_ direction: String, _ pages: Double) throws -> CGVector {
+      try Interaction.scrollDelta(frame: frame, direction: direction, pages: pages)
+    }
+    XCTAssertEqual(try delta("up", 0.01), CGVector(dx: 0, dy: 1))
+    XCTAssertEqual(try delta("down", 0.5), CGVector(dx: 0, dy: -20))
+    XCTAssertEqual(try delta("left", 1), CGVector(dx: 800, dy: 0))
+    XCTAssertEqual(try delta("right", 20), CGVector(dx: -10_000, dy: 0))
+    XCTAssertThrowsError(try delta("diagonal", 1))
+    XCTAssertThrowsError(try Interaction.scrollDelta(frame: .zero, direction: "up", pages: 1))
+  }
+
   func testCoordinateMapperUsesUpdatedFrameAndRejectsClearedScreenshot() throws {
     let movedPoint = try CoordinateMapper.screenPoint(
       windowFrame: CGRect(x: 300, y: 150, width: 500, height: 400),

@@ -140,3 +140,28 @@ loop. Records describe decisions, not a chronological transcript.
 - **Verification:** `swift test --package-path native/computer-use` -> 31/31.
 - **Next:** App-scope approval (session + persistent allowlist), per-action
   approval, and the approval card.
+
+## 0011 - Adapt Claude input and capture behavior
+
+- **Question:** Which [Claude actions](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)
+  and [executor behaviors](https://github.com/anthropics/claude-quickstarts/blob/main/computer-use-demo/computer_use_demo/tools/computer.py)
+  fit the ten [Praxis tools](behavioral-spec.md#4-praxis-semantics)?
+- **Decision:** Keep the Codex MCP schemas, result shapes and consent checks.
+  Skip full-display capture and global input targeting because they would lose
+  the selected app and AX window boundary. Use the lower documented image
+  budget across providers because the helper receives no model identifier.
+
+| Claude action or mechanism                                                  | Praxis decision                                                                                                                                                                    |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `screenshot` and coordinate scaling                                         | Adapted in `get_app_state`. Fit the shadow-free window within 1,568 px per side and 1,150,000 pixels. Map `click` and `drag` using actual PNG dimensions, excluding the far edges. |
+| `key`                                                                       | `press_key` already handles `Return`, `KP_0`, `ctrl+s` and `alt+Tab`. Added punctuation and keypad aliases.                                                                        |
+| `type`                                                                      | Adapted `type_text` chunking to keep graphemes together when they fit. Larger clusters split at scalar boundaries.                                                                 |
+| `left_click`, `right_click`, `middle_click`, `double_click`, `triple_click` | Covered by `click.mouse_button` and `click_count` (1–3). Invalid counts fail.                                                                                                      |
+| `left_click_drag`                                                           | Covered by `drag` with explicit endpoints.                                                                                                                                         |
+| `scroll`                                                                    | All four directions covered. Keep element-relative `pages` (0.01–20, capped at 10,000 points). Reject invalid amounts and geometry. Wheel ticks and point targeting have no field. |
+| `zoom`, `wait`, `hold_key`, key repeat, pointer modifiers                   | Skipped. No region, duration, repeat or pointer modifier fields.                                                                                                                   |
+| `cursor_position`, `mouse_move`, `left_mouse_down`, `left_mouse_up`         | Skipped. No cursor query, standalone move or held-button state across calls.                                                                                                       |
+| Batch actions                                                               | Skipped. Ordered execution with stop-on-error needs a batch boundary.                                                                                                              |
+| Praxis-only operations                                                      | `list_apps`, `perform_secondary_action`, `set_value` and `select_text` stay unchanged.                                                                                             |
+
+- **Verification:** See [conformance.md](conformance.md#claude-input-and-capture).

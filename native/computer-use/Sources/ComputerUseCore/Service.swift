@@ -202,22 +202,28 @@ public enum CoordinateMapper {
     x: Double,
     y: Double
   ) throws -> CGPoint {
-    guard screenshotSize.width > 0, screenshotSize.height > 0 else {
+    guard let width = Int(exactly: screenshotSize.width),
+      let height = Int(exactly: screenshotSize.height),
+      width > 0, height > 0
+    else {
       throw ComputerUseFailure(
         "stale_element",
         "No screenshot is available for coordinate mapping. Call get_app_state first."
       )
     }
-    guard windowFrame.width > 0, windowFrame.height > 0 else {
+    guard windowFrame.origin.x.isFinite, windowFrame.origin.y.isFinite,
+      windowFrame.size.width > 0, windowFrame.size.height > 0,
+      windowFrame.maxX.isFinite, windowFrame.maxY.isFinite
+    else {
       throw ComputerUseFailure(
         "window_unavailable",
         "The app's key window has no on-screen bounds. Call get_app_state again."
       )
     }
-    guard x >= 0, y >= 0, x <= screenshotSize.width, y <= screenshotSize.height else {
+    guard x >= 0, y >= 0, x < screenshotSize.width, y < screenshotSize.height else {
       throw ComputerUseFailure(
         "invalid_coordinates",
-        "The point is outside the last screenshot (\(Int(screenshotSize.width))x\(Int(screenshotSize.height)))."
+        "The point is outside the last screenshot (\(width)x\(height))."
       )
     }
     let scaleX = windowFrame.width / screenshotSize.width
@@ -646,10 +652,7 @@ public final class ComputerUseService {
     let app = try runningApp(params)
     let session = try session(for: app, threadId: threadId(params))
     let button = params["mouseButton"]?.stringValue ?? "left"
-    let count = params["clickCount"]?.intValue ?? 1
-    guard count >= 1, count <= 3 else {
-      throw ComputerUseFailure("invalid_argument", "clickCount must be between 1 and 3.")
-    }
+    let count = try Interaction.clickCount(params["clickCount"])
     var dispatch = "mouse"
     let point: CGPoint
     if let index = params["elementIndex"]?.stringValue {
@@ -829,32 +832,14 @@ public final class ComputerUseService {
         "scroll needs elementIndex and direction."
       )
     }
-    let pages = params["pages"]?.doubleValue ?? 1
-    guard pages >= 0.01, pages <= 20 else {
-      throw ComputerUseFailure("invalid_argument", "pages must be between 0.01 and 20.")
-    }
+    let pages = try Interaction.scrollPages(params["pages"])
     let target = try element(index, in: session)
     guard let frame = Accessibility.frame(target) else {
       throw ComputerUseFailure("action_not_supported", "Element \(index) has no on-screen frame.")
     }
-    let vertical = direction == "up" || direction == "down"
-    let span = vertical ? frame.height : frame.width
-    let pixels = min(max(span * pages, 1), 10_000)
-    var deltaX = 0.0
-    var deltaY = 0.0
-    switch direction {
-    case "up": deltaY = pixels
-    case "down": deltaY = -pixels
-    case "left": deltaX = pixels
-    case "right": deltaX = -pixels
-    default:
-      throw ComputerUseFailure(
-        "invalid_argument",
-        "direction must be up, down, left or right."
-      )
-    }
+    let delta = try Interaction.scrollDelta(frame: frame, direction: direction, pages: pages)
     try Input.activate(app)
-    try Input.scroll(at: CGPoint(x: frame.midX, y: frame.midY), deltaX: deltaX, deltaY: deltaY)
+    try Input.scroll(at: CGPoint(x: frame.midX, y: frame.midY), deltaX: delta.dx, deltaY: delta.dy)
     return try JSONBridge.value(
       actionPayload(
         app: app,

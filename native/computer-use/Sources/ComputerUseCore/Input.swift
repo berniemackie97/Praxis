@@ -125,7 +125,6 @@ public enum Input {
 
   public static func typeSegments(for text: String, maxCodeUnits: Int = 20) -> [TypeSegment] {
     let limit = max(2, maxCodeUnits)
-    let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
     var segments: [TypeSegment] = []
     var chunk: [UniChar] = []
     func flush() {
@@ -133,24 +132,26 @@ public enum Input {
       segments.append(.unicode(chunk))
       chunk.removeAll(keepingCapacity: true)
     }
-    for scalar in normalized.unicodeScalars {
-      if scalar == "\n" {
+    for character in text {
+      switch character {
+      case "\n", "\r\n":
         flush()
         segments.append(.returnKey)
-        continue
-      }
-      if scalar == "\t" {
+      case "\t":
         flush()
         segments.append(.tabKey)
-        continue
-      }
-      let units = Array(scalar.utf16)
-      if !chunk.isEmpty, chunk.count + units.count > limit {
-        flush()
-      }
-      chunk.append(contentsOf: units)
-      if chunk.count >= limit {
-        flush()
+      default:
+        let units = character.utf16
+        if chunk.count + units.count > limit { flush() }
+        if units.count <= limit {
+          chunk.append(contentsOf: units)
+        } else {
+          // A single grapheme can exceed the event budget. Keep each surrogate pair intact.
+          for scalar in character.unicodeScalars {
+            if chunk.count + scalar.utf16.count > limit { flush() }
+            chunk.append(contentsOf: scalar.utf16)
+          }
+        }
       }
     }
     flush()
