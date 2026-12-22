@@ -1,4 +1,9 @@
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
+import {
+  type BotChatIdentity,
+  isBotChatThreadId,
+  queuedBotChatThreadId,
+} from "@t3tools/client-runtime/state/bot-chats";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -47,6 +52,7 @@ import { environmentSession, sessionHasScope } from "./server.ts";
 import { workspaceConnections } from "./threadList.ts";
 import {
   environmentThreadShells,
+  botChats,
   releaseSavedModelPick,
   threadEnvironment,
   undeliveredThreadKeysAtom,
@@ -270,13 +276,36 @@ const inFlight = new Set<MessageId>();
  */
 type DeliveredChat = Pick<
   QueuedNewChat,
-  "environmentId" | "threadId" | "messageId" | "text" | "createdAt" | "failure"
+  | "environmentId"
+  | "threadId"
+  | "messageId"
+  | "text"
+  | "createdAt"
+  | "failure"
+  | "projectId"
+  | "agentProfileId"
 > & {
   readonly attachments: QueuedNewChat["attachments"] | ReadonlyArray<ChatAttachment>;
 };
 const deliveredChatsAtom = Atom.make<ReadonlyArray<DeliveredChat>>([]).pipe(
   Atom.keepAlive,
   Atom.withLabel("nitro:thread-outbox:delivered"),
+);
+
+/** A bot's direct chat this device already knows: a loaded thread, or a first message it sent. */
+export function knownBotChatThreadId(identity: BotChatIdentity): ThreadId | null {
+  const chat = appAtomRegistry.get(botChats.lookupAtom(identity));
+  if (chat.status === "found") return chat.threadId;
+  return queuedBotChatThreadId(identity, [
+    ...appAtomRegistry.get(threadOutboxAtom),
+    ...appAtomRegistry.get(deliveredChatsAtom),
+  ]);
+}
+
+/** Where a queued first message went instead of its own thread, for a screen still open on it. */
+export const redirectedChatsAtom = Atom.make<Readonly<Record<string, ThreadId>>>({}).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("nitro:thread-outbox:redirected"),
 );
 
 export type PendingThreadMessage = DeliveredChat;
@@ -315,12 +344,25 @@ function pruneDelivered() {
   }
 }
 
-function finish(chat: QueuedNewChat, attachments: DeliveredChat["attachments"] = chat.attachments) {
+function finish(
+  chat: QueuedNewChat,
+  attachments: DeliveredChat["attachments"] = chat.attachments,
+  deliveredThreadId: ThreadId = chat.threadId,
+) {
   releaseSavedModelPick(chat, chat.modelSelection);
-  const { environmentId, threadId, messageId, text, createdAt } = chat;
+  const { environmentId, messageId, text, createdAt, projectId, agentProfileId } = chat;
   appAtomRegistry.set(deliveredChatsAtom, [
     ...appAtomRegistry.get(deliveredChatsAtom),
-    { environmentId, threadId, messageId, text, createdAt, attachments },
+    {
+      environmentId,
+      threadId: deliveredThreadId,
+      messageId,
+      text,
+      createdAt,
+      projectId,
+      ...(agentProfileId === undefined ? {} : { agentProfileId }),
+      attachments,
+    },
   ]);
   stopPruningDelivered ??= appAtomRegistry.subscribe(
     environmentThreadShells.threadShellsAtom,
@@ -373,6 +415,24 @@ async function deliver(chat: QueuedNewChat) {
       readAgentProfiles(chat.environmentId),
       readPreferences().botsEnabled,
     );
+    // Another client may have started this bot's chat while the message waited, and may have
+    // settled it since, which leaves it out of the shell. Deliver there instead of starting a second.
+    let redirectThreadId: ThreadId | null = null;
+    if (chat.agentProfileId !== undefined && isBotChatThreadId(chat.threadId)) {
+      const existing = await botChats.resolve(appAtomRegistry, {
+        environmentId: chat.environmentId,
+        projectId: chat.projectId,
+        profileId: chat.agentProfileId,
+      });
+      if (signal.aborted) return;
+      if (existing.status === "unavailable") {
+        scheduleRetry(chat);
+        return;
+      }
+      if (existing.status === "found" && existing.threadId !== chat.threadId) {
+        redirectThreadId = existing.threadId;
+      }
+    }
     const result = await runAtomCommand(
       appAtomRegistry,
       threadEnvironment.startTurn,
@@ -381,7 +441,7 @@ async function deliver(chat: QueuedNewChat) {
         input: {
           commandId: chat.commandId,
           creationSource: "mobile",
-          threadId: chat.threadId,
+          threadId: redirectThreadId ?? chat.threadId,
           message: {
             messageId: chat.messageId,
             role: "user",
@@ -389,37 +449,44 @@ async function deliver(chat: QueuedNewChat) {
             attachments: uploaded.references,
             ...(chat.context ? { context: chat.context } : {}),
           },
-          modelSelection: chat.modelSelection,
-          titleSeed: chat.title,
           runtimeMode: chat.runtimeMode,
           interactionMode: chat.interactionMode,
-          ...(chat.agentProfileId === undefined ? {} : { agentProfileId: chat.agentProfileId }),
           ...callIns,
-          bootstrap: {
-            createThread: {
-              projectId: chat.projectId,
-              title: chat.title,
-              modelSelection: chat.modelSelection,
-              runtimeMode: chat.runtimeMode,
-              interactionMode: chat.interactionMode,
-              branch: workspace.branch,
-              worktreePath: workspace.worktreePath,
-              createdAt: chat.createdAt,
-            },
-            ...(isWorktree
-              ? {
-                  prepareWorktree: {
-                    projectCwd: chat.projectCwd,
-                    baseBranch: chat.branch ?? "HEAD",
-                    ...(chat.startFromOrigin ? { startFromOrigin: true } : {}),
-                    ...(chat.repositories === undefined
-                      ? {}
-                      : { repositories: chat.repositories.map((path) => ({ path })) }),
+          // An existing chat keeps its own model and title.
+          ...(redirectThreadId !== null
+            ? { dispatchMode: "queue" as const, resendAfterSocketLoss: false }
+            : {
+                modelSelection: chat.modelSelection,
+                titleSeed: chat.title,
+                ...(chat.agentProfileId === undefined
+                  ? {}
+                  : { agentProfileId: chat.agentProfileId }),
+                bootstrap: {
+                  createThread: {
+                    projectId: chat.projectId,
+                    title: chat.title,
+                    modelSelection: chat.modelSelection,
+                    runtimeMode: chat.runtimeMode,
+                    interactionMode: chat.interactionMode,
+                    branch: workspace.branch,
+                    worktreePath: workspace.worktreePath,
+                    createdAt: chat.createdAt,
                   },
-                  runSetupScript: true,
-                }
-              : {}),
-          },
+                  ...(isWorktree
+                    ? {
+                        prepareWorktree: {
+                          projectCwd: chat.projectCwd,
+                          baseBranch: chat.branch ?? "HEAD",
+                          ...(chat.startFromOrigin ? { startFromOrigin: true } : {}),
+                          ...(chat.repositories === undefined
+                            ? {}
+                            : { repositories: chat.repositories.map((path) => ({ path })) }),
+                        },
+                        runSetupScript: true,
+                      }
+                    : {}),
+                },
+              }),
           createdAt: chat.createdAt,
         },
       },
@@ -427,7 +494,13 @@ async function deliver(chat: QueuedNewChat) {
     );
     if (signal.aborted) return;
     if (result._tag === "Success") {
-      await finish(chat, uploaded.references);
+      if (redirectThreadId !== null) {
+        appAtomRegistry.set(redirectedChatsAtom, {
+          ...appAtomRegistry.get(redirectedChatsAtom),
+          [chatThreadKey(chat)]: redirectThreadId,
+        });
+      }
+      await finish(chat, uploaded.references, redirectThreadId ?? chat.threadId);
       return;
     }
     await retryOrFail(chat, result.cause, mNow(msg("The thread could not be started.")));

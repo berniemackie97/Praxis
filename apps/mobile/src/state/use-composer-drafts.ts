@@ -1,5 +1,6 @@
 import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { withoutVoiceReferences } from "@t3tools/client-runtime/user-message";
+import type { BotChatIdentity } from "@t3tools/client-runtime/state/bot-chats";
 import { useAtomValue } from "@effect/atom-react";
 import { getMessages, msg } from "gt-react-native";
 
@@ -39,6 +40,7 @@ import type {
 import { draftModelPickMatchesThread } from "@t3tools/shared/model";
 
 import { writeFileAtomically } from "../lib/atomic-file";
+import { scopedThreadKey } from "../lib/scopedEntities";
 import { createComposerContextHistory, referencedComposerContext } from "../lib/composerContext";
 import { isQueuedEditDraftKey } from "./queued-edit-draft-key";
 import {
@@ -519,6 +521,8 @@ export interface ComposerDraft {
   readonly project?: ComposerDraftProject;
   /** An Argos agent profile a new-task draft launches as; local to `project.environmentId`. */
   readonly agentProfileId?: AgentProfileId;
+  /** Whether this draft is the bot's direct chat in `project`. */
+  readonly botChat?: boolean;
 }
 
 export interface ComposerDraftProject {
@@ -562,6 +566,7 @@ export type ComposerDraftSettingsUpdate = Pick<
   | "workspaceSelection"
   | "project"
   | "agentProfileId"
+  | "botChat"
 >;
 
 const ComposerDraftWorkspaceSelectionSchema = Schema.Struct({
@@ -598,6 +603,7 @@ const ComposerDraftSchema = Schema.Struct({
   workspaceSelection: Schema.optional(ComposerDraftWorkspaceSelectionSchema),
   project: Schema.optional(ComposerDraftProjectSchema),
   agentProfileId: Schema.optional(AgentProfileIdSchema),
+  botChat: Schema.optional(Schema.Boolean),
 });
 
 const PersistedComposerDraftsSchema = Schema.Struct({
@@ -785,7 +791,8 @@ function isEmptyDraft(draft: ComposerDraft): boolean {
     draft.interactionMode === undefined &&
     draft.freshContext !== true &&
     draft.workspaceSelection === undefined &&
-    draft.agentProfileId === undefined
+    draft.agentProfileId === undefined &&
+    draft.botChat !== true
   );
 }
 
@@ -1834,7 +1841,7 @@ export function moveComposerDraftContent(from: string, to: string): void {
   updateComposerDrafts((current) => {
     const source = current[from];
     const destination = normalizeDraft(current[to]);
-    if (!source || destination.text.length > 0 || destination.attachments.length > 0) {
+    if (!source || destination.text.trim().length > 0 || destination.attachments.length > 0) {
       return current;
     }
     const moved = withComposerDraft(current, to, {
@@ -1865,6 +1872,7 @@ export function clearComposerDraftContentState(
     modelSelection,
     workspaceSelection,
     project: _project,
+    botChat: _botChat,
     ...retained
   } = existing;
   const draft = {
@@ -2202,7 +2210,12 @@ export function retargetNewTaskDraft(
     ) {
       return current;
     }
-    const { workspaceSelection, agentProfileId, ...retained } = normalizeDraft(existing);
+    const {
+      workspaceSelection,
+      agentProfileId,
+      botChat: _botChat,
+      ...retained
+    } = normalizeDraft(existing);
     const sameEnvironment = stamp === undefined || stamp.environmentId === project.environmentId;
     // The PR checkout is recreated on the target machine, so only the old local path is dropped.
     const base = options?.keepWorktreeBase ? newWorktreeBase(workspaceSelection) : null;
@@ -2255,6 +2268,57 @@ export async function retargetSavedNewTaskDraft(
     return false;
   retargetNewTaskDraft(draftKey, project);
   return true;
+}
+
+function hasMessageContent(draft: ComposerDraft): boolean {
+  return draft.text.trim().length > 0 || draft.attachments.length > 0;
+}
+
+/** Unsent drafts of a bot's direct chat, those with a message first, then newest. */
+function findBotChatDraftKeys(identity: BotChatIdentity): ReadonlyArray<string> {
+  return findNewTaskDraftKeys(appAtomRegistry.get(composerDraftsAtom), identity)
+    .map((key) => ({ key, draft: getComposerDraftSnapshot(key) }))
+    .filter(({ draft }) => draft.botChat === true && draft.agentProfileId === identity.profileId)
+    .sort(
+      (left, right) =>
+        Number(hasMessageContent(right.draft)) - Number(hasMessageContent(left.draft)),
+    )
+    .map(({ key }) => key);
+}
+
+export function findBotChatDraftKey(identity: BotChatIdentity): string | null {
+  return findBotChatDraftKeys(identity)[0] ?? null;
+}
+
+/**
+ * Moves a direct chat's unsent draft into its thread. When that thread has an unsent message of its
+ * own, the draft stays behind as an ordinary task and this returns false.
+ */
+export function moveBotChatDraftToThread(
+  draftKey: string,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+): boolean {
+  const destinationKey = scopedThreadKey(environmentId, threadId);
+  if (hasMessageContent(getComposerDraftSnapshot(destinationKey))) {
+    updateComposerDraftSettings(draftKey, { botChat: undefined });
+    return false;
+  }
+  moveComposerDraftContent(draftKey, destinationKey);
+  clearComposerDraft(draftKey, { deferAttachmentCleanup: true });
+  return true;
+}
+
+/** Clears a direct chat's unsent drafts once its thread exists, without losing a typed message. */
+export function reconcileBotChatDraftsWithThread(
+  identity: BotChatIdentity,
+  threadId: ThreadId,
+): void {
+  for (const draftKey of findBotChatDraftKeys(identity)) {
+    if (hasMessageContent(getComposerDraftSnapshot(draftKey)))
+      moveBotChatDraftToThread(draftKey, identity.environmentId, threadId);
+    else clearComposerDraft(draftKey);
+  }
 }
 
 export function findNewTaskDraftKeys(

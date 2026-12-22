@@ -146,11 +146,12 @@ import { useStartTriage } from "../hooks/useStartTriage";
 import { useBotsEnabled } from "../agentProfiles/botPreferences";
 import { useOfferedBots } from "../agentProfiles/useAgentProfilesList";
 import {
-  botConversationThread,
+  botDefaultProjectRef,
   botLaunchProjectId,
   sidebarBots,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import { BotAvatar } from "../agentProfiles/BotAvatar";
+import { openCreateBot } from "../agentProfiles/CreateBotDialog";
 import { pickTriageEnvironment } from "../lib/triageTarget";
 import { useNewProject } from "../hooks/useNewProject";
 import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
@@ -313,12 +314,17 @@ import {
   isPickableProjectMember,
   pickableProjectGroups,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
+import { useUiStateStore } from "../uiStateStore";
+import {
+  buildSidebarProjectPickerEntries,
+  resolveSidebarProjectScope,
+} from "../sidebarProjectGrouping";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "~/components/issue/issueListPreferences";
 import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
+import { useOpenBotChat } from "../hooks/useOpenBotChat";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
@@ -589,6 +595,7 @@ function OpenCommandPaletteDialog(props: {
   });
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const openBotChat = useOpenBotChat();
   const paletteBots = sidebarBots(useOfferedBots(primaryEnvironmentId));
   const [botsEnabled] = useBotsEnabled();
   const paletteThreads = useQuietThreadShells();
@@ -1658,28 +1665,25 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  const botProjectRef =
-    primaryEnvironmentId === null
-      ? null
-      : defaultProjectRef?.environmentId === primaryEnvironmentId
-        ? defaultProjectRef
-        : (() => {
-            const project = projects.find(
-              (candidate) =>
-                candidate.environmentId === primaryEnvironmentId && candidate.archivedAt == null,
-            );
-            return project === undefined
-              ? null
-              : scopeProjectRef(project.environmentId, project.id);
-          })();
+  const botScopeKeys = useUiStateStore((store) => store.sidebarProjectScopeKeys);
+  const botScope = resolveSidebarProjectScope({
+    groups: projectGroups,
+    keys: botScopeKeys,
+  }).projectGroups.flatMap((g) => g.memberProjectRefs);
+  const botProjectRef = botDefaultProjectRef(
+    primaryEnvironmentId,
+    defaultProjectRef,
+    botScope,
+    projects,
+  );
 
   if (botsEnabled && primaryEnvironmentId !== null && botProjectRef !== null) {
     if (paletteBots.length > 0) {
       actionItems.push({
         kind: "submenu",
         value: "action:open-bot",
-        searchTerms: ["bot", "agent", "open", "talk", "regular"],
-        title: gt`Open bot`,
+        searchTerms: ["bot", "agent", "open", "talk", "message", "dm", "direct chat"],
+        title: gt`Message a bot`,
         icon: <BotIcon className={ITEM_ICON_CLASS} />,
         addonIcon: <BotIcon className={ADDON_ICON_CLASS} />,
         groups: [
@@ -1687,42 +1691,26 @@ function OpenCommandPaletteDialog(props: {
             value: "bots",
             label: gt`Bots`,
             items: paletteBots.map((bot) => {
-              const thread = botConversationThread({
+              const launchProjectId = botLaunchProjectId({
                 environmentId: primaryEnvironmentId,
-                profileId: bot.id,
+                projects,
                 threads: paletteThreads,
+                preferredProjectId: botProjectRef.projectId,
+                eligibleProjectIds: bot.projectIds,
+                scratchWorkspaceRoot: scratchWorkspaceRootFor(primaryEnvironmentId),
               });
+              const chatProject = projects.find(
+                (p) => p.environmentId === primaryEnvironmentId && p.id === launchProjectId,
+              );
               return {
                 kind: "action" as const,
                 value: `action:open-bot:${bot.id}`,
                 searchTerms: [bot.name.toLowerCase(), "bot", "agent"],
-                title: bot.name,
+                title: chatProject ? `${bot.name} · ${chatProject.title}` : bot.name,
                 icon: <BotAvatar profile={bot} size="xs" />,
                 run: async () => {
-                  if (thread === null) {
-                    const launchProjectId = botLaunchProjectId({
-                      environmentId: primaryEnvironmentId,
-                      projects,
-                      threads: paletteThreads,
-                      preferredProjectId: botProjectRef.projectId,
-                      eligibleProjectIds: bot.projectIds,
-                      scratchWorkspaceRoot: scratchWorkspaceRootFor(primaryEnvironmentId),
-                    });
-                    if (launchProjectId === null) return;
-                    await handleNewThread(scopeProjectRef(primaryEnvironmentId, launchProjectId), {
-                      bot: {
-                        profileId: bot.id,
-                        ...(bot.modelPreference === undefined
-                          ? {}
-                          : { modelSelection: bot.modelPreference }),
-                      },
-                    });
-                    return;
-                  }
-                  await navigate({
-                    to: "/$environmentId/$threadId",
-                    params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
-                  });
+                  if (launchProjectId === null) return;
+                  await openBotChat(bot, scopeProjectRef(primaryEnvironmentId, launchProjectId));
                 },
               };
             }),
@@ -1737,7 +1725,7 @@ function OpenCommandPaletteDialog(props: {
       title: gt`New bot`,
       icon: <BotIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        await handleNewThread(botProjectRef, { bot: { newBot: true } });
+        openCreateBot(botProjectRef);
       },
     });
   }

@@ -3,7 +3,6 @@ import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-pro
 import {
   botActivity,
   botConversationScope,
-  botConversationThread,
   botLaunchProjectId,
   botOrchestrationLabel,
   botProjectChoices,
@@ -14,6 +13,7 @@ import {
 } from "@t3tools/client-runtime/state/bot-conversations";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import {
   type AgentProfileSummary,
   type EnvironmentId,
@@ -31,39 +31,41 @@ import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { Sheet } from "../../components/ui/Sheet";
 import { appAtomRegistry } from "../../state/atom-registry";
-import {
-  agentProfileAtoms,
-  agentProfilesCreateCommand,
-  agentProfilesUpdateCommand,
-} from "../../state/agentProfiles";
+import { agentProfileAtoms, agentProfilesUpdateCommand } from "../../state/agentProfiles";
 import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
 import { useBotsEnabled } from "../../state/botPreferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { olderSettledThreads, threadFamilies } from "../../state/threads";
-import { BotCreateForm, BotStudio } from "../bots/BotStudio";
-import { useStartBotThread } from "../bots/useStartBotThread";
+import { BotCreateForm, BotStudio, useCanCreateBot } from "../bots/BotStudio";
+import { useOpenBotChat } from "../bots/useOpenBotChat";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 
 /**
- * One bot's latest conversation, from the loaded thread list and then from the server by profile
- * id: shells leave out threads settled long ago, and an idle bot should keep its conversation.
+ * One bot's direct chat in this project, from the loaded threads, then from the server. Shells leave
+ * out threads settled long ago, and an idle bot should keep its chat.
  */
 function useBotConversation(input: {
+  readonly projectId: ProjectId | null;
   readonly environmentId: EnvironmentId;
   readonly profileId: AgentProfileSummary["id"];
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
 }): EnvironmentThreadShell | null {
-  const local = botConversationThread({
-    environmentId: input.environmentId,
-    profileId: input.profileId,
-    threads: input.threads,
-  });
+  const local =
+    input.projectId === null
+      ? null
+      : botChatThread({
+          projectId: input.projectId,
+          environmentId: input.environmentId,
+          profileId: input.profileId,
+          threads: input.threads,
+        });
   const scope = botConversationScope({
+    projectIds: input.projectId === null ? undefined : new Set([input.projectId]),
     environmentId: input.environmentId,
     profileId: input.profileId,
   });
@@ -81,6 +83,7 @@ function useBotConversation(input: {
 }
 
 function BotRow(props: {
+  readonly chatProjectId: ProjectId | null;
   readonly environmentId: EnvironmentId;
   readonly bot: AgentProfileSummary;
   readonly profiles: ReadonlyArray<AgentProfileSummary>;
@@ -89,13 +92,14 @@ function BotRow(props: {
   readonly projectNames: ReadonlyMap<ProjectId, string>;
   readonly canUpdate: boolean;
   readonly expanded: boolean;
-  readonly onPressBot: (bot: AgentProfileSummary, thread: EnvironmentThreadShell | null) => void;
+  readonly onPressBot: (bot: AgentProfileSummary) => void;
   readonly onToggleExpanded: () => void;
   readonly onUpdate: (patch: Omit<AgentProfilesUpdateInput, "profileId">) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const thread = useBotConversation({
+    projectId: props.chatProjectId,
     environmentId: props.environmentId,
     profileId: props.bot.id,
     threads: props.threads,
@@ -107,6 +111,7 @@ function BotRow(props: {
       ? gt`Start a conversation`
       : (meta.lastMessage?.text ?? meta.title ?? gt`Conversation`);
   const [editing, setEditing] = useState(false);
+  const chatProject = props.chatProjectId ? props.projectNames.get(props.chatProjectId) : undefined;
   const projectLabel =
     props.bot.projectIds.length === 0
       ? gt`Everywhere`
@@ -121,7 +126,7 @@ function BotRow(props: {
     <>
       <ListActionRow
         label={props.bot.name}
-        description={description}
+        description={chatProject ? `${chatProject} · ${description}` : description}
         {...(meta.helperCount === 0
           ? {}
           : {
@@ -134,7 +139,7 @@ function BotRow(props: {
               )}`,
             })}
         leading={<BotPortrait id={props.bot.id} appearance={props.bot.appearance} size={34} />}
-        onPress={() => props.onPressBot(props.bot, thread)}
+        onPress={() => props.onPressBot(props.bot)}
         {...(activity === "idle"
           ? {}
           : {
@@ -208,7 +213,9 @@ function BotRows(props: {
   readonly environmentId: EnvironmentId;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly projects: ReadonlyArray<{ readonly id: ProjectId; readonly name: string }>;
-  readonly onPressBot: (bot: AgentProfileSummary, thread: EnvironmentThreadShell | null) => void;
+  readonly chatProject: (bot: AgentProfileSummary, group: ProjectId | null) => ProjectId | null;
+  readonly onPressBot: (bot: AgentProfileSummary, projectId: ProjectId | null) => void;
+  readonly onCreatedAndChat: (bot: AgentProfileSummary, projectId: ProjectId) => void;
 }) {
   const gt = useGT();
   const live = useAtomValue(agentProfileAtoms.profiles(props.environmentId));
@@ -220,13 +227,20 @@ function BotRows(props: {
   const groups = groupedSidebarBots(profiles, props.projects);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const canCreate = useAtomValue(agentProfilesCreateCommand.permissionAtom(props.environmentId));
+  const canCreate = useCanCreateBot(props.environmentId);
   const create = canCreate ? (
     <>
       <ListActionRow label={gt`Create bot`} icon="plus" onPress={() => setCreating(true)} />
       {creating ? (
         <Sheet title={gt`Create bot`} onClose={() => setCreating(false)}>
-          <BotCreateForm environmentId={props.environmentId} onCreated={() => setCreating(false)} />
+          <BotCreateForm
+            environmentId={props.environmentId}
+            onCreated={() => setCreating(false)}
+            onCreatedAndChat={(bot, projectId) => {
+              setCreating(false);
+              props.onCreatedAndChat(bot, projectId);
+            }}
+          />
         </Sheet>
       ) : null}
     </>
@@ -261,8 +275,10 @@ function BotRows(props: {
           </Text>
           {group.bots.map((bot) => {
             const key = `${group.projectId ?? "unassigned"}:${bot.id}`;
+            const chatProjectId = props.chatProject(bot, group.projectId);
             return (
               <BotRow
+                chatProjectId={chatProjectId}
                 key={key}
                 environmentId={props.environmentId}
                 bot={bot}
@@ -272,7 +288,7 @@ function BotRows(props: {
                 projectNames={projectNames}
                 canUpdate={canUpdate}
                 expanded={expanded === key}
-                onPressBot={props.onPressBot}
+                onPressBot={(selectedBot) => props.onPressBot(selectedBot, chatProjectId)}
                 onToggleExpanded={() => setExpanded((current) => (current === key ? null : key))}
                 onUpdate={(patch) => update(bot, patch)}
               />
@@ -287,7 +303,7 @@ function BotRows(props: {
 
 /**
  * The bots of each connected environment, grouped by the projects they work in (unassigned
- * first), with a tap into their latest conversation and an inline editor for project membership
+ * first), with a tap into their direct chat and an inline editor for project membership
  * and the orchestration hint. The list updates live from the server's profile stream.
  */
 export function SettingsBotsRouteScreen() {
@@ -299,30 +315,21 @@ export function SettingsBotsRouteScreen() {
   const serverConfigs = useServerConfigs();
   const threads = useThreadShells();
   const selectDetail = useSelectWorkspaceDetail();
-  const startThread = useStartBotThread();
+  const openBotChat = useOpenBotChat();
   const botsEnabled = useBotsEnabled();
 
-  const openBot = (
+  const chatProject = (
     environmentId: EnvironmentId,
     bot: AgentProfileSummary,
-    thread: EnvironmentThreadShell | null,
+    groupProjectId: ProjectId | null,
   ) => {
-    if (thread !== null) {
-      selectDetail({
-        name: "Thread",
-        params: {
-          environmentId: String(thread.environmentId),
-          threadId: String(thread.id),
-        },
-      });
-      return;
-    }
     const last = AsyncResult.isSuccess(preferences)
       ? preferences.value.lastThreadProject
       : undefined;
     const preferredProjectId =
-      last?.environmentId === environmentId ? ProjectId.make(last.projectId) : null;
-    const projectId = botLaunchProjectId({
+      groupProjectId ??
+      (last?.environmentId === environmentId ? ProjectId.make(last.projectId) : null);
+    return botLaunchProjectId({
       environmentId,
       projects,
       threads,
@@ -330,8 +337,14 @@ export function SettingsBotsRouteScreen() {
       eligibleProjectIds: bot.projectIds,
       scratchWorkspaceRoot: serverConfigs.get(environmentId)?.scratchWorkspaceRoot,
     });
+  };
+  const openBot = (
+    environmentId: EnvironmentId,
+    bot: AgentProfileSummary,
+    projectId: ProjectId | null,
+  ) => {
     if (projectId !== null) {
-      startThread({ environmentId, projectId }, bot);
+      void openBotChat(bot, { environmentId, projectId });
       return;
     }
     selectDetail({
@@ -341,6 +354,7 @@ export function SettingsBotsRouteScreen() {
           requestId: `bot:${bot.id}:${Date.now()}`,
           environmentId: String(environmentId),
           agentProfileId: String(bot.id),
+          botChat: true,
         },
       },
     });
@@ -388,7 +402,13 @@ export function SettingsBotsRouteScreen() {
                     environmentId={target.environmentId}
                     threads={threads}
                     projects={environmentProjects}
-                    onPressBot={(bot, thread) => openBot(target.environmentId, bot, thread)}
+                    chatProject={(bot, group) => chatProject(target.environmentId, bot, group)}
+                    onPressBot={(bot, groupProjectId) =>
+                      openBot(target.environmentId, bot, groupProjectId)
+                    }
+                    onCreatedAndChat={(bot, projectId) =>
+                      void openBotChat(bot, { environmentId: target.environmentId, projectId })
+                    }
                   />
                 </SettingsSection>
               );

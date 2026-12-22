@@ -149,23 +149,25 @@ export function buildComposerSlashCommandItems(
     readonly offersFork?: boolean;
     readonly offersSideChat?: boolean;
     readonly offersSecret?: boolean;
+    readonly offersModelPicker?: boolean;
     readonly selectedProviderStatus: Pick<ServerProvider, "driver" | "slashCommands"> | null;
   },
   resolve: MessageResolver = mSource,
 ): ComposerCommandItem[] {
   const query = input.query.toLowerCase();
   const nfcQuery = query.normalize("NFC");
-  const items: ComposerCommandItem[] = "model".includes(query)
-    ? [
-        {
-          id: "cmd:model",
-          type: "slash-command",
-          command: "model",
-          label: "/model",
-          description: resolve(msg("Switch model")),
-        },
-      ]
-    : [];
+  const items: ComposerCommandItem[] =
+    input.offersModelPicker !== false && "model".includes(query)
+      ? [
+          {
+            id: "cmd:model",
+            type: "slash-command",
+            command: "model",
+            label: "/model",
+            description: resolve(msg("Switch model")),
+          },
+        ]
+      : [];
 
   if (input.offersSecret && "secret".includes(query)) {
     items.push({
@@ -328,6 +330,7 @@ export function useComposerCommandMenu({
   onChangeDraftMessage,
   onUsageLimits,
   onOpenModelPicker,
+  offersModelPicker = true,
   modelOptions,
   modelProviders,
   onFreshSession,
@@ -358,6 +361,8 @@ export function useComposerCommandMenu({
   readonly onUsageLimits?: () => void;
   /** `/model` opens this picker instead of inserting text. */
   readonly onOpenModelPicker: () => void;
+  /** False while a draft's bot decides the model. */
+  readonly offersModelPicker?: boolean;
   readonly modelOptions?: ReadonlyArray<ModelOption>;
   readonly modelProviders?: ReadonlyArray<ServerProvider>;
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
@@ -477,6 +482,7 @@ export function useComposerCommandMenu({
           offersFreshSession: onFreshSession !== undefined,
           offersSideChat,
           offersSecret: onAddSecret !== undefined,
+          offersModelPicker,
           selectedProviderStatus: selectedProviderStatus
             ? {
                 ...selectedProviderStatus,
@@ -854,7 +860,7 @@ export function useComposerCommandMenu({
     };
     if (item.type === "slash-command" && item.command === "model") {
       clearTrigger();
-      onOpenModelPicker();
+      if (offersModelPicker) onOpenModelPicker();
       return;
     }
     if (item.type === "slash-command" && item.command === "secret" && onAddSecret) {

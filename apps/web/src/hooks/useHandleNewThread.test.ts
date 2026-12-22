@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { EnvironmentId, ProjectId, RuntimeMode } from "@t3tools/contracts";
+import {
+  AgentProfileId,
+  type EnvironmentId,
+  type ProjectId,
+  type RuntimeMode,
+} from "@t3tools/contracts";
 
 const testState = vi.hoisted(() => {
   type ProjectFile = { readonly defaultThreadEnvMode?: "local" | "worktree" } | null;
@@ -25,7 +30,9 @@ const testState = vi.hoisted(() => {
     readonly environmentId: string;
     readonly promotedTo: null;
     readonly threadId: string;
+    readonly projectId?: string;
   } | null = null;
+  let draftHasText = false;
   let openDraftRoute: { readonly kind: "draft"; readonly draftId: string } | null = null;
   let openDraftGroup: { readonly id: string; readonly name: string } | undefined;
   let draftHasExplicitModelPick = false;
@@ -42,7 +49,11 @@ const testState = vi.hoisted(() => {
     }),
   };
   const draftStore = {
-    getComposerDraft: vi.fn((draftId: string) => ({ draftId })),
+    getComposerDraft: vi.fn((draftId: string) => ({
+      draftId,
+      ...(draftId === "draft-chat" ? { agentProfileId: "profile:iris" } : {}),
+    })),
+    setDraftBot: vi.fn(),
     getDraftSessionByLogicalProjectKey: vi.fn(() => storedDraft),
     getDraftSession: vi.fn(() =>
       openDraftRoute === null
@@ -95,6 +106,12 @@ const testState = vi.hoisted(() => {
     pickModelInDraft() {
       draftHasExplicitModelPick = true;
     },
+    get draftHasText() {
+      return draftHasText;
+    },
+    typeInDraft() {
+      draftHasText = true;
+    },
     get openDraftRoute() {
       return openDraftRoute;
     },
@@ -116,6 +133,7 @@ const testState = vi.hoisted(() => {
       openDraftRoute = null;
       openDraftGroup = undefined;
       draftHasExplicitModelPick = false;
+      draftHasText = false;
       draftSession = {
         environmentId: "environment-ssh",
         projectId: "project-remote",
@@ -220,7 +238,7 @@ vi.mock("../composerDraftStore", () => {
     getState: () => testState.draftStore,
   });
   return {
-    composerDraftHasUserContent: () => false,
+    composerDraftHasUserContent: () => testState.draftHasText,
     markPromotedDraftThreadByRef: vi.fn(),
     useComposerDraftStore,
   };
@@ -325,6 +343,32 @@ describe.each([
 });
 
 describe("useNewThreadHandler", () => {
+  it("resumes a bot chat draft with its text, but not once it points at another project", async () => {
+    const projectRef = { environmentId: "environment-ssh", projectId: "project-remote" } as never;
+    const bot = { profileId: AgentProfileId.make("profile:iris"), chat: true };
+    const draft = {
+      draftId: "draft-chat",
+      environmentId: "environment-ssh",
+      projectId: "project-remote",
+      promotedTo: null,
+      threadId: "bot-chat-mine",
+    };
+    testState.reset(draft);
+    testState.typeInDraft();
+    expect(await useNewThreadHandler()(projectRef, { bot })).toEqual({
+      draftId: "draft-chat",
+      threadId: "bot-chat-mine",
+    });
+    expect(testState.draftStore.setLogicalProjectDraftThreadId).not.toHaveBeenCalled();
+
+    testState.reset({ ...draft, projectId: "project-other" });
+    testState.typeInDraft();
+    expect(await useNewThreadHandler()(projectRef, { bot })).toEqual({
+      draftId: "draft-delayed",
+      threadId: "bot-chat-thread-delayed",
+    });
+  });
+
   it("seeds the prompt into the empty draft that is already open", async () => {
     testState.reset(null);
     testState.openEmptyDraft("draft-open");

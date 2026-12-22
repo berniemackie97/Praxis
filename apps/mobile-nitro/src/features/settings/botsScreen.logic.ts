@@ -1,20 +1,11 @@
 import {
   botActivity,
-  botLaunchProjectId,
   botRowMeta,
   groupedSidebarBots,
   type BotProjectGroup,
 } from "@t3tools/client-runtime/state/bot-conversations";
-import type {
-  EnvironmentProject,
-  EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
-import type {
-  AgentProfileSummary,
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-} from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { AgentProfileSummary, ProjectId } from "@t3tools/contracts";
 import { msg, part, plural } from "gt-i18n";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
@@ -23,16 +14,6 @@ export interface BotRowPresentation {
   readonly subtitle: string;
   readonly detail: string | undefined;
 }
-
-export type BotRowAction =
-  | { readonly kind: "open-thread"; readonly thread: EnvironmentThreadShell }
-  | {
-      readonly kind: "start-new";
-      readonly environmentId: EnvironmentId;
-      readonly projectId: ProjectId | null;
-      readonly agentProfileId: AgentProfileSummary["id"];
-      readonly modelPreference: ModelSelection | undefined;
-    };
 
 /** Active root bots for one environment, grouped by project with unassigned first. */
 export function visibleEnvironmentBots(
@@ -84,37 +65,4 @@ export function botRowPresentation(
         ),
   ].filter((detail): detail is string => detail !== undefined);
   return { subtitle, detail: details.length === 0 ? undefined : details.join(" · ") };
-}
-
-/** What tapping a bot row does: open its latest conversation, or start a new bot draft. */
-export function botRowPressAction(input: {
-  readonly environmentId: EnvironmentId;
-  readonly bot: AgentProfileSummary;
-  readonly thread: EnvironmentThreadShell | null;
-  readonly projects: ReadonlyArray<
-    Pick<EnvironmentProject, "environmentId" | "id" | "workspaceRoot">
-  >;
-  readonly threads: ReadonlyArray<
-    Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "archivedAt" | "updatedAt">
-  >;
-  readonly preferredProjectId?: ProjectId | null | undefined;
-  readonly scratchWorkspaceRoot?: string | null | undefined;
-}): BotRowAction {
-  if (input.thread !== null) {
-    return { kind: "open-thread", thread: input.thread };
-  }
-  return {
-    kind: "start-new",
-    environmentId: input.environmentId,
-    projectId: botLaunchProjectId({
-      environmentId: input.environmentId,
-      projects: input.projects,
-      threads: input.threads,
-      preferredProjectId: input.preferredProjectId,
-      eligibleProjectIds: input.bot.projectIds,
-      scratchWorkspaceRoot: input.scratchWorkspaceRoot,
-    }),
-    agentProfileId: input.bot.id,
-    modelPreference: input.bot.modelPreference,
-  };
 }

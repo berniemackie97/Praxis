@@ -7,6 +7,7 @@ import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runti
 import {
   isAgentProfileEligibleInProject,
   WS_METHODS,
+  type AgentProfileId,
   type AgentProfileSummary,
   type EnvironmentId,
   type ProjectId,
@@ -43,6 +44,21 @@ export function useProjectBots(
   const live = useAtomValue(agentProfileAtoms.profiles(botsEnabled ? environmentId : null));
   return agentProfileSummariesOf(live).filter(
     (profile) => profile.archivedAt == null && isAgentProfileEligibleInProject(profile, projectId),
+  );
+}
+
+/** One bot of an environment, or null while the list loads and once it is archived or gone. */
+export function useBotProfile(
+  environmentId: EnvironmentId | null,
+  profileId: AgentProfileId | undefined,
+): AgentProfileSummary | null {
+  const live = useAtomValue(
+    agentProfileAtoms.profiles(profileId === undefined ? null : environmentId),
+  );
+  return (
+    agentProfileSummariesOf(live).find(
+      (profile) => profile.id === profileId && profile.archivedAt == null,
+    ) ?? null
   );
 }
 

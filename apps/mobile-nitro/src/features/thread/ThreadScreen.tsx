@@ -104,7 +104,11 @@ import {
 } from "../../state/server.ts";
 import { shellEnvironment } from "../../state/shell.ts";
 import { resumeThreadRun, stopThread, useThreadRunControls } from "../../state/threadRun.ts";
-import { type PendingThreadMessage, threadPendingMessageAtom } from "../../state/threadOutbox.ts";
+import {
+  type PendingThreadMessage,
+  redirectedChatsAtom,
+  threadPendingMessageAtom,
+} from "../../state/threadOutbox.ts";
 import {
   composerSettingsAtom,
   environmentProjects,
@@ -458,6 +462,20 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   );
   const [threadRef] = useState<ScopedThreadRef>(() => ({ environmentId, threadId }));
   useAtomMount(threadStreamHaptics(threadRef));
+  const redirectedTo = useAtomValue(
+    redirectedChatsAtom,
+    (redirects) => redirects[scopedThreadKey(threadRef)],
+  );
+  // The outbox delivered this chat's first message into another thread, so this one won't exist.
+  useEffect(() => {
+    if (redirectedTo === undefined || inspectorPreview !== undefined) return;
+    navigation.replace("Thread", {
+      environmentId,
+      threadId: redirectedTo,
+      title: routeParams.title,
+      subtitle: routeParams.subtitle,
+    });
+  }, [redirectedTo, inspectorPreview, navigation, environmentId, routeParams]);
 
   const thread = useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef));
   const syncingMessages = useSyncingMessages(threadRef, thread !== null);

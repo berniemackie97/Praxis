@@ -42,6 +42,7 @@ const NewChat = Schema.Struct({
   repositories: Schema.NullOr(Schema.Array(Schema.String)),
   pullRequestReference: Schema.optionalKey(Schema.String),
   agentProfileId: Schema.optionalKey(AgentProfileId),
+  botChat: Schema.optionalKey(Schema.Boolean),
 });
 
 // What a new chat's composer holds only in memory: its model and permission picks and its files,
@@ -228,6 +229,21 @@ export function forgetNewChatTarget(key: string): void {
   const { newChat, newChatPicks } = readComposerDraft(key);
   if (newChat === undefined && newChatPicks === undefined) return;
   update(key, ({ text, records }) => ({ text, records }));
+}
+
+/** Makes a saved direct-chat draft an ordinary new chat and keeps its text. */
+export function demoteBotChatDraftTarget(key: string): void {
+  const { newChat } = readComposerDraft(key);
+  if (newChat?.botChat !== true) return;
+  update(key, (draft) => ({ ...draft, newChat: { ...newChat, botChat: false } }));
+}
+
+/** Moves `from`'s text and context records to `to`, but not the new chat `from` was for. */
+export function moveDraftTextAndRecords(from: string, to: string): void {
+  const { text, records } = readComposerDraft(from);
+  update(to, (destination) => ({ ...destination, text, records }));
+  forgetNewChatTarget(from);
+  clearComposerDraft(from);
 }
 
 export function setComposerDraftText(key: string, text: string): void {

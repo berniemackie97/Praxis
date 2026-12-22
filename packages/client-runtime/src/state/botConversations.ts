@@ -6,7 +6,12 @@ import {
   type AgentProfile,
   type AgentProfileId,
   type AgentProfileSummary,
+  type AgentProfilesCreateInput,
+  AGENT_PROFILE_DESCRIPTION_MAX_LENGTH,
   type EnvironmentId,
+  type ModelSelection,
+  sameModelSelection,
+  type ScopedProjectRef,
   type ProjectId,
 } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
@@ -234,6 +239,7 @@ function botDescriptionOf(role: string, about: string): string {
 
 /** A bot's name, job and instructions while someone edits them. */
 export interface BotRoleDraft {
+  readonly modelPreference?: ModelSelection | null;
   readonly name: string;
   readonly role: string;
   readonly about: string;
@@ -249,15 +255,69 @@ export const EMPTY_BOT_ROLE_DRAFT: BotRoleDraft = {
 
 export const BOT_ROLE_MAX_CHARS = ROLE_MAX_CHARS;
 
+export const BOT_RESPONSIBILITY_MAX_CHARS =
+  AGENT_PROFILE_DESCRIPTION_MAX_LENGTH - BOT_ROLE_MAX_CHARS - 2;
+
+export function botCreation(input: {
+  readonly fromStarter: boolean;
+  readonly draft: BotRoleDraft;
+  readonly projectId: ProjectId | null;
+  readonly projects: readonly { readonly id: ProjectId }[];
+  readonly profiles: readonly AgentProfileSummary[];
+  readonly created: AgentProfileSummary | null;
+}) {
+  const { draft, projectId, projects, profiles, created } = input;
+  const name = draft.name.trim();
+  const role = draft.role.trim();
+  const job = draft.instructions.trim();
+  const duplicate =
+    created === null &&
+    name !== "" &&
+    profiles.some(
+      (profile) => profile.archivedAt === null && profile.name.toLowerCase() === name.toLowerCase(),
+    );
+  const valid =
+    !!name &&
+    !!role &&
+    !!job &&
+    !duplicate &&
+    (projectId === null || projects.some((project) => project.id === projectId));
+  const profile: AgentProfilesCreateInput = {
+    name,
+    description: botDescriptionOf(role, job),
+    instructions: job,
+    ...(draft.modelPreference ? { modelPreference: draft.modelPreference } : {}),
+    projectIds: projectId === null ? [] : [projectId],
+    spawnPolicy: input.fromStarter
+      ? { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 }
+      : { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+  };
+  return { name, role, duplicate, valid, profile };
+}
+
 export function botRoleDraftOf(
-  profile: Pick<AgentProfile, "name" | "description" | "instructions">,
+  profile: Pick<AgentProfile, "name" | "description" | "instructions" | "modelPreference">,
 ): BotRoleDraft {
   const { role, about } = botRole(profile.description);
-  return { name: profile.name, role: role ?? "", about, instructions: profile.instructions };
+  return {
+    modelPreference: profile.modelPreference ?? null,
+    name: profile.name,
+    role: role ?? "",
+    about,
+    instructions: profile.instructions,
+  };
+}
+
+export function sameBotModel(
+  left: ModelSelection | null | undefined,
+  right: ModelSelection | null | undefined,
+) {
+  return left && right ? sameModelSelection(left, right) : !left && !right;
 }
 
 export function sameBotRoleDraft(left: BotRoleDraft, right: BotRoleDraft): boolean {
   return (
+    sameBotModel(left.modelPreference, right.modelPreference) &&
     left.name === right.name &&
     left.role === right.role &&
     left.about === right.about &&
@@ -266,12 +326,17 @@ export function sameBotRoleDraft(left: BotRoleDraft, right: BotRoleDraft): boole
 }
 
 /** The part of a profile update that saves a role draft. */
-export function botRoleInput(draft: BotRoleDraft) {
+export function botRoleInput(draft: BotRoleDraft, saved: BotRoleDraft) {
   const description = botDescriptionOf(draft.role, draft.about);
   return {
-    name: draft.name.trim(),
-    description: description === "" ? null : description,
-    instructions: draft.instructions,
+    ...(sameBotModel(draft.modelPreference, saved.modelPreference)
+      ? {}
+      : { modelPreference: draft.modelPreference ?? null }),
+    ...(draft.name !== saved.name ? { name: draft.name.trim() } : {}),
+    ...(draft.role !== saved.role || draft.about !== saved.about
+      ? { description: description || null }
+      : {}),
+    ...(draft.instructions !== saved.instructions ? { instructions: draft.instructions } : {}),
   };
 }
 
@@ -379,6 +444,28 @@ export function groupedSidebarBots(
     : groups.filter((group) => group.projectId === null || filterProjectIds.has(group.projectId));
 }
 
+/** The project a bot opens in: `preferred` when the scope allows it, else the first allowed one. */
+export function botDefaultProjectRef(
+  environmentId: EnvironmentId | null,
+  preferred: ScopedProjectRef | null,
+  scope: readonly ScopedProjectRef[],
+  projects: readonly Pick<EnvironmentProject, "id" | "environmentId" | "archivedAt">[],
+): ScopedProjectRef | null {
+  if (environmentId === null) return null;
+  const active = projects
+    .filter((project) => project.environmentId === environmentId && project.archivedAt == null)
+    .map((project) => project.id);
+  const scoped = scope
+    .filter((ref) => ref.environmentId === environmentId && active.includes(ref.projectId))
+    .map((ref) => ref.projectId);
+  const allowed = scoped.length > 0 ? scoped : active;
+  const projectId =
+    preferred?.environmentId === environmentId && allowed.includes(preferred.projectId)
+      ? preferred.projectId
+      : allowed[0];
+  return projectId === undefined ? null : { environmentId, projectId };
+}
+
 /**
  * Project to start a new bot conversation in: the preferred project when it belongs to this
  * environment, else the project of this environment's most recently active thread, else its
@@ -388,7 +475,8 @@ export function groupedSidebarBots(
 export function botLaunchProjectId(input: {
   readonly environmentId: EnvironmentId;
   readonly projects: ReadonlyArray<
-    Pick<EnvironmentProject, "environmentId" | "id" | "workspaceRoot">
+    Pick<EnvironmentProject, "environmentId" | "id" | "workspaceRoot"> &
+      Partial<Pick<EnvironmentProject, "archivedAt">>
   >;
   readonly threads: ReadonlyArray<
     Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "archivedAt" | "updatedAt">
@@ -404,6 +492,7 @@ export function botLaunchProjectId(input: {
   const envProjects = input.projects.filter(
     (project) =>
       project.environmentId === input.environmentId &&
+      project.archivedAt == null &&
       (eligible === null || eligible.has(project.id)),
   );
   if (envProjects.length === 0) return null;

@@ -375,6 +375,9 @@ export interface ThreadDetailScreenProps {
   readonly onSendCommand: (text: string) => Promise<MessageId | null>;
   readonly onReconnectEnvironment: () => void;
   readonly canSwitchThreadProvider: boolean;
+  /** The bot whose own model starts this draft, so the composer offers no other. */
+  readonly modelLockedByBot?: string | null;
+  readonly botModelUnavailable?: boolean;
   readonly onRespondToApproval: ApprovalResponder;
   readonly onSelectUserInputOption: (
     requestId: RuntimeRequestId,
@@ -2404,6 +2407,8 @@ function ThreadDetailBody(
                         onSendMessage={handleSendMessage}
                         onShowUsageLimits={showUsageLimits}
                         canSwitchProvider={props.canSwitchThreadProvider}
+                        modelLockedByBot={props.modelLockedByBot ?? null}
+                        botModelUnavailable={props.botModelUnavailable === true}
                         onHeightChange={handleComposerHeightChange}
                         onEditorFocusChange={handleOwnedInputFocusChange}
                       />

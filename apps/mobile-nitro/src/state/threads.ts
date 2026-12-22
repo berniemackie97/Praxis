@@ -1,4 +1,5 @@
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
+import { createBotChatAtoms } from "@t3tools/client-runtime/state/bot-chats";
 import {
   type ActiveTurnComposerAction,
   resolveComposerDispatchMode,
@@ -127,6 +128,12 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   hiddenThreadTagsAtom: () => NO_HIDDEN_TAGS,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
+export const botChats = createBotChatAtoms(
+  environmentShell.stateAtom,
+  environmentThreadShells.threadShellsAtom,
+  olderSettledThreads.pagesAtom,
+  olderSettledThreads.retryPages,
+);
 
 // Kept outside the atom, so a rebuild of it does not look like a return to the steady rows.
 let foregroundReturns = 0;

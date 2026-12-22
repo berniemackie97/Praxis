@@ -1,17 +1,24 @@
 import { botAppearance } from "./botAppearance.ts";
 import {
   AgentProfileId,
+  ProviderInstanceId,
   EnvironmentId,
   ProjectId,
   ThreadId,
   type AgentProfile,
+  type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   botActivity,
+  botCreation,
+  botRoleInput,
+  botRoleDraftOf,
   botColorIndex,
   botConversationThread,
   botLaunchProjectId,
@@ -25,7 +32,10 @@ import {
   sidebarBots,
   toggleBotProjectId,
 } from "./botConversations.ts";
+import { botChatThread, createBotChatAtoms, newBotChatThreadId } from "./botChats.ts";
+import { EMPTY_SHELL_STATE, type EnvironmentShellState } from "./environmentShells.ts";
 import { presentThreadShell } from "./models.ts";
+import type { OlderSettledPages } from "./olderSettledThreads.ts";
 import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 
 const environmentId = EnvironmentId.make("environment");
@@ -98,6 +108,109 @@ describe("sidebarBots", () => {
     ];
     expect(sidebarBots(profiles).map((bot) => bot.name)).toEqual(["Iris", "Moss"]);
   });
+});
+
+describe("bot chats", () => {
+  const identity = { environmentId, projectId: projectA, profileId: iris };
+  const chatId = newBotChatThreadId("chat");
+  const chat = botThread(chatId, iris, "2026-01-01T00:00:00Z");
+  const old = at("2026-01-02T00:00:00Z");
+
+  it("resumes only the live chat, never the bot's other or newer work", () => {
+    const work = botThread("thread:work", iris, "2026-05-01T00:00:00Z");
+    expect(botChatThread({ ...identity, threads: [work, chat] })).toBe(chat);
+    for (const other of [
+      work,
+      botThread(chatId, moss, "2026-01-01T00:00:00Z"),
+      botThread(chatId, iris, "2026-01-01T00:00:00Z", { projectId: projectB }),
+      botThread(chatId, iris, "2026-01-01T00:00:00Z", { archivedAt: old }),
+      botThread(chatId, iris, "2026-01-01T00:00:00Z", { deletedAt: old }),
+      botThread(chatId, iris, "2026-01-01T00:00:00Z", { createdBy: "agent" }),
+    ]) {
+      expect(botChatThread({ ...identity, threads: [other] })).toBeNull();
+    }
+  });
+
+  it("finds a settled chat the shell leaves out, and starts none while it cannot tell", () => {
+    const registry = AtomRegistry.make();
+    const page = (status: OlderSettledPages["status"], threads: ReadonlyArray<unknown> = []) =>
+      ({
+        reads: threads.length === 0 ? [] : [{ threads }],
+        frontier: status === "ready" ? null : { settledAt: "2026-01-01T00:00:00.000Z" },
+        status,
+      }) as unknown as OlderSettledPages;
+    const lookup = (
+      pages: OlderSettledPages,
+      generation = 1,
+      status: EnvironmentShellState["status"] = "live",
+    ) =>
+      registry.get(
+        createBotChatAtoms(
+          () =>
+            Atom.make(
+              AsyncResult.success({
+                ...EMPTY_SHELL_STATE,
+                generation,
+                status,
+                snapshot: Option.some({ threads: [] } as unknown as OrchestrationV2ShellSnapshot),
+              }),
+            ),
+          Atom.make([]),
+          () => Atom.make(pages),
+          () => {},
+        ).lookupAtom(identity),
+      );
+    expect(lookup(page("ready", [chat.source]))).toEqual({ status: "found", threadId: chatId });
+    expect(lookup(page("ready"))).toEqual({ status: "none" });
+    expect(lookup(page("pending"))).toEqual({ status: "pending" });
+    expect(lookup(page("failed"))).toEqual({ status: "unavailable", failedPage: 1 });
+    expect(lookup(page("ready"), 0)).toEqual({ status: "pending" });
+    expect(lookup(page("ready"), 1, "cached")).toEqual({ status: "pending" });
+  });
+});
+
+it("saves model and effort independently of the role and clears the preference explicitly", () => {
+  const modelPreference = {
+    instanceId: ProviderInstanceId.make("codex_work"),
+    model: "gpt-5.5",
+    options: [{ id: "reasoningEffort", value: "high" }],
+  };
+  const saved = botRoleDraftOf({ ...profile(iris, "Iris"), modelPreference });
+  const draft = {
+    ...saved,
+    modelPreference: { ...modelPreference, options: [{ id: "reasoningEffort", value: "low" }] },
+  };
+  expect(botRoleInput(draft, saved)).toEqual({ modelPreference: draft.modelPreference });
+  expect(botRoleInput({ ...draft, modelPreference: null }, draft)).toEqual({
+    modelPreference: null,
+  });
+  expect(botRoleInput({ ...draft, name: "Fern" }, draft)).toEqual({ name: "Fern" });
+});
+
+it("saves a bot without a first message and preserves starter and custom helper limits", () => {
+  const input = {
+    draft: { name: " Nova ", role: " Reviewer ", instructions: " Find missing tests. ", about: "" },
+    projectId: projectA,
+    projects: [{ id: projectA }],
+    profiles: [],
+    created: null,
+  };
+  const custom = botCreation({ ...input, fromStarter: false });
+  expect(custom.valid).toBe(true);
+  expect(custom.profile).toMatchObject({
+    name: "Nova",
+    description: "Reviewer. Find missing tests.",
+    instructions: "Find missing tests.",
+    projectIds: [projectA],
+    spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+  });
+  const starter = botCreation({ ...input, fromStarter: true, projectId: null });
+  expect(starter.profile.projectIds).toEqual([]);
+  expect(starter.profile.spawnPolicy.canCreateAgents).toBe(false);
+  expect(
+    botCreation({ ...input, fromStarter: false, profiles: [profile(iris, "nova")] }).valid,
+  ).toBe(false);
+  expect(botCreation({ ...input, fromStarter: false, projectId: projectB }).valid).toBe(false);
 });
 
 describe("groupBotsByProject", () => {

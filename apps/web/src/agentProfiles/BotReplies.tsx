@@ -162,6 +162,7 @@ function Offer(props: BotReplyProps) {
       )}
       {choosing && offer !== null ? (
         <BotReviewDialog
+          environmentId={props.environmentId}
           profiles={reviewers}
           runtimeMode={props.runtimeMode}
           fileCount={offer.fileCount}

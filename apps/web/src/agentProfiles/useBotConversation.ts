@@ -1,9 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  botConversationScope,
-  botConversationThread,
-} from "@t3tools/client-runtime/state/bot-conversations";
+import { botConversationScope } from "@t3tools/client-runtime/state/bot-conversations";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import type { AgentProfileId, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { useEffect } from "react";
 
@@ -26,16 +24,18 @@ export interface BotConversation {
 export function useBotConversation(input: {
   readonly environmentId: EnvironmentId;
   readonly profileId: AgentProfileId;
-  readonly projectIds: ReadonlySet<ProjectId> | undefined;
+  readonly projectId: ProjectId | null;
 }): BotConversation {
   const threads = useQuietThreadShells();
-  const projectIds = input.projectIds;
-  const thread = botConversationThread({
-    environmentId: input.environmentId,
-    profileId: input.profileId,
-    threads,
-    ...(projectIds === undefined ? {} : { projectIds }),
-  });
+  const projectIds = input.projectId ? new Set([input.projectId]) : undefined;
+  const thread = input.projectId
+    ? botChatThread({
+        environmentId: input.environmentId,
+        projectId: input.projectId,
+        profileId: input.profileId,
+        threads,
+      })
+    : null;
   const scope = botConversationScope({
     environmentId: input.environmentId,
     profileId: input.profileId,
@@ -46,7 +46,7 @@ export function useBotConversation(input: {
   const rows = olderSettledThreads.pageRowsAtom(scope, 1);
   const rowsKey = olderSettledThreads.rowsKey(scope, 1);
   const reads = pages.reads.length;
-  // Mounting the page merges its rows into the shell, where botConversationThread reads them.
+  // Mounting the page merges its rows into the shell, where botChatThread reads them.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds an older-settled page in the thread family registry until this row unmounts
   useEffect(() => {
     if (reads === 0) return;

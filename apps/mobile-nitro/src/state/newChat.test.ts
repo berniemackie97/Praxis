@@ -56,6 +56,7 @@ vi.mock("../platform/native.ts", () => ({
 vi.mock("./composerAttachments.ts", () => ({
   draftAttachmentsAtom: () => Atom.make([]),
   readDraftAttachments: () => [],
+  moveDraftAttachments: () => {},
   restoreDraftAttachments,
 }));
 vi.mock("../features/modelPicker/modelOptions.ts", () => ({}));
@@ -63,6 +64,7 @@ vi.mock("../features/notifications/pushRegistration.ts", () => ({
   armLiveActivityForLocalWork: () => {},
 }));
 vi.mock("../i18n/messages.ts", () => ({ m: String }));
+vi.mock("./agentProfiles.ts", () => ({ readAgentProfiles: () => [] }));
 vi.mock("./preferences.ts", () => ({
   readPreferences: () => ({ useLastProjectForNewThreads: false, lastThreadProject: null }),
   savePreferences: async () => {},
@@ -93,6 +95,7 @@ import * as drafts from "./composerDrafts.ts";
 import {
   beginNewChatFromPullRequest,
   beginNewChatWithBot,
+  reconcileBotChatDraftsWithThread,
   newChatDraftAtom,
   newChatSent,
   pendingTasksAtom,
@@ -251,4 +254,21 @@ it("carries agentProfileId from a bot draft into the outbox and drops it on envi
   // Profiles are local to one environment, so switching environments drops the bot binding.
   updateNewChat({ environmentId: EnvironmentId.make("other"), projectId: null });
   expect(appAtomRegistry.get(newChatDraftAtom)?.agentProfileId).toBeUndefined();
+});
+
+it("reopens an unsent direct chat and moves its text when another client starts it", () => {
+  const identity = {
+    environmentId: EnvironmentId.make("env"),
+    projectId: ProjectId.make("project"),
+    profileId: AgentProfileId.make("profile:iris"),
+  };
+  const input = { ...identity, agentProfileId: identity.profileId, botChat: true };
+  const draft = beginNewChatWithBot(input);
+  const key = `env:${draft.threadId}`;
+  drafts.setComposerDraftText(key, "What do you think?");
+  expect(beginNewChatWithBot(input)).toBe(draft);
+  expect(draft.threadId).toMatch(/^bot-chat-/);
+  reconcileBotChatDraftsWithThread(identity, ThreadId.make("bot-chat-remote"));
+  expect(drafts.readComposerDraft("env:bot-chat-remote").text).toBe("What do you think?");
+  expect(drafts.readComposerDraft(key).text).toBe("");
 });

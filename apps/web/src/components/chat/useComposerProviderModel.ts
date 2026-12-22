@@ -37,6 +37,7 @@ export function useComposerProviderModel(
     readonly projectModelSelection: ModelSelection | null | undefined;
     readonly promptInjectionState: ReturnType<typeof getComposerPromptInjectionState>;
     readonly threadStarted: boolean;
+    readonly launchModel: ModelSelection | undefined;
   },
 ) {
   const {
@@ -52,7 +53,16 @@ export function useComposerProviderModel(
     lockedInstanceId,
     threadStarted,
   } = input;
-  const draftModelState = useComposerDraftModelState(threadRef);
+  const stored = useComposerDraftModelState(threadRef);
+  // The bot's model stays out of the draft, so the user's own pick returns once the bot has none.
+  const pin = input.launchModel;
+  const draftModelState = pin
+    ? {
+        activeProvider: pin.instanceId,
+        modelSelectionByProvider: { [pin.instanceId]: pin },
+        modelSelectionExplicit: true,
+      }
+    : stored;
   const providerInstanceEntries: ReadonlyArray<ProviderInstanceEntry> = providerInstanceEntriesFor(
     providerStatuses,
     settings,

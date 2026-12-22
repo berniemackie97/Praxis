@@ -70,6 +70,7 @@ import type {
   EnvironmentShellState,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
+import { botChatThread, isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { subscribeMovedThreadDrafts } from "@t3tools/client-runtime/state/peerLinks";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
 import { getLocalStorageItem } from "./hooks/useLocalStorage";
@@ -421,7 +422,6 @@ const PersistedComposerThreadDraftState = Schema.Struct({
   interactionMode: Schema.optionalKey(ProviderInteractionMode),
   agentProfileId: Schema.optionalKey(AgentProfileId),
   newBotName: Schema.optionalKey(Schema.String),
-  botError: Schema.optionalKey(Schema.String),
 });
 type PersistedComposerThreadDraftState = typeof PersistedComposerThreadDraftState.Type;
 
@@ -557,10 +557,8 @@ export interface ComposerThreadDraftState {
   interactionMode: ProviderInteractionMode | null;
   /** The bot this draft talks to, once one is chosen. */
   agentProfileId?: AgentProfileId;
-  /** A bot this draft creates on send: its name. The first message becomes the bot's job. */
+  /** The name in a draft saved when sending it still created the bot. Setup starts with it. */
   newBotName?: string;
-  /** The server's refusal of the bot draft, shown beside its name field. */
-  botError?: string;
 }
 
 export function composerDraftHasNonPromptContent(
@@ -751,17 +749,9 @@ interface ComposerDraftStoreState {
   clearDraftThread: (threadRef: ComposerThreadTarget) => void;
   setStickyModelSelection: (modelSelection: ModelSelection | null | undefined) => void;
   setPrompt: (threadRef: ComposerThreadTarget, prompt: string) => void;
-  /**
-   * Replaces the draft's bot binding: an existing bot, a new bot's name, or the server's
-   * refusal to show beside it. Null clears all three.
-   */
   setDraftBot: (
     threadRef: ComposerThreadTarget,
-    bot: {
-      agentProfileId?: AgentProfileId;
-      newBotName?: string;
-      botError?: string;
-    } | null,
+    bot: { agentProfileId: AgentProfileId } | null,
   ) => void;
   setTerminalContexts: (threadRef: ComposerThreadTarget, contexts: TerminalContextDraft[]) => void;
   setModelSelection: (
@@ -1171,8 +1161,7 @@ function shouldRemoveDraft(draft: ComposerThreadDraftState): boolean {
     draft.runtimeMode === null &&
     draft.interactionMode === null &&
     draft.agentProfileId === undefined &&
-    draft.newBotName === undefined &&
-    draft.botError === undefined
+    draft.newBotName === undefined
   );
 }
 
@@ -2038,8 +2027,16 @@ function removeDraftThreadReferences(
         }
       }
     }
+    // A started bot thread keeps its launch model over one picked before the bot was chosen.
     restDraftsByThreadKey[destinationKey] = clearStaleFileUploadMetadata(
-      removedComposerDraft,
+      removedComposerDraft.agentProfileId && removedComposerDraft.modelSelectionExplicit
+        ? {
+            ...removedComposerDraft,
+            modelSelectionExplicit: false,
+            activeProvider: null,
+            modelSelectionByProvider: EMPTY_MODEL_SELECTION_BY_PROVIDER,
+          }
+        : removedComposerDraft,
       composerDestination.environmentId,
     );
   } else {
@@ -2456,8 +2453,6 @@ function normalizePersistedDraftsByThreadId(
         : undefined;
     const newBotName =
       typeof draftCandidate.newBotName === "string" ? draftCandidate.newBotName : undefined;
-    const botError =
-      typeof draftCandidate.botError === "string" ? draftCandidate.botError : undefined;
     if (
       promptCandidate.length === 0 &&
       attachments.length === 0 &&
@@ -2509,7 +2504,6 @@ function normalizePersistedDraftsByThreadId(
       ...(interactionMode ? { interactionMode } : {}),
       ...(agentProfileId === undefined ? {} : { agentProfileId }),
       ...(newBotName === undefined ? {} : { newBotName }),
-      ...(botError === undefined ? {} : { botError }),
     };
   }
 
@@ -2717,7 +2711,6 @@ export function partializeComposerDraftStoreState(
       ...(draft.interactionMode ? { interactionMode: draft.interactionMode } : {}),
       ...(draft.agentProfileId === undefined ? {} : { agentProfileId: draft.agentProfileId }),
       ...(draft.newBotName === undefined ? {} : { newBotName: draft.newBotName }),
-      ...(draft.botError === undefined ? {} : { botError: draft.botError }),
     };
     persistedDraftsByThreadKey[threadKey] = persistedDraft;
   }
@@ -3033,7 +3026,6 @@ function toHydratedThreadDraft(
       ? {}
       : { agentProfileId: persistedDraft.agentProfileId }),
     ...(persistedDraft.newBotName === undefined ? {} : { newBotName: persistedDraft.newBotName }),
-    ...(persistedDraft.botError === undefined ? {} : { botError: persistedDraft.botError }),
   };
 }
 
@@ -3506,7 +3498,20 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             if (!existing?.promotedTo) {
               return state;
             }
-            movePendingKeys(threadKey, composerTargetKey(existing.promotedTo));
+            const destinationKey = composerTargetKey(existing.promotedTo);
+            // Another client started this direct chat, and text typed there since must survive.
+            if (
+              existing.promotedTo.threadId !== existing.threadId &&
+              composerDraftHasUserContent(state.draftsByThreadKey[destinationKey])
+            ) {
+              return {
+                draftThreadsByThreadKey: {
+                  ...state.draftThreadsByThreadKey,
+                  [threadKey]: { ...existing, promotedTo: null },
+                },
+              };
+            }
+            movePendingKeys(threadKey, destinationKey);
             return {
               ...removeDraftThreadReferences(state, threadKey, existing.promotedTo),
               promotedDraftRedirects: {
@@ -3623,17 +3628,10 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           if (!threadKey) return;
           set((state) => {
             const existing = state.draftsByThreadKey[threadKey] ?? createEmptyThreadDraft();
-            const {
-              agentProfileId: _agentProfileId,
-              newBotName: _newBotName,
-              botError: _botError,
-              ...rest
-            } = existing;
+            const { agentProfileId: _agentProfileId, newBotName: _newBotName, ...rest } = existing;
             const nextDraft: ComposerThreadDraftState = {
               ...rest,
               ...(bot?.agentProfileId === undefined ? {} : { agentProfileId: bot.agentProfileId }),
-              ...(bot?.newBotName === undefined ? {} : { newBotName: bot.newBotName }),
-              ...(bot?.botError === undefined ? {} : { botError: bot.botError }),
             };
             const nextDraftsByThreadKey = { ...state.draftsByThreadKey };
             if (shouldRemoveDraft(nextDraft)) {
@@ -5354,6 +5352,18 @@ export function finalizePromotedDraftThreadByRef(threadRef: ScopedThreadRef): vo
 
 type DraftPromotionShell = Pick<EnvironmentThreadShell, "latestRun" | "latestUserMessageAt">;
 
+/** The chat an unsent direct-chat draft should become, once another client has started it. */
+function startedBotChat(
+  draftThread: DraftThreadState,
+  profileId: AgentProfileId | undefined,
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+): ScopedThreadRef | null {
+  if (profileId === undefined || !isBotChatThreadId(draftThread.threadId)) return null;
+  const { environmentId, projectId } = draftThread;
+  const chat = botChatThread({ environmentId, projectId, profileId, threads });
+  return chat === null ? null : scopeThreadRef(environmentId, chat.id);
+}
+
 /** The server owns a draft's send once its message persisted or its run started or stopped. */
 export function resolveDraftPromotionNavigationTarget(input: {
   serverThreadRef: ScopedThreadRef | null;
@@ -5382,7 +5392,7 @@ export function resolveDraftPromotionNavigationTarget(input: {
 export function subscribeDraftThreadPromotion(input: {
   readonly registry: AtomRegistry.AtomRegistry;
   readonly threadRefsAtom: Atom.Atom<ReadonlyArray<ScopedThreadRef>>;
-  readonly threadShellAtom: (ref: ScopedThreadRef) => Atom.Atom<DraftPromotionShell | null>;
+  readonly threadShellAtom: (ref: ScopedThreadRef) => Atom.Atom<EnvironmentThreadShell | null>;
 }): () => void {
   // Only the promotion slices: prompt edits replace the store state on every keystroke.
   const promotionSlices = (state: ComposerDraftStoreState) => ({
@@ -5400,6 +5410,9 @@ export function subscribeDraftThreadPromotion(input: {
     input.registry.set(draftsAtom, promotionSlices(state));
   });
   const threadKeysAtom = Atom.map(input.threadRefsAtom, lazyScopedThreadKeySet);
+  const botChatRefsAtom = Atom.map(input.threadRefsAtom, (refs) =>
+    refs.filter((ref) => isBotChatThreadId(ref.threadId)),
+  );
   const milestonesAtom = Atom.make((get) => {
     const state = get(draftsAtom);
     const threadKeys = get(threadKeysAtom);
@@ -5409,7 +5422,20 @@ export function subscribeDraftThreadPromotion(input: {
       const ref =
         draftThread.promotedTo ?? scopeThreadRef(draftThread.environmentId, draftThread.threadId);
       const threadKey = scopedThreadKey(ref);
-      if (!threadKeys.has(threadKey)) continue;
+      if (!threadKeys.has(threadKey)) {
+        if (draftThread.promotedTo || !isBotChatThreadId(draftThread.threadId)) continue;
+        const composer = composerDraftStore.getState();
+        const chat = startedBotChat(
+          draftThread,
+          composer.draftsByThreadKey[draftId]?.agentProfileId,
+          get(botChatRefsAtom).flatMap((candidate) => get(input.threadShellAtom(candidate)) ?? []),
+        );
+        // Promotion replaces what the chat's own composer holds, so text there keeps the draft apart.
+        if (chat !== null && !composerDraftHasUserContent(composer.getComposerDraft(chat))) {
+          arrived.push([DraftId.make(draftId), chat]);
+        }
+        continue;
+      }
       if (!draftThread.promotedTo) {
         arrived.push([DraftId.make(draftId), ref]);
         continue;

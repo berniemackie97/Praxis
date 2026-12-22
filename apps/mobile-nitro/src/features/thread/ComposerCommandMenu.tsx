@@ -281,21 +281,23 @@ function slashItems(input: {
   readonly hasThread: boolean;
   readonly local: LocalCommands;
   readonly offersSecret: boolean;
+  readonly offersModelPicker: boolean;
   readonly resolve: MessageResolver;
 }): CommandItem[] {
   const { resolve } = input;
   const query = input.trigger.query.toLowerCase();
   const nfcQuery = query.normalize("NFC");
-  const items: CommandItem[] = "model".includes(query)
-    ? [
-        {
-          id: "cmd:model",
-          type: "model-picker",
-          label: "/model",
-          description: resolve(msg("Switch model")),
-        },
-      ]
-    : [];
+  const items: CommandItem[] =
+    input.offersModelPicker && "model".includes(query)
+      ? [
+          {
+            id: "cmd:model",
+            type: "model-picker",
+            label: "/model",
+            description: resolve(msg("Switch model")),
+          },
+        ]
+      : [];
   const skills = input.provider ? resolveProviderSkillsForCwd(input.provider, input.cwd) : [];
   const visibleSkills = getProviderSkillsForSlashMenu(skills, true);
   const local = (
@@ -740,6 +742,7 @@ function MenuPopover(props: {
   readonly options: ReadonlyArray<ModelOption>;
   readonly cwd: string | null;
   readonly hasThread: boolean;
+  readonly offersModelPicker: boolean;
   readonly local: LocalCommands;
   readonly mentionsEnvironments: boolean;
   readonly projectId: ProjectId | null;
@@ -816,6 +819,7 @@ function MenuPopover(props: {
           hasThread: props.hasThread,
           local: props.local,
           offersSecret: props.onAddSecret !== null,
+          offersModelPicker: props.offersModelPicker,
           resolve: m,
         })
       : trigger.kind === "skill"
@@ -943,7 +947,7 @@ function MenuPopover(props: {
       return;
     }
     props.onEdit(trigger, replacementFor(item));
-    if (item.type === "model-picker") openModelPicker(props.threadRef);
+    if (item.type === "model-picker" && props.offersModelPicker) openModelPicker(props.threadRef);
     if (item.type === "command" && item.command === "clear") {
       setFreshSessionPending(props.draftKey, true);
     }
@@ -1099,6 +1103,7 @@ export const ComposerCommandMenu = memo(
         options={picks.options}
         cwd={cwd}
         hasThread={props.hasThread}
+        offersModelPicker={picks.pinnedByBot === null && !picks.botUnavailable}
         local={local}
         mentionsEnvironments={offersLinkedEnvironments(picks.config)}
         projectId={picks.config && project ? project.id : null}

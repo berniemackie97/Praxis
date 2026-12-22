@@ -3,6 +3,7 @@ import type { LocalThreadMessage } from "@t3tools/client-runtime/work-log/thread
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@t3tools/client-runtime/state/thread-outbox";
+import type { ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
 import { mSource } from "gt-react-native";
@@ -99,6 +100,19 @@ export function recordPendingThreadCreationOutcome(outcome: PendingThreadCreatio
   appAtomRegistry.set(pendingThreadCreationOutcomesAtom, {
     ...appAtomRegistry.get(pendingThreadCreationOutcomesAtom),
     [key]: outcome,
+  });
+}
+
+/** Where a queued first message went instead of its own thread, for a screen still open on it. */
+export const redirectedCreationsAtom = Atom.make<Readonly<Record<string, ThreadId>>>({}).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:pending-thread-creation:redirected"),
+);
+
+export function recordRedirectedCreation(message: QueuedThreadMessage, threadId: ThreadId): void {
+  appAtomRegistry.set(redirectedCreationsAtom, {
+    ...appAtomRegistry.get(redirectedCreationsAtom),
+    [scopedThreadKey(message.environmentId, message.threadId)]: threadId,
   });
 }
 

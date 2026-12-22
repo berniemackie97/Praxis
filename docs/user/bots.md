@@ -10,18 +10,37 @@ review, mention and companion, turn off **Use bots** in **Settings → Agent pro
 **Settings → Agents → Bots** on mobile. Your threads, drafts and bots are kept and come back when you
 turn it on. The setting applies to the browser, app or phone you change it on.
 
-## Ask a bot from a thread
+## Create a bot
 
-Open the bots picker with the bot button beside the attach button, or with **+** → **Bots** on
-mobile. Pick a bot, then:
+Choose **New bot** in the sidebar or **Create bot** in the bots picker. Start with a character
+like Fern or make your own. Give the bot a name, a role and an ongoing responsibility. For
+example, a reviewer might "Look for missing error handling and suggest a test for each gap."
+Choose where the bot can work and customize its look.
 
-- **Ask here** adds its mention to your draft. Sending the message shares the thread with the bot
-  for one turn, and the thread's own agent also runs.
-- **New thread** opens a separate draft with that bot, without this thread's history.
+**Create bot** saves the bot for later. **Create and chat** opens a blank direct chat.
+Neither sends a message or starts a task.
 
-When you have no bots yet, preview a character and edit its job before you create it.
-You can also start from scratch with **Create bot**. On mobile, open **Create bot** to see
-the starter characters. Tap a character to play its gesture.
+## Choose a bot model
+
+Open **Create bot** or edit a bot's **Role**. Under **Bot model**, choose a provider and model
+for new direct chats, tasks, mentions and reviews. With **Automatic**, a mention or review
+uses the current thread's model. New chats and tasks use your usual new-thread defaults.
+
+Once you've sent a message, the model picker in the conversation changes only that chat.
+Editing the bot leaves existing chats and running tasks alone. On desktop and web, select
+the bot's name in the chat header to compare **This chat** with **Bot model**.
+
+## Message a bot or ask for help
+
+Open the bots picker beside the attach button, or choose **+** → **Bots** on mobile.
+
+- **Message** opens your direct chat with the bot in this project. You can also select the bot
+  in the sidebar. Return here to continue the conversation while other tasks keep running.
+  Each project has its own chat, even for a bot available in all projects. Archive the chat
+  to start a new one next time.
+- **Ask here** adds a mention to your draft. Sending shares the thread with the bot for one
+  turn, and the thread's own agent also runs.
+- **New task** opens a separate draft with that bot and no history from this thread.
 
 You can also type `@` and the bot's name on any device. To hide only the web and desktop button and the `@` suggestions, turn off **Bot picker in
 chat** in **Settings → Agent profiles**.
@@ -65,8 +84,8 @@ companion** in **Settings → Agent profiles**, or in **Settings → Agents → 
 ## Bots in the sidebar
 
 Bot conversations are listed with the other threads in their project. To also show your bots above
-the thread lists, turn on **Show bots in the sidebar** in **Settings → Agent profiles**. Each bot
-there shows its latest conversation. Select one to open it, or select **New bot** to make another.
+the thread lists, turn on **Show bots in the sidebar** in **Settings → Agent profiles**. Select a bot
+to open its direct chat in the project shown, or select **New bot** to make another.
 Bots are grouped by the projects they work in, with unassigned bots first; there is no single lead
 bot.
 

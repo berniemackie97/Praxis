@@ -296,6 +296,8 @@ type ThreadSettingsSessionProps = {
   readonly projectId: ProjectId | null;
   readonly cwd: string | null;
   readonly lockedProviderInstanceId?: ProviderInstanceId;
+  readonly modelLockedByBot?: string | null;
+  readonly botModelUnavailable?: boolean;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   readonly selectedModel: ModelSelection | null;
   readonly prompt: string;
@@ -319,6 +321,9 @@ export type ExistingThreadSettingsRouteParams = {
 type ThreadSettingsSessionValue = {
   readonly environmentId: EnvironmentId | null;
   readonly providerInstanceId?: ProviderInstanceId;
+  readonly modelLockedByBot: string | null;
+  readonly botModelUnavailable: boolean;
+  readonly modelLocked: boolean;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   readonly favoriteKeys: ReadonlySet<string>;
   readonly favoritesLoaded: boolean;
@@ -487,12 +492,17 @@ function ThreadSettingsSessionProvider(
   const [providerExpansionOverrides, setProviderExpansionOverrides] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const modelLockedByBot = props.modelLockedByBot ?? null;
+  const botModelUnavailable = props.botModelUnavailable === true;
+  const modelLocked = modelLockedByBot !== null || botModelUnavailable;
   const appliedModel =
     providerGroups.flatMap((group) => group.models).find((option) => isApplied(option)) ?? null;
-  const displayedDescriptors = resolveProviderOptionDescriptors({
-    capabilities: appliedModel?.capabilities,
-    selections: props.selectedModel?.options,
-  });
+  const displayedDescriptors = modelLocked
+    ? []
+    : resolveProviderOptionDescriptors({
+        capabilities: appliedModel?.capabilities,
+        selections: props.selectedModel?.options,
+      });
   const promptTraits = getPromptControlledTraits(displayedDescriptors, props.prompt);
   // The sheet mounts when it opens, which asks again once the last answer is a few seconds old.
   const runtimeModeLimitsFor = (model: ModelOption | null) =>
@@ -550,6 +560,7 @@ function ThreadSettingsSessionProvider(
   };
 
   const pressModel = (option: ModelOption) => {
+    if (modelLocked) return;
     const selection = pendingModelAfterPress({
       pressed: option,
       pressedIsApplied: isApplied(option),
@@ -585,6 +596,9 @@ function ThreadSettingsSessionProvider(
   const value = {
     environmentId,
     ...(providerInstanceId ? { providerInstanceId } : {}),
+    modelLockedByBot,
+    botModelUnavailable,
+    modelLocked,
     providerGroups,
     runtimeMode: compatibleRuntimeMode,
     runtimeModeChoices,
@@ -1174,6 +1188,35 @@ function ThreadSettingsMainContent(props: {
     return options;
   };
 
+  if (session.modelLocked) {
+    return (
+      <View
+        className="flex-1 bg-screen px-4"
+        style={[
+          READABLE_WIDTH_STYLE,
+          { paddingTop: props.topInset + 12, paddingBottom: props.bottomInset },
+        ]}
+      >
+        <View className="mb-3 gap-1 rounded-2xl bg-grouped-card px-4 py-3">
+          <Text className="font-t3-medium text-sm text-foreground">
+            {session.botModelUnavailable
+              ? gt`Bot unavailable`
+              : gt`Model set by ${{ name: session.modelLockedByBot ?? "" }}`}
+          </Text>
+          {session.modelLockedByBot ? (
+            <Text className="text-xs text-foreground-muted">
+              {gt`Edit ${{ name: session.modelLockedByBot }} to change its model or switch it to Automatic.`}
+            </Text>
+          ) : null}
+        </View>
+        <ThreadSettingsOptionsItem
+          animationsReady={animationsReady}
+          showModel={!session.botModelUnavailable}
+        />
+      </View>
+    );
+  }
+
   return (
     <View
       className="flex-1 flex-row bg-screen"
@@ -1235,21 +1278,23 @@ function ThreadSettingsModelsScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const overlap = useBarOverlap();
-  const search: AppBarSearch = {
-    value: session.searchQuery,
-    onChangeText: session.setSearchQuery,
-    placeholder: gt`Find a model`,
-    clearAccessibilityLabel: gt`Clear model search`,
-    mode: "inline",
-    compactToolbar: true,
-  };
+  const search: AppBarSearch | undefined = session.modelLocked
+    ? undefined
+    : {
+        value: session.searchQuery,
+        onChangeText: session.setSearchQuery,
+        placeholder: gt`Find a model`,
+        clearAccessibilityLabel: gt`Clear model search`,
+        mode: "inline",
+        compactToolbar: true,
+      };
   const searchToolbarInset = useSearchToolbarInset(search);
   return (
     <>
       <AppBar
         title=""
         onBack={() => navigation.goBack()}
-        search={search}
+        {...(search ? { search } : {})}
         hideBarWithBottomSearch
         hideBottomBorder
       />
@@ -1363,6 +1408,8 @@ export function NewTaskThreadSettingsRouteScreen() {
       environmentId={flow.selectedEnvironmentId}
       projectId={flow.selectedProject?.id ?? null}
       cwd={flow.workspaceCwd}
+      modelLockedByBot={flow.pinnedBotName}
+      botModelUnavailable={flow.botUnavailable}
       providerGroups={flow.providerGroups}
       selectedModel={flow.selectedModel}
       prompt={flow.prompt}

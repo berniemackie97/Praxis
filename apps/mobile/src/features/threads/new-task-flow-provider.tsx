@@ -1,4 +1,5 @@
 import { ActiveNewTaskContext, ActiveNewTaskEnvironmentContext } from "../../state/active-new-task";
+import { newBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { mSource, msg, useMessages } from "gt-react-native";
@@ -12,6 +13,7 @@ import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type {
   AgentProfileId,
+  AgentProfileSummary,
   EnvironmentId,
   ModelSelection,
   ProviderOptionSelection,
@@ -45,6 +47,7 @@ import {
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useAtomValue } from "@effect/atom-react";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { useBotProfile } from "../../state/agentProfiles";
 import { projectEnvironment } from "../../state/projects";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
@@ -177,6 +180,14 @@ type NewTaskFlowContextValue = {
   readonly pullRequestReference: string | undefined;
   readonly draftKey: string | null;
   readonly agentProfileId: AgentProfileId | undefined;
+  readonly botChat: boolean;
+  /** The bot this draft launches, or null while it is loading or unavailable. */
+  readonly draftBot: AgentProfileSummary | null;
+  /** The draft bot's own model, which the server starts the thread on; null when it has none. */
+  readonly pinnedBotModel: ModelSelection | null;
+  readonly pinnedBotName: string | null;
+  /** The draft has a bot, but its profile is loading, archived or gone. */
+  readonly botUnavailable: boolean;
   readonly prompt: string;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly submitting: boolean;
@@ -392,6 +403,18 @@ export function NewTaskFlowProvider(
           : null;
   const activeNewTask = props.active === false ? null : { pendingKey: activePendingKey };
   const selectedProjectDraft = useComposerDraft(selectedProjectDraftKey);
+  const draftBotMatchesEnvironment =
+    selectedProject !== null &&
+    (selectedProjectDraft.project === undefined ||
+      selectedProjectDraft.project.environmentId === selectedProject.environmentId);
+  // Looked up inside a hook: read inline, the compiler drops the model options cache below.
+  const draftBot = useBotProfile(
+    draftBotMatchesEnvironment ? selectedProject.environmentId : null,
+    selectedProjectDraft.agentProfileId,
+  );
+  const pinnedBotModel = draftBot?.modelPreference ?? null;
+  const pinnedBotName = draftBot?.modelPreference !== undefined ? draftBot.name : null;
+  const botUnavailable = selectedProjectDraft.agentProfileId !== undefined && draftBot === null;
   const prompt = selectedProjectDraft.text;
   const attachments = selectedProjectDraft.attachments;
   const projectGitStatus = useEnvironmentQuery(
@@ -491,7 +514,7 @@ export function NewTaskFlowProvider(
   );
   const modelOptions = buildModelOptions(
     selectedEnvironmentServerConfig,
-    draftModelSelection ?? projectDefaultModelSelection ?? stickyModelSelection,
+    pinnedBotModel ?? draftModelSelection ?? projectDefaultModelSelection ?? stickyModelSelection,
     undefined,
     selectedProject?.id ?? null,
   );
@@ -502,18 +525,20 @@ export function NewTaskFlowProvider(
     stickySelection: stickyModelSelection,
     modelOptions,
   });
-  const selectedModel = resolveNewThreadModelSelection({
-    defaultSelection: selectedDefaultModel,
-    explicitSelection:
-      draftModelSelection ?? (projectDefaultModelSelection ? null : stickyModelSelection),
-    fallbackSelection: selectedEnvironmentServerConfig?.settings.fallbackModelSelection ?? null,
-    providers: selectedEnvironmentServerConfig?.providers ?? [],
-    ...(selectedEnvironmentServerConfig
-      ? { settings: selectedEnvironmentServerConfig.settings }
-      : {}),
-    projectId: selectedProject?.id ?? null,
-    now: modelSelectionNow,
-  }).selection;
+  const selectedModel =
+    pinnedBotModel ??
+    resolveNewThreadModelSelection({
+      defaultSelection: selectedDefaultModel,
+      explicitSelection:
+        draftModelSelection ?? (projectDefaultModelSelection ? null : stickyModelSelection),
+      fallbackSelection: selectedEnvironmentServerConfig?.settings.fallbackModelSelection ?? null,
+      providers: selectedEnvironmentServerConfig?.providers ?? [],
+      ...(selectedEnvironmentServerConfig
+        ? { settings: selectedEnvironmentServerConfig.settings }
+        : {}),
+      projectId: selectedProject?.id ?? null,
+      now: modelSelectionNow,
+    }).selection;
   const selectedModelKey = selectedModel
     ? `${selectedModel.instanceId}:${selectedModel.model}`
     : null;
@@ -533,7 +558,7 @@ export function NewTaskFlowProvider(
     key: string | null,
     options?: ReadonlyArray<ProviderOptionSelection>,
   ) => {
-    if (!key || !selectedProjectDraftKey) {
+    if (!key || !selectedProjectDraftKey || pinnedBotModel !== null || botUnavailable) {
       return;
     }
     const option = modelOptions.find((candidate) => candidate.key === key);
@@ -550,7 +575,7 @@ export function NewTaskFlowProvider(
     setStickyComposerModelSelection(selection);
   };
   const setSelectedModelOptions = (options: ReadonlyArray<ProviderOptionSelection> | undefined) => {
-    if (!selectedModel || !selectedProjectDraftKey) {
+    if (!selectedModel || !selectedProjectDraftKey || pinnedBotModel !== null || botUnavailable) {
       return;
     }
     rememberModelOptions(selectedModel.instanceId, selectedModel.model, options ?? []);
@@ -834,17 +859,19 @@ export function NewTaskFlowProvider(
     metadata: TurnCommandMetadata,
     options?: { readonly currentCheckoutBranch?: string | null },
   ): QueuedThreadMessage | null => {
-    if (!selectedProject || !selectedProjectDraftKey) {
+    if (!selectedProject || !selectedProjectDraftKey || botUnavailable) {
       return null;
     }
     const draft = getComposerDraftSnapshot(selectedProjectDraftKey);
     const text = trimMessageText(draft.text);
     const draftModelSelection =
+      pinnedBotModel ??
       resolveSelectableModelSelection(
         selectedEnvironmentServerConfig,
         draft.modelSelection ?? null,
         selectedProject.id,
-      ) ?? selectedModel;
+      ) ??
+      selectedModel;
     if ((text.length === 0 && draft.attachments.length === 0) || !draftModelSelection) {
       return null;
     }
@@ -862,7 +889,9 @@ export function NewTaskFlowProvider(
     const mode = workspaceSelection.mode;
     return {
       environmentId: selectedProject.environmentId,
-      threadId: ThreadId.make(metadata.threadId),
+      threadId: draft.botChat
+        ? newBotChatThreadId(metadata.threadId)
+        : ThreadId.make(metadata.threadId),
       messageId: MessageId.make(metadata.messageId),
       commandId: CommandId.make(metadata.commandId),
       text,
@@ -1009,6 +1038,11 @@ export function NewTaskFlowProvider(
     startFromOrigin,
     draftKey: selectedProjectDraftKey,
     agentProfileId: selectedProjectDraft.agentProfileId,
+    botChat: selectedProjectDraft.botChat === true,
+    draftBot,
+    pinnedBotModel,
+    pinnedBotName,
+    botUnavailable,
     pullRequestReference: selectedProjectDraft.workspaceSelection?.pullRequestReference,
     prompt,
     attachments,

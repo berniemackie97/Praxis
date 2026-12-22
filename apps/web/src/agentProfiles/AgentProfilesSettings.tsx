@@ -55,6 +55,8 @@ import {
   useBotShortcuts,
 } from "./botPreferences";
 import { useAgentProfiles } from "./useAgentProfiles";
+import { BotModelField } from "./BotModelField";
+import { CreateBotButton } from "./CreateBotDialog";
 
 export function AgentProfilesSettings() {
   const gt = useGT();
@@ -124,7 +126,12 @@ export function AgentProfilesSettings() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection title={<T>Bots</T>}>
+      <SettingsSection
+        title={<T>Bots</T>}
+        headerAction={
+          bots && environmentId ? <CreateBotButton environmentId={environmentId} /> : null
+        }
+      >
         <SettingsRow
           title={<T>Use bots</T>}
           description={
@@ -332,6 +339,15 @@ export function AgentProfilesSettings() {
                 onChange={(event) => updateDraft({ name: event.target.value })}
               />
             </div>
+            {environmentId && (
+              <BotModelField
+                environmentId={environmentId}
+                projectId={draft.projectIds[0] ?? null}
+                value={draft.modelPreference}
+                onChange={(modelPreference) => updateDraft({ modelPreference })}
+                disabled={saving}
+              />
+            )}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="agent-profile-description">
                 <T>Description</T>

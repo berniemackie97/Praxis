@@ -12,6 +12,7 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -77,6 +78,12 @@ const send = (input: {
     OrchestrationV2Command,
     { readonly type: "message.dispatch" }
   >["dispatchMode"];
+  readonly origin?: Partial<
+    Pick<
+      Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
+      "createdBy" | "senderThreadId" | "scheduledTaskId"
+    >
+  >;
 }) =>
   ThreadMessageIntake.dispatchCommand(
     {
@@ -90,6 +97,7 @@ const send = (input: {
       dispatchMode: input.dispatchMode ?? { type: "start_immediately" },
       createdBy: "user",
       creationSource: "web",
+      ...input.origin,
     },
     { managesProviders: true },
   );
@@ -162,8 +170,9 @@ it.effect("a sent message calls its bot in as a narrowed delegated task", () => 
     yield* createThread({
       threadId,
       projectId,
+      // The owner has since switched this thread off the model its bot was pinned to.
       agentProfile: parentBinding({
-        modelPreference: modelSelection,
+        modelPreference: { instanceId, model: "gpt-5.3" },
         toolAccess: { tools: ["delegate_task"], skills: [] },
       }),
     });
@@ -178,13 +187,18 @@ it.effect("a sent message calls its bot in as a narrowed delegated task", () => 
     const irisCall = called.find(({ child }) => child.agentProfile?.profileId === iris.id);
     expect(irisCall?.subagent).toMatchObject({ origin: "app_owned", createdBy: "user" });
     expect(irisCall?.child.agentProfile).toMatchObject({
-      // The parent's pin wins over the bot's preference...
-      modelPreference: modelSelection,
-      // ...its mode caps the child's ceiling, and its tools are the intersection.
+      // The owner named Iris, so Iris runs its own model.
+      modelPreference: { instanceId, model: "gpt-5.5" },
+      // The parent's mode still caps its ceiling, and it gets only the tools both allow.
       runtimeModeCeiling: "auto",
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 3 },
       toolAccess: { tools: ["delegate_task"], skills: [] },
     });
+    expect(irisCall?.child.modelSelection).toEqual({ instanceId, model: "gpt-5.5" });
+    // Moss has no model of its own, so it and its helpers run the thread's current one.
+    const mossCall = called.find(({ child }) => child.agentProfile?.profileId === moss.id);
+    expect(mossCall?.child.modelSelection).toEqual(modelSelection);
+    expect(mossCall?.child.agentProfile?.modelPreference).toEqual(modelSelection);
     expect(irisCall?.child.lineage).toMatchObject({
       parentThreadId: threadId,
       relationshipToParent: "subagent",
@@ -193,6 +207,47 @@ it.effect("a sent message calls its bot in as a narrowed delegated task", () => 
     // A resent message, as after a lost socket, replays instead of calling them in again.
     yield* send({ threadId, messageId, botCallIns: [iris.id, moss.id] });
     expect(yield* calledIn(threadId)).toHaveLength(2);
+  }).pipe(Effect.provide(makeLayer()));
+});
+
+it.effect.each([
+  { name: "an agent's message", origin: { createdBy: "agent" as const } },
+  {
+    name: "a message relayed from another thread",
+    origin: { senderThreadId: ThreadId.make("thread:sender") },
+  },
+  {
+    name: "a scheduled message",
+    origin: { scheduledTaskId: ScheduledTaskId.make("task:nightly") },
+  },
+])("keeps the thread's model pin for $name", ({ origin }) => {
+  const projectId = ProjectId.make("project:bot-pin");
+  const threadId = ThreadId.make("thread:bot-pin");
+  return Effect.gen(function* () {
+    const profiles = yield* AgentProfileService.AgentProfileService;
+    yield* seedProject(projectId);
+    const iris = yield* profiles.create({
+      name: "Iris",
+      instructions: "Review merges.",
+      spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
+      modelPreference: { instanceId, model: "gpt-5.5" },
+      createdBy: { kind: "owner" },
+    });
+    yield* createThread({
+      threadId,
+      projectId,
+      agentProfile: parentBinding({ modelPreference: modelSelection }),
+    });
+    yield* send({
+      threadId,
+      messageId: MessageId.make("message:bot-pin"),
+      botCallIns: [iris.id],
+      origin,
+    });
+    yield* runCallIn;
+    const [call] = yield* calledIn(threadId);
+    expect(call?.child.modelSelection).toEqual(modelSelection);
+    expect(call?.child.agentProfile?.modelPreference).toEqual(modelSelection);
   }).pipe(Effect.provide(makeLayer()));
 });
 
@@ -346,5 +401,65 @@ it.effect("a bot archived after the send is skipped, and the others are still ca
       (item) => item.type === "system_notice",
     );
     expect(notice?.type === "system_notice" && notice.message).toContain(late!.id);
+  }).pipe(Effect.provide(makeLayer()));
+});
+
+it.effect.each([
+  {
+    name: "a bot whose provider is off is announced, and the next one is still called in",
+    // Not set up here, which the project check refuses like a provider turned off.
+    otherInstanceId: ProviderInstanceId.make("codex_removed"),
+    refused: true,
+  },
+  {
+    name: "an unexpected failure is not reported as a provider that is off",
+    // On by default, but no adapter serves it.
+    otherInstanceId: ProviderInstanceId.make("claudeAgent"),
+    refused: false,
+  },
+])("$name", ({ otherInstanceId, refused }) => {
+  const projectId = ProjectId.make("project:bot-provider");
+  const threadId = ThreadId.make("thread:bot-provider");
+  return Effect.gen(function* () {
+    const profiles = yield* AgentProfileService.AgentProfileService;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* seedProject(projectId);
+    const [blocked, kept] = yield* Effect.forEach(
+      [
+        { name: "Blocked", instance: otherInstanceId },
+        { name: "Kept", instance: instanceId },
+      ],
+      ({ name, instance }) =>
+        profiles.create({
+          name,
+          instructions: "Help.",
+          spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
+          modelPreference: { instanceId: instance, model: "gpt-5.5" },
+          createdBy: { kind: "owner" },
+        }),
+    );
+    yield* createThread({ threadId, projectId });
+    yield* send({
+      threadId,
+      messageId: MessageId.make("message:bot-provider"),
+      botCallIns: [blocked!.id, kept!.id],
+    });
+    yield* runCallIn;
+
+    expect((yield* calledIn(threadId)).map(({ child }) => child.agentProfile?.profileId)).toEqual(
+      refused ? [kept!.id] : [],
+    );
+    const notices = (yield* orchestrator.getThreadProjection(threadId)).turnItems.flatMap((item) =>
+      item.type === "system_notice" ? [item.message] : [],
+    );
+    expect(notices).toEqual(
+      refused
+        ? [
+            expect.stringContaining(
+              'Blocked was not called in because the provider "codex_removed"',
+            ),
+          ]
+        : [],
+    );
   }).pipe(Effect.provide(makeLayer()));
 });

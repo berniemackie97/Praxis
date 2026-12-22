@@ -12,6 +12,7 @@ import { useRememberThreadProject } from "./useRememberThreadProject";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
+import { BotPortrait } from "../../components/BotPortrait";
 import { AppBar } from "../../components/ui/AppBar";
 import { ThreadId } from "@t3tools/contracts";
 
@@ -41,7 +42,6 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   resolveEnvironmentMachineKind,
 } from "@t3tools/contracts";
-import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
 import { composerContextImportsAtom } from "../../state/use-composer-drafts";
@@ -64,6 +64,7 @@ import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import {
   clearComposerDraftContent,
   getComposerDraftSnapshot,
+  moveBotChatDraftToThread,
   updateComposerDraftSettings,
   scheduleUnusedComposerAttachmentCleanup,
 } from "../../state/use-composer-drafts";
@@ -79,6 +80,7 @@ import {
   resolveSelectableModelSelection,
 } from "../../lib/modelOptions";
 import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
+import { knownBotChatThreadId } from "../../state/threads";
 import {
   useRemoteConnections,
   useRemoteEnvironmentRuntime,
@@ -105,7 +107,6 @@ import { newTaskFlowKey } from "./new-task-flow-state";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { agentProfileAtoms } from "../../state/agentProfiles";
 import { mobilePreferencesAtom } from "../../state/preferences";
 
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -171,6 +172,7 @@ export function NewTaskDraftScreen(props: {
   readonly draftId?: string;
   readonly incomingShareId?: string;
   readonly agentProfileId?: string;
+  readonly botChat?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -415,21 +417,9 @@ export function NewTaskDraftScreen(props: {
     isIncomingShareUnavailable;
   const appliedInitialProjectKeyRef = useRef<string | null>(null);
   const appliedRouteBotRef = useRef(false);
-  const liveProfiles = useAtomValue(
-    agentProfileAtoms.profiles(
-      flow.agentProfileId === undefined && props.agentProfileId === undefined
-        ? null
-        : (selectedProject?.environmentId ?? null),
-    ),
-  );
   const routeAgentProfileId = props.agentProfileId;
-  const activeAgentProfileId = flow.agentProfileId;
-  const draftBot =
-    activeAgentProfileId === undefined
-      ? null
-      : (agentProfileSummariesOf(liveProfiles).find(
-          (profile) => profile.id === activeAgentProfileId,
-        ) ?? null);
+  const routeBotChat = props.botChat === true;
+  const draftBot = flow.draftBot;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- binds a route-level bot launch once the user picks a project in its environment
   useEffect(() => {
     if (
@@ -443,16 +433,15 @@ export function NewTaskDraftScreen(props: {
     }
     appliedRouteBotRef.current = true;
     const profileId = AgentProfileId.make(routeAgentProfileId);
-    const bot = agentProfileSummariesOf(liveProfiles).find((profile) => profile.id === profileId);
     updateComposerDraftSettings(flow.draftKey, {
       agentProfileId: profileId,
-      ...(bot?.modelPreference !== undefined ? { modelSelection: bot.modelPreference } : {}),
+      ...(routeBotChat ? { botChat: true } : {}),
     });
   }, [
     flow.draftKey,
-    liveProfiles,
     props.initialProjectRef?.environmentId,
     routeAgentProfileId,
+    routeBotChat,
     selectedProject,
   ]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the picker return once the project arrives, else replaces the route with the picker next frame
@@ -660,6 +649,7 @@ export function NewTaskDraftScreen(props: {
     if (
       !selectedProject ||
       !draftKey ||
+      flow.botUnavailable ||
       cloneBlocksStart ||
       !isIncomingShareReady ||
       isImportingShare ||
@@ -676,11 +666,13 @@ export function NewTaskDraftScreen(props: {
     const draft = getComposerDraftSnapshot(draftKey);
     if (appAtomRegistry.get(composerContextImportsAtom)[draftKey]) return null;
     const modelSelection =
+      flow.pinnedBotModel ??
       resolveSelectableModelSelection(
         selectedEnvironmentServerConfig,
         draft.modelSelection ?? null,
         selectedProject.id,
-      ) ?? flow.selectedModel;
+      ) ??
+      flow.selectedModel;
     const workspaceSelection = flow.resolveWorkspaceSelection(draft.workspaceSelection);
     const workspaceMode = workspaceSelection.mode;
     const selectedBranchName = workspaceSelection.branch;
@@ -745,6 +737,23 @@ export function NewTaskDraftScreen(props: {
       return null;
     }
 
+    if (draft.botChat === true && draft.agentProfileId !== undefined) {
+      // Another client or a queued send may have started this chat since the draft opened.
+      const { environmentId } = selectedProject;
+      const threadId = knownBotChatThreadId({
+        environmentId,
+        projectId: selectedProject.id,
+        profileId: draft.agentProfileId,
+      });
+      if (threadId !== null && moveBotChatDraftToThread(draftKey, environmentId, threadId)) {
+        promptInputRef.current?.blur();
+        navigation.dispatch(
+          CommonActions.setParams(submittedThreadParams(String(environmentId), String(threadId))),
+        );
+        return null;
+      }
+    }
+
     const message = flow.buildPendingTaskMessage(creationMetadata, {
       currentCheckoutBranch: queuesInsteadOfStarting ? null : flow.currentCheckoutBranchName,
     });
@@ -790,14 +799,16 @@ export function NewTaskDraftScreen(props: {
 
   const setupBlockReason =
     isIncomingShareReady && !isImportingShare
-      ? cloneBlocksStart
-        ? gt`Wait for the project clone to finish.`
-        : flow.submitting
-          ? gt`Starting the thread…`
-          : flow.workspaceMode === "worktree" &&
-              (!flow.isGitRepoKnown || (flow.isGitRepo && !flow.selectedBranchName))
-            ? gt`Choose a base branch before creating a worktree.`
-            : null
+      ? flow.botUnavailable
+        ? gt`Bot unavailable`
+        : cloneBlocksStart
+          ? gt`Wait for the project clone to finish.`
+          : flow.submitting
+            ? gt`Starting the thread…`
+            : flow.workspaceMode === "worktree" &&
+                (!flow.isGitRepoKnown || (flow.isGitRepo && !flow.selectedBranchName))
+              ? gt`Choose a base branch before creating a worktree.`
+              : null
       : gt`Wait for shared content to finish importing.`;
   const chooseProject = () => {
     if (isComposerInteractionLocked) {
@@ -840,24 +851,38 @@ export function NewTaskDraftScreen(props: {
   const headingBreak = headingBefore.trimEnd().lastIndexOf(" ");
   const headingFirstLine = headingBreak < 0 ? headingBefore : headingBefore.slice(0, headingBreak);
   const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
+  const botModelNote =
+    draftBot === null
+      ? null
+      : draftBot.modelPreference !== undefined
+        ? gt`Uses ${{ name: draftBot.name }}’s model`
+        : flow.botChat
+          ? gt`Automatic`
+          : null;
   const botBadge =
-    draftBot === null ? null : (
-      <View className="flex-row items-center gap-1.5">
-        <SymbolView
-          name="person.2"
-          size={14}
-          tintColorClassName="accent-icon-muted"
-          type="monochrome"
-        />
-        <Text
-          textRole="footnote"
-          className="font-t3-medium text-foreground-muted"
-          numberOfLines={1}
-        >
-          {draftBot.name}
-        </Text>
+    draftBot !== null ? (
+      <View className="items-center gap-0.5">
+        <View className="flex-row items-center gap-2">
+          <BotPortrait id={draftBot.id} appearance={draftBot.appearance} size={24} />
+          <Text
+            textRole="footnote"
+            className="font-t3-medium text-foreground-muted"
+            numberOfLines={1}
+          >
+            {flow.botChat ? gt`${{ name: draftBot.name }} · Direct chat` : draftBot.name}
+          </Text>
+        </View>
+        {botModelNote === null ? null : (
+          <Text textRole="caption" className="text-foreground-muted" numberOfLines={1}>
+            {botModelNote}
+          </Text>
+        )}
       </View>
-    );
+    ) : flow.botUnavailable ? (
+      <Text textRole="footnote" className="font-t3-medium text-foreground-muted" numberOfLines={1}>
+        {gt`Bot unavailable`}
+      </Text>
+    ) : null;
   const hero = flow.isScratchDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
       {botBadge}
@@ -1216,6 +1241,8 @@ export function NewTaskDraftScreen(props: {
         onSendCommand={async () => null}
         onReconnectEnvironment={() => onReconnectEnvironment(selectedProject.environmentId)}
         canSwitchThreadProvider
+        modelLockedByBot={flow.pinnedBotName}
+        botModelUnavailable={flow.botUnavailable}
         onRespondToApproval={async () => {}}
         onSelectUserInputOption={() => {}}
         onChangeUserInputCustomAnswer={() => {}}

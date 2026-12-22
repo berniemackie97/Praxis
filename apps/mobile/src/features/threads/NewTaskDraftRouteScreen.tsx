@@ -222,6 +222,7 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
           agentProfileId={
             Array.isArray(params.agentProfileId) ? params.agentProfileId[0] : params.agentProfileId
           }
+          botChat={params.botChat === true}
           draftId={draftId}
         />
       )}

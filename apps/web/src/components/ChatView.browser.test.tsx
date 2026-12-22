@@ -7,6 +7,8 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   ORCHESTRATION_V2_WS_METHODS,
+  AgentProfileId,
+  T3_PROJECT_FILE_NAME,
   ThreadId,
   WS_METHODS,
   type OrchestrationV2ThreadLaunchInput,
@@ -59,6 +61,7 @@ import {
   type FakeDriver,
 } from "../../test/fakeEnvironment";
 import { act, render, stubGlobal } from "../../test/render";
+import { getProjectFileQueryAtom } from "./files/projectFilesQueryState";
 
 const PNG = Uint8Array.from(
   atob(
@@ -1456,12 +1459,53 @@ it("bot invitations keep the project thread, draft and open diff", async () => {
   document.head.append(style);
   stack.defer(() => style.remove());
   const thread = threadWithHistory("recover-drafts", 1);
-  using _environment = installFakeEnvironment([thread]);
+  const job = threadWithHistory("in-progress", 1);
+  const agentProfile = {
+    profileId: AgentProfileId.make("profile:fern"),
+    name: "Fern",
+    runtimeModeCeiling: "approval-required" as const,
+    depth: 0,
+    spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+  };
+  using _environment = installFakeEnvironment([
+    thread,
+    {
+      ...job,
+      agentProfile,
+      runs: job.runs.map((run) => ({ ...run, status: "running" as const, completedAt: null })),
+    },
+  ]);
+  using _refs = answerRpc(WS_METHODS.vcsListRefs, () =>
+    Effect.succeed({
+      refs: [],
+      isRepo: true,
+      hasPrimaryRemote: false,
+      nextCursor: null,
+      totalCount: 0,
+    }),
+  );
+  using _layoutCommands = answerRpc(WS_METHODS.workspaceLayoutCommands, () =>
+    Effect.succeed({ commands: [] }),
+  );
+  using _projectFile = answerRpc(WS_METHODS.projectsReadFile, () =>
+    Effect.succeed({
+      relativePath: T3_PROJECT_FILE_NAME,
+      contents: "",
+      byteLength: 0,
+      truncated: false,
+      exists: false,
+    }),
+  );
+  using launch = holdRpc<OrchestrationV2ThreadLaunchInput>(
+    ORCHESTRATION_V2_WS_METHODS.launchThread,
+    Effect.interrupt,
+  );
   using _profiles = answerRpc(WS_METHODS.agentProfilesSubscribe, () =>
     Stream.make({
       profiles: [
         {
           id: "profile:fern",
+          modelPreference: { instanceId: "codex", model: "gpt-5.5" },
           name: "Fern",
           description: "Review the code.",
           depth: 0,
@@ -1497,6 +1541,12 @@ it("bot invitations keep the project thread, draft and open diff", async () => {
   await expect.element(bots).toBeVisible();
   await userEvent.click(bots);
   await expect.element(page.getByText("Ask here", { exact: true })).toBeVisible();
+  const click = async (name: string) =>
+    userEvent.click(page.getByRole("button", { name, exact: true }));
+  await click("Create bot");
+  await expect.element(page.getByLabelText("Ongoing responsibility")).toBeVisible();
+  await click("Cancel");
+  await userEvent.click(bots);
   await userEvent.click(page.getByRole("button", { name: "Ask here", exact: true }));
   await vi.waitFor(() =>
     expect(editor.element().textContent?.replace(/\s+/gu, " ")).toContain(
@@ -1512,4 +1562,33 @@ it("bot invitations keep the project thread, draft and open diff", async () => {
   await vi.waitFor(() => expect(document.querySelector("[data-composer-bot-chip]")).toBeNull());
   expect(editor.element().textContent).toContain("Can typing during reconnect overwrite my draft?");
   expect(document.querySelector("[data-active-tab='true']")).toHaveTextContent("Diff");
+  await userEvent.click(bots);
+  // Earlier drafts can leave the shared workspace-default read waiting on an unanswered RPC.
+  act(() =>
+    appAtomRegistry.refresh(
+      getProjectFileQueryAtom(ENVIRONMENT_ID, "/workspace/render", T3_PROJECT_FILE_NAME),
+    ),
+  );
+  await click("Message Fern");
+  await expect.element(page.getByRole("button", { name: /Bot GPT-5.5/ })).toBeVisible();
+  await expect
+    .element(page.getByText("Other tasks keep running in their own threads."))
+    .toBeVisible();
+  await userEvent.click(editor);
+  await userEvent.keyboard("How do you review changes?");
+  await expect.element(editor).toHaveTextContent("How do you review changes?");
+  await expect
+    .element(page.getByRole("button", { name: "Submit message", exact: true }))
+    .toBeEnabled();
+  await click("Submit message");
+  await vi.waitFor(() => expect(launch.calls).toHaveLength(1));
+  expect(launch.calls[0]).toMatchObject({
+    threadId: expect.stringMatching(/^bot-chat-/),
+    agentProfileId: agentProfile.profileId,
+    modelSelection: { instanceId: "codex", model: "gpt-5.5" },
+    initialMessage: { text: "How do you review changes?" },
+  });
+  expect(
+    dispatchedCommands().filter((c) => c.type === "message.dispatch" || c.type === "run.interrupt"),
+  ).toEqual([]);
 });
