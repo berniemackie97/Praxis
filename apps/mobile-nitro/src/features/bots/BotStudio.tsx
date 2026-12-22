@@ -1,5 +1,9 @@
 import {
   botAppearance,
+  BOT_STARTERS,
+  starterDraft,
+  type BotStarter,
+  botCharacterPreview,
   botLookBrief,
   botLookIdeas,
   botLookSummary,
@@ -278,11 +282,20 @@ export function BotStudio(props: {
 /** Makes a bot from its job alone; its look comes from the server until someone changes it. */
 export function BotCreateForm(props: {
   readonly environmentId: EnvironmentId;
+  readonly projectId?: import("@t3tools/contracts").ProjectId | null;
   readonly back: ReactNode;
   readonly onCreated: (profileId: AgentProfileId) => void;
 }) {
   const m = useMessages();
+  const theme = useTheme();
+  const [starter, setStarter] = useState<BotStarter | null>(null);
   const [draft, setDraft] = useState(EMPTY_BOT_ROLE_DRAFT);
+  const selectStarter = (item: BotStarter) => {
+    if (busy) return;
+    const next = starter === item ? null : item;
+    setStarter(next);
+    setDraft(next ? starterDraft(next, m) : EMPTY_BOT_ROLE_DRAFT);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
@@ -296,12 +309,25 @@ export function BotCreateForm(props: {
         environmentId: props.environmentId,
         input: {
           ...role,
+          ...(starter && props.projectId ? { projectIds: [props.projectId] } : {}),
           ...(description === null ? {} : { description }),
-          spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+          spawnPolicy: starter
+            ? { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 }
+            : { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
         },
       },
       quiet,
     );
+    if (starter && result._tag === "Success")
+      await runAtomCommand(
+        appAtomRegistry,
+        agentProfilesUpdateCommand,
+        {
+          environmentId: props.environmentId,
+          input: { profileId: result.value.id, appearance: starter.look },
+        },
+        { reportFailure: true },
+      );
     setBusy(false);
     if (result._tag === "Success") props.onCreated(result.value.id);
     else setError(failureOf(result, m(msg("Couldn’t create the bot."))));
@@ -319,8 +345,26 @@ export function BotCreateForm(props: {
       }
     >
       {props.back}
+      {sameBotRoleDraft(draft, starter ? starterDraft(starter, m) : EMPTY_BOT_ROLE_DRAFT) ? (
+        <View key="starters" layout={{ flexDirection: "row", gap: 4 }}>
+          {BOT_STARTERS.map((item) => (
+            <Pressable
+              key={item.name}
+              layout={{ flex: 1, alignItems: "center", paddingTop: 6, paddingBottom: 6 }}
+              style={{ cornerRadius: 12, background: starter === item ? theme.subtle : undefined }}
+              onPress={() => selectStarter(item)}
+            >
+              <BotImage svg={botPortrait(item.look)} size={40} />
+              <Text color={theme.foreground} fontSize={12}>
+                {item.name}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {starter ? <BotStage key="starter" look={starter.look} /> : null}
       <BotRoleFields
-        key="role"
+        key={starter?.name ?? "role"}
         draft={draft}
         change={(patch) => setDraft((latest) => ({ ...latest, ...patch }))}
       />
@@ -418,7 +462,7 @@ function Customize(props: {
                 borderColor: look.character === character ? theme.primary : "transparent",
               }}
             >
-              <BotImage svg={botPortrait({ ...look, character })} size={36} />
+              <BotImage svg={botPortrait(botCharacterPreview(look, character))} size={36} />
             </Pressable>
           ))}
         </View>

@@ -58,7 +58,9 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useBotsEnabled } from "../../agentProfiles/botPreferences";
 import { useAgentProfilesList } from "../../agentProfiles/useAgentProfilesList";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
-import { BotReaction } from "../../agentProfiles/BotAvatar";
+import { Popover, PopoverPopup, PopoverTrigger, PopoverTitle } from "../ui/popover";
+import { BotStage } from "../../agentProfiles/BotStage";
+import { BotCharacter } from "../../agentProfiles/BotCharacter";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -120,7 +122,6 @@ export const ChatHeader = memo(function ChatHeader({
   const iconFallbacks = useProjectIconFallbacks(activeProject, projectGroupingSettings);
   const [botsEnabled] = useBotsEnabled();
   const bot = botsEnabled ? threadBot : null;
-  // A bot's helpers are the profiles whose parent it is; only a bot thread reads them.
   const botProfiles = useAgentProfilesList(bot == null ? null : activeThreadEnvironmentId);
   const botChildCount =
     bot == null
@@ -128,6 +129,7 @@ export const ChatHeader = memo(function ChatHeader({
       : botProfiles.filter(
           (profile) => profile.parentProfileId === bot.profileId && profile.archivedAt == null,
         ).length;
+  const activeBot = bot && botProfiles.find((profile) => profile.id === bot.profileId);
   const activeProjectName = activeProject
     ? activeProject.isScratch
       ? gt`No project`
@@ -412,43 +414,66 @@ export const ChatHeader = memo(function ChatHeader({
               data-bot-identity
               className="flex min-w-0 shrink items-center gap-1.5 text-foreground"
             >
-              <BotReaction
+              <BotCharacter
+                size="sm"
+                inline
                 key={bot.profileId}
                 name={bot.name}
-                look={botAppearance(
-                  botProfiles.find((profile) => profile.id === bot.profileId) ?? {
-                    id: bot.profileId,
-                  },
-                )}
+                look={botAppearance(activeBot ?? { id: bot.profileId })}
               />
-              <span className="min-w-0 truncate font-medium">{bot.name}</span>
-              <Badge variant="outline" size="sm">
-                {gt`Depth ${{ number: bot.depth }}`}
-              </Badge>
-              <span className="hidden sm:inline-flex">
-                <Badge variant="outline" size="sm">
-                  {bot.toolAccess === undefined
-                    ? gt`All tools`
-                    : gt`${plural(
-                        { count: bot.toolAccess.tools.length },
-                        {
-                          one: part`${{ count: bot.toolAccess.tools.length }} tool`,
-                          other: part`${{ count: bot.toolAccess.tools.length }} tools`,
-                        },
-                      )}`}
-                </Badge>
-              </span>
-              <span className="hidden sm:inline-flex">
-                <Badge variant="outline" size="sm">
-                  {gt`${plural(
-                    { count: botChildCount },
-                    {
-                      one: part`${{ count: botChildCount }} child`,
-                      other: part`${{ count: botChildCount }} children`,
-                    },
-                  )}`}
-                </Badge>
-              </span>
+              <Popover>
+                <PopoverTrigger className="min-w-0 cursor-pointer">
+                  <span className="flex min-w-0 items-center gap-1 font-medium">
+                    <span className="truncate">{bot.name}</span>
+                    <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" />
+                  </span>
+                </PopoverTrigger>
+                <PopoverPopup align="start">
+                  <div className="grid min-w-0 gap-2">
+                    <BotStage
+                      look={botAppearance(activeBot ?? { id: bot.profileId })}
+                      name={bot.name}
+                    />
+                    <PopoverTitle>
+                      <span className="block truncate">{bot.name}</span>
+                    </PopoverTitle>
+                    {activeBot?.description ? (
+                      <p className="text-sm break-words text-muted-foreground">
+                        {activeBot.description}
+                      </p>
+                    ) : null}
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge variant="outline" size="sm">
+                        {gt`Depth ${{ number: bot.depth }}`}
+                      </Badge>
+                      <span className="inline-flex">
+                        <Badge variant="outline" size="sm">
+                          {bot.toolAccess === undefined
+                            ? gt`All tools`
+                            : gt`${plural(
+                                { count: bot.toolAccess.tools.length },
+                                {
+                                  one: part`${{ count: bot.toolAccess.tools.length }} tool`,
+                                  other: part`${{ count: bot.toolAccess.tools.length }} tools`,
+                                },
+                              )}`}
+                        </Badge>
+                      </span>
+                      <span className="inline-flex">
+                        <Badge variant="outline" size="sm">
+                          {gt`${plural(
+                            { count: botChildCount },
+                            {
+                              one: part`${{ count: botChildCount }} child`,
+                              other: part`${{ count: botChildCount }} children`,
+                            },
+                          )}`}
+                        </Badge>
+                      </span>
+                    </div>
+                  </div>
+                </PopoverPopup>
+              </Popover>
             </span>
           )}
           {renamingTitle !== null ? (

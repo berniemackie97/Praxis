@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 
-import { appendToDraft, type BotReview } from "./botReviews.ts";
+import { appendToDraft, botDraftText, type BotReview } from "./botReviews.ts";
 
 /**
  * A fix drafted from a bot's finding borrows the thread's composer. What was there before is
@@ -39,8 +39,14 @@ export function setBotFixDraft(
 export const BOT_FIX_REQUEST = (name: string) => msg`Fix the issues ${{ name }} reported.`;
 
 /** The fix request with the finding quoted under it, so the agent sees what to fix. */
-export function botFixText(request: string, review: Pick<BotReview, "excerpt">): string {
-  return review.excerpt === "" ? request : `${request}\n\n> ${review.excerpt}\n\n`;
+export function botFixText(
+  request: string,
+  review: Pick<BotReview, "excerpt"> & Partial<Pick<BotReview, "reply">>,
+): string {
+  const finding = review.reply || review.excerpt;
+  return botDraftText(
+    finding === "" ? request : `${request}\n\n${finding.replace(/^/gmu, "> ")}\n\n`,
+  );
 }
 
 export interface BotFixStep {
@@ -53,6 +59,7 @@ export interface BotFixStep {
 export function stageBotFix(input: {
   readonly review: Pick<BotReview, "taskId" | "profileId">;
   readonly current: BotFixDraft | undefined;
+  readonly sent?: boolean;
   readonly composer: string;
   readonly text: string;
   readonly now: number;
@@ -64,9 +71,11 @@ export function stageBotFix(input: {
   const previous =
     current === undefined || resumed !== null
       ? composer
-      : current.saved === null
-        ? current.previous
-        : appendToDraft(composer, current.saved);
+      : input.sent
+        ? finishBotFix(current, composer).text
+        : current.saved === null
+          ? current.previous
+          : appendToDraft(composer, current.saved);
   return {
     text: resumed ?? input.text,
     draft: {

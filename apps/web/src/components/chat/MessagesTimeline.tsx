@@ -1,3 +1,4 @@
+import { BotReplies, BotAuthor, BotReviewOffer } from "../../agentProfiles/BotReplies";
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
@@ -1847,6 +1848,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       status={footerStatus}
     >
       {gapControls(null)}
+      <BotReviewOffer />
       {footer}
       {unmatchedPendingApprovals.length > 0 ? (
         <TimelineRowCtx value={sharedState}>
@@ -2222,9 +2224,17 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "turn-fold" ? <TurnFoldTimelineRow key={row.id} row={row} /> : null}
       {row.kind === "attempt-fold" ? <AttemptFoldTimelineRow row={row} /> : null}
       {row.kind === "context-compaction" ? <ContextCompactionTimelineRow row={row} /> : null}
-      {row.kind === "message" && row.message.role === "user" ? <UserMessageRow row={row} /> : null}
+      {row.kind === "message" && row.message.role === "user" ? (
+        <>
+          <UserMessageRow row={row} />
+          <BotReplies messageId={row.message.id} />
+        </>
+      ) : null}
       {row.kind === "message" && row.message.role === "assistant" ? (
-        <AssistantTimelineRow row={row} />
+        <>
+          <BotAuthor working={Boolean(row.message.streaming)} />
+          <AssistantTimelineRow row={row} />
+        </>
       ) : null}
       {row.kind === "assistant-meta" ? <AssistantMetaTimelineRow row={row} /> : null}
       {row.kind === "proposed-plan" ? <ProposedPlanTimelineRow row={row} /> : null}

@@ -3245,6 +3245,14 @@
     ]
   ],
   "5906e2d9c2a37c35": ["« ", ["name"], " » dépasse la limite de ", ["size"], " par pièce jointe."],
+  "c88e416e195a76ea": "Recherche",
+  "2fac243f856980a5": "Vérifie les hypothèses à la source et signale les preuves manquantes.",
+  "32f47ed89434ad8f": "Conception",
+  "e002d134b0d20b74": "Parcourt les étapes et repère celles qui prêtent à confusion.",
+  "80eea8bf570080ab": "Relecture",
+  "ba12ffd6eb0ae2b7": "Repère les cas limites et propose un test pour chacun.",
+  "45a10661e5110c3a": "Rédaction",
+  "73b9dcc98c38af05": "Résume les changements techniques dans des notes de version claires et concises.",
   "5966573b38ef7f32": "Guide de sentier",
   "d11941faa1c53e04": "Équipe de nuit",
   "1ce61e57cc47b784": "Rêverie",
@@ -7047,6 +7055,7 @@
   "640914bc91985c4c": "Dépôt",
   "50582c6b45965a9f": "Naviguer",
   "9db16884c1c9d324": "Retour",
+  "6360170a999761b2": "Explorer les bots",
   "480646ceb98c7163": "Fermer",
   "28084be4401eb99b": "Local",
   "d5fd2016193915a0": [["label"], " (local)"],
@@ -9804,6 +9813,29 @@
   "5c0eb4217bb673bd": "Forfait ChatGPT utilisé",
   "5ccdfad88d67abce": "Fil d’Ariane du fil",
   "e250dd3ecc9f364a": ["Ouvrir le fil parent : ", ["title"]],
+  "a32c924fba1128c9": ["Niveau ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " enfant"],
+        "many": [["count"], " enfants"],
+        "other": [["count"], " enfants"]
+      }
+    ]
+  ],
   "8db02b98d4297404": ["Actions du fil ", ["title"]],
   "6776c8c65bce6d94": [
     "Nouveau fil dans ",
@@ -12529,7 +12561,8 @@
   "2bd4f4322caa189c": "Conçois une apparence qui te correspond et applique-la.",
   "2b8dbfcf3c0a08c8": "Création du modèle",
   "5a247aa6e41f0c39": "Cherche les cas limites et les tests manquants.",
-  "6d0ff14d60e84032": "Modifier le bot",
+  "1d12af45dd6447e7": "Impossible d’enregistrer l’apparence. Modifiez le bot pour réessayer.",
+  "ee0c7687fdd39843": ["Configurer ", ["name"]],
   "23aab61e1d9687dc": "Actuel",
   "f4ae9e9654a0e0dc": "Taille du texte",
   "0b93534fb5045600": "Filtre de couleur",
@@ -15006,6 +15039,7 @@
   "e5fcab747adf049d": "Marquer comme prête pour la revue immédiatement",
   "9f25feb90583ab95": "Rouvrir",
   "90a416bea066cb6d": "Redemander",
+  "88aaedb3d10d33fe": "Citer dans le brouillon",
   "108a31f698f91829": "Retenir la règle",
   "13c37d55ce66ff48": "Arrêter",
   "257dd12afa7a13d4": ["Rouvrir #", ["number"]],
@@ -24225,29 +24259,6 @@
   "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
-  "a32c924fba1128c9": ["Niveau ", ["number"]],
-  "11b906cd11bd1e93": "All tools",
-  "fdc1d111c1e2d0b6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tool"],
-        "other": [["count"], " tools"]
-      }
-    ]
-  ],
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " enfant"],
-        "many": [["count"], " enfants"],
-        "other": [["count"], " enfants"]
-      }
-    ]
-  ],
   "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
   "ce06666d9510bde4": "Conversation only",
   "7b0aa21dde485b57": "Open",
@@ -24341,10 +24352,13 @@
   "6807bfa18e5c46b6": "Dans le brouillon",
   "f62d5adfcccc8e43": "Ajouter un autre bot",
   "dc50eafd1db0e7d3": "Demander ici",
+  "08f9f8c4f5d6517c": "Un tour · Accès à ce fil",
   "16ffdfec60df751d": "Créer un bot",
-  "602d54f175ce2c2e": "« Demander ici » partage ce fil pour un tour, et votre agent actuel s’exécute aussi. Vous pouvez modifier avant l’envoi. « Nouveau fil » démarre sans cet historique.",
+  "26825e2ca99b38f9": "Votre agent actuel participe aussi.",
   "9188f0608a8ebb58": "Aucun bot trouvé",
+  "afa539064d8d2974": "Accès à ce fil",
   "aed763efb0a6d555": "Nouveau fil",
+  "f02a2966c4b18580": "Sans historique",
   "638f736034fd91fa": "Relecteur",
   "875d11e948c80acf": "Second relecteur",
   "151d650e6baf2588": "Comparer deux relectures",
@@ -24359,7 +24373,10 @@
   "5abb554ea475a149": "Bots dans ce fil",
   "7a83e890ddb8703a": ["Demandés ensemble : ", ["names"]],
   "cd4dfd359217397e": ["Corrige les problèmes signalés par ", ["name"], "."],
+  "318bf9ff411ecb99": "Toutes les modifications",
+  "97e8b9751089c151": ["Concentre-toi sur ", ["path"], "."],
   "a1141cdc78e20ca5": ["Ouvrir le fil de ", ["name"]],
+  "cf57f3df0c3faf80": "Preuves et activité",
   "80413a510d15c049": ["Masquer ", ["name"]],
   "9251ccc5daf015ed": "ce projet",
   "7c24fdba772a0b41": ["Correctif pour ce que ", ["name"], " a trouvé · non envoyé"],

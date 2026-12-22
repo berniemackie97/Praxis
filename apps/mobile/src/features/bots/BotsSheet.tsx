@@ -52,6 +52,7 @@ export function BotsSheet(props: {
   readonly runtimeMode: RuntimeMode;
   readonly draftKey: string;
   readonly fileCount?: number;
+  readonly files?: readonly string[];
   /** The draft holds a new request. */
   readonly onInserted?: () => void;
   readonly onClose: () => void;
@@ -90,6 +91,7 @@ export function BotsSheet(props: {
     <Sheet title={title} onClose={onClose}>
       {view.name === "create" ? (
         <BotCreateForm
+          projectId={projectId}
           environmentId={environmentId}
           onCreated={(profileId) => {
             setSelected(profileId);
@@ -98,6 +100,7 @@ export function BotsSheet(props: {
         />
       ) : view.name === "review" ? (
         <BotReviewForm
+          files={props.files}
           profiles={profiles}
           {...(view.reviewer === undefined ? {} : { reviewer: view.reviewer })}
           runtimeMode={props.runtimeMode}
@@ -218,7 +221,6 @@ function Picker(props: {
         </Text>
       ) : (
         <>
-          <BotStage look={botAppearance(bot)} name={bot.name} identity={bot.id} />
           {matches.length > 1 ? (
             <ScrollView
               horizontal
@@ -248,6 +250,7 @@ function Picker(props: {
               ))}
             </ScrollView>
           ) : null}
+          <BotStage look={botAppearance(bot)} name={bot.name} identity={bot.id} />
           <View className="gap-1">
             <View className="flex-row items-center gap-2">
               <Text

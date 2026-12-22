@@ -3210,6 +3210,14 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' excede o limite de anexo de ", ["size"], "."],
+  "c88e416e195a76ea": "Pesquisa",
+  "2fac243f856980a5": "Confere as hipóteses na fonte e aponta lacunas nas evidências.",
+  "32f47ed89434ad8f": "Design",
+  "e002d134b0d20b74": "Percorre a interação e identifica estados confusos.",
+  "80eea8bf570080ab": "Revisão",
+  "ba12ffd6eb0ae2b7": "Encontra casos extremos e sugere um teste para cada um.",
+  "45a10661e5110c3a": "Redação",
+  "73b9dcc98c38af05": "Transforma mudanças técnicas em notas de versão claras e concisas.",
   "5966573b38ef7f32": "Guia de trilha",
   "d11941faa1c53e04": "Turno da noite",
   "1ce61e57cc47b784": "Devaneio",
@@ -7006,6 +7014,7 @@
   "640914bc91985c4c": "Repositório",
   "50582c6b45965a9f": "Navegar",
   "9db16884c1c9d324": "Voltar",
+  "6360170a999761b2": "Explorar bots",
   "480646ceb98c7163": "Fechar",
   "28084be4401eb99b": "Local",
   "d5fd2016193915a0": [["label"], " (local)"],
@@ -9782,6 +9791,29 @@
   "5c0eb4217bb673bd": "Usando o plano do ChatGPT",
   "5ccdfad88d67abce": "Trilha da thread",
   "e250dd3ecc9f364a": ["Abrir a thread principal: ", ["title"]],
+  "a32c924fba1128c9": ["Nível ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " filho"],
+        "many": [["count"], " filhos"],
+        "other": [["count"], " filhos"]
+      }
+    ]
+  ],
   "8db02b98d4297404": ["Ações da thread ", ["title"]],
   "6776c8c65bce6d94": [
     "Nova thread em ",
@@ -12483,7 +12515,8 @@
   "2bd4f4322caa189c": "Crie um visual que combine com você e aplique-o.",
   "2b8dbfcf3c0a08c8": "Design do modelo",
   "5a247aa6e41f0c39": "Procura casos extremos e testes que faltam.",
-  "6d0ff14d60e84032": "Editar bot",
+  "1d12af45dd6447e7": "Não foi possível salvar a aparência. Edite o bot para tentar de novo.",
+  "ee0c7687fdd39843": ["Configurar ", ["name"]],
   "23aab61e1d9687dc": "Atual",
   "f4ae9e9654a0e0dc": "Tamanho do texto",
   "0b93534fb5045600": "Filtro de cor",
@@ -14974,6 +15007,7 @@
   "e5fcab747adf049d": "Pronto para revisão imediatamente",
   "9f25feb90583ab95": "Reabrir",
   "90a416bea066cb6d": "Perguntar de novo",
+  "88aaedb3d10d33fe": "Citar no rascunho",
   "108a31f698f91829": "Lembrar regra",
   "13c37d55ce66ff48": "Parar",
   "257dd12afa7a13d4": ["Reabrir #", ["number"]],
@@ -24130,29 +24164,6 @@
   "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
-  "a32c924fba1128c9": ["Nível ", ["number"]],
-  "11b906cd11bd1e93": "All tools",
-  "fdc1d111c1e2d0b6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tool"],
-        "other": [["count"], " tools"]
-      }
-    ]
-  ],
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " filho"],
-        "many": [["count"], " filhos"],
-        "other": [["count"], " filhos"]
-      }
-    ]
-  ],
   "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
   "ce06666d9510bde4": "Conversation only",
   "7b0aa21dde485b57": "Open",
@@ -24241,10 +24252,13 @@
   "6807bfa18e5c46b6": "No rascunho",
   "f62d5adfcccc8e43": "Adicionar outro bot",
   "dc50eafd1db0e7d3": "Perguntar aqui",
+  "08f9f8c4f5d6517c": "Um turno · Vê esta conversa",
   "16ffdfec60df751d": "Criar bot",
-  "602d54f175ce2c2e": "“Perguntar aqui” compartilha esta conversa por um turno, e seu agente atual também é executado. Você pode editar antes de enviar. “Nova thread” começa sem este histórico.",
+  "26825e2ca99b38f9": "Seu agente atual também participa.",
   "9188f0608a8ebb58": "Nenhum bot encontrado",
+  "afa539064d8d2974": "Vê esta conversa",
   "aed763efb0a6d555": "Nova conversa",
+  "f02a2966c4b18580": "Sem histórico",
   "638f736034fd91fa": "Revisor",
   "875d11e948c80acf": "Segundo revisor",
   "151d650e6baf2588": "Comparar duas revisões",
@@ -24259,7 +24273,10 @@
   "5abb554ea475a149": "Bots nesta conversa",
   "7a83e890ddb8703a": ["Perguntados juntos: ", ["names"]],
   "cd4dfd359217397e": ["Corrija os problemas relatados por ", ["name"], "."],
+  "318bf9ff411ecb99": "Todas as alterações",
+  "97e8b9751089c151": ["Concentre-se em ", ["path"], "."],
   "a1141cdc78e20ca5": ["Abrir a conversa de ", ["name"]],
+  "cf57f3df0c3faf80": "Evidências e atividade",
   "80413a510d15c049": ["Dispensar ", ["name"]],
   "9251ccc5daf015ed": "este projeto",
   "7c24fdba772a0b41": ["Correção do que ", ["name"], " encontrou · não enviada"],

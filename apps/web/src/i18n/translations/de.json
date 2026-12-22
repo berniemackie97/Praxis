@@ -3247,6 +3247,14 @@
     ]
   ],
   "5906e2d9c2a37c35": ["„", ["name"], "“ überschreitet das Anhanglimit von ", ["size"], "."],
+  "c88e416e195a76ea": "Recherche",
+  "2fac243f856980a5": "Prüft Annahmen anhand der Quelle und weist auf Beleglücken hin.",
+  "32f47ed89434ad8f": "Design",
+  "e002d134b0d20b74": "Geht die Bedienung durch und erkennt verwirrende Zustände.",
+  "80eea8bf570080ab": "Prüfung",
+  "ba12ffd6eb0ae2b7": "Findet Grenzfälle und schlägt für jeden einen passenden Test vor.",
+  "45a10661e5110c3a": "Redaktion",
+  "73b9dcc98c38af05": "Fasst technische Änderungen in kurzen, klaren Versionshinweisen zusammen.",
   "5966573b38ef7f32": "Wegführer",
   "d11941faa1c53e04": "Nachtschicht",
   "1ce61e57cc47b784": "Tagtraum",
@@ -7069,6 +7077,7 @@
   "640914bc91985c4c": "Repository",
   "50582c6b45965a9f": "Navigieren",
   "9db16884c1c9d324": "Zurück",
+  "6360170a999761b2": "Bots entdecken",
   "480646ceb98c7163": "Schließen",
   "28084be4401eb99b": "Lokal",
   "d5fd2016193915a0": [["label"], " (lokal)"],
@@ -9824,6 +9833,28 @@
   "5c0eb4217bb673bd": "ChatGPT-Abo wird verwendet",
   "5ccdfad88d67abce": "Thread-Pfad",
   "e250dd3ecc9f364a": ["Übergeordneten Thread öffnen: ", ["title"]],
+  "a32c924fba1128c9": ["Tiefe ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Kind"],
+        "other": [["count"], " Kinder"]
+      }
+    ]
+  ],
   "8db02b98d4297404": ["Thread-Aktionen für ", ["title"]],
   "6776c8c65bce6d94": [
     "Neuer Thread in ",
@@ -12568,7 +12599,8 @@
   "2bd4f4322caa189c": "Gestalte ein Aussehen, das zu dir passt, und übernimm es.",
   "2b8dbfcf3c0a08c8": "Modellentwurf",
   "5a247aa6e41f0c39": "Sucht nach Grenzfällen und fehlenden Tests.",
-  "6d0ff14d60e84032": "Bot bearbeiten",
+  "1d12af45dd6447e7": "Aussehen konnte nicht gespeichert werden. Bearbeite den Bot erneut.",
+  "ee0c7687fdd39843": [["name"], " einrichten"],
   "23aab61e1d9687dc": "Aktuell",
   "f4ae9e9654a0e0dc": "Textgröße",
   "0b93534fb5045600": "Farbfilter",
@@ -15010,6 +15042,7 @@
   "e5fcab747adf049d": "Sofort bereit für Review",
   "9f25feb90583ab95": "Wieder öffnen",
   "90a416bea066cb6d": "Erneut fragen",
+  "88aaedb3d10d33fe": "Im Entwurf zitieren",
   "108a31f698f91829": "Regel merken",
   "13c37d55ce66ff48": "Stoppen",
   "257dd12afa7a13d4": ["#", ["number"], " wieder öffnen"],
@@ -24176,28 +24209,6 @@
   "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
-  "a32c924fba1128c9": ["Tiefe ", ["number"]],
-  "11b906cd11bd1e93": "All tools",
-  "fdc1d111c1e2d0b6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tool"],
-        "other": [["count"], " tools"]
-      }
-    ]
-  ],
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Kind"],
-        "other": [["count"], " Kinder"]
-      }
-    ]
-  ],
   "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
   "ce06666d9510bde4": "Conversation only",
   "7b0aa21dde485b57": "Open",
@@ -24290,10 +24301,13 @@
   "6807bfa18e5c46b6": "Im Entwurf",
   "f62d5adfcccc8e43": "Weiteren Bot hinzufügen",
   "dc50eafd1db0e7d3": "Hier fragen",
+  "08f9f8c4f5d6517c": "Eine Runde · Sieht diesen Thread",
   "16ffdfec60df751d": "Bot erstellen",
-  "602d54f175ce2c2e": "„Hier fragen“ teilt diesen Thread für einen Durchgang, und dein aktueller Agent läuft ebenfalls. Du kannst vor dem Senden bearbeiten. „Neuer Thread“ beginnt ohne diesen Verlauf.",
+  "26825e2ca99b38f9": "Dein aktueller Agent arbeitet ebenfalls mit.",
   "9188f0608a8ebb58": "Keine passenden Bots",
+  "afa539064d8d2974": "Sieht diesen Thread",
   "aed763efb0a6d555": "Neuer Thread",
+  "f02a2966c4b18580": "Ohne Chatverlauf",
   "638f736034fd91fa": "Prüfer",
   "875d11e948c80acf": "Zweiter Prüfer",
   "151d650e6baf2588": "Zwei Prüfungen vergleichen",
@@ -24308,7 +24322,10 @@
   "5abb554ea475a149": "Bots in diesem Thread",
   "7a83e890ddb8703a": ["Gemeinsam gefragt: ", ["names"]],
   "cd4dfd359217397e": ["Behebe die von ", ["name"], " gemeldeten Probleme."],
+  "318bf9ff411ecb99": "Alle Änderungen",
+  "97e8b9751089c151": ["Konzentriere dich auf ", ["path"], "."],
   "a1141cdc78e20ca5": ["Thread von ", ["name"], " öffnen"],
+  "cf57f3df0c3faf80": "Belege und Aktivitäten",
   "80413a510d15c049": [["name"], " ausblenden"],
   "9251ccc5daf015ed": "diesem Projekt",
   "7c24fdba772a0b41": ["Fix zum Befund von ", ["name"], " · nicht gesendet"],

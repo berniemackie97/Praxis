@@ -359,7 +359,7 @@ import {
 import { PastedSecretChips } from "./PastedSecretChips";
 import { AddSecretDialog } from "./AddSecretDialog";
 import { useAtomValue } from "@effect/atom-react";
-import { BotPicker } from "~/agentProfiles/BotPicker";
+import { BotPicker, InvitedBots } from "~/agentProfiles/BotPicker";
 import { useBotShortcutsShown } from "~/agentProfiles/botPreferences";
 import { useAgentProfilesList } from "~/agentProfiles/useAgentProfilesList";
 import { serverEnvironment } from "../../state/server";
@@ -5135,6 +5135,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               composerProviderState.composerSurfaceClassName,
             )}
           >
+            {botShortcuts &&
+            !activePendingUserInput &&
+            !activePendingApproval &&
+            !isLiteralPendingAnswer &&
+            !isComposerCollapsedMobile &&
+            prompt.includes("@") ? (
+              <InvitedBots
+                profiles={botProfiles}
+                prompt={prompt}
+                target={scopedThreadKey(routeThreadRef)}
+                remove={(start, end) => applyPromptReplacementStable(start, end, "")}
+              />
+            ) : null}
             {showCollapsedMobilePromptRow ? (
               <div className="flex items-center justify-between gap-2 px-3 py-2">
                 <button
@@ -5470,11 +5483,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
                 {composerAttachButton &&
                 botShortcuts &&
-                botProfiles.length > 0 &&
+                (botProfiles.length > 0 || activeProjectId !== null) &&
                 !activePendingUserInput &&
                 !activePendingApproval &&
                 !isLiteralPendingAnswer ? (
                   <BotPicker
+                    target={scopedThreadKey(routeThreadRef)}
                     runtimeMode={runtimeMode}
                     key={draftId ?? activeThreadId}
                     environmentId={environmentId}

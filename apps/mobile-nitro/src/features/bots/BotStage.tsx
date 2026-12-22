@@ -4,7 +4,9 @@ import {
   BOT_SPARKS,
   botGaze,
   botMotion,
-  botPortrait,
+  botFigure,
+  BOT_LIMB_MOTION,
+  botPoseAt,
   botScene,
   botSpark,
   type BotGaze,
@@ -25,7 +27,7 @@ import { useTheme } from "../../ui/theme.ts";
 import { animate, playBot } from "./playBot.ts";
 
 const HEIGHT = 192;
-const SIZE = 132;
+
 const SPARKS_MS = Math.max(...BOT_SPARKS.map((spark) => spark.duration));
 const FILL = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const;
 
@@ -52,9 +54,13 @@ export function BotImage(props: { readonly svg: string; readonly size: number })
  */
 export function BotStage(props: {
   readonly look: BotAppearance;
+  readonly inline?: boolean;
   readonly ref?: Ref<BotStageHandle>;
 }) {
   const { look } = props;
+  const SIZE = props.inline ? 56 : 132;
+  const figure = botFigure(look);
+  const layers = useRef<Array<ViewRef | null>>([]);
   const theme = useTheme();
   const [happy, setHappy] = useState(false);
   const lean = useRef<ViewRef>(null);
@@ -98,7 +104,17 @@ export function BotStage(props: {
       if (face.current !== null) {
         running.current.gesture = playBot(face.current, botMotion(latest.current.gesture));
       }
+      const parts = botFigure(latest.current);
       running.current.sparks = animate(SPARKS_MS, (elapsed) => {
+        parts.layers.forEach((layer, index) => {
+          const view = layers.current[index];
+          if (!view || !layer.limb) return;
+          const movement = BOT_LIMB_MOTION[layer.limb];
+          const pose = botPoseAt(movement.poses, Math.min(1, elapsed / movement.duration));
+          view.setRotation(pose.rotate);
+          view.setScale(pose.scaleX, pose.scaleY, 1);
+          view.setTranslation(pose.x, pose.y, 0);
+        });
         BOT_SPARKS.forEach((spark, index) => {
           const view = sparks.current[index];
           if (view == null) return;
@@ -133,40 +149,53 @@ export function BotStage(props: {
       } else actions.lookAhead();
     };
     return [tap, pan];
-  }, [actions]);
+  }, [actions, SIZE]);
 
   return (
     <View
       gestureRecognizers={gestureRecognizers}
       layout={{
-        height: HEIGHT,
+        height: props.inline ? SIZE : HEIGHT,
+        ...(props.inline ? { width: SIZE } : {}),
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
       }}
-      style={{ background: theme.subtle, cornerRadius: 24 }}
+      style={props.inline ? {} : { background: theme.subtle, cornerRadius: 24 }}
     >
-      <Image
-        image={svgImageLoaderFor(
-          `data:image/svg+xml,${encodeURIComponent(botScene(look.color, theme.sheetSolid))}`,
-          1200,
-        )}
-        resizeMode="cover"
-        layout={FILL}
-      />
+      {!props.inline && (
+        <Image
+          image={svgImageLoaderFor(
+            `data:image/svg+xml,${encodeURIComponent(botScene(look.color, theme.sheetSolid))}`,
+            1200,
+          )}
+          resizeMode="cover"
+          layout={FILL}
+        />
+      )}
       <View ref={lean} layout={{ width: SIZE, height: SIZE }}>
         <View ref={face} layout={{ width: SIZE, height: SIZE }}>
+          {figure.layers.map((layer, index) => (
+            <View
+              key={layer.key}
+              ref={(view) => {
+                layers.current[index] = view;
+              }}
+              layout={FILL}
+            >
+              <BotImage svg={layer.svg} size={SIZE} />
+            </View>
+          ))}
           {/* Both faces stay drawn, so a reaction never waits for an image. */}
           {[false, true].map((glad, index) => (
             <View key={String(glad)} layout={FILL} style={{ opacity: glad === happy ? 1 : 0 }}>
-              <BotImage svg={botPortrait(look, glad, "body")} size={SIZE} />
               <View
                 ref={(view) => {
                   eyes.current[index] = view;
                 }}
                 layout={FILL}
               >
-                <BotImage svg={botPortrait(look, glad, "eyes")} size={SIZE} />
+                <BotImage svg={glad ? figure.happyEyes : figure.eyes} size={SIZE} />
               </View>
             </View>
           ))}

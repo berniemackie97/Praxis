@@ -3874,6 +3874,14 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' przekracza limit załącznika ", ["size"], "."],
+  "c88e416e195a76ea": "Badania",
+  "2fac243f856980a5": "Sprawdza założenia u źródła i wskazuje brakujące dowody.",
+  "32f47ed89434ad8f": "Projektowanie",
+  "e002d134b0d20b74": "Analizuje kolejne kroki i wykrywa niejasne stany.",
+  "80eea8bf570080ab": "Przegląd",
+  "ba12ffd6eb0ae2b7": "Znajduje przypadki brzegowe i dla każdego proponuje test.",
+  "45a10661e5110c3a": "Pisanie",
+  "73b9dcc98c38af05": "Przedstawia zmiany techniczne w krótkich, zrozumiałych informacjach o wydaniu.",
   "5966573b38ef7f32": "Przewodnik szlaku",
   "d11941faa1c53e04": "Nocna zmiana",
   "1ce61e57cc47b784": "Marzenie",
@@ -7749,6 +7757,7 @@
   "640914bc91985c4c": "Repozytorium",
   "50582c6b45965a9f": "Nawiguj",
   "9db16884c1c9d324": "Wstecz",
+  "6360170a999761b2": "Poznaj boty",
   "480646ceb98c7163": "Zamknij",
   "28084be4401eb99b": "Lokalne",
   "d5fd2016193915a0": [["label"], " (lokalne)"],
@@ -10747,6 +10756,30 @@
   "5c0eb4217bb673bd": "Użycie planu ChatGPT",
   "5ccdfad88d67abce": "Ścieżka nawigacyjna wątku",
   "e250dd3ecc9f364a": ["Otwórz nadrzędny wątek: ", ["title"]],
+  "a32c924fba1128c9": ["Poziom ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot podrzędny"],
+        "few": [["count"], " boty podrzędne"],
+        "many": [["count"], " botów podrzędnych"],
+        "other": [["count"], " bota podrzędnego"]
+      }
+    ]
+  ],
   "8db02b98d4297404": ["Działania wątku dla ", ["title"]],
   "6776c8c65bce6d94": [
     "Nowy wątek w ",
@@ -13543,7 +13576,8 @@
   "2bd4f4322caa189c": "Zaprojektuj wygląd, który do ciebie pasuje, i ustaw go.",
   "2b8dbfcf3c0a08c8": "Projekt modelu",
   "5a247aa6e41f0c39": "Szuka przypadków brzegowych i brakujących testów.",
-  "6d0ff14d60e84032": "Edytuj bota",
+  "1d12af45dd6447e7": "Nie udało się zapisać wyglądu. Edytuj bota, aby spróbować ponownie.",
+  "ee0c7687fdd39843": ["Skonfiguruj bota ", ["name"]],
   "23aab61e1d9687dc": "Obecny",
   "f4ae9e9654a0e0dc": "Rozmiar tekstu",
   "0b93534fb5045600": "Filtr kolorów",
@@ -16175,6 +16209,7 @@
   "e5fcab747adf049d": "Gotowy do przeglądu natychmiast",
   "9f25feb90583ab95": "Otwórz ponownie",
   "90a416bea066cb6d": "Zapytaj ponownie",
+  "88aaedb3d10d33fe": "Cytuj w szkicu",
   "108a31f698f91829": "Zapamiętaj regułę",
   "13c37d55ce66ff48": "Zatrzymaj",
   "257dd12afa7a13d4": ["Otwórz ponownie #", ["number"]],
@@ -25817,30 +25852,6 @@
   "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
-  "a32c924fba1128c9": ["Poziom ", ["number"]],
-  "11b906cd11bd1e93": "All tools",
-  "fdc1d111c1e2d0b6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tool"],
-        "other": [["count"], " tools"]
-      }
-    ]
-  ],
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " bot podrzędny"],
-        "few": [["count"], " boty podrzędne"],
-        "many": [["count"], " botów podrzędnych"],
-        "other": [["count"], " bota podrzędnego"]
-      }
-    ]
-  ],
   "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
   "ce06666d9510bde4": "Conversation only",
   "7b0aa21dde485b57": "Open",
@@ -25935,10 +25946,13 @@
   "6807bfa18e5c46b6": "W szkicu",
   "f62d5adfcccc8e43": "Dodaj kolejnego bota",
   "dc50eafd1db0e7d3": "Zapytaj tutaj",
+  "08f9f8c4f5d6517c": "Jedna tura · Widzi ten wątek",
   "16ffdfec60df751d": "Utwórz bota",
-  "602d54f175ce2c2e": "„Zapytaj tutaj” udostępnia ten wątek na jedną turę, a Twój obecny agent też działa. Przed wysłaniem możesz edytować. „Nowy wątek” zaczyna się bez tej historii.",
+  "26825e2ca99b38f9": "Bieżący agent też działa.",
   "9188f0608a8ebb58": "Brak pasujących botów",
+  "afa539064d8d2974": "Widzi ten wątek",
   "aed763efb0a6d555": "Nowy wątek",
+  "f02a2966c4b18580": "Bez historii czatu",
   "638f736034fd91fa": "Recenzent",
   "875d11e948c80acf": "Drugi recenzent",
   "151d650e6baf2588": "Porównaj dwa przeglądy",
@@ -25953,7 +25967,10 @@
   "5abb554ea475a149": "Boty w tym wątku",
   "7a83e890ddb8703a": ["Zapytani razem: ", ["names"]],
   "cd4dfd359217397e": ["Napraw problemy zgłoszone przez ", ["name"], "."],
+  "318bf9ff411ecb99": "Wszystkie zmiany",
+  "97e8b9751089c151": ["Skup się na ", ["path"], "."],
   "a1141cdc78e20ca5": ["Otwórz wątek bota ", ["name"]],
+  "cf57f3df0c3faf80": "Dowody i aktywność",
   "80413a510d15c049": ["Odrzuć ", ["name"]],
   "9251ccc5daf015ed": "tym projekcie",
   "7c24fdba772a0b41": ["Poprawka do uwag: ", ["name"], " · niewysłana"],

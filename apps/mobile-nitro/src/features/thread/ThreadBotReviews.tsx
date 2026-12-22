@@ -20,6 +20,7 @@ import {
   botReviewActionDraft,
   botReviewActions,
   botReviewGroups,
+  botRepliesByMessage,
   botReviewLabel,
   botReviewOffer,
   botReviews,
@@ -48,8 +49,8 @@ import {
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, part, plural } from "gt-i18n";
-import { ScrollView, ScrollViewContent, Text, TextInput, View } from "nitro-ui-renderer";
-import { useState } from "react";
+import { Text, TextInput, View } from "nitro-ui-renderer";
+import { useState, createContext, useContext, type ReactNode } from "react";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { agentProfileAtoms } from "../../state/agentProfiles.ts";
@@ -60,7 +61,8 @@ import { orchestrationEnvironment } from "../../state/orchestration.ts";
 import { preferencesAtom, readPreferences, savePreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { threadEnvironment } from "../../state/threads.ts";
-import { BotPortrait } from "../../ui/BotPortrait.tsx";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { BotStage } from "../bots/BotStage.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
@@ -77,7 +79,6 @@ const STATE_COLOR: Record<BotReviewState, (theme: Theme) => string> = {
   reported: (theme) => theme.muted,
   failed: (theme) => theme.danger,
 };
-const MAX_HEIGHT = 288;
 
 interface ThreadBotReviewsProps {
   readonly projection: Pick<
@@ -99,11 +100,77 @@ function readWritten(threadKey: string): string | null {
   return records.length > 0 || readDraftAttachments(threadKey).length > 0 ? null : text;
 }
 
-/** The bots asked into this thread and what each one answered, above the composer. */
-export function ThreadBotReviews(props: ThreadBotReviewsProps) {
+type Owner = { readonly profileId: AgentProfileSummary["id"]; readonly name: string };
+const BotTimelineContext = createContext<{
+  readonly props: ThreadBotReviewsProps;
+  readonly groups: ReturnType<typeof botRepliesByMessage>;
+  readonly owner: Owner | null;
+} | null>(null);
+
+export function BotTimeline({
+  input,
+  owner,
+  children,
+}: {
+  readonly input: ThreadBotReviewsProps | null;
+  readonly owner: Owner | null;
+  readonly children: ReactNode;
+}) {
+  const preferences = useAtomValue(preferencesAtom);
+  const enabled = preferences.botsEnabled;
+  const resolve = useMessages();
+  const reviews = enabled && input ? botReviews(input.projection, resolve) : [];
+  const value =
+    enabled && input && (reviews.length || owner)
+      ? { props: input, groups: botRepliesByMessage(reviews), owner }
+      : null;
+  return <BotTimelineContext.Provider value={value}>{children}</BotTimelineContext.Provider>;
+}
+
+export function BotAuthor() {
+  const context = useContext(BotTimelineContext);
+  return context?.owner ? (
+    <Author owner={context.owner} threadRef={context.props.threadRef} />
+  ) : null;
+}
+function Author({
+  owner,
+  threadRef,
+}: {
+  readonly owner: Owner;
+  readonly threadRef: ScopedThreadRef;
+}) {
+  const theme = useTheme();
+  const live = useAtomValue(agentProfileAtoms.profiles(threadRef.environmentId));
+  const look = botAppearance(
+    agentProfileSummariesOf(live).find((profile) => profile.id === owner.profileId) ?? {
+      id: owner.profileId,
+    },
+  );
+  return (
+    <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <BotStage inline look={look} />
+      <Text fontSize={15} fontWeight="medium" color={theme.foreground}>
+        {owner.name}
+      </Text>
+    </View>
+  );
+}
+
+export function BotReplies({ messageId }: { readonly messageId: string }) {
+  const context = useContext(BotTimelineContext);
+  const group = context?.groups.get(messageId);
+  return context && group ? (
+    <ThreadBotReviews key={messageId} {...context.props} group={group} />
+  ) : null;
+}
+
+export function ThreadBotReviews(
+  props: ThreadBotReviewsProps & { readonly group?: ReadonlyArray<BotReview> },
+) {
   const { botsEnabled, botFixDrafts } = useAtomValue(preferencesAtom);
   if (!botsEnabled) return null;
-  const reviews = botReviews(props.projection);
+  const reviews = props.group ?? [];
   const offer = props.working || reviews.length > 0 ? null : botReviewOffer(props.projection);
   const threadKey = scopedThreadKey(props.threadRef);
   const fix = botFixDrafts[threadKey];
@@ -115,7 +182,7 @@ function Strip(
   props: ThreadBotReviewsProps & {
     readonly threadKey: string;
     readonly reviews: ReadonlyArray<BotReview>;
-    readonly offer: { readonly key: string; readonly fileCount: number } | null;
+    readonly offer: ReturnType<typeof botReviewOffer>;
     readonly fix: BotFixDraft | undefined;
   },
 ) {
@@ -148,6 +215,7 @@ function Strip(
       botFixDrafts: setBotFixDraft(readPreferences().botFixDrafts, threadKey, draft),
     });
   const take = (step: BotFixStep) => {
+    if (readWritten(threadKey) === null) return;
     queueComposerDraft(threadRef, step.text);
     saveFix(step.draft);
   };
@@ -162,7 +230,8 @@ function Strip(
     take(
       stageBotFix({
         review,
-        current: phase === "sent" ? undefined : fix,
+        current: fix,
+        sent: phase === "sent",
         composer: written,
         text,
         now,
@@ -203,7 +272,7 @@ function Strip(
           canSend={canSend}
           canOperate={props.canOperate}
           fix={fix?.taskId === review.taskId && phase !== "sent" ? fix : null}
-          draftFix={(now) => draftFix(review, now)}
+          draftFix={draftFix}
           insert={(text) => insertComposerBotRequest(threadRef, text)}
           open={props.openThread}
           dismiss={() => {
@@ -218,14 +287,9 @@ function Strip(
   return (
     <>
       {groups.length === 0 ? null : (
-        <ScrollView
-          contentInsetAdjustmentBehavior="never"
-          isNestedScrollingEnabled
-          layout={{ flex: undefined, maxHeight: MAX_HEIGHT, borderWidth: 1 }}
-          style={card}
-        >
-          <ScrollViewContent>{groups}</ScrollViewContent>
-        </ScrollView>
+        <View layout={{ marginTop: 12, borderWidth: 1 }} style={card}>
+          {groups}
+        </View>
       )}
       {undo === null ? null : (
         <Bar
@@ -238,7 +302,7 @@ function Strip(
           onClose={() => setUndo(null)}
         />
       )}
-      {canSend && fix !== undefined && phase !== null ? (
+      {props.reviews.length === 0 && canSend && fix !== undefined && phase !== null ? (
         <FixBar
           fix={fix}
           phase={phase}
@@ -272,6 +336,7 @@ function Strip(
               environmentId: threadRef.environmentId,
               projectId,
               fileCount: offer.fileCount,
+              files: offer.files,
               thread: {
                 ref: threadRef,
                 draft: readComposerDraft(threadKey).text,
@@ -304,7 +369,7 @@ function Bar(props: {
       }}
       style={{ background: theme.screen, borderColor: theme.borderSubtle, cornerRadius: 12 }}
     >
-      <Text fontSize={12} color={theme.muted} numberOfLines={2} layout={{ flex: 1 }}>
+      <Text fontSize={14} color={theme.foreground} numberOfLines={4} layout={{ flex: 1 }}>
         {props.text}
       </Text>
       <Action label={props.action} onPress={props.onAction} />
@@ -378,12 +443,25 @@ function Finding(props: {
   readonly canOperate: boolean;
   /** The fix drafted from this finding, in the composer or saved. */
   readonly fix: BotFixDraft | null;
-  readonly draftFix: (now: number) => void;
+  readonly draftFix: (answer: BotReview, now: number) => void;
   readonly insert: (text: string) => void;
   readonly open: (threadId: ThreadId) => void;
   readonly dismiss: () => void;
 }) {
-  const { review, profile, name, fix, projectId, threadRef } = props;
+  const { review: raw, profile, name, fix, projectId, threadRef } = props;
+  const detail = useAtomValue(
+    !raw.cut || raw.replyItem === null
+      ? NO_ITEM
+      : orchestrationEnvironment.turnItem({
+          environmentId: threadRef.environmentId,
+          input: raw.replyItem,
+        }),
+  );
+  const item = AsyncResult.getOrElse(detail, () => null)?.item;
+  const full = item?.type === "subagent" && item.result !== null ? botReplyText(item.result) : null;
+
+  const review = full === null ? raw : { ...raw, reply: full, cut: false };
+
   const theme = useTheme();
   const m = useMessages();
   const [expanded, setExpanded] = useState(false);
@@ -410,7 +488,7 @@ function Finding(props: {
     }
   };
   const act = (action: BotReviewAction) => {
-    if (action === "fix" || action === "resume") props.draftFix(Date.now());
+    if (action === "fix" || action === "resume") props.draftFix(review, Date.now());
     else if (action === "remember") setRemembering((open) => !open);
     else if (action === "stop") void stop();
     else if (action === "open") {
@@ -423,9 +501,9 @@ function Finding(props: {
   return (
     <View layout={{ paddingLeft: 12, paddingRight: 12, paddingTop: 8, paddingBottom: 4 }}>
       <View layout={{ flexDirection: "row", alignItems: "flex-start" }}>
+        <BotStage inline look={botAppearance(profile ?? { id: review.profileId })} />
         <Pressable onPress={() => setExpanded(!expanded)} layout={{ flex: 1, gap: 4 }}>
           <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <BotPortrait id={review.profileId} appearance={profile?.appearance} size={28} />
             <Text
               fontSize={14}
               fontWeight="medium"
@@ -444,9 +522,9 @@ function Finding(props: {
               color={theme.muted}
             />
           </View>
-          {review.excerpt === "" || expanded ? null : (
-            <Text fontSize={12} color={theme.muted} numberOfLines={2}>
-              {review.excerpt}
+          {!(review.progress || review.excerpt) || expanded ? null : (
+            <Text fontSize={14} color={theme.foreground} numberOfLines={4}>
+              {review.state === "working" ? (review.progress ?? "") : review.excerpt}
             </Text>
           )}
         </Pressable>
@@ -475,7 +553,10 @@ function Finding(props: {
           <Action
             key={action}
             label={m(BOT_REVIEW_ACTION_LABEL[action])}
-            disabled={action === "stop" && stopping}
+            disabled={
+              (action === "stop" && stopping) ||
+              (review.cut && (action === "fix" || action === "quote"))
+            }
             onPress={() => act(action)}
           />
         ))}
@@ -501,17 +582,7 @@ function Evidence(props: { readonly review: BotReview; readonly threadRef: Scope
   const theme = useTheme();
   const m = useMessages();
   const { review, threadRef } = props;
-  const detail = useAtomValue(
-    review.replyItem === null
-      ? NO_ITEM
-      : orchestrationEnvironment.turnItem({
-          environmentId: threadRef.environmentId,
-          input: review.replyItem,
-        }),
-  );
-  const item = AsyncResult.getOrElse(detail, () => null)?.item;
-  const full = item?.type === "subagent" && item.result !== null ? botReplyText(item.result) : null;
-  const text = full ?? review.reply;
+  const text = review.reply;
   const seconds =
     review.finishedAt === null
       ? null
@@ -550,7 +621,7 @@ function Evidence(props: { readonly review: BotReview; readonly threadRef: Scope
       ) : (
         <MessageMarkdown threadRef={threadRef} text={text} />
       )}
-      {review.replyItem !== null && detail.waiting && full === null ? (
+      {review.cut ? (
         <Text fontSize={12} color={theme.muted}>
           {m(msg("Loading the whole answer…"))}
         </Text>
@@ -587,7 +658,7 @@ function RememberRule(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(props.review.excerpt);
   const [saved, setSaved] = useState<MemoryRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -654,7 +725,7 @@ function RememberRule(props: {
           : m(msg("Saved for this project."))}
       </Text>
       {props.review.excerpt === "" ? null : (
-        <Text fontSize={12} color={theme.muted} numberOfLines={2}>
+        <Text fontSize={14} color={theme.foreground} numberOfLines={4}>
           {`${m(msg`From ${{ name: props.sourceName }}:`)} ${props.review.excerpt}`}
         </Text>
       )}

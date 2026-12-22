@@ -3220,6 +3220,14 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' supera el límite de adjuntos de ", ["size"], "."],
+  "c88e416e195a76ea": "Investigación",
+  "2fac243f856980a5": "Contrasta las suposiciones con la fuente y señala dónde faltan pruebas.",
+  "32f47ed89434ad8f": "Diseño",
+  "e002d134b0d20b74": "Recorre la interacción y detecta estados confusos.",
+  "80eea8bf570080ab": "Revisión",
+  "ba12ffd6eb0ae2b7": "Detecta casos límite y sugiere una prueba para cada uno.",
+  "45a10661e5110c3a": "Redacción",
+  "73b9dcc98c38af05": "Convierte los cambios técnicos en notas de versión claras y breves.",
   "5966573b38ef7f32": "Guía de sendero",
   "d11941faa1c53e04": "Turno de noche",
   "1ce61e57cc47b784": "Ensueño",
@@ -7003,6 +7011,7 @@
   "640914bc91985c4c": "Repositorio",
   "50582c6b45965a9f": "Navegar",
   "9db16884c1c9d324": "Atrás",
+  "6360170a999761b2": "Explorar bots",
   "480646ceb98c7163": "Cerrar",
   "28084be4401eb99b": "Local",
   "d5fd2016193915a0": [["label"], " (local)"],
@@ -9746,6 +9755,29 @@
   "5c0eb4217bb673bd": "Usando el plan de ChatGPT",
   "5ccdfad88d67abce": "Ruta de navegación del hilo",
   "e250dd3ecc9f364a": ["Abrir el hilo principal: ", ["title"]],
+  "a32c924fba1128c9": ["Nivel ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hijo"],
+        "many": [["count"], " hijos"],
+        "other": [["count"], " hijos"]
+      }
+    ]
+  ],
   "8db02b98d4297404": ["Acciones del hilo ", ["title"]],
   "6776c8c65bce6d94": [
     "Nuevo hilo en ",
@@ -12453,7 +12485,8 @@
   "2bd4f4322caa189c": "Diseña un aspecto que te represente y aplícalo.",
   "2b8dbfcf3c0a08c8": "Diseño del modelo",
   "5a247aa6e41f0c39": "Busca casos límite y pruebas que faltan.",
-  "6d0ff14d60e84032": "Editar bot",
+  "1d12af45dd6447e7": "No se pudo guardar el aspecto. Edita el bot para volver a intentarlo.",
+  "ee0c7687fdd39843": ["Configurar a ", ["name"]],
   "23aab61e1d9687dc": "Actual",
   "f4ae9e9654a0e0dc": "Tamaño del texto",
   "0b93534fb5045600": "Filtro de color",
@@ -14935,6 +14968,7 @@
   "e5fcab747adf049d": "Lista para revisión inmediatamente",
   "9f25feb90583ab95": "Reabrir",
   "90a416bea066cb6d": "Preguntar otra vez",
+  "88aaedb3d10d33fe": "Citar en el borrador",
   "108a31f698f91829": "Recordar regla",
   "13c37d55ce66ff48": "Detener",
   "257dd12afa7a13d4": ["Reabrir #", ["number"]],
@@ -24125,29 +24159,6 @@
   "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
-  "a32c924fba1128c9": ["Nivel ", ["number"]],
-  "11b906cd11bd1e93": "All tools",
-  "fdc1d111c1e2d0b6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tool"],
-        "other": [["count"], " tools"]
-      }
-    ]
-  ],
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " hijo"],
-        "many": [["count"], " hijos"],
-        "other": [["count"], " hijos"]
-      }
-    ]
-  ],
   "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
   "ce06666d9510bde4": "Conversation only",
   "7b0aa21dde485b57": "Open",
@@ -24241,10 +24252,13 @@
   "6807bfa18e5c46b6": "En el borrador",
   "f62d5adfcccc8e43": "Añadir otro bot",
   "dc50eafd1db0e7d3": "Preguntar aquí",
+  "08f9f8c4f5d6517c": "Un turno · Ve este hilo",
   "16ffdfec60df751d": "Crear bot",
-  "602d54f175ce2c2e": "«Preguntar aquí» comparte este hilo durante un turno y tu agente actual también se ejecuta. Puedes editar antes de enviar. «Nuevo hilo» empieza sin este historial.",
+  "26825e2ca99b38f9": "Tu agente actual también participa.",
   "9188f0608a8ebb58": "No hay bots que coincidan",
+  "afa539064d8d2974": "Ve este hilo",
   "aed763efb0a6d555": "Nuevo hilo",
+  "f02a2966c4b18580": "Sin historial de chat",
   "638f736034fd91fa": "Revisor",
   "875d11e948c80acf": "Segundo revisor",
   "151d650e6baf2588": "Comparar dos revisiones",
@@ -24259,7 +24273,10 @@
   "5abb554ea475a149": "Bots en este hilo",
   "7a83e890ddb8703a": ["Preguntados juntos: ", ["names"]],
   "cd4dfd359217397e": ["Corrige los problemas que señaló ", ["name"], "."],
+  "318bf9ff411ecb99": "Todos los cambios",
+  "97e8b9751089c151": ["Céntrate en ", ["path"], "."],
   "a1141cdc78e20ca5": ["Abrir el hilo de ", ["name"]],
+  "cf57f3df0c3faf80": "Pruebas y actividad",
   "80413a510d15c049": ["Descartar ", ["name"]],
   "9251ccc5daf015ed": "este proyecto",
   "7c24fdba772a0b41": ["Arreglo de lo que encontró ", ["name"], " · sin enviar"],

@@ -1,3 +1,4 @@
+import { departInvitedBots } from "~/agentProfiles/botFlights";
 import * as Equal from "effect/Equal";
 import { type M, useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -1243,6 +1244,7 @@ export function useComposerSend(input: ComposerSendInput) {
       botProfiles,
       botsEnabled,
     );
+    if (botCallIns?.length) departInvitedBots(routeThreadKey, botCallIns);
     const outgoingMessageText = formatOutgoingPrompt({
       provider: ctxSelectedProvider,
       model: ctxSelectedModel,

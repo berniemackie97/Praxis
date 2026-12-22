@@ -1,3 +1,6 @@
+import { BotStage } from "../bots/BotStage";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { invitedBots } from "@t3tools/client-runtime/state/bot-call-ins";
 import { useProjectBots } from "../../state/agentProfiles";
 import { useBotsEnabled } from "../../state/botPreferences";
 import { BotsSheet, type BotsSheetEntry } from "../bots/BotsSheet";
@@ -1006,6 +1009,19 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         style={{ maxWidth: props.contentMaxWidth }}
       >
         {props.draftControls}
+        {botsEnabled && draftMessage.includes("@")
+          ? invitedBots(draftMessage, bots).map((profile) => (
+              <View key={profile.id} className="flex-row items-center gap-2 px-3">
+                <BotStage inline look={botAppearance(profile)} name={profile.name} />
+                <View className="min-w-0 flex-1">
+                  <Text className="font-t3-medium text-foreground" numberOfLines={1}>
+                    @{profile.name}
+                  </Text>
+                  <Text className="text-xs text-foreground-muted">{gt`One turn · Shares this thread`}</Text>
+                </View>
+              </View>
+            ))
+          : null}
         {showsCommandMenu || showDictationLevel ? (
           <ComposerPopoverAnchor passthrough={!showsCommandMenu}>
             <Animated.View

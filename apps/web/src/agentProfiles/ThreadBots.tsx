@@ -1,3 +1,4 @@
+import { useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import {
@@ -15,7 +16,9 @@ import {
 
 import { childThreadApprovalsAtom } from "../state/threads";
 import { BotCompanion } from "./BotCompanion";
-import { BotReviewStrip, type BotReviewStripProps } from "./BotReviewStrip";
+import { BotConversation, type BotReplyProps } from "./BotReplies";
+import { BotFixBar } from "./BotFixBar";
+import type { ReactNode } from "react";
 import { useBotCompanionEnabled, useBotFixDrafts, useBotsEnabled } from "./botPreferences";
 import { useAgentProfilesList } from "./useAgentProfilesList";
 
@@ -24,35 +27,44 @@ type Projection = Pick<
   "runs" | "messages" | "subagents" | "turnItems" | "checkpoints"
 > | null;
 
-export function ThreadBotReviews(
-  props: Omit<BotReviewStripProps, "reviews" | "offer" | "sentAt" | "profiles"> & {
-    readonly projection: Projection;
-    readonly working: boolean;
-  },
-) {
+type ThreadBotProps = Omit<BotReplyProps, "reviews" | "offer" | "sentAt" | "profiles"> & {
+  readonly projection: Projection;
+  readonly working: boolean;
+  readonly owner: { readonly name: string; readonly profileId: AgentProfileId } | null;
+};
+export function ThreadBotTimeline({
+  children,
+  ...props
+}: ThreadBotProps & { readonly children: ReactNode }) {
   const [enabled] = useBotsEnabled();
-  return enabled ? <Reviews {...props} /> : null;
-}
-
-function Reviews(props: Parameters<typeof ThreadBotReviews>[0]) {
-  const { projection, working, ...strip } = props;
-  const reviews = botReviews(projection);
-  const offer = working || reviews.length > 0 ? null : botReviewOffer(projection);
-  const [fixes] = useBotFixDrafts();
-  const fix = fixes[props.threadKey];
-  const idle = reviews.length === 0 && offer === null && fix === undefined;
-  const profiles = useAgentProfilesList(idle ? null : props.environmentId);
-  return idle ? null : (
-    <BotReviewStrip
-      {...strip}
-      reviews={reviews}
-      offer={offer}
-      sentAt={lastSentAt(projection)}
-      profiles={profiles}
-    />
+  const m = useMessages();
+  const reviews = enabled ? botReviews(props.projection, m) : [];
+  const offer = enabled && !props.working ? botReviewOffer(props.projection) : null;
+  const active = enabled && (reviews.length > 0 || props.owner !== null || offer !== null);
+  const profiles = useAgentProfilesList(active ? props.environmentId : null);
+  const info = active
+    ? { ...props, profiles, reviews, offer, sentAt: lastSentAt(props.projection) }
+    : null;
+  return (
+    <BotConversation owner={props.owner} info={info}>
+      {children}
+    </BotConversation>
   );
 }
-
+export function ThreadBotDraft(
+  props: Pick<
+    ThreadBotProps,
+    "projection" | "environmentId" | "threadKey" | "canSend" | "composer"
+  >,
+) {
+  const [enabled] = useBotsEnabled();
+  const [fixes] = useBotFixDrafts();
+  const visible = enabled && props.canSend && fixes[props.threadKey] !== undefined;
+  const profiles = useAgentProfilesList(visible ? props.environmentId : null);
+  return visible ? (
+    <BotFixBar {...props} profiles={profiles} sentAt={lastSentAt(props.projection)} />
+  ) : null;
+}
 interface CompanionProps {
   readonly projection: Projection;
   readonly threadRef: ScopedThreadRef;
@@ -78,6 +90,7 @@ function Companion(props: CompanionProps) {
     profiles,
     threadProfileId: props.threadProfileId,
     reviews: botReviews(props.projection),
+    sentAt: lastSentAt(props.projection),
     needsYou: props.needsYou || childApprovals.length > 0,
     working: props.working,
   });

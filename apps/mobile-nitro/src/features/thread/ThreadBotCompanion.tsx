@@ -3,6 +3,7 @@ import { botAppearance, botMotion } from "@t3tools/client-runtime/state/bot-appe
 import {
   botCompanion,
   botReviews,
+  lastSentAt,
   clampCompanion,
   type BotCompanionMood,
   type CompanionPosition,
@@ -67,6 +68,7 @@ function Companion(props: ThreadCompanionProps & { readonly saved: CompanionPosi
     profiles,
     threadProfileId: props.threadProfileId,
     reviews: botReviews(props.projection),
+    sentAt: lastSentAt(props.projection),
     needsYou: props.needsYou || childApprovals.length > 0,
     working: props.working,
   });

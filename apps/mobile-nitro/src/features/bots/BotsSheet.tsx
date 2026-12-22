@@ -62,6 +62,7 @@ interface SheetInput {
     readonly insert: (text: string) => void;
   };
   readonly fileCount?: number;
+  readonly files?: readonly string[];
 }
 interface SheetTarget extends SheetInput {
   readonly session: number;
@@ -153,6 +154,7 @@ function SheetContent(props: { readonly target: SheetTarget }) {
   if (view.name === "create") {
     return (
       <BotCreateForm
+        projectId={projectId}
         environmentId={environmentId}
         back={backRow(m(msg("Create bot")))}
         onCreated={(profileId) => {
@@ -167,6 +169,7 @@ function SheetContent(props: { readonly target: SheetTarget }) {
   if (view.name === "review") {
     return (
       <BotReviewForm
+        files={props.target.files}
         profiles={profiles}
         {...(view.reviewer === undefined ? {} : { reviewer: view.reviewer })}
         {...(fileCount === undefined ? {} : { fileCount })}
@@ -293,7 +296,6 @@ function Picker(props: {
         </BotNote>
       ) : (
         <>
-          <BotStage key="stage" look={botAppearance(bot)} />
           {matches.length > 1 ? (
             <View key="bots" layout={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
               {matches.map((profile) => (
@@ -320,6 +322,7 @@ function Picker(props: {
               ))}
             </View>
           ) : null}
+          <BotStage key="stage" look={botAppearance(bot)} />
           <View key="about" layout={{ gap: 4 }}>
             <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Text

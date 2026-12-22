@@ -2,7 +2,7 @@ import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
 import { readAgentProfiles } from "../../state/agentProfiles";
 import { readBotsEnabled } from "../../state/botPreferences";
 import { ThreadBotCompanion } from "./ThreadBotCompanion";
-import { ThreadBotReviews } from "./ThreadBotReviews";
+import { ThreadBotReviews, BotTimeline } from "./ThreadBotReviews";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { FORK_UNAVAILABLE } from "@t3tools/client-runtime/state/composer-dispatch";
@@ -1797,6 +1797,18 @@ function ThreadDetailBody(
     feedTouchStartRef.current = null;
   };
 
+  const botInput = props.selectedThreadDetailRef
+    ? {
+        projection: threadStructure,
+        threadRef: props.selectedThreadDetailRef,
+        projectId: props.selectedThread.projectId,
+        runtimeMode: props.selectedThread.runtimeMode,
+        working: props.activeThreadBusy,
+        draftKey: props.composerDraftKey,
+        canOperate: props.canOperateThread,
+        canSend: props.canOperateThread && !composerSlotHidden,
+      }
+    : null;
   const feedProps = {
     toolCallVisibility,
     windowsHost: props.serverConfig?.environment.platform.os === "windows",
@@ -1914,14 +1926,19 @@ function ThreadDetailBody(
             <WorkspaceMutationIdProvider threadRef={props.selectedThreadDetailRef}>
               <ColumnWidth width={columnWidth}>
                 <McpServerIconsProvider environmentId={props.environmentId}>
-                  {props.selectedThreadFeed !== undefined ? (
-                    <ThreadFeed {...feedProps} feed={props.selectedThreadFeed} />
-                  ) : (
-                    <ThreadTimelineFeed
-                      {...feedProps}
-                      pendingCreationMessage={props.pendingCreationMessage ?? null}
-                    />
-                  )}
+                  <BotTimeline
+                    input={botInput}
+                    owner={props.selectedThread.source.agentProfile ?? null}
+                  >
+                    {props.selectedThreadFeed !== undefined ? (
+                      <ThreadFeed {...feedProps} feed={props.selectedThreadFeed} />
+                    ) : (
+                      <ThreadTimelineFeed
+                        {...feedProps}
+                        pendingCreationMessage={props.pendingCreationMessage ?? null}
+                      />
+                    )}
+                  </BotTimeline>
                 </McpServerIconsProvider>
               </ColumnWidth>
             </WorkspaceMutationIdProvider>
@@ -2101,19 +2118,7 @@ function ThreadDetailBody(
                       threadRef={props.selectedThreadDetailRef}
                       maxHeight={pendingUserInputMaxHeight}
                     />
-                    {props.selectedThreadDetailRef ? (
-                      <ThreadBotReviews
-                        key={`bots:${selectedThreadKey}`}
-                        projection={threadStructure}
-                        threadRef={props.selectedThreadDetailRef}
-                        projectId={props.selectedThread.projectId}
-                        runtimeMode={props.selectedThread.runtimeMode}
-                        working={props.activeThreadBusy}
-                        draftKey={props.composerDraftKey}
-                        canOperate={props.canOperateThread}
-                        canSend={props.canOperateThread && !composerSlotHidden}
-                      />
-                    ) : null}
+                    {botInput ? <ThreadBotReviews {...botInput} /> : null}
                     <ThreadGuestShareBar
                       threadRef={props.selectedThreadDetailRef}
                       canOperateThread={props.canOperateThread}

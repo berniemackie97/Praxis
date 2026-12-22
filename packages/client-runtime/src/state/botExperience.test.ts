@@ -1,5 +1,6 @@
 import {
   AgentProfileId,
+  BOT_CHARACTERS,
   EnvironmentId,
   NodeId,
   RunId,
@@ -8,7 +9,13 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { botLookIdeas, botPortrait, parseBotLook, sameBotLook } from "./botAppearance.ts";
+import {
+  botFigure,
+  botLookIdeas,
+  botPortrait,
+  parseBotLook,
+  sameBotLook,
+} from "./botAppearance.ts";
 import { botAttention, clearBotAttention, nextBotAttention } from "./botAttention.ts";
 import { botFixPhase, finishBotFix, shelveBotFix, stageBotFix } from "./botFixDraft.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
@@ -38,13 +45,17 @@ describe("bot looks", () => {
     }
   });
 
-  it("splits a portrait into a body and eyes that add up to the whole", () => {
-    const inner = (svg: string) => svg.slice(svg.indexOf("</defs>") + 7, -"</svg>".length);
-    const [body, eyes, all] = (["body", "eyes", "all"] as const).map((layer) =>
-      inner(botPortrait(fox, false, layer)),
-    );
-    expect(`${body}${eyes}`).toBe(all);
-    expect(eyes).not.toBe("");
+  it("takes every character apart into layers that add up to its portrait", () => {
+    const inner = (svg: string) =>
+      svg.slice(svg.indexOf("</defs>") + 7, -"</svg>".length).replace(/<\/?g>/gu, "");
+    for (const character of BOT_CHARACTERS) {
+      const look: BotAppearance = { ...fox, character, accessory: "Star" };
+      const { layers, eyes } = botFigure(look);
+      expect([...layers.map((layer) => layer.svg), eyes].map(inner).join("")).toBe(
+        inner(botPortrait(look)),
+      );
+      expect(layers.filter((layer) => layer.limb !== null).length).toBeGreaterThan(1);
+    }
   });
 });
 
@@ -81,6 +92,16 @@ describe("fix drafts", () => {
     expect(botFixPhase(draft!, 11)).toBe("sent");
     expect(finishBotFix(draft!, "").text).toBe("mine");
     expect(finishBotFix(draft!, "new").text).toBe("new mine");
+    expect(
+      stageBotFix({
+        review: finding,
+        current: draft!,
+        sent: true,
+        composer: "new",
+        text: "another fix",
+        now: 12,
+      }).draft?.previous,
+    ).toBe("new mine");
   });
 });
 

@@ -19,26 +19,29 @@ mobile. Pick a bot, then:
   for one turn, and the thread's own agent also runs.
 - **New thread** opens a separate draft with that bot, without this thread's history.
 
-**Create bot** and **Edit bot** are in the picker too. You can also type `@` and the bot's name on any
-device. To hide only the web and desktop button and the `@` suggestions, turn off **Bot picker in
+When you have no bots yet, preview a character and edit its job before you create it.
+You can also start from scratch with **Create bot**. On mobile, open **Create bot** to see
+the starter characters. Tap a character to play its gesture.
+
+You can also type `@` and the bot's name on any device. To hide only the web and desktop button and the `@` suggestions, turn off **Bot picker in
 chat** in **Settings → Agent profiles**.
 
 ## Reviews and rechecks
 
-After an agent changes files, **Review changes** appears above the message box. Choose a reviewer, or
-turn on **Second opinion** to have two bots answer separately. It drafts the request for you to edit
-and send. Reviewers run with the permissions shown beside their name; Praxis does not stop a reviewer
-that may edit files from editing them.
+After an agent changes files, open **Review changes**. Review all changes or pick a file to focus on.
+Choose a reviewer, or turn on **Second opinion** to have two bots answer separately. Edit the
+request before sending. Check the permissions beside each reviewer's name. A reviewer with write
+access can edit files, including files outside the selected focus.
 
-Each bot's answer then appears above the message box as **Clear** or **Changes needed**. Select it to
-read the whole answer. From there:
+Each reviewer replies beneath your request. Expand **Evidence and activity** for details.
+You can act on a finding in the conversation.
 
 - **Draft fix** writes a request for the thread's agent into your message. Nothing is sent until you
   send it. Whatever you had written is kept: **Restore my earlier draft** brings it back and puts the
   fix aside, and **Resume fix** returns to it.
 - **Recheck** asks the same bot to look again. **Changes needed** stays until it does, or until you
-  dismiss it. If you disagree with a recheck that passed, **Reopen** asks it once more. Other answers
-  leave with your next message.
+  dismiss it. If you disagree with a recheck that passed, **Reopen** asks it once more.
+  Earlier replies stay with the messages that invited the bot.
 - **Stop** ends a review that is still running, and **Try again** repeats one that failed or was
   stopped.
 - **Remember rule** saves a rule for the project, written by you, that its agents can recall. The

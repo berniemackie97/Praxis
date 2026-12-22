@@ -21,6 +21,7 @@ import {
   botReviewActionDraft,
   botReviewActions,
   botReviewGroups,
+  botRepliesByMessage,
   botReviewLabel,
   botReviewOffer,
   botReviews,
@@ -47,10 +48,11 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { part, plural, T, useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { useState, createContext, useContext, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
 
-import { BotPortrait } from "../../components/BotPortrait";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { BotStage } from "../bots/BotStage";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -93,10 +95,73 @@ interface ThreadBotReviewsProps {
   readonly canSend: boolean;
 }
 
-/** The bots asked into this thread and what each one answered, above the composer. */
-export function ThreadBotReviews(props: ThreadBotReviewsProps) {
+type Owner = { readonly profileId: AgentProfileSummary["id"]; readonly name: string };
+const BotTimelineContext = createContext<{
+  readonly props: ThreadBotReviewsProps;
+  readonly groups: ReturnType<typeof botRepliesByMessage>;
+  readonly owner: Owner | null;
+} | null>(null);
+
+export function BotTimeline({
+  input,
+  owner,
+  children,
+}: {
+  readonly input: ThreadBotReviewsProps | null;
+  readonly owner: Owner | null;
+  readonly children: ReactNode;
+}) {
   const preferences = useBotPreferences();
-  const reviews = botReviews(props.projection);
+  const enabled = preferences !== null && preferences.botsEnabled !== false;
+  const resolve = useMessages();
+  const reviews = enabled && input ? botReviews(input.projection, resolve) : [];
+  const value =
+    enabled && input && (reviews.length || owner)
+      ? { props: input, groups: botRepliesByMessage(reviews), owner }
+      : null;
+  return <BotTimelineContext.Provider value={value}>{children}</BotTimelineContext.Provider>;
+}
+
+export function BotAuthor() {
+  const context = useContext(BotTimelineContext);
+  return context?.owner ? (
+    <Author owner={context.owner} threadRef={context.props.threadRef} />
+  ) : null;
+}
+function Author({
+  owner,
+  threadRef,
+}: {
+  readonly owner: Owner;
+  readonly threadRef: ScopedThreadRef;
+}) {
+  const live = useAtomValue(agentProfileAtoms.profiles(threadRef.environmentId));
+  const look = botAppearance(
+    agentProfileSummariesOf(live).find((profile) => profile.id === owner.profileId) ?? {
+      id: owner.profileId,
+    },
+  );
+  return (
+    <View className="flex-row items-center gap-2">
+      <BotStage inline name={owner.name} look={look} />
+      <Text className="font-t3-medium text-foreground">{owner.name}</Text>
+    </View>
+  );
+}
+
+export function BotReplies({ messageId }: { readonly messageId: string }) {
+  const context = useContext(BotTimelineContext);
+  const group = context?.groups.get(messageId);
+  return context && group ? (
+    <ThreadBotReviews key={messageId} {...context.props} group={group} />
+  ) : null;
+}
+
+export function ThreadBotReviews(
+  props: ThreadBotReviewsProps & { readonly group?: ReadonlyArray<BotReview> },
+) {
+  const preferences = useBotPreferences();
+  const reviews = props.group ?? [];
   const offer = props.working || reviews.length > 0 ? null : botReviewOffer(props.projection);
   const threadKey = scopedThreadKey(props.threadRef);
   const fix = preferences?.botFixDrafts?.[threadKey];
@@ -119,7 +184,7 @@ function Strip(
   props: ThreadBotReviewsProps & {
     readonly threadKey: string;
     readonly reviews: ReadonlyArray<BotReview>;
-    readonly offer: { readonly key: string; readonly fileCount: number } | null;
+    readonly offer: ReturnType<typeof botReviewOffer>;
     readonly fix: BotFixDraft | undefined;
     readonly dismissed: ReadonlyArray<string>;
   },
@@ -160,7 +225,7 @@ function Strip(
       }),
     });
   const take = (step: BotFixStep) => {
-    if (composer === null) return;
+    if (composer === null || readBotDraft(composer) === null) return;
     replaceBotDraft(composer, step.text);
     saveFix(step.draft);
   };
@@ -176,7 +241,8 @@ function Strip(
     take(
       stageBotFix({
         review,
-        current: phase === "sent" ? undefined : fix,
+        current: fix,
+        sent: phase === "sent",
         composer: written,
         text,
         now,
@@ -187,7 +253,7 @@ function Strip(
   const fixReview = shown.find((review) => review.taskId === fix?.taskId);
   const written = () => (composer === null ? "" : (readBotDraft(composer) ?? ""));
   const bar =
-    composer !== null && fix !== undefined && phase !== null ? (
+    props.reviews.length === 0 && composer !== null && fix !== undefined && phase !== null ? (
       <FixBar
         fix={fix}
         phase={phase}
@@ -207,11 +273,9 @@ function Strip(
   return (
     <>
       {shown.length === 0 ? null : (
-        <ScrollView
+        <View
           accessibilityLabel={gt`Bots in this thread`}
-          keyboardShouldPersistTaps="handled"
-          nestedScrollEnabled
-          className="mx-3.5 my-2 max-h-72 rounded-2xl border border-border-subtle bg-card"
+          className="my-2 self-stretch rounded-2xl border border-border-subtle bg-card"
         >
           {botReviewGroups(shown).map((group, index) => (
             <View key={group.key} className={cn(index > 0 && "border-t border-border-subtle")}>
@@ -232,7 +296,7 @@ function Strip(
                   canSend={composer !== null}
                   canOperate={props.canOperate}
                   fix={fix?.taskId === review.taskId && phase !== "sent" ? fix : null}
-                  draftFix={(now) => draftFix(review, now)}
+                  draftFix={draftFix}
                   insert={(text) => {
                     if (composer !== null) insertBotDraft(composer, text);
                   }}
@@ -245,7 +309,7 @@ function Strip(
               ))}
             </View>
           ))}
-        </ScrollView>
+        </View>
       )}
       {undo === null ? null : (
         <Bar
@@ -283,6 +347,7 @@ function Strip(
           runtimeMode={props.runtimeMode}
           draftKey={composer}
           fileCount={offer.fileCount}
+          files={offer.files}
           onClose={() => setChoosing(false)}
         />
       ) : null}
@@ -302,7 +367,7 @@ function Bar(props: {
       accessibilityLiveRegion="polite"
       className="mx-3.5 mb-2 min-h-11 flex-row items-center rounded-2xl border border-border-subtle bg-card pl-3"
     >
-      <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={2}>
+      <Text className="min-w-0 flex-1 text-sm text-foreground" numberOfLines={4}>
         {props.text}
       </Text>
       <Action label={props.action} onPress={props.onAction} />
@@ -386,12 +451,23 @@ function Finding(props: {
   readonly canOperate: boolean;
   /** The fix drafted from this finding, in the composer or saved. */
   readonly fix: BotFixDraft | null;
-  readonly draftFix: (now: number) => void;
+  readonly draftFix: (answer: BotReview, now: number) => void;
   readonly insert: (text: string) => void;
   readonly open: (threadId: ThreadId) => void;
   readonly dismiss: () => void;
 }) {
-  const { review, profile, name, fix, projectId } = props;
+  const { review: raw, profile, name, fix, projectId } = props;
+  const environmentId = props.threadRef.environmentId;
+  const detail = useEnvironmentQuery(
+    !raw.cut || raw.replyItem === null
+      ? null
+      : orchestrationEnvironment.turnItem({ environmentId, input: raw.replyItem }),
+  );
+  const item = detail.data?.item;
+  const full = item?.type === "subagent" && item.result !== null ? botReplyText(item.result) : null;
+
+  const review = full === null ? raw : { ...raw, reply: full, cut: false };
+
   const gt = useGT();
   const m = useMessages();
   const [expanded, setExpanded] = useState(false);
@@ -414,7 +490,7 @@ function Finding(props: {
     }
   };
   const act = (action: BotReviewAction) => {
-    if (action === "fix" || action === "resume") props.draftFix(Date.now());
+    if (action === "fix" || action === "resume") props.draftFix(review, Date.now());
     else if (action === "remember") setRemembering((open) => !open);
     else if (action === "stop") void stop();
     else if (action === "open") {
@@ -427,6 +503,7 @@ function Finding(props: {
   return (
     <View className="px-3 py-2">
       <View className="flex-row items-start">
+        <BotStage inline name={name} look={botAppearance(profile ?? { id: review.profileId })} />
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded }}
@@ -434,7 +511,6 @@ function Finding(props: {
           onPress={() => setExpanded(!expanded)}
         >
           <View className="flex-row items-center gap-2">
-            <BotPortrait id={review.profileId} appearance={profile?.appearance} size={28} />
             <Text className="shrink font-t3-medium text-sm text-foreground" numberOfLines={1}>
               {name}
             </Text>
@@ -448,9 +524,9 @@ function Finding(props: {
               type="monochrome"
             />
           </View>
-          {review.excerpt === "" || expanded ? null : (
-            <Text className="text-xs text-foreground-muted" numberOfLines={2}>
-              {review.excerpt}
+          {!(review.progress || review.excerpt) || expanded ? null : (
+            <Text className="text-sm text-foreground" numberOfLines={4}>
+              {review.state === "working" ? review.progress : review.excerpt}
             </Text>
           )}
         </Pressable>
@@ -482,7 +558,10 @@ function Finding(props: {
               : action === "stop"
                 ? { accessibilityLabel: gt`Stop ${{ name }}` }
                 : {})}
-            disabled={action === "stop" && stopping}
+            disabled={
+              (action === "stop" && stopping) ||
+              (review.cut && (action === "fix" || action === "quote"))
+            }
             onPress={() => act(action)}
           />
         ))}
@@ -504,16 +583,9 @@ function Finding(props: {
 /** The whole reply: the thread only carries its first lines until someone opens it. */
 function Evidence(props: { readonly review: BotReview; readonly environmentId: EnvironmentId }) {
   const gt = useGT();
-  const { review, environmentId } = props;
+  const { review } = props;
   const { nativeTextStyle } = useMarkdownPreviewStyles();
-  const detail = useEnvironmentQuery(
-    review.replyItem === null
-      ? null
-      : orchestrationEnvironment.turnItem({ environmentId, input: review.replyItem }),
-  );
-  const item = detail.data?.item;
-  const full = item?.type === "subagent" && item.result !== null ? botReplyText(item.result) : null;
-  const text = full ?? review.reply;
+  const text = review.reply;
   const seconds =
     review.finishedAt === null
       ? null
@@ -539,7 +611,7 @@ function Evidence(props: { readonly review: BotReview; readonly environmentId: E
       ) : (
         <SelectableMarkdownText markdown={text} textStyle={nativeTextStyle} />
       )}
-      {detail.isPending && full === null ? (
+      {review.cut ? (
         <Text className="text-xs text-foreground-muted">
           <T>Loading the whole answer…</T>
         </Text>
@@ -579,7 +651,7 @@ function RememberRule(props: {
   const gt = useGT();
   const remember = useAtomCommand(memoryRememberCommand, { reportFailure: false });
   const forget = useAtomCommand(memoryForgetCommand, { reportFailure: false });
-  const [text, setText] = useState("");
+  const [text, setText] = useState(props.review.excerpt);
   const [saved, setSaved] = useState<MemoryRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -642,7 +714,7 @@ function RememberRule(props: {
         )}
       </Text>
       {props.review.excerpt === "" ? null : (
-        <Text className="text-xs text-foreground-muted" numberOfLines={2}>
+        <Text className="text-sm text-foreground" numberOfLines={4}>
           {gt`From ${{ name: props.sourceName }}:`} {props.review.excerpt}
         </Text>
       )}

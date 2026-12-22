@@ -1,5 +1,6 @@
 import {
-  BOT_REVIEW_REQUEST,
+  BOT_ALL_CHANGES,
+  botReviewRequest,
   botReviewDraft,
   suggestedReviewers,
 } from "@t3tools/client-runtime/state/bot-reviews";
@@ -41,6 +42,7 @@ export function BotReviewForm(props: {
   readonly reviewer?: AgentProfileId;
   readonly runtimeMode: RuntimeMode;
   readonly fileCount?: number;
+  readonly files?: readonly string[] | undefined;
   readonly insert: (text: string) => void;
 }) {
   const gt = useGT();
@@ -50,6 +52,10 @@ export function BotReviewForm(props: {
   const [firstId, setFirstId] = useState(props.reviewer);
   const [secondId, setSecondId] = useState<AgentProfileId>();
   const [compare, setCompare] = useState(false);
+  const [focus, setFocus] = useState("");
+  const file = props.files?.includes(focus) ? focus : "";
+  const scope = file || m(BOT_ALL_CHANGES);
+  const request = botReviewRequest(file, m);
   const first = ranked.find((profile) => profile.id === firstId) ?? ranked[0];
   if (first === undefined) return null;
   const others = ranked.filter((profile) => profile.id !== first.id);
@@ -64,12 +70,7 @@ export function BotReviewForm(props: {
           icon="checkmark.circle"
           label={comparing ? gt`Compare two reviews` : gt`Ask ${{ name: first.name }}`}
           onPress={() =>
-            props.insert(
-              botReviewDraft(
-                comparing ? [first.id, second.id] : [first.id],
-                `${m(BOT_REVIEW_REQUEST)} `,
-              ),
-            )
+            props.insert(botReviewDraft(comparing ? [first.id, second.id] : [first.id], request))
           }
         />
       }
@@ -85,6 +86,36 @@ export function BotReviewForm(props: {
           )}`}
         </Text>
       )}
+      {props.files?.length ? (
+        <Menu
+          accessibilityLabel={scope}
+          accessibilityRole="button"
+          actions={["", ...props.files].map((path, index) => ({
+            id: String(index),
+            title: path || m(BOT_ALL_CHANGES),
+            state: path === file ? ("on" as const) : ("off" as const),
+          }))}
+          onPressAction={({ nativeEvent }) =>
+            setFocus(props.files?.[Number(nativeEvent.event) - 1] ?? "")
+          }
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={scope}
+            className="min-h-11 flex-row items-center gap-2"
+          >
+            <Text className="flex-1 text-sm text-primary-text" numberOfLines={1}>
+              {scope}
+            </Text>
+            <SymbolView
+              name="chevron.down"
+              size={12}
+              tintColorClassName="accent-primary-text"
+              type="monochrome"
+            />
+          </Pressable>
+        </Menu>
+      ) : null}
       <Reviewer
         label={gt`Reviewer`}
         value={first}

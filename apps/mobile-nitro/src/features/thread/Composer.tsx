@@ -1,3 +1,6 @@
+import { BotStage } from "../bots/BotStage.tsx";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { invitedBots } from "@t3tools/client-runtime/state/bot-call-ins";
 import { appendToDraft } from "@t3tools/client-runtime/state/bot-reviews";
 import { useProjectBots } from "../../state/agentProfiles.ts";
 import { useAtomValue } from "@effect/atom-react";
@@ -1903,6 +1906,30 @@ export const Composer = memo(function Composer(props: {
           </Pressable>
         </View>
       )}
+      {botsEnabled && draft.includes("@")
+        ? invitedBots(draft, bots).map((profile) => (
+            <View
+              key={profile.id}
+              layout={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                paddingLeft: 12,
+                paddingRight: 12,
+              }}
+            >
+              <BotStage inline look={botAppearance(profile)} />
+              <View layout={{ flex: 1 }}>
+                <Text fontWeight="medium" color={theme.foreground} numberOfLines={1}>
+                  @{profile.name}
+                </Text>
+                <Text fontSize={12} color={theme.muted}>
+                  {m(msg("One turn · Shares this thread"))}
+                </Text>
+              </View>
+            </View>
+          ))
+        : null}
       {advisory ? (
         <Text
           fontSize={12}

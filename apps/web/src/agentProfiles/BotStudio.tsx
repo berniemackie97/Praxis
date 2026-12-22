@@ -2,6 +2,10 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   botAppearance,
+  BOT_STARTERS,
+  starterDraft,
+  type BotStarter,
+  botCharacterPreview,
   botLookBrief,
   botLookIdeas,
   botLookSummary,
@@ -60,9 +64,10 @@ import { toastManager } from "../components/ui/toast";
 import { Toggle, ToggleGroup } from "../components/ui/toggle-group";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
-import { agentProfilesUpdateCommand } from "../state/agentProfiles";
+import { agentProfilesCreateCommand, agentProfilesUpdateCommand } from "../state/agentProfiles";
 import { portraitSource } from "./BotAvatar";
-import { BotStage, type BotStageHandle } from "./BotStage";
+import { BotCharacter, type BotCharacterHandle } from "./BotCharacter";
+import { BotStage } from "./BotStage";
 import { useAgentProfiles } from "./useAgentProfiles";
 
 interface StudioProps {
@@ -76,24 +81,41 @@ interface StudioProps {
 
 export function BotStudio({
   trigger = "look",
+  onEdit,
   ...props
-}: StudioProps & { readonly trigger?: "look" | "edit" }) {
+}: StudioProps & {
+  readonly trigger?: "look" | "edit";
+  readonly onEdit?: (profile: AgentProfileSummary, initial: BotRoleDraft | null) => void;
+}) {
   const gt = useGT();
   const { profile, environmentId } = props;
   const allowed = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
+  const { get, error } = useAgentProfiles(trigger === "edit" ? environmentId : null);
   const [open, setOpen] = useState(false);
+  const [initial, setInitial] = useState<BotRoleDraft | null>(null);
+  const [loading, setLoading] = useState(false);
+  const editRole = async (button: HTMLButtonElement) => {
+    setLoading(true);
+    const full = await get(profile.id);
+    setLoading(false);
+    if (!full || !button.isConnected) return;
+    if (onEdit) return onEdit(profile, botRoleDraftOf(full));
+    setInitial(botRoleDraftOf(full));
+    setOpen(true);
+  };
   if (!allowed) return null;
   return (
     <>
       {trigger === "edit" ? (
         <Button
           variant="ghost"
-          size="sm"
+          size="icon-sm"
           aria-label={gt`Edit ${{ name: profile.name }}`}
-          onClick={() => setOpen(true)}
+          disabled={loading}
+          title={error ?? gt`Edit ${{ name: profile.name }}`}
+          onClick={(event) => void editRole(event.currentTarget)}
         >
           <PencilIcon />
-          <T>Edit bot</T>
         </Button>
       ) : (
         <Button
@@ -101,34 +123,35 @@ export function BotStudio({
           size="icon-sm"
           aria-label={gt`Appearance of ${{ name: profile.name }}`}
           title={gt`Appearance`}
-          onClick={() => setOpen(true)}
+          onClick={() => (onEdit ? onEdit(profile, null) : setOpen(true))}
         >
           <PaletteIcon />
         </Button>
       )}
-      {open ? <Editor {...props} close={() => setOpen(false)} /> : null}
+      {open ? <BotStudioEditor {...props} initial={initial} close={() => setOpen(false)} /> : null}
     </>
   );
 }
 
 type Tab = "customize" | "design" | "role";
 
-function Editor({
+export function BotStudioEditor({
   profile,
   environmentId,
   projectId,
   onLeave,
+  initial,
   close,
-}: StudioProps & { readonly close: () => void }) {
+}: StudioProps & { readonly initial: BotRoleDraft | null; readonly close: () => void }) {
   const gt = useGT();
   const { get, update, error } = useAgentProfiles(environmentId);
-  const stage = useRef<BotStageHandle>(null);
+  const stage = useRef<BotCharacterHandle>(null);
   const current = botAppearance(profile);
   const [look, setLook] = useState(current);
   const [comparing, setComparing] = useState(false);
-  const [tab, setTab] = useState<Tab>("customize");
-  const [saved, setSaved] = useState<BotRoleDraft | null>(null);
-  const [draft, setDraft] = useState<BotRoleDraft | null>(null);
+  const [tab, setTab] = useState<Tab>(initial ? "role" : "customize");
+  const [saved, setSaved] = useState(initial);
+  const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false);
   const lookChanged = !sameBotLook(look, current);
   const roleChanged = draft !== null && saved !== null && !sameBotRoleDraft(draft, saved);
@@ -136,6 +159,7 @@ function Editor({
   const choose = (next: BotAppearance) => {
     setComparing(false);
     setLook(next);
+    requestAnimationFrame(() => stage.current?.play());
   };
   const openTab = async (next: Tab) => {
     setTab(next);
@@ -340,7 +364,11 @@ function Customize({
               className="grid aspect-square cursor-pointer place-items-center rounded-xl bg-muted/40 transition-colors -outline-offset-2 hover:bg-accent aria-pressed:bg-accent aria-pressed:inset-ring-2 aria-pressed:inset-ring-primary"
               onClick={() => choose({ ...look, character })}
             >
-              <img className="w-4/5 max-w-12" alt="" src={portraitSource({ ...look, character })} />
+              <img
+                className="w-4/5 max-w-12"
+                alt=""
+                src={portraitSource(botCharacterPreview(look, character))}
+              />
             </button>
           ))}
         </div>
@@ -541,6 +569,7 @@ function Design(props: {
 }
 
 function Role(props: {
+  readonly creating?: boolean;
   readonly draft: BotRoleDraft;
   readonly change: (patch: Partial<BotRoleDraft>) => void;
 }) {
@@ -592,18 +621,141 @@ function Role(props: {
         </Label>
         <Textarea
           id="bot-instructions"
-          rows={6}
+          rows={props.creating ? 3 : 6}
           value={draft.instructions}
           maxLength={AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH}
           onChange={(event) => change({ instructions: event.target.value })}
         />
-        <p className="text-xs text-muted-foreground">
-          <T>
-            Threads that already started keep the instructions they began with. Projects, model and
-            permissions are in Settings → Agent profiles.
-          </T>
-        </p>
+        {props.creating ? null : (
+          <p className="text-xs text-muted-foreground">
+            <T>
+              Threads that already started keep the instructions they began with. Projects, model
+              and permissions are in Settings → Agent profiles.
+            </T>
+          </p>
+        )}
       </div>
+    </div>
+  );
+}
+
+export function StarterBots({
+  environmentId,
+  projectId,
+  onCreated,
+  onConfigure,
+}: {
+  readonly onConfigure: (editing: boolean) => void;
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId | null;
+  readonly onCreated: (profile: AgentProfileSummary) => void;
+}) {
+  const m = useMessages();
+  const gt = useGT();
+  const { create, update, error } = useAgentProfiles(environmentId);
+  const canCreate = useAtomValue(agentProfilesCreateCommand.permissionAtom(environmentId));
+  const canUpdate = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
+  const [selected, setSelected] = useState<BotStarter>(BOT_STARTERS[0]);
+  const [draft, setDraft] = useState<BotRoleDraft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!draft || busy) return;
+    setBusy(true);
+    const { description, ...fields } = botRoleInput(draft);
+    const profile = await create({
+      ...fields,
+      ...(description ? { description } : {}),
+      projectIds: projectId ? [projectId] : [],
+      spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+    });
+    if (profile) {
+      const styled = await update({ profileId: profile.id, appearance: selected.look });
+      if (!styled)
+        toastManager.add({
+          type: "error",
+          title: gt`Couldn’t save the look. Edit the bot to try again.`,
+        });
+      onConfigure(false);
+      onCreated(styled ?? profile);
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="grid min-w-0 gap-3">
+      {draft === null ? (
+        <div className="grid grid-cols-4 gap-1">
+          {BOT_STARTERS.map((item) => (
+            <button
+              key={item.name}
+              type="button"
+              aria-pressed={item === selected}
+              className="flex cursor-pointer flex-col items-center gap-1 rounded-xl p-2 text-xs hover:bg-accent"
+              style={
+                selected === item
+                  ? {
+                      backgroundColor: botTint(item.look.color) + "22",
+                      boxShadow: "inset 0 0 0 1px " + botTint(item.look.color) + "77",
+                    }
+                  : undefined
+              }
+              onClick={() => setSelected(item)}
+            >
+              <img className="size-10" alt="" src={portraitSource(item.look)} />
+              {item.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {draft ? (
+        <div className="flex justify-center">
+          <BotCharacter size="lg" look={selected.look} name={selected.name} />
+        </div>
+      ) : (
+        <BotStage look={selected.look} name={selected.name} identity={selected.name} />
+      )}
+      {draft === null ? (
+        <>
+          <div className="flex items-center gap-2">
+            <strong>{selected.name}</strong>
+            <span className="text-xs text-muted-foreground">{m(selected.role)}</span>
+          </div>
+          <p className="text-sm">{m(selected.about)}</p>
+          {canCreate && canUpdate ? (
+            <Button
+              type="button"
+              onClick={() => {
+                onConfigure(true);
+                setDraft(starterDraft(selected, m));
+              }}
+            >{gt`Set up ${{ name: selected.name }}`}</Button>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <Role creating draft={draft} change={(patch) => setDraft({ ...draft, ...patch })} />
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <div className="sticky bottom-0 flex justify-end gap-2 bg-popover py-1">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                onConfigure(false);
+                setDraft(null);
+              }}
+            >
+              <T>Back</T>
+            </Button>
+            <Button type="button" disabled={busy || !draft.name.trim()} onClick={() => void save()}>
+              <T>Create bot</T>
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

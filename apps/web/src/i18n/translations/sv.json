@@ -3199,6 +3199,14 @@
     ]
   ],
   "5906e2d9c2a37c35": ["”", ["name"], "” överskrider gränsen på ", ["size"], " för bilagor."],
+  "c88e416e195a76ea": "Efterforskning",
+  "2fac243f856980a5": "Kontrollerar antaganden mot källan och visar var det saknas belägg.",
+  "32f47ed89434ad8f": "Design",
+  "e002d134b0d20b74": "Går igenom flödet och hittar otydliga lägen.",
+  "80eea8bf570080ab": "Granskning",
+  "ba12ffd6eb0ae2b7": "Hittar gränsfall och föreslår ett test för varje fall.",
+  "45a10661e5110c3a": "Skrivande",
+  "73b9dcc98c38af05": "Sammanfattar tekniska ändringar i korta och tydliga versionsanteckningar.",
   "5966573b38ef7f32": "Stigvisare",
   "d11941faa1c53e04": "Nattskift",
   "1ce61e57cc47b784": "Dagdröm",
@@ -6942,6 +6950,7 @@
   "640914bc91985c4c": "Repo",
   "50582c6b45965a9f": "Navigera",
   "9db16884c1c9d324": "Tillbaka",
+  "6360170a999761b2": "Utforska botar",
   "480646ceb98c7163": "Stäng",
   "28084be4401eb99b": "Lokal",
   "d5fd2016193915a0": [["label"], " (lokal)"],
@@ -9697,6 +9706,28 @@
   "5c0eb4217bb673bd": "Använder ChatGPT-abonnemang",
   "5ccdfad88d67abce": "Trådens sökväg",
   "e250dd3ecc9f364a": ["Öppna överordnad tråd: ", ["title"]],
+  "a32c924fba1128c9": ["Nivå ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " underordnad bot"],
+        "other": [["count"], " underordnade botar"]
+      }
+    ]
+  ],
   "8db02b98d4297404": ["Trådåtgärder för ", ["title"]],
   "6776c8c65bce6d94": [
     "Ny tråd i ",
@@ -12394,7 +12425,8 @@
   "2bd4f4322caa189c": "Designa ett utseende som passar dig och använd det.",
   "2b8dbfcf3c0a08c8": "Modelldesign",
   "5a247aa6e41f0c39": "Letar efter gränsfall och tester som saknas.",
-  "6d0ff14d60e84032": "Redigera bot",
+  "1d12af45dd6447e7": "Det gick inte att spara utseendet. Redigera boten och försök igen.",
+  "ee0c7687fdd39843": ["Konfigurera ", ["name"]],
   "23aab61e1d9687dc": "Nuvarande",
   "f4ae9e9654a0e0dc": "Textstorlek",
   "0b93534fb5045600": "Färgfilter",
@@ -14867,6 +14899,7 @@
   "e5fcab747adf049d": "Redo för granskning direkt",
   "9f25feb90583ab95": "Öppna igen",
   "90a416bea066cb6d": "Fråga igen",
+  "88aaedb3d10d33fe": "Citera i utkastet",
   "108a31f698f91829": "Kom ihåg regel",
   "13c37d55ce66ff48": "Stoppa",
   "257dd12afa7a13d4": ["Öppna #", ["number"], " igen"],
@@ -23957,28 +23990,6 @@
   "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
-  "a32c924fba1128c9": ["Nivå ", ["number"]],
-  "11b906cd11bd1e93": "All tools",
-  "fdc1d111c1e2d0b6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tool"],
-        "other": [["count"], " tools"]
-      }
-    ]
-  ],
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " underordnad bot"],
-        "other": [["count"], " underordnade botar"]
-      }
-    ]
-  ],
   "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
   "ce06666d9510bde4": "Conversation only",
   "7b0aa21dde485b57": "Open",
@@ -24071,10 +24082,13 @@
   "6807bfa18e5c46b6": "I utkastet",
   "f62d5adfcccc8e43": "Lägg till en bot till",
   "dc50eafd1db0e7d3": "Fråga här",
+  "08f9f8c4f5d6517c": "En tur · Ser den här tråden",
   "16ffdfec60df751d": "Skapa bot",
-  "602d54f175ce2c2e": "”Fråga här” delar tråden under en tur, och din nuvarande agent körs också. Du kan redigera innan du skickar. ”Ny tråd” börjar utan den här historiken.",
+  "26825e2ca99b38f9": "Din nuvarande agent körs också.",
   "9188f0608a8ebb58": "Inga matchande botar",
+  "afa539064d8d2974": "Ser den här tråden",
   "aed763efb0a6d555": "Ny tråd",
+  "f02a2966c4b18580": "Utan chatthistorik",
   "638f736034fd91fa": "Granskare",
   "875d11e948c80acf": "Andra granskare",
   "151d650e6baf2588": "Jämför två granskningar",
@@ -24089,7 +24103,10 @@
   "5abb554ea475a149": "Botar i den här tråden",
   "7a83e890ddb8703a": ["Tillfrågade tillsammans: ", ["names"]],
   "cd4dfd359217397e": ["Åtgärda problemen som ", ["name"], " rapporterade."],
+  "318bf9ff411ecb99": "Alla ändringar",
+  "97e8b9751089c151": ["Fokusera på ", ["path"], "."],
   "a1141cdc78e20ca5": ["Öppna tråden för ", ["name"]],
+  "cf57f3df0c3faf80": "Underlag och aktivitet",
   "80413a510d15c049": ["Stäng ", ["name"]],
   "9251ccc5daf015ed": "det här projektet",
   "7c24fdba772a0b41": ["Fix för det ", ["name"], " hittade · inte skickad"],

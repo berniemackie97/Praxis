@@ -28,7 +28,7 @@ function botDescription(profile: AgentProfileSummary): string {
 }
 
 /** Bot mentions outside Markdown code: an example in a code sample is not a call-in. */
-function botCallInMentions(text: string): BotMention[] {
+export function botCallInMentions(text: string): BotMention[] {
   const code = markdownLinkExclusionRanges(text);
   const mentions = collectBotMentions(text);
   if (code.length === 0) return mentions;
@@ -40,6 +40,13 @@ function botCallInMentions(text: string): BotMention[] {
 /** One call-in per mentioned bot, in first-mention order. */
 export function botCallInProfileIds(text: string): AgentProfileId[] {
   return [...new Set(botCallInMentions(text).map((mention) => mention.profileId))];
+}
+
+export function invitedBots(text: string, profiles: ReadonlyArray<AgentProfileSummary>) {
+  if (!text.includes("@")) return [];
+  return botCallInProfileIds(text).flatMap(
+    (id) => profiles.find((profile) => profile.id === id) ?? [],
+  );
 }
 
 /**

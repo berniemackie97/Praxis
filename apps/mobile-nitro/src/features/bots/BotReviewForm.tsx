@@ -1,5 +1,6 @@
 import {
-  BOT_REVIEW_REQUEST,
+  BOT_ALL_CHANGES,
+  botReviewRequest,
   botReviewDraft,
   suggestedReviewers,
 } from "@t3tools/client-runtime/state/bot-reviews";
@@ -44,6 +45,7 @@ export function BotReviewForm(props: {
   readonly reviewer?: AgentProfileId;
   readonly runtimeMode: RuntimeMode;
   readonly fileCount?: number;
+  readonly files?: readonly string[] | undefined;
   readonly back: ReactNode;
   readonly insert: (text: string) => void;
 }) {
@@ -54,6 +56,10 @@ export function BotReviewForm(props: {
   const [firstId, setFirstId] = useState(props.reviewer);
   const [secondId, setSecondId] = useState<AgentProfileId>();
   const [compare, setCompare] = useState(false);
+  const [focus, setFocus] = useState("");
+  const file = props.files?.includes(focus) ? focus : "";
+  const scope = file || m(BOT_ALL_CHANGES);
+  const request = botReviewRequest(file, m);
   const first = ranked.find((profile) => profile.id === firstId) ?? ranked[0];
   if (first === undefined) {
     return (
@@ -76,12 +82,7 @@ export function BotReviewForm(props: {
           icon="checkmark.circle"
           label={comparing ? m(msg("Compare two reviews")) : m(msg`Ask ${{ name: first.name }}`)}
           onPress={() =>
-            props.insert(
-              botReviewDraft(
-                comparing ? [first.id, second.id] : [first.id],
-                `${m(BOT_REVIEW_REQUEST)} `,
-              ),
-            )
+            props.insert(botReviewDraft(comparing ? [first.id, second.id] : [first.id], request))
           }
         />
       }
@@ -100,6 +101,26 @@ export function BotReviewForm(props: {
           )}
         </Text>
       )}
+      {props.files?.length ? (
+        <View layout={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View layout={{ flex: 1 }}>
+            <Text fontSize={14} color={theme.primaryText} numberOfLines={1}>
+              {scope}
+            </Text>
+          </View>
+          <Icon name="chevron.down" size={12} color={theme.primaryText} />
+          <MenuOverlay
+            accessibilityTitle={scope}
+            items={["", ...props.files].map((path, index) => ({
+              id: String(index),
+              title: path || m(BOT_ALL_CHANGES),
+              group: "",
+              on: path === file,
+            }))}
+            onSelect={(id) => setFocus(props.files?.[Number(id) - 1] ?? "")}
+          />
+        </View>
+      ) : null}
       <Reviewer
         label={m(msg("Reviewer"))}
         value={first}

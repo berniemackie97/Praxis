@@ -3147,6 +3147,14 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' exceeds the ", ["size"], " attachment limit."],
+  "c88e416e195a76ea": "Research",
+  "2fac243f856980a5": "Checks assumptions against the source and flags gaps in the evidence.",
+  "32f47ed89434ad8f": "Design",
+  "e002d134b0d20b74": "Walks through the interaction and catches confusing states.",
+  "80eea8bf570080ab": "Review",
+  "ba12ffd6eb0ae2b7": "Finds edge cases and suggests a test that would catch each one.",
+  "45a10661e5110c3a": "Writing",
+  "73b9dcc98c38af05": "Turns technical changes into clear, concise release notes.",
   "5966573b38ef7f32": "Trail guide",
   "d11941faa1c53e04": "Night shift",
   "1ce61e57cc47b784": "Daydream",
@@ -6869,6 +6877,7 @@
   "640914bc91985c4c": "Repository",
   "50582c6b45965a9f": "Navigate",
   "9db16884c1c9d324": "Back",
+  "6360170a999761b2": "Explore bots",
   "480646ceb98c7163": "Close",
   "28084be4401eb99b": "Local",
   "d5fd2016193915a0": [["label"], " (Local)"],
@@ -9598,6 +9607,28 @@
   "5c0eb4217bb673bd": "Using ChatGPT plan",
   "5ccdfad88d67abce": "Thread breadcrumb",
   "e250dd3ecc9f364a": ["Open parent thread: ", ["title"]],
+  "a32c924fba1128c9": ["Depth ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " child"],
+        "other": [["count"], " children"]
+      }
+    ]
+  ],
   "8db02b98d4297404": ["Thread actions for ", ["title"]],
   "6776c8c65bce6d94": [
     "New thread in ",
@@ -12255,7 +12286,8 @@
   "2bd4f4322caa189c": "Design a look that suits you and set it.",
   "2b8dbfcf3c0a08c8": "Model design",
   "5a247aa6e41f0c39": "Looks for edge cases and missing tests.",
-  "6d0ff14d60e84032": "Edit bot",
+  "1d12af45dd6447e7": "Couldn’t save the look. Edit the bot to try again.",
+  "ee0c7687fdd39843": ["Set up ", ["name"]],
   "23aab61e1d9687dc": "Current",
   "f4ae9e9654a0e0dc": "Text size",
   "0b93534fb5045600": "Color filter",
@@ -14742,6 +14774,7 @@
   "e5fcab747adf049d": "Ready for review immediately",
   "9f25feb90583ab95": "Reopen",
   "90a416bea066cb6d": "Ask again",
+  "88aaedb3d10d33fe": "Quote in draft",
   "108a31f698f91829": "Remember rule",
   "13c37d55ce66ff48": "Stop",
   "257dd12afa7a13d4": ["Reopen #", ["number"]],
@@ -23812,28 +23845,6 @@
   "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
-  "a32c924fba1128c9": ["Depth ", ["number"]],
-  "11b906cd11bd1e93": "All tools",
-  "fdc1d111c1e2d0b6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tool"],
-        "other": [["count"], " tools"]
-      }
-    ]
-  ],
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " child"],
-        "other": [["count"], " children"]
-      }
-    ]
-  ],
   "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
   "ce06666d9510bde4": "Conversation only",
   "7b0aa21dde485b57": "Open",
@@ -23921,10 +23932,13 @@
   "6807bfa18e5c46b6": "In draft",
   "f62d5adfcccc8e43": "Add another bot",
   "dc50eafd1db0e7d3": "Ask here",
+  "08f9f8c4f5d6517c": "One turn · Shares this thread",
   "16ffdfec60df751d": "Create bot",
-  "602d54f175ce2c2e": "Ask here shares this thread for one turn, and your current agent also runs. You can edit before sending. New thread starts without this history.",
+  "26825e2ca99b38f9": "Your current agent also runs.",
   "9188f0608a8ebb58": "No matching bots",
+  "afa539064d8d2974": "Shares this thread",
   "aed763efb0a6d555": "New thread",
+  "f02a2966c4b18580": "No chat history",
   "638f736034fd91fa": "Reviewer",
   "875d11e948c80acf": "Second reviewer",
   "151d650e6baf2588": "Compare two reviews",
@@ -23939,7 +23953,10 @@
   "5abb554ea475a149": "Bots in this thread",
   "7a83e890ddb8703a": ["Asked together: ", ["names"]],
   "cd4dfd359217397e": ["Fix the issues ", ["name"], " reported."],
+  "318bf9ff411ecb99": "All changes",
+  "97e8b9751089c151": ["Focus on ", ["path"], "."],
   "a1141cdc78e20ca5": ["Open ", ["name"], "’s thread"],
+  "cf57f3df0c3faf80": "Evidence and activity",
   "80413a510d15c049": ["Dismiss ", ["name"]],
   "9251ccc5daf015ed": "this project",
   "7c24fdba772a0b41": ["Fix for what ", ["name"], " found · not sent"],

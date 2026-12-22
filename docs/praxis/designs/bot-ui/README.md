@@ -1,19 +1,16 @@
 # Optional bots in Praxis
 
-The workspace keeps its existing projects, threads, composer, and panels. Bots add to it in four
-places: the picker, the review strip above the composer, the studio, and the line above the thread
-list that says a bot is waiting. One setting, **Use bots**, hides all of them. What each does is
-described in [Bots and agent profiles](../../../user/bots.md).
+The workspace keeps its existing projects, threads, composer and panels. The picker previews a
+bot before an invitation. Replies stay under the message that invited each bot. Users can edit
+roles and appearances in the studio and return to pending work from the thread list.
+**Use bots** hides these controls. See [Bots and agent profiles](../../../user/bots.md).
 
-Three boundaries shaped the design:
-
-- **A review is a call-in, not a sandbox.** The server runs a reviewer with the thread's permissions,
-  capped by the bot's own ceiling, and the thread's agent runs in the same turn. The interface shows
-  those permissions and never calls a review read-only.
-- **Ready-made looks are combined on the device.** They are labelled that way. A look designed by a
-  model comes from asking the bot in a thread, or from pasting JSON, which is checked against the
-  listed names.
-- **Nothing sends itself.** Asking, fixing, rechecking and retrying all draft a message.
+- **Reviews share the thread.** The reviewer runs with the thread's permissions, capped by the
+  bot's own ceiling. The thread's agent also runs. A file selection focuses the request without
+  restricting access to other files.
+- **Ready-made looks are combined on the device.** A bot can propose a design in a thread.
+  The studio validates imported designs against the supported characters, colors and gestures.
+- **The user sends each request.** Asking, fixing, rechecking and retrying all draft a message.
 
 ## Interactive design study
 
