@@ -108,7 +108,7 @@ public final class BoundedSessionCache<Key: Hashable, Value> {
   }
 }
 
-private final class AppSession {
+final class AppSession {
   let key: SessionKey
   let running: NSRunningApplication
   let application: AXUIElement
@@ -116,8 +116,8 @@ private final class AppSession {
   var windowFrame: CGRect
   var windowTitle: String
   var scale: CGFloat
-  var screenshotSize: CGSize
-  var elements: [String: AXUIElement]
+  private(set) var screenshotSize: CGSize
+  private(set) var elements: [String: AXUIElement]
   var lastUsed: Date
 
   init(
@@ -139,6 +139,17 @@ private final class AppSession {
     self.screenshotSize = .zero
     self.elements = [:]
     self.lastUsed = Date()
+  }
+
+  func updateState(
+    elements: [String: AXUIElement],
+    buildResponse: () async throws -> (JSONValue, CGSize)
+  ) async rethrows -> JSONValue {
+    let (response, size) = try await buildResponse()
+    self.elements = elements
+    screenshotSize = size
+    lastUsed = Date()
+    return response
   }
 }
 
@@ -202,22 +213,28 @@ public enum CoordinateMapper {
     x: Double,
     y: Double
   ) throws -> CGPoint {
-    guard screenshotSize.width > 0, screenshotSize.height > 0 else {
+    guard let width = Int(exactly: screenshotSize.width),
+      let height = Int(exactly: screenshotSize.height),
+      width > 0, height > 0
+    else {
       throw ComputerUseFailure(
         "stale_element",
         "No screenshot is available for coordinate mapping. Call get_app_state first."
       )
     }
-    guard windowFrame.width > 0, windowFrame.height > 0 else {
+    guard windowFrame.origin.x.isFinite, windowFrame.origin.y.isFinite,
+      windowFrame.size.width > 0, windowFrame.size.height > 0,
+      windowFrame.maxX.isFinite, windowFrame.maxY.isFinite
+    else {
       throw ComputerUseFailure(
         "window_unavailable",
         "The app's key window has no on-screen bounds. Call get_app_state again."
       )
     }
-    guard x >= 0, y >= 0, x <= screenshotSize.width, y <= screenshotSize.height else {
+    guard x >= 0, y >= 0, x < screenshotSize.width, y < screenshotSize.height else {
       throw ComputerUseFailure(
         "invalid_coordinates",
-        "The point is outside the last screenshot (\(Int(screenshotSize.width))x\(Int(screenshotSize.height)))."
+        "The point is outside the last screenshot (\(width)x\(height))."
       )
     }
     let scaleX = windowFrame.width / screenshotSize.width
@@ -512,68 +529,67 @@ public final class ComputerUseService {
     try requireUsableSession()
     let app = try await resolveApp(query, launch: true)
     let session = try session(for: app, threadId: threadId(params), refreshWindow: true)
-    session.screenshotSize = .zero
     let snapshot = Accessibility.snapshot(
       window: session.window,
       maxNodes: 2_500,
       maxDepth: 20,
       maxBytes: 524_288
     )
-    session.elements = snapshot.elements
-    session.lastUsed = Date()
-
-    let permissions = ComputerUsePermissions(
-      accessibility: accessibilityTrusted(),
-      screenRecording: Screenshot.hasPermission()
-    )
-    var screenshot: ScreenshotPayload?
-    if permissions.screenRecording {
-      guard
-        let windowID = Screenshot.windowID(
-          pid: app.processIdentifier,
-          matching: session.windowFrame
+    return try await session.updateState(elements: snapshot.elements) {
+      let permissions = ComputerUsePermissions(
+        accessibility: accessibilityTrusted(),
+        screenRecording: Screenshot.hasPermission()
+      )
+      var screenshot: ScreenshotPayload?
+      if permissions.screenRecording {
+        guard
+          let windowID = Screenshot.windowID(
+            pid: app.processIdentifier,
+            matching: session.windowFrame
+          )
+        else {
+          throw ComputerUseFailure(
+            "window_unavailable",
+            "The app's key window is not in the window server's on-screen list."
+          )
+        }
+        let captured = try await Screenshot.capture(
+          windowID: windowID,
+          frame: session.windowFrame,
+          scale: session.scale,
+          maxBytes: 8_388_608
         )
-      else {
-        throw ComputerUseFailure(
-          "window_unavailable",
-          "The app's key window is not in the window server's on-screen list."
+        screenshot = ScreenshotPayload(
+          mimeType: "image/png",
+          data: captured.data.base64EncodedString(),
+          width: captured.width,
+          height: captured.height
         )
       }
-      let captured = try await Screenshot.capture(
-        windowID: windowID,
-        frame: session.windowFrame,
-        scale: session.scale,
-        maxBytes: 8_388_608
-      )
-      session.screenshotSize = CGSize(width: captured.width, height: captured.height)
-      screenshot = ScreenshotPayload(
-        mimeType: "image/png",
-        data: captured.data.base64EncodedString(),
-        width: captured.width,
-        height: captured.height
-      )
-    }
 
-    return try JSONBridge.value(
-      StatePayload(
-        app: appInfo(app),
-        window: ComputerUseWindowInfo(
-          title: session.windowTitle,
-          frame: AXFrame(
-            x: Double(session.windowFrame.origin.x),
-            y: Double(session.windowFrame.origin.y),
-            width: Double(session.windowFrame.size.width),
-            height: Double(session.windowFrame.size.height)
+      let response = try JSONBridge.value(
+        StatePayload(
+          app: appInfo(app),
+          window: ComputerUseWindowInfo(
+            title: session.windowTitle,
+            frame: AXFrame(
+              x: Double(session.windowFrame.origin.x),
+              y: Double(session.windowFrame.origin.y),
+              width: Double(session.windowFrame.size.width),
+              height: Double(session.windowFrame.size.height)
+            ),
+            scaleFactor: Double(session.scale)
           ),
-          scaleFactor: Double(session.scale)
-        ),
-        permissions: permissions,
-        rootIndex: snapshot.rootIndex,
-        nodes: snapshot.nodes,
-        truncated: snapshot.truncated,
-        screenshot: screenshot
+          permissions: permissions,
+          rootIndex: snapshot.rootIndex,
+          nodes: snapshot.nodes,
+          truncated: snapshot.truncated,
+          screenshot: screenshot
+        )
       )
-    )
+      let size = screenshot.map { CGSize(width: $0.width, height: $0.height) } ?? .zero
+      return (response, size)
+    }
   }
 
   private func element(_ index: String, in session: AppSession) throws -> AXUIElement {
@@ -646,10 +662,7 @@ public final class ComputerUseService {
     let app = try runningApp(params)
     let session = try session(for: app, threadId: threadId(params))
     let button = params["mouseButton"]?.stringValue ?? "left"
-    let count = params["clickCount"]?.intValue ?? 1
-    guard count >= 1, count <= 3 else {
-      throw ComputerUseFailure("invalid_argument", "clickCount must be between 1 and 3.")
-    }
+    let count = try Interaction.clickCount(params["clickCount"])
     var dispatch = "mouse"
     let point: CGPoint
     if let index = params["elementIndex"]?.stringValue {
@@ -829,32 +842,14 @@ public final class ComputerUseService {
         "scroll needs elementIndex and direction."
       )
     }
-    let pages = params["pages"]?.doubleValue ?? 1
-    guard pages >= 0.01, pages <= 20 else {
-      throw ComputerUseFailure("invalid_argument", "pages must be between 0.01 and 20.")
-    }
+    let pages = try Interaction.scrollPages(params["pages"])
     let target = try element(index, in: session)
     guard let frame = Accessibility.frame(target) else {
       throw ComputerUseFailure("action_not_supported", "Element \(index) has no on-screen frame.")
     }
-    let vertical = direction == "up" || direction == "down"
-    let span = vertical ? frame.height : frame.width
-    let pixels = min(max(span * pages, 1), 10_000)
-    var deltaX = 0.0
-    var deltaY = 0.0
-    switch direction {
-    case "up": deltaY = pixels
-    case "down": deltaY = -pixels
-    case "left": deltaX = pixels
-    case "right": deltaX = -pixels
-    default:
-      throw ComputerUseFailure(
-        "invalid_argument",
-        "direction must be up, down, left or right."
-      )
-    }
+    let delta = try Interaction.scrollDelta(frame: frame, direction: direction, pages: pages)
     try Input.activate(app)
-    try Input.scroll(at: CGPoint(x: frame.midX, y: frame.midY), deltaX: deltaX, deltaY: deltaY)
+    try Input.scroll(at: CGPoint(x: frame.midX, y: frame.midY), deltaX: delta.dx, deltaY: delta.dy)
     return try JSONBridge.value(
       actionPayload(
         app: app,

@@ -48,7 +48,15 @@ public enum KeyParser {
     "kp_insert": "help", "kp_delete": "kp_decimal", "cmd": "super", "command": "super",
     "control": "ctrl", "option": "alt", "opt": "alt", "meta": "super", "hyper": "super",
     "spacebar": "space", "back_space": "backspace", "page_up": "pageup",
-    "page_down": "pagedown",
+    "page_down": "pagedown", "caps_lock": "capslock",
+    "kp_add": "kp_plus", "kp_subtract": "kp_minus",
+    "minus": "-", "equal": "=", "plus": "+", "underscore": "_",
+    "bracketleft": "[", "bracketright": "]", "braceleft": "{", "braceright": "}",
+    "backslash": "\\", "bar": "|", "semicolon": ";", "colon": ":",
+    "apostrophe": "'", "quotedbl": "\"", "comma": ",", "period": ".", "slash": "/",
+    "less": "<", "greater": ">", "question": "?", "grave": "`", "asciitilde": "~",
+    "exclam": "!", "at": "@", "numbersign": "#", "dollar": "$", "percent": "%",
+    "asciicircum": "^", "ampersand": "&", "asterisk": "*", "parenleft": "(", "parenright": ")",
   ]
 
   private static let shiftedSymbols: [Character: (String, CGEventFlags)] = [
@@ -113,8 +121,8 @@ public enum KeyParser {
       }
     }
 
-    var lookup = rawKey
-    if rawKey.count == 1, let character = rawKey.first {
+    var lookup = aliases[rawKey.lowercased()] ?? rawKey
+    if lookup.count == 1, let character = lookup.first {
       if let shifted = shiftedSymbols[character] {
         lookup = shifted.0
         flags.insert(shifted.1)
@@ -125,9 +133,8 @@ public enum KeyParser {
         lookup = String(character).lowercased()
       }
     } else {
-      lookup = rawKey.lowercased()
+      lookup = lookup.lowercased()
     }
-    lookup = aliases[lookup] ?? lookup
 
     if lookup == "shift" || lookup == "ctrl" || lookup == "alt" || lookup == "super" {
       throw ComputerUseFailure(

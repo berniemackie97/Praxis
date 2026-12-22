@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 
 @testable import ComputerUseCore
@@ -16,6 +17,26 @@ final class InputTests: XCTestCase {
     XCTAssertEqual(String(utf16CodeUnits: first, count: first.count), prefix)
     XCTAssertEqual(second.count, 3)
     XCTAssertEqual(String(utf16CodeUnits: second, count: second.count), "😀z")
+  }
+
+  func testTypingKeepsCombiningMarksAndJoinedEmojiTogether() throws {
+    let prefix = String(repeating: "界", count: 19)
+    let suffix = "e\u{301}👩🏽‍💻"
+    var payloads: [[UniChar]] = []
+    try Input.type(prefix + suffix) { event in
+      guard event.type == .keyDown else { return }
+      var units = [UniChar](repeating: 0, count: 32)
+      var length = 0
+      event.keyboardGetUnicodeString(
+        maxStringLength: units.count, actualStringLength: &length, unicodeString: &units
+      )
+      payloads.append(Array(units.prefix(length)))
+    }
+    XCTAssertEqual(payloads, [Array(prefix.utf16), Array(suffix.utf16)])
+    let joined = "👩🏽‍💻"
+    XCTAssertEqual(Input.typeSegments(for: "abc" + joined, maxCodeUnits: 7), [
+      .unicode(Array("abc".utf16)), .unicode(Array(joined.utf16)),
+    ])
   }
 
   func testTypeSegmentsNormalizesNewlinesAndTabs() {

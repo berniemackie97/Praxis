@@ -24,9 +24,23 @@ final class KeyParserTests: XCTestCase {
   }
 
   func testAliases() throws {
+    XCTAssertEqual(try KeyParser.parse("Return").keyCode, 36)
     XCTAssertEqual(try KeyParser.parse("Enter").keyCode, 36)
+    XCTAssertEqual(try KeyParser.parse("ctrl+s"), try KeyParser.parse("control+s"))
+    XCTAssertEqual(try KeyParser.parse("alt+Tab"), try KeyParser.parse("option+Tab"))
     XCTAssertEqual(try KeyParser.parse("KP_0").keyCode, 82)
     XCTAssertEqual(try KeyParser.parse("Up").keyCode, 126)
+  }
+
+  func testXKeysymsUseTheSameKeyAndModifiersAsLiteralChords() throws {
+    for (alias, literal) in [
+      ("KP_Add", "KP_Plus"), ("KP_Subtract", "KP_Minus"), ("Caps_Lock", "CapsLock"),
+      ("ctrl+plus", "ctrl++"), ("super+equal", "super+="), ("shift+question", "shift+?"),
+      ("alt+bracketleft", "alt+["), ("ctrl+braceleft", "ctrl+{"), ("asciitilde", "~"),
+    ] {
+      XCTAssertEqual(try KeyParser.parse(alias), try KeyParser.parse(literal), alias)
+    }
+    XCTAssertThrowsError(try KeyParser.parse("ctrl+s Return"))
   }
 
   func testModifierAliases() throws {

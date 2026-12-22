@@ -103,6 +103,16 @@ Final `vp run check:changed` matrix (exit 0):
 full lint/type pass, not a subset. The scripted macOS conformance run was not
 repeated in this environment; the last recorded run is 11/11.
 
+### Claude input and capture
+
+- `swift test --package-path native/computer-use` passed 41/41 tests, including
+  capture configuration, downscaled point mapping, edge rejection, key aliases,
+  Unicode keyboard event payloads, click limits and signed scroll distances.
+- `vp run check:changed` passed format, lint and type checks, HTML preview
+  assets, i18n, Astro and two tests in one file.
+- The fixture matrix above predates normalization. This pass did not run the GUI
+  driver or verify live ScreenCaptureKit output and event delivery.
+
 ## Not covered
 
 - Reference action behavior, outputs and wire error taxonomy (host

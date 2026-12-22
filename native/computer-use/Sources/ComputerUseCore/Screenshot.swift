@@ -46,6 +46,28 @@ public enum Screenshot {
     return best?.id
   }
 
+  // Use the lower vision budget across providers. The helper has no model identifier.
+  private static let maxEdge = 1_568
+  private static let maxPixels = 1_150_000
+
+  static func configuration(frame: CGRect, scale: CGFloat) throws -> SCStreamConfiguration {
+    let width = frame.size.width * scale
+    let height = frame.size.height * scale
+    let area = width * height
+    guard scale > 0, width > 0, height > 0, area.isFinite, area > 0 else {
+      throw ComputerUseFailure("window_unavailable", "The window has invalid capture bounds.")
+    }
+    let ratio = min(1, CGFloat(maxEdge) / max(width, height), sqrt(CGFloat(maxPixels) / area))
+    let configuration = SCStreamConfiguration()
+    configuration.width = max(1, Int(width * ratio))
+    configuration.height = max(1, Int(height * ratio))
+    // The AX frame used for mouse input excludes the window shadow.
+    configuration.ignoreShadowsSingleWindow = true
+    configuration.showsCursor = false
+    configuration.captureResolution = .best
+    return configuration
+  }
+
   public static func capture(
     windowID: CGWindowID,
     frame: CGRect,
@@ -78,11 +100,7 @@ public enum Screenshot {
       )
     }
     let filter = SCContentFilter(desktopIndependentWindow: window)
-    let configuration = SCStreamConfiguration()
-    configuration.width = max(1, Int((frame.width * scale).rounded()))
-    configuration.height = max(1, Int((frame.height * scale).rounded()))
-    configuration.showsCursor = false
-    configuration.captureResolution = .best
+    let configuration = try configuration(frame: frame, scale: scale)
     let image: CGImage
     do {
       image = try await SCScreenshotManager.captureImage(
@@ -94,6 +112,9 @@ public enum Screenshot {
         "capture_failed",
         "The window could not be captured: \(error.localizedDescription)"
       )
+    }
+    guard image.width <= maxEdge, image.height <= maxEdge, image.width * image.height <= maxPixels else {
+      throw ComputerUseFailure("resource_limit", "The captured image exceeds the pixel budget.")
     }
     let representation = NSBitmapImageRep(cgImage: image)
     guard let data = representation.representation(using: .png, properties: [:]) else {

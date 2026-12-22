@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
@@ -6,6 +7,29 @@ import XCTest
 @testable import ComputerUseCore
 
 final class ServiceTests: XCTestCase {
+  func testFailedCapturePreservesLastReturnedElementsAndScreenshotSize() async throws {
+    let app = NSRunningApplication.current
+    let pid = app.processIdentifier
+    let original = AXUIElementCreateApplication(pid)
+    let replacement = AXUIElementCreateSystemWide()
+    let session = AppSession(
+      key: SessionKey(threadId: "test", pid: pid), running: app, application: original,
+      window: original, windowFrame: .zero, windowTitle: "", scale: 1
+    )
+    let size = CGSize(width: 640, height: 480)
+    _ = await session.updateState(elements: ["0": original]) { (.null, size) }
+    do {
+      _ = try await session.updateState(elements: ["0": replacement]) {
+        throw ComputerUseFailure("resource_limit", "The captured image exceeds the pixel budget.")
+      }
+      XCTFail("Expected capture to fail")
+    } catch let failure as ComputerUseFailure {
+      XCTAssertEqual(failure.error.code, "resource_limit")
+    }
+    XCTAssertTrue(session.elements["0"] === original)
+    XCTAssertEqual(session.screenshotSize, size)
+  }
+
   func testPressKeyAndTypeTextRequireAccessibilityTrust() async {
     let service = ComputerUseService(accessibilityTrusted: { false })
 
@@ -264,6 +288,74 @@ final class ServiceTests: XCTestCase {
       Accessibility.sortedActionNames(["AXPress", "AXShowMenu", "AXPress"], customActions: nil),
       ["AXPress", "AXShowMenu"]
     )
+  }
+
+  func testCaptureFitsBothPixelLimitsWithoutUpscaling() throws {
+    for (width, height, scale, expectedWidth, expectedHeight) in [
+      (400, 300, 2, 800, 600), (400, 300, 1, 400, 300),
+      (2000, 500, 2, 1568, 392), (500, 2000, 1, 392, 1568),
+      (1000, 1000, 2, 1072, 1072), (1, 4000, 1, 1, 1568),
+    ] {
+      let frame = CGRect(x: 0, y: 0, width: width, height: height)
+      let config = try Screenshot.configuration(frame: frame, scale: CGFloat(scale))
+      XCTAssertEqual(config.width, expectedWidth)
+      XCTAssertEqual(config.height, expectedHeight)
+      XCTAssertTrue(config.ignoreShadowsSingleWindow)
+    }
+    XCTAssertThrowsError(try Screenshot.configuration(frame: .zero, scale: 2))
+    let frame = CGRect(x: 0, y: 0, width: 10, height: 20)
+    XCTAssertThrowsError(try Screenshot.configuration(frame: frame, scale: .infinity))
+  }
+
+  func testDownscaledCoordinatesUseBothRoundedAxesAndExcludeFarEdges() throws {
+    let frame = CGRect(x: -1700, y: 100, width: 1512, height: 982)
+    let config = try Screenshot.configuration(frame: frame, scale: 2)
+    let size = CGSize(width: config.width, height: config.height)
+    XCTAssertLessThanOrEqual(config.width * config.height, 1_150_000)
+    func map(_ x: CGFloat, _ y: CGFloat) throws -> CGPoint {
+      try CoordinateMapper.screenPoint(windowFrame: frame, screenshotSize: size, x: x, y: y)
+    }
+    XCTAssertEqual(try map(0, 0), frame.origin)
+    let center = try map(size.width / 2, size.height / 2)
+    XCTAssertEqual(center.x, frame.midX, accuracy: 0.0001)
+    XCTAssertEqual(center.y, frame.midY, accuracy: 0.0001)
+    XCTAssertTrue(frame.contains(try map(size.width - 1, size.height - 1)))
+    XCTAssertThrowsError(try map(size.width, 0))
+    XCTAssertThrowsError(try map(0, size.height))
+    XCTAssertThrowsError(try map(-1, 0))
+    XCTAssertThrowsError(try map(0, .nan))
+  }
+
+  func testMalformedMouseAmountsNeverDefaultToAnAction() throws {
+    XCTAssertEqual(try Interaction.clickCount(nil), 1)
+    XCTAssertEqual(try Interaction.clickCount(.number(3)), 3)
+    for value in [0, 1.5, 4, Double.greatestFiniteMagnitude] {
+      XCTAssertThrowsError(try Interaction.clickCount(.number(value)))
+    }
+    XCTAssertEqual(try Interaction.scrollPages(nil), 1)
+    XCTAssertEqual(try Interaction.scrollPages(.number(0.01)), 0.01)
+    XCTAssertThrowsError(try Interaction.scrollPages(.null))
+    XCTAssertThrowsError(try Interaction.scrollPages(.number(0)))
+    XCTAssertThrowsError(try Interaction.scrollPages(.number(21)))
+  }
+
+  func testScrollUsesElementPagesOnTheRequestedAxisWithinBounds() throws {
+    let frame = CGRect(x: 0, y: 0, width: 800, height: 40)
+    func delta(_ direction: String, _ pages: Double) throws -> CGVector {
+      try Interaction.scrollDelta(frame: frame, direction: direction, pages: pages)
+    }
+    XCTAssertEqual(try delta("up", 0.01), CGVector(dx: 0, dy: 1))
+    XCTAssertEqual(try delta("down", 0.5), CGVector(dx: 0, dy: -20))
+    XCTAssertEqual(try delta("left", 1), CGVector(dx: 800, dy: 0))
+    XCTAssertEqual(try delta("right", 20), CGVector(dx: -10_000, dy: 0))
+    XCTAssertThrowsError(try delta("diagonal", 1))
+    XCTAssertThrowsError(try Interaction.scrollDelta(frame: .zero, direction: "up", pages: 1))
+    for (direction, width, height) in [("down", 0, 40), ("right", 800, -1)] {
+      let invalid = CGRect(x: 0, y: 0, width: width, height: height)
+      XCTAssertThrowsError(try Interaction.scrollDelta(frame: invalid, direction: direction, pages: 1)) {
+        XCTAssertEqual(($0 as? ComputerUseFailure)?.error.code, "action_not_supported")
+      }
+    }
   }
 
   func testCoordinateMapperUsesUpdatedFrameAndRejectsClearedScreenshot() throws {

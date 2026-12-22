@@ -56,8 +56,7 @@ public enum JSONValue: Codable, Equatable, Sendable {
   }
 
   public var intValue: Int? {
-    guard let value = doubleValue, value.rounded() == value else { return nil }
-    return Int(value)
+    doubleValue.flatMap(Int.init(exactly:))
   }
 
   public var boolValue: Bool? {
