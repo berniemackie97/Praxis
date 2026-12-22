@@ -16,6 +16,7 @@ describe("rebrandText", () => {
       "T3-Mode-Limit",
       "[!T3-INSIGHT-1]",
       "-Namespace T3 -PassThru",
+      "An unofficial fork based on the T3 Code source code",
     ]) {
       expect(rebrandText(kept)).toBe(kept);
     }

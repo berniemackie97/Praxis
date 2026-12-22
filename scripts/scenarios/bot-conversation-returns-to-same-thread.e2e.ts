@@ -7,11 +7,19 @@ test(
   WEB,
   async ({ t3, app, browser, screen }) => {
     await t3.project("bot-conversation");
+    // The bot list in the sidebar is off until a person turns it on.
+    await browser.addInitScript(() => localStorage.setItem("praxis.bots.sidebar", "true"));
     await t3.open();
 
-    // Make a bot from the sidebar, with its first message as its job.
     await screen.getByRole("button", { name: /New bot/ }).tap();
-    await screen.getByRole("textbox", { name: "Bot name" }).fill("Iris");
+    await screen.getByRole("textbox", { name: "Name" }).fill("Iris");
+    await screen.getByRole("textbox", { name: "Role" }).fill("Reviewer");
+    await screen
+      .getByRole("textbox", { name: "Ongoing responsibility" })
+      .fill("Looks for missing tests.");
+    await screen.getByRole("button", { name: "Create and chat" }).tap();
+    // The previous page's composer stays up until the chat opens and would take the text.
+    await screen.getByText("Message Iris…", { exact: true }).waitFor();
     const composer = screen.getByTestId("composer-editor");
     await composer.fill("Keep this conversation.");
     await composer.press("Enter");

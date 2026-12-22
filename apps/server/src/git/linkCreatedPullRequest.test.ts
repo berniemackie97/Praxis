@@ -13,6 +13,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as ServerConfig from "../config.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
@@ -186,6 +187,7 @@ describe("linkCreatedPullRequest", () => {
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const identities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+      yield* seedProject(PROJECT_ID);
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",

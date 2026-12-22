@@ -5111,6 +5111,7 @@ describe("OrchestratorMcpService thread stop", () => {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        yield* seedProject(ProjectId.make("project:mcp-send-reused-key"), cwd);
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make("create"),

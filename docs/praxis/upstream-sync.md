@@ -514,6 +514,18 @@ Upstream's text arrives as T3 Code in every merge. Put it back to Praxis before 
 `scripts/lib/rebrand.test.ts` fails while any upstream name or mark is left. The plain-text
 "unofficial fork" notice in About stays: [TRADEMARK.md](../../TRADEMARK.md) requires forks to say it.
 
+### Conflicts git does not report
+
+Git merges these without a conflict, and type checks pass:
+
+- **Index rebuilds.** When an upstream migration adds an expression to an index, check the fork's own
+  indexes in `PraxisMigrations` for the same query. `010_AgentProfileWorkflowStepIndex.ts` follows
+  upstream's 176. Without it, a bot's conversation list parses every settled thread.
+- **New tests that create a thread.** The fork refuses `thread.create` for an unknown project. Seed the
+  project first, as the other tests in the file do.
+- **Lost fork lines.** Compare the fork's own patch before and after the merge, file by file:
+  `git diff <old-base> <old-main> -- <file>` against `git diff <new-tag> HEAD -- <file>`.
+
 ### Branding and isolation guard
 
 Run this against the staged result before committing. It uses git only. It passes on current `main`, fails on plain `v0.1.17`, and reports the conflict markers in the simulated merge.
@@ -531,7 +543,7 @@ has   apps/server/src/telemetry/AnalyticsService.ts hasConfiguredEndpoint
 hasnt .env.example '^[A-Z0-9_]+=.*(pk_live_|t3\.codes)'
 has   apps/server/src/provider/ModelManifest.ts PRAXIS_DEV_ISOLATED
 has   scripts/dev-runner.ts 'applyPraxisDevIsolation('
-has   scripts/dev-runner.ts .praxis-dev
+has   scripts/dev-runner.ts DEFAULT_PRAXIS_DEV_HOME
 has   scripts/lib/public-config.ts stripUpstreamServiceEnv
 has   apps/desktop/src/app/DesktopUserData.ts 'userDataDir'
 has   apps/desktop/src/app/DesktopAppIdentity.ts runtimeNameOverride
@@ -557,7 +569,8 @@ Check each file in its review list. Nothing new may contact a T3 service by defa
 
 ### Verify
 
-These need an install, which this inventory did not do. Use Node 26.14.0 and pnpm 12.26.0.
+These need an install. Use the Node and pnpm versions pinned in `package.json`. Homebrew's Node links a
+different SQLite build, which fails the query plan tests in `ProjectionStore.test.ts`.
 
 ```bash
 vp i                                  # updates the lockfile after resolution

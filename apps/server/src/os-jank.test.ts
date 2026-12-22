@@ -178,7 +178,7 @@ it.effect("adds a directory an installer wrote to the registry after launch", ()
   }),
 );
 
-it.effect("defaults server home to ~/.praxis and port to 4773, clear of upstream Praxis", () =>
+it.effect("defaults server home to ~/.praxis and port to 4773, clear of upstream T3 Code", () =>
   Effect.gen(function* () {
     const baseDir = yield* resolveBaseDir(undefined).pipe(
       Effect.provideService(HostProcess.HomeDirectory, "/Users/alice"),

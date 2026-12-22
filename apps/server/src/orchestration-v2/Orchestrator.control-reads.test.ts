@@ -3573,6 +3573,7 @@ it.effect("a send to a thread with an unused fork does not read its finished run
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sql = yield* SqlClient.SqlClient;
     const threadId = ThreadId.make("thread:unused-fork-source");
+    yield* seedProject(ProjectId.make("project:unused-fork"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-unused-fork-source"),
@@ -3841,6 +3842,7 @@ it.effect.each(["cancels", "settles"] as const)(
           .getThreadRecords(threadId, ["runs"])
           .pipe(Effect.map(({ runs }) => runs.find((run) => run.userMessageId === messageId)!));
 
+      yield* seedProject(ProjectId.make("project:delivery-settlement-race"));
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("create:delivery-settlement-race"),

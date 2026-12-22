@@ -2782,6 +2782,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make("runtime-async-question-suggestion");
+      yield* seedProject({
+        projectId: ProjectId.make("runtime-async-question-suggestion-project"),
+        title: "Async question",
+        workspaceRoot: process.cwd(),
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("runtime-async-question-suggestion-create"),
