@@ -410,14 +410,13 @@ public final class ComputerUseService {
         "No installed app matches \(trimmed). Pass a full .app path or bundle identifier."
       )
     }
-    try SensitiveApps.check(bundleIdentifier)
-    try SensitiveApps.check(Bundle(url: candidateURL)?.bundleIdentifier)
+    let launchURL = try SensitiveApps.launchURL(candidate: candidateURL, expected: bundleIdentifier)
     let launched: NSRunningApplication
     do {
       let configuration = NSWorkspace.OpenConfiguration()
       configuration.activates = true
       launched = try await NSWorkspace.shared.openApplication(
-        at: candidateURL, configuration: configuration
+        at: launchURL, configuration: configuration
       )
     } catch {
       throw ComputerUseFailure(
@@ -470,14 +469,17 @@ public final class ComputerUseService {
   ) throws -> AppSession {
     try requireUsableSession()
     let key = SessionKey(threadId: threadId, pid: app.processIdentifier)
-    if let existing = sessions.get(key, isAlive: { !$0.running.isTerminated }) {
+    try SensitiveApps.validateProcess(
+      app, current: NSRunningApplication(processIdentifier: key.pid)
+    )
+    if let existing = sessions.get(key, isAlive: { !$0.running.isTerminated && $0.running == app }) {
       if shouldRefresh {
         try refreshWindow(for: existing)
       }
       existing.lastUsed = Date()
       return existing
     }
-    let axApplication = Accessibility.application(pid: app.processIdentifier)
+    let axApplication = Accessibility.application(pid: key.pid)
     guard let window = Accessibility.keyWindow(axApplication) else {
       throw ComputerUseFailure(
         "window_unavailable",
@@ -899,8 +901,7 @@ public final class ComputerUseService {
       throw ComputerUseFailure("invalid_argument", "press_key needs key.")
     }
     let parsed = try KeyParser.parse(key)
-    try Input.activate(app)
-    try Input.press(parsed)
+    try Input.press(parsed, post: Input.keyboardPoster(for: app))
     return try JSONBridge.value(
       actionPayload(
         app: app,
@@ -920,8 +921,7 @@ public final class ComputerUseService {
     guard text.count <= 4_000 else {
       throw ComputerUseFailure("invalid_argument", "text exceeds the 4000-character limit.")
     }
-    try Input.activate(app)
-    try Input.type(text)
+    try Input.type(text, post: Input.keyboardPoster(for: app))
     return try JSONBridge.value(
       actionPayload(
         app: app,
