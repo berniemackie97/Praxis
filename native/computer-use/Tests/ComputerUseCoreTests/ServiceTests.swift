@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
@@ -6,6 +7,29 @@ import XCTest
 @testable import ComputerUseCore
 
 final class ServiceTests: XCTestCase {
+  func testFailedCapturePreservesLastReturnedElementsAndScreenshotSize() async throws {
+    let app = NSRunningApplication.current
+    let pid = app.processIdentifier
+    let original = AXUIElementCreateApplication(pid)
+    let replacement = AXUIElementCreateSystemWide()
+    let session = AppSession(
+      key: SessionKey(threadId: "test", pid: pid), running: app, application: original,
+      window: original, windowFrame: .zero, windowTitle: "", scale: 1
+    )
+    let size = CGSize(width: 640, height: 480)
+    _ = await session.updateState(elements: ["0": original]) { (.null, size) }
+    do {
+      _ = try await session.updateState(elements: ["0": replacement]) {
+        throw ComputerUseFailure("resource_limit", "The captured image exceeds the pixel budget.")
+      }
+      XCTFail("Expected capture to fail")
+    } catch let failure as ComputerUseFailure {
+      XCTAssertEqual(failure.error.code, "resource_limit")
+    }
+    XCTAssertTrue(session.elements["0"] === original)
+    XCTAssertEqual(session.screenshotSize, size)
+  }
+
   func testPressKeyAndTypeTextRequireAccessibilityTrust() async {
     let service = ComputerUseService(accessibilityTrusted: { false })
 
@@ -326,6 +350,12 @@ final class ServiceTests: XCTestCase {
     XCTAssertEqual(try delta("right", 20), CGVector(dx: -10_000, dy: 0))
     XCTAssertThrowsError(try delta("diagonal", 1))
     XCTAssertThrowsError(try Interaction.scrollDelta(frame: .zero, direction: "up", pages: 1))
+    for (direction, width, height) in [("down", 0, 40), ("right", 800, -1)] {
+      let invalid = CGRect(x: 0, y: 0, width: width, height: height)
+      XCTAssertThrowsError(try Interaction.scrollDelta(frame: invalid, direction: direction, pages: 1)) {
+        XCTAssertEqual(($0 as? ComputerUseFailure)?.error.code, "action_not_supported")
+      }
+    }
   }
 
   func testCoordinateMapperUsesUpdatedFrameAndRejectsClearedScreenshot() throws {

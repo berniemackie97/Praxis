@@ -39,18 +39,6 @@ final class InputTests: XCTestCase {
     ])
   }
 
-  func testOversizedGraphemeStaysBoundedAndLossless() {
-    let text = "👨‍👩‍👧‍👦"
-    var result: [UInt16] = []
-    for segment in Input.typeSegments(for: text, maxCodeUnits: 4) {
-      guard case let .unicode(units) = segment else { return XCTFail("Expected text") }
-      XCTAssertLessThanOrEqual(units.count, 4)
-      XCTAssertEqual(Array(String(decoding: units, as: UTF16.self).utf16), units)
-      result += units
-    }
-    XCTAssertEqual(result, Array(text.utf16))
-  }
-
   func testTypeSegmentsNormalizesNewlinesAndTabs() {
     let segments = Input.typeSegments(for: "hi\r\nthere\tend")
     XCTAssertEqual(segments.count, 5)

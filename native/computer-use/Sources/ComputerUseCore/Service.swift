@@ -108,7 +108,7 @@ public final class BoundedSessionCache<Key: Hashable, Value> {
   }
 }
 
-private final class AppSession {
+final class AppSession {
   let key: SessionKey
   let running: NSRunningApplication
   let application: AXUIElement
@@ -116,8 +116,8 @@ private final class AppSession {
   var windowFrame: CGRect
   var windowTitle: String
   var scale: CGFloat
-  var screenshotSize: CGSize
-  var elements: [String: AXUIElement]
+  private(set) var screenshotSize: CGSize
+  private(set) var elements: [String: AXUIElement]
   var lastUsed: Date
 
   init(
@@ -139,6 +139,17 @@ private final class AppSession {
     self.screenshotSize = .zero
     self.elements = [:]
     self.lastUsed = Date()
+  }
+
+  func updateState(
+    elements: [String: AXUIElement],
+    buildResponse: () async throws -> (JSONValue, CGSize)
+  ) async rethrows -> JSONValue {
+    let (response, size) = try await buildResponse()
+    self.elements = elements
+    screenshotSize = size
+    lastUsed = Date()
+    return response
   }
 }
 
@@ -518,68 +529,67 @@ public final class ComputerUseService {
     try requireUsableSession()
     let app = try await resolveApp(query, launch: true)
     let session = try session(for: app, threadId: threadId(params), refreshWindow: true)
-    session.screenshotSize = .zero
     let snapshot = Accessibility.snapshot(
       window: session.window,
       maxNodes: 2_500,
       maxDepth: 20,
       maxBytes: 524_288
     )
-    session.elements = snapshot.elements
-    session.lastUsed = Date()
-
-    let permissions = ComputerUsePermissions(
-      accessibility: accessibilityTrusted(),
-      screenRecording: Screenshot.hasPermission()
-    )
-    var screenshot: ScreenshotPayload?
-    if permissions.screenRecording {
-      guard
-        let windowID = Screenshot.windowID(
-          pid: app.processIdentifier,
-          matching: session.windowFrame
+    return try await session.updateState(elements: snapshot.elements) {
+      let permissions = ComputerUsePermissions(
+        accessibility: accessibilityTrusted(),
+        screenRecording: Screenshot.hasPermission()
+      )
+      var screenshot: ScreenshotPayload?
+      if permissions.screenRecording {
+        guard
+          let windowID = Screenshot.windowID(
+            pid: app.processIdentifier,
+            matching: session.windowFrame
+          )
+        else {
+          throw ComputerUseFailure(
+            "window_unavailable",
+            "The app's key window is not in the window server's on-screen list."
+          )
+        }
+        let captured = try await Screenshot.capture(
+          windowID: windowID,
+          frame: session.windowFrame,
+          scale: session.scale,
+          maxBytes: 8_388_608
         )
-      else {
-        throw ComputerUseFailure(
-          "window_unavailable",
-          "The app's key window is not in the window server's on-screen list."
+        screenshot = ScreenshotPayload(
+          mimeType: "image/png",
+          data: captured.data.base64EncodedString(),
+          width: captured.width,
+          height: captured.height
         )
       }
-      let captured = try await Screenshot.capture(
-        windowID: windowID,
-        frame: session.windowFrame,
-        scale: session.scale,
-        maxBytes: 8_388_608
-      )
-      session.screenshotSize = CGSize(width: captured.width, height: captured.height)
-      screenshot = ScreenshotPayload(
-        mimeType: "image/png",
-        data: captured.data.base64EncodedString(),
-        width: captured.width,
-        height: captured.height
-      )
-    }
 
-    return try JSONBridge.value(
-      StatePayload(
-        app: appInfo(app),
-        window: ComputerUseWindowInfo(
-          title: session.windowTitle,
-          frame: AXFrame(
-            x: Double(session.windowFrame.origin.x),
-            y: Double(session.windowFrame.origin.y),
-            width: Double(session.windowFrame.size.width),
-            height: Double(session.windowFrame.size.height)
+      let response = try JSONBridge.value(
+        StatePayload(
+          app: appInfo(app),
+          window: ComputerUseWindowInfo(
+            title: session.windowTitle,
+            frame: AXFrame(
+              x: Double(session.windowFrame.origin.x),
+              y: Double(session.windowFrame.origin.y),
+              width: Double(session.windowFrame.size.width),
+              height: Double(session.windowFrame.size.height)
+            ),
+            scaleFactor: Double(session.scale)
           ),
-          scaleFactor: Double(session.scale)
-        ),
-        permissions: permissions,
-        rootIndex: snapshot.rootIndex,
-        nodes: snapshot.nodes,
-        truncated: snapshot.truncated,
-        screenshot: screenshot
+          permissions: permissions,
+          rootIndex: snapshot.rootIndex,
+          nodes: snapshot.nodes,
+          truncated: snapshot.truncated,
+          screenshot: screenshot
+        )
       )
-    )
+      let size = screenshot.map { CGSize(width: $0.width, height: $0.height) } ?? .zero
+      return (response, size)
+    }
   }
 
   private func element(_ index: String, in session: AppSession) throws -> AXUIElement {

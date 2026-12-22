@@ -59,10 +59,13 @@ public enum Interaction {
   }
 
   static func scrollDelta(frame: CGRect, direction: String, pages: Double) throws -> CGVector {
-    let span = direction == "up" || direction == "down" ? frame.size.height : frame.size.width
-    guard span.isFinite, span > 0, frame.midX.isFinite, frame.midY.isFinite else {
+    guard frame.size.width.isFinite, frame.size.width > 0,
+      frame.size.height.isFinite, frame.size.height > 0,
+      frame.midX.isFinite, frame.midY.isFinite
+    else {
       throw ComputerUseFailure("action_not_supported", "The element has invalid scroll bounds.")
     }
+    let span = direction == "up" || direction == "down" ? frame.size.height : frame.size.width
     let pixels = min(max(span * pages, 1), 10_000)
     switch direction {
     case "up": return CGVector(dx: 0, dy: pixels)
