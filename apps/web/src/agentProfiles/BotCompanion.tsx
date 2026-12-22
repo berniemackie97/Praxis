@@ -70,7 +70,8 @@ export function BotCompanion(props: {
         onPointerMove={(event) => {
           const start = drag.current;
           if (start === null) return;
-          start.moved ||=
+          start.moved =
+            start.moved ||
             Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_THRESHOLD;
           if (start.moved) setDragging(at(event));
         }}
