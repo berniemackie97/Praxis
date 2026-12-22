@@ -13,7 +13,6 @@ import {
 } from "@t3tools/shared/praxisIsolation";
 
 const UPSTREAM_T3_HOST_SUFFIX = "t3.codes";
-const UPSTREAM_TELEMETRY_KEYS = new Set(["phc_XOWci4oZP4VvLiEyrFqkFjP4CZn55mjYYBMREK5Wd6m"]);
 const UPSTREAM_CLERK_PUBLISHABLE_KEYS = new Set(["pk_live_Y2xlcmsudDMuY29kZXMk"]);
 const UPSTREAM_CLERK_OAUTH_CLIENT_IDS = new Set(["hzxSgY2cH10sDU2r"]);
 
@@ -136,13 +135,6 @@ export function stripUpstreamServiceEnv(env: EnvRecord): Record<string, string |
     }
   }
 
-  if (
-    output.T3CODE_TELEMETRY_KEY &&
-    UPSTREAM_TELEMETRY_KEYS.has(output.T3CODE_TELEMETRY_KEY.trim())
-  ) {
-    delete output.T3CODE_TELEMETRY_KEY;
-  }
-
   return output;
 }
 
@@ -176,13 +168,12 @@ export function applyPraxisDevIsolation(
 
   assertNoViolations(violations);
 
-  // Telemetry stays off unless the owner supplied both a non-upstream endpoint and a key
-  // (upstream values were stripped above) and explicitly enabled it.
+  // Telemetry stays off unless the owner named a non-upstream host (upstream's was stripped
+  // above) and turned telemetry on with the flag or a tier.
   const explicitOptIn =
-    output.T3CODE_TELEMETRY_ENABLED === "true" &&
     Boolean(output.T3CODE_TELEMETRY_HOST?.trim()) &&
-    Boolean(output.T3CODE_TELEMETRY_KEY?.trim());
-  output.T3CODE_TELEMETRY_ENABLED = explicitOptIn ? "true" : "false";
+    (output.T3CODE_TELEMETRY_ENABLED === "true" || Boolean(output.T3CODE_TELEMETRY_TIER?.trim()));
+  if (!explicitOptIn) output.T3CODE_TELEMETRY_ENABLED = "false";
 
   output.PRAXIS_DEV_ISOLATED = "1";
   output.T3CODE_DISABLE_AUTO_UPDATE = "1";

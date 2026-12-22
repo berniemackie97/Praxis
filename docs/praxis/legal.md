@@ -19,8 +19,8 @@ service that needs them.
 - **Coding agents.** Prompts, files and tool results go to the agent providers you sign in to, under
   their terms.
 - **Product analytics.** Off. The server sends usage events only when whoever builds or runs it sets
-  both `T3CODE_TELEMETRY_HOST` and `T3CODE_TELEMETRY_KEY`. `T3CODE_TELEMETRY_ENABLED=false` or
-  `DO_NOT_TRACK=1` turns it off even then.
+  `T3CODE_TELEMETRY_HOST`. Until then Settings shows telemetry as Off. `T3CODE_TELEMETRY_ENABLED=false`
+  or `DO_NOT_TRACK=1` turns it off even with a host.
 - **Relay and hosted sign-in.** Off until whoever builds or runs Praxis configures their own relay.
 - **GitHub.** The app reads release and model lists from the Praxis repository on GitHub.
 

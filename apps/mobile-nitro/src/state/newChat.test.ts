@@ -65,6 +65,7 @@ vi.mock("../features/notifications/pushRegistration.ts", () => ({
 }));
 vi.mock("../i18n/messages.ts", () => ({ m: String }));
 vi.mock("./agentProfiles.ts", () => ({ readAgentProfiles: () => [] }));
+vi.mock("./newThreadProject.ts", () => ({ readNewChatSeed: (seed: object) => seed }));
 vi.mock("./preferences.ts", () => ({
   readPreferences: () => ({ useLastProjectForNewThreads: false, lastThreadProject: null }),
   savePreferences: async () => {},

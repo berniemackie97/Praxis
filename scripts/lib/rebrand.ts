@@ -62,10 +62,10 @@ export const REBRAND_EXCLUDED: ReadonlyArray<{ readonly path: RegExp; readonly w
 export const isRebrandExcluded = (path: string) =>
   REBRAND_EXCLUDED.some((entry) => entry.path.test(path));
 
-const SCRIPT = /\.(tsx?|mts|mjs|jsx?)$/;
+const SCRIPT = /\.(tsx?|mts|[cm]?jsx?)$/;
 /** Markup and native sources, where a whole-line comment is the only text left alone. */
 const OTHER =
-  /\.(swift|kt|xml|plist|svg|nsh|html|sh|ps1|desktop|webmanifest|ndjson)$|\/(metadata|package)\.json$/;
+  /\.(swift|kt|xml|plist|svg|nsh|html|sh|ps1|desktop|webmanifest|ndjson|template)$|\/(metadata|package)\.json$/;
 const COMMENT_LINE = /^\s*(\/\/|\*|\/\*|<!--|;|#(?!!))/;
 
 export const isRebrandSource = (path: string) =>

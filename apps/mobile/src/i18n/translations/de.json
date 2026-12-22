@@ -117,7 +117,6 @@
   "f5367df81d216e89": "Die Anfrage ist fehlgeschlagen. Versuche es erneut.",
   "34cdfb23f52ff218": "Wähle zuerst ein Projekt.",
   "a2a632e48a4cb54c": "Dieses Projekt ist noch nicht geladen.",
-  "7288ca18c1067a21": "Bot nicht verfügbar",
   "8ad88d03b55218b9": "In dieser Umgebung ist kein Modell verfügbar.",
   "adfbaeb670de7c00": "Entwürfe bleiben in dieser Sitzung erhalten, konnten aber nicht auf diesem Gerät gespeichert werden.",
   "fc1c573f44c6329b": "Der Thread konnte nicht gestartet werden.",
@@ -202,7 +201,6 @@
   "f5d52ecc6e4e824d": ["Melde dich bei ", ["product"], " an, um Agenten zu sehen"],
   "48e19f09d546191b": [["product"], " nicht erreichbar"],
   "46031a631d8ffd36": "Agenten werden geladen…",
-  "c9317ef45a8c76a9": "Bitte einen Agenten in Praxis, ein Widget zu erstellen",
   "715f10c75e69c6df": "Konto",
   "018f9e5edf0f7b0a": ["Öffne ", ["app"], " zum Aktualisieren"],
   "b41df0905d0e909e": "Kein Sitzungslimit gemeldet",
@@ -253,7 +251,6 @@
   "4254e3d054697333": ["Nächste Zurücksetzung ", ["time"]],
   "d476966d0432c477": ["Zurücksetzung ", ["time"]],
   "d4111b58decfa721": "Zeitpunkt der Zurücksetzung nicht verfügbar",
-  "cdaab21b8bdf92d7": "Alle entfernen",
   "7f259835c8818a22": "URL eingeben",
   "f2c28d57ce1b0bae": "Bild-in-Bild ist nicht verfügbar",
   "3e2baa73d40b4fe6": "Diese Adresse konnte nicht geöffnet werden",
@@ -292,14 +289,8 @@
     ["reason"],
     " Für diesen Tab kannst du weiterhin den gestreamten Browser verwenden."
   ],
-  "40bc0c50aadf64e5": ["Praxis auf ", ["environment"], " aktualisieren"],
   "75468727bc97f171": ["Keine Verbindung zu ", ["environment"]],
   "ef0966762e0bc8a2": [["host"], " nicht erreichbar"],
-  "4c1267699052e40e": [
-    "Auf ",
-    ["environment"],
-    " läuft eine Praxis-Version, die ihre localhost-Seiten nicht auf diesem Gerät öffnen kann. Aktualisiere sie dort und versuche es dann erneut."
-  ],
   "e0024a2eaf9b5531": [
     "Seiten auf dem localhost von ",
     ["environment"],
@@ -313,11 +304,6 @@
     ". Starte dort den Server und versuche es dann erneut."
   ],
   "54aa046892677e0e": "Erneut versuchen",
-  "6016ce1171d38b2f": "Thread-Modell",
-  "fc35275590c4141e": [["model"], " · Bot-Modell"],
-  "7548c32017003410": "Noch keine Bots",
-  "151d650e6baf2588": "Zwei Prüfungen vergleichen",
-  "0659fea3c0f8ba89": [["name"], " fragen"],
   "c6e1fb334b55c06c": "Die Seite fordert Dateien an.",
   "30591f7cc1362b53": "Die Seite fordert eine Datei an.",
   "91eb878d25ed1496": "Dateien für eine Seite auszuwählen ist in dieser App noch nicht verfügbar.",
@@ -327,9 +313,6 @@
   "cb565eccaa34e3e7": "Speichern oder teilen",
   "72c1b10a02a4137e": "Verbindung zum Browser wird hergestellt...",
   "6958c12e7c5bf16f": "Wiederholen",
-  "7d8ffe2859155d11": "Benutzerdefiniert",
-  "89121f8628ecf8f4": "Zurück zu den Details",
-  "3d61e103c00c3986": "Aussehen anpassen",
   "3a962d28552f422c": "Browserseite",
   "a0ba2f1b544a4004": "Eingabe der Browserseite",
   "ada53532986920ee": "Die Seite wurde noch nicht angezeigt. Versuche es gleich noch einmal.",
@@ -363,44 +346,6 @@
       }
     ],
     " angemeldet"
-  ],
-  "75794fa62141f5cd": [
-    ["device"],
-    " hat sich über ",
-    ["product"],
-    " verbunden. Warst du das nicht, entferne es in Praxis auf diesem Computer unter Einstellungen → Zugriff."
-  ],
-  "748dbed02c56efaf": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Gerät hat"],
-        "other": [["count"], " Geräte haben"]
-      }
-    ],
-    " sich über ",
-    ["product"],
-    " verbunden. Warst du das nicht, entferne sie in Praxis auf diesem Computer unter Einstellungen → Zugriff."
-  ],
-  "faa66fc633816ff3": [
-    ["device"],
-    " hat sich über ",
-    ["product"],
-    " verbunden. Warst du das nicht, entferne es in Praxis auf jedem Computer unter Einstellungen → Zugriff."
-  ],
-  "bbdce6a50b0cb4d5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Gerät hat"],
-        "other": [["count"], " Geräte haben"]
-      }
-    ],
-    " sich über ",
-    ["product"],
-    " verbunden. Warst du das nicht, entferne sie in Praxis auf jedem Computer unter Einstellungen → Zugriff."
   ],
   "1b724aa461039271": "Ablehnen",
   "24cb27df6ff1c9fc": "Genehmigen",
@@ -461,12 +406,8 @@
   "0e209a6a9b297a7d": "Vorschau auf das erste 1 MB dieser Datei beschränkt.",
   "434e56cd74e98446": "Pause",
   "da538f16f19de0d3": "Wird geladen…",
-  "ee0c7687fdd39843": [["name"], " einrichten"],
-  "9a3ec7edc251d1a4": "Der Bot konnte nicht erstellt werden.",
-  "21e7e33b06787f42": "Aussehen nicht gespeichert. Versuche es erneut oder bearbeite den Bot.",
-  "4d3ab4c91cfa4351": "Erstellen und chatten",
-  "8866d9e772241d4d": "Bot erstellen",
   "c8f628c10dd40f1c": "Abspielen",
+  "55d6547d5a55c878": "Dieses Audio konnte nicht abgespielt werden. Versuch es erneut oder speichere es, um es in einer anderen App zu öffnen.",
   "8d035762fcba998e": "Tabelle auf die ersten 100 Zeilen und 30 Spalten begrenzt. „Quelltext“ zeigt den Rest.",
   "a7723be8b02333ac": "Keine Vorschau für diese Datei",
   "f21cba54359bc29e": "Die Datei konnte nicht dargestellt werden.",
@@ -477,12 +418,12 @@
   "e415d3fa370ee1ca": "Im Browser öffnen",
   "67e986f069cdaa44": "In Safari öffnen",
   "6a46665bf291e113": "Teilen",
+  "e7f5f1c91048079e": "Öffne sie im Browser oder teile sie mit einer anderen App.",
   "aaa8d2ef5b9ce1ab": "Video speichern",
   "e5d6452f7cc33d19": "Bild speichern",
   "803b8be95bc84f86": ["In ", ["folder"], " gespeichert"],
   "adf5b34fa8c2558e": "Video konnte nicht gespeichert werden",
   "5d9ec13a4496fad2": "Bild konnte nicht gespeichert werden",
-  "bebb30a737c36006": "Erlaube Praxis in den Einstellungen, Fotos hinzuzufügen.",
   "02a856cd05be1a3a": "Teilen",
   "a2abf7c762846f68": "Bild",
   "0b303b3ba7026e1f": "Dateien",
@@ -558,7 +499,6 @@
     ]
   ],
   "dacf5e91681c0bf1": "Zurück",
-  "ff424524fd172c59": "Eigenen Bot erstellen",
   "e484739922d1e141": [
     "Vorschauen enden bei ",
     ["size"],
@@ -634,8 +574,6 @@
   "51bac5d7ec223674": "Alle Umgebungen",
   "e5680bbaf9f83c44": "Projekt",
   "b80b9f86f2172c46": "Alle Projekte",
-  "35ac7ff16a70d1b6": "Diesen Bot-Entwurf verwerfen?",
-  "8da2cb2319c96a81": "Verwerfen",
   "265b5694c307f960": "Thread-Nachrichten werden durchsucht…",
   "0a92a01bc45dbf9e": ["Suche nach „", ["query"], "“ in Nachrichten."],
   "4fb8f22ba6bb3b31": "Suche fehlgeschlagen",
@@ -673,19 +611,8 @@
   "20de429f218cecde": [["name"], " ist überlastet"],
   "cc68f10e6c5a1150": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
   "86bfd4007360f1b2": "Agents schlagen fehl, sobald die Festplatte voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
-  "275522a985f1f757": [
-    "Noch ",
-    ["free"],
-    " frei, wo Praxis seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
-  ],
   "a2ef71d438eccb33": "Einige Aufgaben warten auf eine freie CPU.",
   "17fa2f20e4ca5c3f": "Einige Aufgaben warten auf Lese- oder Schreibvorgänge.",
-  "43b08acb05a60dfc": "macOS kann lokale Agenten und ihre Tools zum Speicherverbrauch von Praxis zählen.",
-  "ef249f668074db9c": [
-    "Lokale Agenten und ihre Tools nutzen etwa ",
-    ["usage"],
-    ". macOS kann diesen Speicher zu Praxis zählen."
-  ],
   "8331636ba4228be0": [["agent"], " (geteilt)"],
   "c1063e828b48acfd": "Der Agent konnte nicht zwangsweise gestoppt werden",
   "64fc680292b5ee66": "Agent erzwungen stoppen?",
@@ -715,7 +642,6 @@
   "0cf13c0cce4c25bc": "Zurückgestellt",
   "f8d9f7cd7fdae259": "Erledigt",
   "0a85b907cb9dc873": "Fertig",
-  "24cca6be9af1c071": [["name"], " sieht jetzt anders aus"],
   "e708e26a76b0d6d4": "Ziehen zum Neuanordnen, Anheften oder Erledigen. Änderungen werden beim Loslassen gespeichert.",
   "d01cbbcbbb3545c6": "Nach oben",
   "020d18c320e5dd3f": "Nach unten",
@@ -731,6 +657,7 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "In Arbeit",
+  "7a5fe3b80532692e": "Gruppe zurückstellen",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -742,6 +669,10 @@
     ]
   ],
   "9b51a3499fc09585": "Benutzerdefiniert…",
+  "41a56c46e2dd681d": "Gruppe loslösen",
+  "4da8560a17b4d404": "Gruppe anheften",
+  "11808094777900f8": "Gruppe wieder öffnen",
+  "6e8a03b314b28718": "Gruppe abschließen",
   "9f6b439458af058c": "Wird verbunden",
   "6709f3d2bb833134": "Verbindung wird wiederhergestellt",
   "7ca97056e5a14fad": "Offline",
@@ -856,22 +787,10 @@
   "97be0bc26acbaf9b": "Thread konnte nicht verschoben werden",
   "81e765a9d8205e0d": "Der Server dieser Umgebung unterstützt das Neuordnen dieser Threads nicht. Aktualisiere den Server, um sie anzuordnen.",
   "a43197fc01c3931b": "Der Thread konnte nicht verschoben werden.",
-  "2c48d0c6ee3cc9ec": "jetzt",
-  "be0b1613de92e6ea": [["count"], " Min."],
-  "2623428ac6566efa": [["count"], " Std."],
-  "0494da6b334ce1dc": [["count"], " T."],
-  "740d0e527a516259": [["count"], " Wo."],
   "b4ccae094c938f64": "Erledigter Thread",
   "a8fc51f0b2663813": "Zurückgestellter Thread",
   "01d4c303ea0528cd": "Losgelöster Thread",
   "c9d86f68f5e2e61f": "Rückgängig",
-  "754a3b58980791f6": "Aktuell",
-  "a375dcd0b23c850d": "Vorschau",
-  "71b328bc21b5ad9a": "Abspielen",
-  "cff83f587a9f214b": "Anpassen",
-  "32f47ed89434ad8f": "Entwerfen",
-  "ba8341d11497781a": "Rolle",
-  "60312e53b49f473b": "Das hat zu lange gedauert, daher hat Praxis es nicht ausgeführt. Versuch es noch einmal.",
   "dd633616606eb095": "Labels durchsuchen",
   "fc859072a76ba3d6": "Personen suchen",
   "07c70cd83e3aa30c": "Labels konnten nicht geladen werden",
@@ -895,8 +814,6 @@
   "49e9fd60a80f16b4": ["Issue-Status, ", ["state"]],
   "10970e64555d9978": "Issue-Status",
   "dba9c00ab2c89e1a": "Unbekannter Autor",
-  "1f2a1a01291a134d": ["Vor ", ["time"], " geschlossen"],
-  "e6b4b5bdcd6e1fdd": ["Vor ", ["time"], " geöffnet"],
   "da726a0e478a93bd": "Bearbeiten",
   "c250e7baa84197cf": "Labels hinzufügen",
   "f44329dc97a47c84": "keine",
@@ -910,7 +827,6 @@
   "d35e15e79ab8b8eb": "Unbenannter Thread",
   "8000324897b0612e": "Archivierter Thread",
   "ade9e61c4ba82bd0": "Projekt",
-  "7ca6d78dbf9ef210": "Du darfst keine Bots erstellen.",
   "ba3fa151a0d1cbad": "Ältere Kommentare laden",
   "0973e04154d07e98": "Hier ist noch nichts passiert.",
   "76a4114404a71d1e": "Jemand",
@@ -950,7 +866,6 @@
   "06f372b474ad4cc7": "Umgebung offline",
   "d499607681259951": "Verbinde dich erneut, um Issues zu laden.",
   "9d4dd7d1d3c2c1bf": "Issues nicht verfügbar",
-  "d0aca9eaebde551b": "Aktualisiere den Praxis-Server der Umgebung, um Issues zu durchsuchen.",
   "a20baba0c6f9c47f": "Umgebung verbinden",
   "6302509a41c43566": "Füge in den Einstellungen eine Umgebung hinzu, um ihre Issues zu durchsuchen.",
   "ee07a37a7d4fa36f": "Die nächste Seite konnte nicht geladen werden.",
@@ -972,6 +887,7 @@
   "0e3278a840d97202": "Thread-Zeilen",
   "03bc8a7318d5c286": "Umgebungen verwalten",
   "c1d65ff684515b18": "Geplante Aufgaben",
+  "66029954dc3532cb": "MCP-Server",
   "6c6f3fe0e66aed59": "Nutzung",
   "3ef2f40a87c9dfca": "Archivierte Threads",
   "2ea232f9a98b7594": "Inspektor ein-/ausblenden",
@@ -983,18 +899,6 @@
   "8253bf01dd74b3f5": "Gehe zu Datei",
   "b0fa7077d63b1b71": "Terminal öffnen",
   "e5303c69b96c06dc": "Änderungen prüfen",
-  "33c1c64b13b7c2ba": "Bot bearbeiten",
-  "3245c3d5a462059a": [["name"], " bearbeiten"],
-  "6807bfa18e5c46b6": "Im Entwurf",
-  "f62d5adfcccc8e43": "Weiteren Bot hinzufügen",
-  "dc50eafd1db0e7d3": "Hier fragen",
-  "239e02315a53e240": "Nachricht",
-  "956783a8f12c2707": "Nach Namen oder Aufgaben suchen",
-  "e000613916a6a3ec": "Keine passenden Bots",
-  "d799a0d06ebbef55": "Vorlagen ansehen",
-  "898859bbb39bb89c": "„Hier fragen“ startet auch deinen aktuellen Agenten.",
-  "cd3349a7d8313305": "Direktchat nicht verfügbar",
-  "45fe9b6c09fa0362": "Der Direktchat konnte nicht geöffnet werden. Versuche es erneut.",
   "d06b4f34bb41ab30": "PR-Link oder Thread kopieren",
   "4e5476e3ca5fb3ab": ["Neuer Thread · ", ["environment"]],
   "02158996aa76f7f1": "Wird gesucht…",
@@ -1088,8 +992,6 @@
   "9b49799013d1999f": ["Von ", ["branchName"], " (Remote)"],
   "9f1dabe030d1d7d5": ["Von ", ["branchName"]],
   "f164c9289b344ca4": ["auf ", ["label"]],
-  "65583e5237818d96": ["Verwendet das Modell von ", ["name"]],
-  "0000082d5fea4574": [["name"], " · Direktchat"],
   "688481c7d3782a33": "Neuer Worktree",
   "83a00a8b00f571db": "Aktueller Checkout",
   "715bb3406a22f84d": "Jedes Repository startet von seinem eigenen Standard-Branch",
@@ -1374,7 +1276,6 @@
     ]
   ],
   "f1a92226021b1db2": "Privat",
-  "635cf59a04929016": ["Vor ", ["time"], " aktualisiert"],
   "d87f14c8d9a1e099": "Übersicht",
   "bbb056dfb2f5537f": "Artefakte",
   "1fbb9b3b758e0d32": "Leitfaden",
@@ -1684,16 +1585,6 @@
       }
     ]
   ],
-  "638f736034fd91fa": "Prüfer",
-  "aa694cabaefde577": "Zweite Meinung",
-  "645b5964517ac497": "Erstelle einen weiteren Bot, um zwei Prüfungen zu vergleichen.",
-  "58402a634f1fbbf5": "Zwei Bots antworten getrennt. Du entscheidest, was behoben wird.",
-  "875d11e948c80acf": "Zweiter Prüfer",
-  "b52c734d41b5a0c4": "Das erstellt eine Nachricht, die du bearbeiten kannst. Beim Senden wird dieser Thread für einen Durchgang geteilt, und dein aktueller Agent läuft ebenfalls. Prüfer behalten die hier gezeigten Berechtigungen.",
-  "d253b9898166cedc": "Ändern",
-  "b8508a1306854dbe": "Dieser Bot konnte nicht geladen werden.",
-  "33e900edde5a559e": "Dieser Bot konnte nicht gespeichert werden.",
-  "d013759cd40a32b5": "Das neue Aussehen konnte nicht rückgängig gemacht werden.",
   "47acf44f8ce2e014": "Keine Textänderungen verfügbar.",
   "be656bbfc4ac900d": [
     [
@@ -2211,20 +2102,12 @@
   "eca8f0f5e82dca02": "Diagnose",
   "52057c74d550af7f": "Open-Source-Lizenzen",
   "4caaafb5bd6e5556": "Rechtliches",
-  "ed07b06b45ecc7ef": [
-    ["product"],
-    " ist ein inoffizieller Fork auf Basis des Quellcodes von ",
-    ["upstream"],
-    ". Er steht in keiner Verbindung zu ",
-    ["owner"],
-    " und wird von diesem Unternehmen weder unterstützt noch gepflegt."
-  ],
   "db330a304b3c7a17": "Nicht verbunden",
   "f642a2c310cf519a": "Geleert.",
   "cb3de01825167957": "Der Cache konnte nicht geleert werden.",
-  "bb9c3e90a29d5145": "This device caches each environment's thread list, opened threads and server config in the app cache directory so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. Android may also clear it when storage runs low.",
-  "fc4c03fcf791c13d": [
-    "Dieses Gerät speichert die Thread-Liste jeder Umgebung, geöffnete Threads und die Server-Konfiguration unter ",
+  "9e2624f11f648c4c": "Dieses Gerät speichert die Thread-Liste jeder Umgebung, geöffnete Threads, deren Bilder und die Server-Konfiguration im Cache-Verzeichnis der App, damit Threads angezeigt werden, bevor sie geladen sind. Beim Leeren bleiben deine Umgebungen, Anmeldungen und Einstellungen erhalten; der Cache füllt sich wieder, während du die App nutzt. Android kann ihn auch leeren, wenn der Speicher knapp wird.",
+  "e82d9cb4f8739fb0": [
+    "Dieses Gerät speichert die Thread-Liste jeder Umgebung, geöffnete Threads, deren Bilder und die Server-Konfiguration unter ",
     ["path"],
     " im Cache, damit Threads angezeigt werden, bevor sie geladen sind. Beim Leeren bleiben deine Umgebungen, Anmeldungen und Einstellungen erhalten; der Cache füllt sich wieder, während du die App nutzt. iOS kann ihn auch leeren, wenn der Speicher knapp wird."
   ],
@@ -2338,59 +2221,6 @@
   "e15dec65e9af7991": "Keine archivierten Threads",
   "51be347f869ce7c8": "Versuch eine andere Suche oder Umgebung.",
   "4763a31cc2958f08": "Threads, die du archivierst, erscheinen hier.",
-  "5be217b11e481774": "Bevorzugt Orchestrierung",
-  "eb4ad484128f1064": "Orchestriert nie",
-  "2e14079611245fdb": "Kann orchestrieren",
-  "4d14d8caebafbee3": [
-    "Prüfe die aktuellen Änderungen auf Randfälle. Nenne die relevanten Zeilen und schlage einen Regressionstest vor. Beginne deine Antwort mit „",
-    ["clear"],
-    "“ oder „",
-    ["changes"],
-    "“."
-  ],
-  "04b0871d25741b1b": [
-    "Prüfe, ob die von dir gemeldeten Probleme behoben sind, und suche nach neuen. Beginne deine Antwort mit „",
-    ["clear"],
-    "“ oder „",
-    ["changes"],
-    "“."
-  ],
-  "57d1fd13ba89cf99": "Arbeitet",
-  "2c229d28bd400f2c": "Änderungen nötig",
-  "1706e713d6077b61": "Keine Einwände",
-  "a0889dd0d50e690d": "Hat geantwortet",
-  "19bfe9fa16eca54d": "Nicht abgeschlossen",
-  "37468ccb4b188d64": "Dein letzter Versuch wurde nicht fertig. Bitte versuch es noch einmal.",
-  "c976da83008f88d8": [
-    "Das ist noch nicht behoben. Sieh noch einmal nach. Beginne deine Antwort mit \"",
-    ["clear"],
-    "\" oder \"",
-    ["changes"],
-    "\"."
-  ],
-  "dad63d86cd7ef70e": "Bestätigt",
-  "91e5a0aecc65f008": "Wieder geöffnet",
-  "981cc1a38d6c901a": "Gestoppt",
-  "cecc8775ffd2d28e": "braucht dich",
-  "4a207d31bf7eb32e": "arbeitet",
-  "2bf897115ab973a8": "fertig",
-  "ba6df96fba37b6af": "da",
-  "850be5871b726e45": "Überall",
-  "744276ad953bc878": "Figur",
-  "42c550438a206e01": "Farbe",
-  "bc8c7b1586dbb144": "Accessoire",
-  "9b2d1cbf0bc93406": "Reaktion, bis zu drei der Reihe nach",
-  "bf614d068e3aa931": "Fertige Looks",
-  "cbc8c349c33c0b8b": "Mehr",
-  "bf59ddc05b2369ff": [["name"], " kann sein Aussehen auch selbst in einem neuen Thread wählen."],
-  "2bd4f4322caa189c": "Gestalte ein Aussehen, das zu dir passt, und übernimm es.",
-  "e1589727c42be0f6": "Entwurf aus einem beliebigen Modell verwenden",
-  "ddf0fba52ed0207c": "Kopiere das Briefing in ein beliebiges Modell und füge dann das JSON aus der Antwort ein.",
-  "2c8e5a3b1921298c": "Briefing kopieren",
-  "35a595f0a8c2cfc5": "Verwende eine Figur, eine Farbe und ein Accessoire aus der Liste und ein bis drei Reaktionen.",
-  "33a2dbf180e30483": "Entwurf ansehen",
-  "8a25c6b7ceedb20f": "Aussehen übernehmen",
-  "4601ddfaa03364ca": "Aussehen zurücksetzen",
   "14e2cedff2cdec36": ["Das ", ["provider"], "-Konto konnte nicht gespeichert werden."],
   "2b2a670d42a82cb0": "Ausgeschaltet",
   "2c5ad3233c3687d6": "Angemeldet",
@@ -2427,7 +2257,6 @@
   "4453bd64f3953ed4": ["Konfigurationsordner, z. B. ", ["path"]],
   "200b118f02777c45": "Hinzufügen",
   "a7ddc2e3231f2462": "Umgebungen aktualisieren",
-  "dfdc2b2a1da64f9d": ["Melde dich bei deinem Praxis-Konto an, um ", ["product"], " einzurichten."],
   "ec88a8212d95fe67": "Nicht mehr anzeigen",
   "f340e3b7ed882d90": [
     "Er bleibt in deinem ",
@@ -2526,25 +2355,17 @@
   "8a8ff278f0e01f14": "Cloud-Umgebungen aktualisieren",
   "27c4ea0622dd8d08": "Noch keine Umgebungen verbunden.",
   "20fb17df3ae85930": "Tippe auf +, um eine hinzuzufügen.",
-  "99dba788b1c63497": "Bitte einen Agenten um ein Widget, etwa „ein Widget mit meinen offenen PRs“. Füge dann das Praxis-Widget zu deinem Home-Bildschirm hinzu und wähle es aus.",
   "30744965b7824336": "Aus",
-  "d2485409d59b0f71": "Agenten senden kein Feedback an das Praxis-Team.",
   "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "0c642bfe7530bfda": "Wenn du darum bittest, siehst du einen kurzen Bericht und sendest ihn, wenn du zustimmst.",
   "7649181bd2173f19": "Automatisch",
-  "50dcb0df4500b06e": "Nutzt das Modell des Chats, bei neuen Chats dein Standardmodell.",
-  "6ce36cc14be0633f": "Bestehende Chats behalten ihr Modell.",
-  "9e1e8f31d4acbf19": "Für neue Chats, Aufgaben und Erwähnungen.",
-  "9158eae47c21b730": "Bot-Modell",
-  "a08041ce01ad26cd": "Modelle suchen",
-  "f5b5d9ac0d729778": "Derzeit sind keine Modelle verfügbar.",
-  "00eddfb93a238634": "Agenten melden auch selbstständig Probleme mit Praxis, auf die sie stoßen.",
   "81db114dcfa23e26": "Agenten-Feedback",
   "84629ebbe25ce4a5": ["Agenten-Feedback · ", ["label"]],
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
-  "3300690582956aa2": "Auf einem Mac neue Worktrees aus einem im Praxis-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "bfe8496c33b2169d": "Komprimierung im Hintergrund",
+  "889c35cc22f62748": "MCP-Gateway",
+  "1bbc0ce882fd13f9": "Praxis übernimmt die Anmeldung bei HTTP-MCP-Servern. Wenn du dich anderswo angemeldet hast, melde dich hier erneut an. Sobald Praxis die Tools kennt, startet Claude Befehlsserver bei der ersten Nutzung. Soll ein Server bei jeder Sitzung starten, wähle ihn unter Einstellungen → Tools aus. Änderungen gelten nach dem Neustart des Agenten.",
   "e16a9dad2a2b646f": "Verbinde eine Umgebung, um ihre Betas auszuprobieren.",
   "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "Tab-Reihenfolge",
@@ -2766,6 +2587,7 @@
   "ee3624f690dee81b": "Jetzt ausführen",
   "fd18f42dccbb6610": "Aufgabe löschen?",
   "323911d52a848a99": "Neue geplante Aufgabe",
+  "6c58d7f5133ae3a8": "Mit einem Beispiel beginnen",
   "151c342d587d346a": "Diese Aufgabe existiert nicht mehr.",
   "acd51e3666266cfb": "Modell wählen",
   "a24d19fb446705f6": "Keine Modelle verfügbar",
@@ -2799,9 +2621,6 @@
   "54a91ff60df73f67": "Läuft auf",
   "d4edf5fdae30568c": "Aufgabe",
   "1381f649a54865d2": "Name",
-  "6ee86ece6af5ba9f": "Nova",
-  "fb922bf9e966550a": "Wähle einen anderen Namen.",
-  "d9131da976812aaa": "Dauerhafte Aufgabe",
   "fcfef3208e148d3c": "Nach Problemen suchen",
   "86d681e02962bb29": "Prompt",
   "386970de589b9a12": "Was soll der Agent jedes Mal tun?",
@@ -2947,6 +2766,8 @@
   "8a0d63098b57730b": "Standard-Arbeitsbereich",
   "87116d3aa4641da2": "Standardberechtigungen",
   "6e01051c277edcf0": "Antwort-Streaming",
+  "ab8c13ed56c1c28b": "Nächsten Prompt vorschlagen",
+  "8c876bf61f962449": "Nach einer Runde eine vorhergesagte nächste Nachricht im leeren Eingabefeld anzeigen, sofern der Anbieter das unterstützt. Im Web und auf dem Desktop übernimmt Tab sie, auf Mobilgeräten die Leertaste. Jede ist eine zusätzliche gecachte Anfrage in deinem Tarif. Offene Threads übernehmen eine Änderung eventuell erst nach einem Neustart.",
   "080216bcb7953282": "Vorschau-Browser",
   "cc274ca68179cb42": "Browserzugriff für Agenten",
   "f10b70ce3d236ea6": "Agenten den In-App-Vorschau-Browser nutzen lassen.",
@@ -2990,9 +2811,7 @@
   "cc219dda86f357ab": "Unterbrochene Threads nach einem Update oder Neustart fortsetzen.",
   "ed2b58aa84b4ca1c": "Wach halten, während Agenten arbeiten",
   "6422aaf10e826a7a": "Verhindern, dass der Computer in den Ruhezustand wechselt, während Agenten arbeiten. Das Zuklappen eines Laptops versetzt ihn trotzdem in den Ruhezustand.",
-  "25120711a7afa90b": "Berichte gehen an das Praxis-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "b35682794f0edef1": "Verbindungen",
-  "5bf07639571d96de": "Praxis-Konto",
   "d29aa6295b2ed960": "anmelden",
   "15368ca423bc9cd5": "abmelden",
   "d84e696bb1658803": "login",
@@ -3075,27 +2894,20 @@
   "732ee0e54c1a3a7a": "standardberechtigungen",
   "be92b27f88d00bca": "antwort-streaming",
   "1bc077d73c9484de": "browserzugriff",
+  "df8a013dbb54d56e": "nächsten prompt vorschlagen",
+  "a68b70b8c6e78dfc": "tab-vervollständigung",
+  "04e194d3cc7ae81e": "autovervollständigung",
   "9ee8326c8132871d": "automatisch erledigen",
-  "03027d58fe8e299a": "Bots",
-  "abe3a64c0ececb87": "agentenprofile",
-  "adad88a46a47b44b": "orchestrierung",
-  "397e5c8aaf319169": "assistenten",
-  "310e11d779c4b621": "logos",
-  "8ad9ddaa925b4c24": "recall",
-  "74ab7c4e681f8bcd": "proposal",
-  "85eb0e7492b78202": "accept",
-  "0c9427be04006891": "reject",
-  "6f1310fb689fc730": "evidence",
-  "e6bfc3b52cdc1d7b": "forget",
   "e3e59889b55da4b1": "automatisierungen",
   "d1b6ae22b856c2b1": "zeitplan",
   "2a2660f4ff5ab85f": "wiederkehrend",
   "ce60d0ef054940d7": "webhook",
+  "6d094f19f872ffda": "Werkzeuge",
+  "ee8e6f38359d106a": "MCP-Server",
+  "5eaae12d8b0208db": "Gateway",
+  "57f61620a52a9a16": "Connector",
   "6eefc4a4a2fea182": "Code",
   "ecba5df38e97ffdd": "Projekte",
-  "98d3833884b18aff": "Kein Projekt (global)",
-  "513e3734f1686563": [["project"], " (entfernt)"],
-  "17b7b8647d3576fa": "Orchestrierung",
   "820956969bef9b61": "projekt",
   "e893a8622cbc024f": "übersicht",
   "92163b55f329fb76": "checkouts",
@@ -3121,11 +2933,6 @@
   "ff10e831e3611536": "schneller worktree-checkout",
   "fcac476519a8afec": "agenten-feedback",
   "b9048fe222bb7936": "Info",
-  "5a247aa6e41f0c39": "Sucht nach Grenzfällen und fehlenden Tests.",
-  "a664b4d2976d2779": "Das gilt für jeden neuen Chat. Du kannst später eine Aufgabe stellen.",
-  "cb6c72fea30b0410": "Chat in",
-  "0e41d5b23fff4d46": "Anweisungen",
-  "17714395349051ad": "Bereits gestartete Threads behalten ihre ursprünglichen Anweisungen.",
   "45f8a509e1694a73": "version",
   "6242a11a71a13faf": "client-speicher",
   "4f9fe492d32c6974": "cache",
@@ -3212,7 +3019,6 @@
   "de1ce76602af2a2d": "Weiteres Konto",
   "27bc969b35a90c51": ["Verbinde einen zweiten ", ["tracker"], "-Workspace oder -Nutzer."],
   "4a2528bddfc4b083": "Die Anfrage ist fehlgeschlagen.",
-  "9a7160012020a576": "Memory",
   "cae1855877242c2a": "Wird ersetzt…",
   "2972f2817ea47c52": "Wird verbunden…",
   "eeb8a7b783677172": "Ersetzen",
@@ -3319,6 +3125,12 @@
     " hinzu"
   ],
   "a30f97d7f85ecb99": "Selected",
+  "eeb001ea5e6cefc8": "Das Modell konnte nicht entladen werden",
+  "dc6f407ba5e69d41": "Modell im Speicher",
+  "64b7380f4187297c": "Die Spracherkennung ist gerade beschäftigt.",
+  "0f9626425493a0bf": "Es ist kein Sprachmodell geladen.",
+  "7a04546cd84a02fd": "Das Modell wird bei der nächsten Transkription erneut geladen.",
+  "4e571ddcd370f1fc": "Jetzt entladen",
   "de8c535b20542f32": "Vergessen",
   "c067130b3f0daf9d": [["title"], " vergessen"],
   "7fd64dbb5d3ef423": "Cloud-Anbieter",
@@ -3633,8 +3445,6 @@
   "334d39ccc4da3883": "Werte sicher eingeben",
   "60bdf5a1798475b3": "Sicher eingeben",
   "11635de46626cc0f": "Ablehnen",
-  "850c05d0ed8a05ad": "Feedback für das Praxis-Team",
-  "87be7822f2ade431": "Diesen Bericht an das Praxis-Team senden?",
   "b8cf226928423636": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden tippst, wird etwas gesendet.",
   "840a2c62208b6191": "Unterhaltung mitsenden",
   "3edaf4f782a485b3": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
@@ -3665,19 +3475,12 @@
   "d6515e16e908a762": "Foto oder Video aufnehmen",
   "a1aa5adb2216d8b8": ["Genehmigung von ", ["title"]],
   "fe3bfcfb45f5b2b3": "Wähle, wie diese Nachricht gesendet wird",
-  "74eee5cddf1b8e6b": ["Modell von ", ["name"], " festgelegt"],
-  "d352c1377e2f2b74": [
-    "Bearbeite ",
-    ["name"],
-    ", um das Modell zu wechseln oder auf „Automatisch“ zu stellen."
-  ],
   "58340a699c9ec941": "Nebenchat",
   "84f4cf2931251360": "Sende Feedback, um diese Anfrage abzulehnen",
   "071b8c1c6ac06f60": "Sende eine Nachricht, um abzulehnen und den Agenten umzulenken",
   "38a21c63de1daf72": "Zitat konnte nicht hinzugefügt werden",
   "ec3d4812e6db0664": "Durch dieses Zitat würde die Nachricht zu lang zum Senden. Kürze den Entwurf oder wähle weniger Text aus.",
   "63fb55da2b0d1aa9": "Eingereihte Nachricht wird bearbeitet",
-  "0a7b023653967baf": "Eine Runde · Sieht diesen Thread",
   "13f7bdd4cffdd47c": "Modell nicht verfügbar. Modelleinstellungen öffnen.",
   "d718fdf33b5ef28a": "Deine nächste Nachricht startet eine neue Sitzung. Der Agent sieht frühere Nachrichten in diesem Thread nicht.",
   "771962ef67527f6f": "Leertaste zum Übernehmen",
@@ -3816,8 +3619,6 @@
   "8deda35b623b297e": "Nur lesen. Diese Subagenten können keine Nachrichten annehmen.",
   "660d4592c4e9501d": "Der Anbieter hat keine Aufzeichnung darüber, welche Subagenten dieser Aufruf gestartet hat.",
   "91d4bb5c268624f3": "Aktualisieren",
-  "4a5c322f9bd367fa": "Nothing to review",
-  "a15041b8f737f1c4": "Accept",
   "c2c58c0234355f79": "Subagent",
   "19706e06b349f9c3": "Frühere Schritte werden nicht angezeigt.",
   "31534e5a9b2104e4": "Noch kein Transkript.",
@@ -3833,7 +3634,6 @@
   "6d49600afc9dede2": "Keine wartenden Nachrichten in dieser Warteschlange.",
   "509a461bc24d0107": "Anhänge",
   "7ac271fd763812bc": "Eingereihte Nachricht",
-  "0ae0908e92b6d392": "Von Praxis gesendet",
   "79dc8f0e03d92a29": "Wird bearbeitet",
   "a4a5a4c55a65e00d": ["Aktionen für eingereihte Nachricht ", ["number"]],
   "30acc752519ca54c": "Jetzt senden",
@@ -3892,36 +3692,6 @@
   "c0ba1ec68e4e3faf": "Befehl",
   "d5fc26bc0e251a53": "Im Hintergrund läuft nichts.",
   "52dc93a40982a2a0": "Thread konnte nicht aktualisiert werden",
-  "fdb07d6509f37d90": "Bot",
-  "7a83e890ddb8703a": ["Gemeinsam gefragt: ", ["names"]],
-  "dc94be159d846bea": ["Antwort von ", ["name"], " ausgeblendet."],
-  "21b98f01e2abbed5": "ein Bot",
-  "7c24fdba772a0b41": ["Fix zum Befund von ", ["name"], " · nicht gesendet"],
-  "c7e86071839b4283": "Früheren Entwurf wiederherstellen",
-  "538be910e3d45829": "Für später speichern",
-  "ab8efdbde1290967": ["Gespeicherter Fix zum Befund von ", ["name"]],
-  "95859da36272e4b6": "Fix fortsetzen",
-  "8d0f901048fdfbec": "Dein früherer Entwurf ist noch da",
-  "38cff4f1fa314e4a": "Wiederherstellen",
-  "f6930c28aa74be57": [["name"], " konnte nicht gestoppt werden"],
-  "c3ad4f423ff0a205": "Fix in deinem Entwurf",
-  "e8638cd5a42d6e8a": "Korrektur entwerfen",
-  "cd4dfd359217397e": ["Behebe die von ", ["name"], " gemeldeten Probleme."],
-  "318bf9ff411ecb99": "Alle Änderungen",
-  "97e8b9751089c151": ["Konzentriere dich auf ", ["path"], "."],
-  "7de11cf2349b197c": "Erneut prüfen",
-  "9f25feb90583ab95": "Wieder öffnen",
-  "90a416bea066cb6d": "Erneut fragen",
-  "88aaedb3d10d33fe": "Im Entwurf zitieren",
-  "108a31f698f91829": "Regel merken",
-  "13c37d55ce66ff48": "Stoppen",
-  "6869d01fd26b8ca4": "Die Regel konnte nicht gespeichert werden.",
-  "132c1b4299ebd03f": "Die Regel konnte nicht rückgängig gemacht werden.",
-  "527df2d87d96b93f": "Parser-Änderungen brauchen einen Regressionstest",
-  "b029e04d2116ec74": "Jeder Agent in diesem Projekt kann darauf zugreifen. Vergiss sie unter Einstellungen → Gedächtnis.",
-  "5fc3d5136d465c74": "Für dieses Projekt gespeichert.",
-  "e951189a0827a28d": ["Von ", ["name"], ":"],
-  "f63e1ba340a697c0": "Regel speichern",
   "2ac326714c36ea39": "Stoppen",
   "c5385a5c132bc69a": "Freigabe beenden?",
   "cbd275d81dc7eb35": "Der Gast verliert den Zugriff und der Link funktioniert nicht mehr.",
@@ -4108,6 +3878,15 @@
   "4cf9f622f256004d": "Arbeitsordner fehlt",
   "16b4c53c12aac779": "Ordner auswählen",
   "82bae19370780d87": "Erneut prüfen",
+  "0019e97b2f3494a0": "Aktivieren",
+  "143155b9fbfe5d8b": "Server aus den eigenen Konfigurationen deiner Agenten. Füge einen im Web oder auf dem Desktop zu Praxis hinzu.",
+  "9f91196ac3d30cab": "Konfigurationen deiner Agenten werden gelesen …",
+  "8deba54eb5e045d1": "Konfigurationen deiner Agenten konnten nicht gelesen werden",
+  "c0de756bfd28035a": "Keine MCP-Server gefunden",
+  "db6d9be9e4adf903": "Weder Claude, Codex, Grok Build, Kiro, Antigravity noch fx nennt einen in seiner Konfiguration.",
+  "5b58929ccaaf1135": "SSE-Transport",
+  "d119d748e04dbe13": "Hinzugefügt",
+  "cef1b6a90a93731d": "Nicht unterstützt",
   "fcd156036dc2d6e9": "Der Arbeitsordner konnte nicht geändert werden.",
   "771498d98b72af60": "Dieser Thread wird in einem leeren Ordner fortgesetzt. Der Gesprächsverlauf bleibt erhalten.",
   "c2998382ff71411f": "Der Gesprächsverlauf bleibt im Thread. Die Dateien bleiben in ihrem aktuellen Ordner.",
@@ -4360,7 +4139,6 @@
   "71c5c59d780cc21a": "Sprachtranskription fehlgeschlagen.",
   "d5c3087874b4aaba": "Die Antwort konnte nicht gesendet werden",
   "a39bd5adbd093b60": "Braucht dich",
-  "d468c34ed4d4c170": ["gefragt ", ["time"]],
   "b309ef79a47395cb": "Warum, in einem Satz. Gilt für die Antwort, die du wählst.",
   "2aba4111ef8b63ea": [["choice"], " braucht eine Begründung."],
   "c1b3a8d67bf48697": "Erst den Agenten fragen",
@@ -4376,7 +4154,6 @@
   "c5b5baa12282ba8b": "Sie kann erst weitergehen, wenn ihre Workflow-Version wieder registriert ist.",
   "3c1a42111c032ddc": "Sie wartet darauf, dass du sie fortsetzt.",
   "a5c7dbc7c3a4452d": "Sie versucht es von selbst erneut, oder setze sie jetzt fort.",
-  "9c37dfce9fdbb448": [["workflow"], " · gestartet ", ["time"]],
   "cc1e7cb932c643db": "Schritte der Ausführung werden geladen…",
   "2f5a7fc2b59e90be": "Ausführung wird geladen…",
   "1560ba9b106abab6": "Die Ausführung konnte nicht geladen werden",
@@ -4389,9 +4166,6 @@
   "6f9212ed860d178f": "Fertig",
   "8594db67359d5fac": [["choice"], " geantwortet"],
   "65ce18ed9e68a629": [["choice"], " geantwortet: ", ["reason"]],
-  "366e81c3514df129": ["von dir, ", ["time"]],
-  "71c95a5976a3f601": ["beantwortet ", ["time"]],
-  "2f09590a7f4f03e3": ["von ", ["who"], ", ", ["time"]],
   "cd29db2808e23bcb": ["Zurückgezogen von ", ["by"], "."],
   "f6f26af74f5e9ec3": ["Zurückgezogen von ", ["by"], ": ", ["reason"]],
   "5cf1711f75abaf49": "Live ansehen",
@@ -4707,11 +4481,6 @@
   "ece7c59acc26a52f": "Deltas werden aufgelöst",
   "72ff7998c0bc5796": "Dateien werden ausgecheckt",
   "f999afca00c8768e": "Stockt",
-  "2c33054434377375": [["organization"], " verwaltet die Updates von Praxis."],
-  "aed1fcff9131d2da": [
-    ["organization"],
-    " verwaltet die Updates von Praxis. Nur stabile Versionen können installiert werden."
-  ],
   "78f24f0bffc911e5": [["organization"], " beschränkt Threads auf „Beaufsichtigt“."],
   "3d01047596ba4f86": [
     ["organization"],
@@ -4728,7 +4497,6 @@
     ["organization"],
     " erlaubt keine Verbindungen von anderen Geräten."
   ],
-  "fd25b1b01d86653f": ["Die Richtlinie von ", ["organization"], " erlaubt Praxis Connect nicht."],
   "ce3cd163937e0408": ["Die Richtlinie von ", ["organization"], " erlaubt keine Webhook-Aufgaben."],
   "dd55ffa14363ed2b": [
     "Die Richtlinie von ",
@@ -4745,13 +4513,6 @@
     ["organization"],
     " erlaubt keine Worktree-Layout-Befehle von Projekten."
   ],
-  "523889e57726dc79": [
-    "Kontext vorbereiten, während der Agent mit ",
-    ["providers"],
-    " arbeitet. Für ",
-    ["openCode"],
-    " werden Änderungen beim nächsten Start des Servers durch Praxis wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
-  ],
   "5d32a2f2dc3fa825": "Standard verwenden",
   "9166fb07e13f1ba7": "Wenn du zurückkommst",
   "6df173423afc9e8e": "Bevor der Cache abläuft (Beta)",
@@ -4759,7 +4520,6 @@
   "173fdc5b4643db9d": "Auf diesem Rechner nicht installiert.",
   "844111bf06abda7b": "Benötigt Zugriff auf den Schlüsselbund, um die Cookies zu lesen.",
   "5200d1e06ba2b6af": "Kein Verschlüsselungsschlüssel in deinem Schlüsselbund. Melde dich einmal in diesem Browser an und versuche es dann erneut.",
-  "185ef964c3e75a55": "Gib Praxis in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
   "0014fd338f658c7e": "Beende zuerst den Browser, damit seine Cookie-Datenbank gelesen werden kann.",
   "a9c9b92f663fa340": "Der Import aus diesem Browser ist auf dieser Plattform nicht möglich.",
   "d8429a8868b599d8": "Auf den System-Schlüsselbund konnte nicht zugegriffen werden. Stelle sicher, dass der Schlüsselbund deines Desktops läuft und entsperrt ist, und versuche es dann erneut.",
@@ -6046,46 +5806,6 @@
       }
     ]
   ],
-  "8b2a4968c3a77753": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Praxis-Feedbackbericht verfasst"],
-        "other": [["count"], " Praxis-Feedbackberichte verfasst"]
-      }
-    ]
-  ],
-  "049b669370aa869e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Versucht, ", ["count"], " Praxis-Feedbackbericht zu verfassen"],
-        "other": ["Versucht, ", ["count"], " Praxis-Feedbackberichte zu verfassen"]
-      }
-    ]
-  ],
-  "0d05bb3933ac49ed": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Praxis-Tools ", ["count"], "-mal durchsucht"],
-        "other": ["Praxis-Tools ", ["count"], "-mal durchsucht"]
-      }
-    ]
-  ],
-  "4e73a02f2df25e43": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Versucht, Praxis-Tools ", ["count"], "-mal zu durchsuchen"],
-        "other": ["Versucht, Praxis-Tools ", ["count"], "-mal zu durchsuchen"]
-      }
-    ]
-  ],
   "8c1d2bab52241228": [
     [
       "count",
@@ -6563,26 +6283,6 @@
       {
         "one": ["Versucht, die Gerätesteuerung ", ["count"], "-mal zu verwenden"],
         "other": ["Versucht, die Gerätesteuerung ", ["count"], "-mal zu verwenden"]
-      }
-    ]
-  ],
-  "84b62d969ad8102a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Used computer controls ", ["count"], " time"],
-        "other": ["Used computer controls ", ["count"], " times"]
-      }
-    ]
-  ],
-  "3367ba3a1439e17b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to use computer controls ", ["count"], " time"],
-        "other": ["Tried to use computer controls ", ["count"], " times"]
       }
     ]
   ],
@@ -7398,12 +7098,6 @@
       }
     ]
   ],
-  "0da7f2a3e3669f32": "Searched memory",
-  "c67d1a746d54eb0c": "Searching memory",
-  "768f96be629120e9": "Proposed a memory",
-  "2c56ec1c13811096": "Proposing a memory",
-  "5abe08ad0c3adba3": "Corrected a memory",
-  "2e62410d44bc3ed7": "Correcting a memory",
   "9f218771174cc38d": "Monogramm",
   "e6923dd37872e51a": "Grau",
   "f49d6ba6c406a5f7": "Rot",
@@ -7445,6 +7139,31 @@
   "b069ded57ef01684": "Die Onboarding-Texte prüfen",
   "01f591cca48d38b4": "Den Editor auf die neue API umstellen",
   "10205cfa484b5416": "Herausfinden, warum die Seitenleiste springt, wenn das Fenster in der geteilten Ansicht skaliert wird",
+  "cbf47c59b0ae22c4": "Angemeldet",
+  "a41f942a5d5544d7": "Anmeldung erforderlich",
+  "c7b3ae5f93e6f973": "Weitere Server",
+  "e68dd637d9cfef4e": "Das MCP-Gateway ist aus, daher kannst du dich hier nicht anmelden.",
+  "ebdbdde697bb064d": "Das MCP-Gateway ist aus, daher nutzen Agenten diese Anmeldungen nicht.",
+  "8fe865d8891b046f": "Das MCP-Gateway ist aus. Schalte es unter Labs ein, um Anmeldungen hier zu nutzen.",
+  "62f675cebd956a18": "Deaktiviert",
+  "a5da1fbd17b11cee": "In den Einstellungen deaktiviert. Praxis ist weiterhin angemeldet.",
+  "0462bb0803bc46c8": "Lokal",
+  "3102fb5cc90c5368": "Läuft auf diesem Rechner. Praxis ist weiterhin angemeldet.",
+  "4fb23f60717d69d3": "Nur HTTP",
+  "d88c317ae14238cd": "Unverschlüsseltes HTTP zu einem anderen Rechner; Praxis sendet keine Anmeldung dorthin. Praxis ist weiterhin angemeldet.",
+  "500ee9f256ddaf2f": "Nicht vertrauenswürdiges Zertifikat",
+  "040657521825594f": "Praxis konnte das TLS-Zertifikat des MCP-Servers beim Prüfen der Anmeldeoptionen nicht verifizieren. Wenn du eine private Zertifizierungsstelle verwendest, setze NODE_EXTRA_CA_CERTS auf den Pfad zu ihrer PEM-Datei und starte den Praxis-Server neu.",
+  "eb18941d08cbd941": "Nicht erreichbar",
+  "56f2dbd498ad43c7": "Konnte ihn nicht erreichen, um eine Anmeldung zu prüfen.",
+  "6e26e63dc5feafca": "Nutzt Header",
+  "2c61b7165fa9c4bb": "Nutzt die hier gesetzten Header. Jeder Agent in diesem Projekt erhält ihn.",
+  "f32721eb9465ffc3": "Nutzt die hier gesetzten Header. Jeder Agent erhält ihn.",
+  "599789f783e8fee1": "Keine Anmeldung",
+  "c81395b5770debd2": "Braucht keine Anmeldung. Jeder Agent in diesem Projekt erhält ihn.",
+  "9eac33b5dfe37339": "Braucht keine Anmeldung. Jeder Agent erhält ihn.",
+  "ad480c858a398334": "Läuft auf diesem Computer.",
+  "f51e39340dd70138": "Unverschlüsseltes HTTP zu einem anderen Rechner; Praxis sendet keine Anmeldung dorthin.",
+  "87f474254f5564fe": "In den Einstellungen deaktiviert.",
   "d6064ab3de2ceb9b": "Diesen Sendeversuch vergessen?",
   "95f6e6eb39eb739a": "Die Zustellung wurde nicht bestätigt. Die ursprüngliche Nachricht kann noch ankommen.",
   "5862b59a59f2ffb3": "Dein Entwurf bleibt hier. Wenn du diesen Versuch vergisst, startet ein erneutes Senden einen separaten Nebenchat.",
@@ -7452,9 +7171,6 @@
   "01072a167f10eb08": "Wird komprimiert…",
   "cd7b04b6cf312a8e": "Vor Ablauf des Caches automatisch komprimiert",
   "29996e99c60908c9": "Kontext vor dem Senden komprimiert",
-  "7164130e63066789": "Verknüpfe diese Umgebung mit Praxis Connect, um eine öffentliche URL zu erhalten.",
-  "99583be87abbfb7b": "Nur dieser Computer kann diese Adresse aufrufen. Verknüpfe Praxis Connect für eine öffentliche URL.",
-  "c1f6ea91fd3c196c": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy. Verknüpfe Praxis Connect für eine öffentliche URL.",
   "50bf2c8a1914d74d": "Auf diesem Server nicht mehr registriert",
   "ff740b9a85183f7a": "Läuft als Teil anderer Workflows",
   "3a22d6e521b377c5": "Wird von Hand gestartet",
@@ -7499,7 +7215,6 @@
   ],
   "f2364cf2e915fb11": "Der Autorisierungsnachweis für die WebSocket-Verbindung konnte nicht erstellt werden.",
   "fa218ed09d743bea": "Deine Cloud-Anmeldung hat sich geändert. Melde dich erneut an, um die Umgebung zu autorisieren.",
-  "997f15b6ef19f390": "Warte, bis die Anmeldung bei Praxis Connect geladen ist.",
   "84d2e00915e85ac4": "Der Autorisierungsnachweis für die Umgebung konnte nicht erstellt werden.",
   "bb92b468263bf828": "Der Autorisierungsschlüssel der Umgebung konnte nicht geladen werden.",
   "10a08bee0ec77b65": "Zeitüberschreitung beim Erneuern der Zugangsdaten der Umgebung.",
@@ -7508,42 +7223,22 @@
     ["host"],
     " zu verbinden."
   ],
-  "5793add4728d5e1b": [
-    "Dieser Client benötigt einen neueren Server. Aktualisiere Praxis auf ",
-    ["host"],
-    ", um dich zu verbinden."
-  ],
   "061db4286660c980": "Dieses Gerät ist offline",
-  "bd16d14a7628eac3": "Dieses Gerät lädt noch seine Praxis-Connect-Anmeldung",
   "bc1e9f13486ec3a5": [["host"], " wartet darauf, dass jemand dieses Gerät genehmigt"],
-  "553b93d52a289553": [["host"], " verwendet eine ältere Praxis-Version"],
   "1264a8595d7f54c0": "Die Uhr dieses Geräts geht falsch",
   "9cb566bb725d2984": ["Der Tunnel von ", ["host"], " wird noch eingerichtet"],
-  "675b44e310ffbd34": ["Praxis Connect ist für ", ["host"], " nicht aktiviert"],
   "ec84381209552a7a": ["Der Tunnel von ", ["host"], " ist offline"],
-  "b34a27904481f7d0": [
-    "Der Tunnel funktioniert, aber Praxis auf ",
-    ["host"],
-    " hat nicht geantwortet"
-  ],
-  "040ddaef102937f2": ["Praxis auf ", ["host"], " hat eine unerwartete Antwort gesendet"],
   "1eaee247ae41504e": ["Die Tunneladresse von ", ["host"], " konnte nicht aufgelöst werden"],
   "e10f24b8aaffb6cc": ["Sichere Verbindung zum Tunnel von ", ["host"], " fehlgeschlagen"],
   "89afd6fd3f7e1da0": ["Der Tunnel von ", ["host"], " hat die Verbindung abgelehnt"],
   "b55a208cde6310e5": [["host"], " hat nicht rechtzeitig geantwortet"],
   "0e7c41f9168ff3d4": "Dieses Gerät konnte die Verbindung nicht vorbereiten",
-  "c1ecf5311e936b95": "Praxis Connect hat die Anmeldung dieses Geräts nicht akzeptiert",
-  "2c48f9f3f6f416e7": "Dieses Gerät kann Praxis Connect nicht erreichen",
   "8f820ec6dbabefd2": ["Dieses Gerät kann den Tunnel von ", ["host"], " nicht erreichen"],
-  "9b18d3f9918801f4": ["Praxis Connect konnte den Tunnel von ", ["host"], " nicht erreichen"],
   "bb54c41bcdcd711b": [
     "Prüfe auf ",
     ["host"],
     " Einstellungen > Freigabe & Zugriff oder führe `t3 connect status` aus."
   ],
-  "afa8be211a62de8b": "Verbinde dieses Gerät mit dem Internet. Praxis verbindet sich von selbst neu.",
-  "7acd62f735e37aa7": "Warte einen Moment. Praxis versucht es von selbst erneut.",
-  "f639728ff7cf76a8": "Wenn es weiter wartet, lade Praxis auf diesem Gerät neu oder starte es neu.",
   "d8acbd125d2486c5": [
     "Öffne auf einem Gerät, das bereits mit ",
     ["host"],
@@ -7563,42 +7258,26 @@
     ["host"],
     " aus."
   ],
-  "783705b7b06f389b": ["Aktualisiere Praxis auf ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Aktiviere automatisches Datum und Uhrzeit auf diesem Gerät und auf ",
     ["host"],
     " und versuche es dann erneut."
   ],
-  "d4b2ea9dfb4a9f69": [
-    "Die Sitzung dieses Geräts auf ",
-    ["host"],
-    " ist abgelaufen. Versuche es erneut oder melde dich bei Praxis Connect ab und wieder an."
-  ],
   "e3f82d69d5f4af68": "Wenn es weiter fehlschlägt, kopiere die Diagnosedaten und melde den Fehler.",
-  "4ad971cd942785ce": ["Stelle sicher, dass ", ["host"], " wach ist und Praxis darauf läuft."],
   "39eb7a38b5f05efa": [
     "Ein VPN oder Tailscale-Exit-Node auf ",
     ["host"],
     " kann den Tunnel blockieren (Port 7844). Deaktiviere ihn oder lass den Tunnel zu."
   ],
-  "a6cc30ab30d7ec2f": ["Öffne Praxis auf ", ["host"], " oder starte es neu."],
   "9bf7e48e6694d2cf": ["Stelle sicher, dass ", ["host"], " wach und online ist."],
-  "f60533e5775dce8c": "Starte Praxis auf diesem Gerät neu.",
   "a06bdd94d9a766d7": [
     "Wenn es weiter fehlschlägt, entferne ",
     ["host"],
     " von diesem Gerät und füge es erneut hinzu."
   ],
-  "3d22ecccd48b96d4": "Melde dich bei Praxis Connect ab und wieder an.",
   "e074b845dd506894": "Prüfe die Internetverbindung dieses Geräts.",
-  "9dc3707972106086": "Ein VPN, eine Firewall oder ein Werbeblocker auf diesem Gerät kann Praxis Connect blockieren.",
   "78e71c35396e1200": "Ein VPN, eine Firewall oder ein DNS-Filter auf diesem Gerät kann den Tunnel blockieren.",
   "1a91e028fcc66d25": "Versuche ein anderes Netzwerk oder füge eine direkte Route hinzu, etwa eine Tailscale-Adresse.",
-  "ec161bdc2c499dcd": [
-    "Die Anmeldung dieses Geräts bei ",
-    ["host"],
-    " gewährt nicht den erforderlichen Zugriff. Versuche es erneut oder melde dich bei Praxis Connect ab und wieder an."
-  ],
   "a13e24621d73dee1": [
     "Die Anmeldung dieses Geräts bei ",
     ["host"],
@@ -7606,10 +7285,8 @@
     ["host"],
     "."
   ],
-  "9e587b764a2789f8": ["Stelle sicher, dass Praxis auf ", ["host"], " läuft."],
   "908211dc25baaa25": "Versuche es erneut. Wenn es weiter fehlschlägt, kopiere die Diagnosedaten.",
   "febd60fc49e52e52": ["Tunnel von ", ["host"]],
-  "f797f545509e8f86": ["Praxis auf ", ["host"]],
   "19525502f7f9d83d": "Ursache",
   "142615b813f083e3": "HTTP-Status",
   "5097e97ca9105f0b": "Versuche",
@@ -7623,13 +7300,6 @@
   "1a0b465bc6ae14a6": [["host"], " hat auf keiner gespeicherten Route geantwortet."],
   "f5ab5f07f6647836": ["Verbindungsprofil ", ["connectionId"], " ist nicht verfügbar."],
   "1b71a62f4551088c": ["Zugangsdaten der Verbindung ", ["connectionId"], " sind nicht verfügbar."],
-  "197bfe500f642f41": [
-    "Unter dieser Adresse läuft jetzt eine andere Praxis-Installation (",
-    ["actual"],
-    ", nicht ",
-    ["expected"],
-    "). Entferne diese Verbindung und füge sie erneut hinzu."
-  ],
   "6a7eefcdebd51956": "Die Zugangsdaten der Umgebung sind ungültig.",
   "0a923bdf389555ac": "Die Zugangsdaten der Umgebung gewähren nicht den erforderlichen Zugriff.",
   "b554ce38015db36b": "Die Umgebung hat die Authentifizierungsanfrage abgelehnt.",
@@ -7651,23 +7321,15 @@
     ],
     ")."
   ],
-  "da575987fa874c30": ["Praxis auf ", ["host"], " war zu beschäftigt, um zu antworten."],
   "8abbb805af80b2a5": "Die Kopplungsdaten sind ungültig.",
   "f0d1a3ad1f6a872f": [
     "Diese Adresse führt zu ",
     ["host"],
     ", einem anderen Rechner. Füge sie stattdessen als eigene Umgebung hinzu."
   ],
-  "0409477cde9de681": "Nur eine Adresse, die Praxis Connect gefunden hat, kann direkt gekoppelt werden.",
   "9e0bfb0117e752dd": "Die URL der Umgebung ist ungültig.",
   "78b74c9039fcde9a": "Nur gespeicherte Bearer-Umgebungen können bearbeitet werden.",
   "3aebd53b885b54da": "Die gespeicherten Bearer-Zugangsdaten sind nicht verfügbar.",
-  "139c40983abd91d9": [
-    "Aktualisiere Praxis auf ",
-    ["host"],
-    " manuell; es kann sich nicht selbst aktualisieren."
-  ],
-  "4baafdc2b3b8d364": [["host"], " ist nicht mit einer kompatiblen Praxis-Version zurückgekommen."],
   "967e098b5f1cd486": "Verfügbar",
   "e5178e2feb17b236": "Verbinde...",
   "fc6c336587b4276a": "Wartet auf Genehmigung durch den Host",
@@ -7731,7 +7393,6 @@
   "4f334daae8d6f5fd": "Dieser Browser kann den WebRTC-Stream des Geräts nicht empfangen.",
   "f1b60a28c714227b": "Dieser Browser kann den Android-Stream nicht decodieren (WebCodecs nicht verfügbar).",
   "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
-  "0e64e8dab018ea47": "Dein DNS oder deine Firewall blockiert möglicherweise Praxis Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
   "94bf1f38fc8b649e": [["host"], " hat die Nachricht nicht innerhalb von 60 Sekunden bestätigt."],
   "43f8b64a91308514": "Git-URL",
@@ -7770,9 +7431,6 @@
     ["reason"],
     ")."
   ],
-  "8b62a37d0da0c45e": "Das Relay hat keine aktive Verknüpfung für diese Umgebung. Falls sie bei Praxis Connect abgemeldet wurde, verknüpfe sie auf diesem Rechner erneut.",
-  "262e1a357b164bd6": "Der Praxis-Connect-Tunnel der Umgebung wird noch eingerichtet.",
-  "4bfac8ecbac00e5e": "Diese Umgebung ist nur zum Veröffentlichen von Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Öffne auf diesem Computer Einstellungen > Freigabe & Zugriff und aktiviere Praxis Connect.",
   "0185144978496216": [
     "Das Relay hat die Verbindungsanfrage der Umgebung abgelehnt (",
     ["reason"],
@@ -7798,15 +7456,6 @@
     ["reason"],
     ")."
   ],
-  "1a3c8385dd0feecf": [
-    "Das Relay hat die Verknüpfung abgelehnt: Dieses Konto hat bereits das Maximum von ",
-    ["maxTunnels"],
-    " verwalteten Tunneln. Löse eine Umgebung oder verknüpfe ein kostenpflichtiges T3-Chat-Konto in deinen Praxis-Connect-Kontoeinstellungen im Web oder auf dem Desktop. Pro hebt das Standardlimit auf ",
-    ["pro"],
-    " an, Premier auf ",
-    ["premier"],
-    "."
-  ],
   "393dd3ea657c1ffd": [
     "Das Relay hat die Verknüpfung abgelehnt: Dieses Konto hat bereits das Maximum von ",
     ["maxTunnels"],
@@ -7821,7 +7470,6 @@
   "95690dfe04bff138": ["Im Relay ist ein interner Fehler aufgetreten (", ["reason"], ")."],
   "451052f59781a678": "Zeitüberschreitung des Relays vor Abschluss der Anfrage (HTTP 504). Versuche es in ein paar Minuten erneut. Wenn es weiter fehlschlägt, kopiere beim Melden die Trace-ID.",
   "cd1b7f7fe4209f60": ["Das Relay hat unerwartet HTTP ", ["status"], " zurückgegeben."],
-  "51d6ecd1311603ef": "Eine Weile offline, daher wurde der Praxis-Connect-Tunnel entfernt. Starte Praxis auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
   "2047a3b7ca77f365": "Der DPoP-Nachweisschlüssel des Relays konnte nicht geladen werden.",
   "9516251633488486": "Zeitüberschreitung beim Austausch des DPoP-Zugriffstokens des Relays.",
   "1860144bdea16f13": "Zeitüberschreitung beim Auflisten der Relay-Umgebungen.",
@@ -7872,15 +7520,6 @@
   "732a89aba392f0e2": "Das Relay hat unerwartete Berechtigungen für das DPoP-Zugriffstoken gewährt.",
   "5f452876d6f22e93": "Der DPoP-Nachweis für das Relay-Token konnte nicht erstellt werden.",
   "5ccb5d6ac62fb4c4": "Der DPoP-Nachweis für die Relay-Anfrage konnte nicht erstellt werden.",
-  "7589744bcc8b07e1": "Das Sitzungstoken für Praxis Connect konnte nicht abgerufen werden.",
-  "13637fff1862030c": "Zeitüberschreitung beim Abrufen des Sitzungstokens für Praxis Connect.",
-  "effcdc4d3365b5f9": "Das Sitzungstoken für Praxis Connect ist nicht verfügbar.",
-  "c65ecd77ae980f68": "Melde dich bei Praxis Connect an, bevor du eine Umgebung abmeldest.",
-  "565bdd2c7ea36e41": "Melde dich bei Praxis Connect an, bevor du T3 Chat verknüpfst.",
-  "734be98dab2bdac9": "Melde dich bei Praxis Connect an, bevor du T3 Chat trennst.",
-  "254f3eb029861eda": "Melde dich bei Praxis Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
-  "d8534d17f43e0260": "Melde dich bei Praxis Connect an, bevor du Relay-Daten lädst.",
-  "80d0ba5d5d81c82b": "Praxis-Connect-Daten konnten nicht geladen werden.",
   "3d04fa76db44a4c8": ["Diese Verbindung erfordert ", ["scope"], "."],
   "849d98121b8e81c5": [["host"], " ist nicht verbunden."],
   "0521142bfed308ba": [
@@ -7935,38 +7574,25 @@
     ]
   ],
   "5906e2d9c2a37c35": ["„", ["name"], "“ überschreitet das Anhanglimit von ", ["size"], "."],
-  "c88e416e195a76ea": "Recherche",
-  "2fac243f856980a5": "Prüft Annahmen anhand der Quelle und weist auf Beleglücken hin.",
-  "e002d134b0d20b74": "Geht die Bedienung durch und erkennt verwirrende Zustände.",
-  "5966573b38ef7f32": "Wegführer",
-  "d11941faa1c53e04": "Nachtschicht",
-  "1ce61e57cc47b784": "Tagtraum",
-  "e8f788aa0668b804": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Bot braucht dich"],
-        "other": [["count"], " Bots brauchen dich"]
-      }
-    ]
+  "7b47cab68ea2ef52": [
+    "„",
+    ["name"],
+    "“ überschreitet das Anhanglimit von ",
+    ["limit"],
+    " MB über Praxis Connect. Verbinde dich über LAN oder Tailscale, um Dateien bis zu ",
+    ["directLimit"],
+    " GB anzuhängen."
   ],
-  "dceb5b99f6e29773": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Bot ist fertig"],
-        "other": [["count"], " Bots sind fertig"]
-      }
-    ]
+  "41bbc658cf19dbe0": [
+    "„",
+    ["name"],
+    "“ überschreitet das Anhanglimit von ",
+    ["limit"],
+    " MB für diese Verbindung. Verbinde dich über LAN oder Tailscale, um Dateien bis zu ",
+    ["directLimit"],
+    " GB anzuhängen."
   ],
-  "28555ec9ed1429cb": "Braucht dich",
-  "9fdb48755e45bced": "Nicht fertig geworden",
-  "7c5d0fa56eac3ba0": "Fertig",
-  "cc3d010d1b665183": "Bevorzugter Orchestrator",
   "b4761d662bed1fc9": "Ab der letzten Antwort kann kein Fork erstellt werden.",
-  "57751c18098ce5bc": "Diese Umgebung war mit diesem Konto über Praxis Connect nicht erreichbar.",
   "2cab5cc58b8bf952": "Die Versionen der Geräte-Tools wurden nicht geprüft.",
   "faf9a54c3da0cfa0": "Geräte-Hub",
   "dd60f32ec278b01d": "Agenten-Tools",
@@ -7992,7 +7618,6 @@
   "805d4132c9755233": "Die Versionen wurden nicht geprüft. Verbinde den Host neu und prüfe die Versionen.",
   "ee8f10f9673d9aa2": "Update ausstehend. Die erforderlichen Tools werden bei der nächsten Verwendung automatisch installiert. Der Host braucht Netzwerkzugriff; eine ältere Installation wird nicht als Ersatz verwendet.",
   "97ecf466ac79272d": "Erforderliche Tools werden bei Bedarf automatisch installiert. Das Prüfen der Versionen installiert oder startet nichts.",
-  "f305f4dfe68567b5": "Der Praxis-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
   "eb6ece736b73c30b": "Kein DPoP-Signierer verfügbar, um die Anfrage an die Umgebung zu autorisieren.",
   "1cc3606699b32265": "Der Autorisierungsnachweis für die Anfrage an die Umgebung konnte nicht erstellt werden.",
   "b99d23b1147d1483": "Kein Relay-Autorisierungsdienst für die Anfrage an die Umgebung verfügbar.",
@@ -8221,7 +7846,6 @@
   "16fdda75ed209332": "Die Umgebung hat keine Sitzung.",
   "73697a9ce78c8797": "Die Quellumgebung ist nicht verbunden.",
   "a4737907fab5726a": "Der Ordner für Threads ohne Projekt ist noch nicht auf diesem Gerät angekommen. Versuche es erneut.",
-  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "c4b7304c1507325a": [
     [
       "count",
@@ -8247,8 +7871,6 @@
   "94e485621988ab44": ["Pfad: ", ["path"]],
   "ff56417bdb195448": ["Umgebung: ", ["environment"]],
   "d4c2ae84e841347e": ["Dadurch werden ", ["count"], " gruppierte Projekteinträge entfernt."],
-  "d66e68da7dc5818f": "Diese Threads und alle archivierten Threads werden aus Praxis gelöscht. Anbietersitzungen bleiben erhalten.",
-  "46ee801d8de4768b": "Alle archivierten Threads werden aus Praxis gelöscht. Anbietersitzungen bleiben erhalten.",
   "bebcd316dae945d9": "Dadurch werden nur die Projekteinträge entfernt, nicht die Dateien auf der Festplatte.",
   "35dbd4fa0d95b57e": "Andere Einträge in diesem gruppierten Projekt sind nicht betroffen.",
   "0e54bead1984a4c7": "Diese Aktion kann nicht rückgängig gemacht werden.",
@@ -8313,7 +7935,6 @@
     " erneut zu versuchen."
   ],
   "bea831d808c58a30": "Server-Update fehlgeschlagen:",
-  "7315754d41a852ab": "Praxis-Tools",
   "4794fd5ae2302a97": [["count"], " immer erlaubt"],
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
   "1f18ce565b54190e": [
@@ -8368,26 +7989,6 @@
     ]
   ],
   "f5655e9e3559a718": "Arbeitet",
-  "4b4347a583a51a97": "Braucht dich",
-  "302a179ca7787f5d": "Unterhaltung starten",
-  "837993cecee361ca": "Unterhaltung",
-  "39ca429594006f6c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Helfer"],
-        "other": [["count"], " Helfer"]
-      }
-    ]
-  ],
-  "eb1d69a88a5ee915": "Keine Bots",
-  "a7fa3bb3284419c4": "Nicht zugewiesen",
-  "37fd58e0247d4c48": "Bots verwenden",
-  "8b64cd9f267a034b": "Aus blendet Bots, Prüfungen, Erwähnungen und den Begleiter aus. Deine Threads, Entwürfe und Bots bleiben, wie sie sind.",
-  "35b0c26048706eed": "Bot-Begleiter",
-  "e0a46dc841b9886b": "In Threads anzeigen",
-  "80c5f47f5da22747": "Behalte einen Bot über der Unterhaltung. Zieh ihn überallhin und tippe ihn zum Spielen an.",
   "8f87dd57633cf866": "Genehmigung nötig",
   "775c4a4f12684201": "Braucht deine Eingabe",
   "7648cd8201317d85": "Fehlgeschlagen",
@@ -8455,20 +8056,6 @@
       "v": "v"
     }
   ],
-  "5abb554ea475a149": "Bots in diesem Thread",
-  "b84ba0802d9f2199": "Keine Prüfung dieser Änderungen anbieten",
-  "f5363e1c49247021": "Gespeicherten Fix verwerfen",
-  "fc0b0e6957c5b1ac": "Früheren Entwurf verwerfen",
-  "80413a510d15c049": [["name"], " ausblenden"],
-  "a1141cdc78e20ca5": ["Thread von ", ["name"], " öffnen"],
-  "32906eedaf3f26c6": [["name"], " stoppen"],
-  "871a23ac9044dbae": "Regel",
-  "adf8df0b792cc36d": "Fix in deinem Entwurf",
-  "8331d79daa667f28": "Noch keine Antwort. Öffne den Thread, um mitzulesen.",
-  "b3e966bd0169753c": "Keine Antwort hinterlassen.",
-  "3e38e9914c88bb47": "Ganze Antwort wird geladen…",
-  "07652af3910ce0dc": "Jeder Agent in diesem Projekt kann darauf zugreifen. Vergiss sie unter Einstellungen → Gedächtnis.",
-  "bf50d76ad2903397": "Für dieses Projekt gespeichert.",
   "3e1325a7c4923f84": "Braucht dich",
   "94d9357656f20c22": ["Wartet auf dich · ", ["tasks"]],
   "d0a56145cb89b208": "Wartet auf einen Subagenten",
@@ -8504,18 +8091,8 @@
   "dd07bcf545851ad4": "Feedback konnte nicht an OpenAI gesendet werden",
   "b194c0c461e28712": ["Feedback an OpenAI gesendet.\n\nThread-ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Feedback konnte nicht an OpenAI gesendet werden.\n\n", ["errorMessage"]],
-  "7c3356f5c9b20257": "<1 Min.",
   "99176868269d7231": "Mehr",
-  "a8c85cb7b6deb343": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [", ", ["count"], " braucht dich"],
-        "other": [", ", ["count"], " brauchen dich"]
-      }
-    ]
-  ],
+  "945d51eefb352167": "Ein Gast hat diesem Thread eine Nachricht geschickt. Sieh sie dir an, bevor du den Thread zurückstellst.",
   "9d8419ae066f8832": "Neu anordnen",
   "912fa18b4e5bb780": "Erledigt aufheben",
   "1fd83569bffef27c": "Zurückstellen aufheben",
@@ -8539,7 +8116,6 @@
   "86fd5e56fce46f08": "Konfigurierter Hook",
   "983f531acc51c3c2": "Warum werde ich das gefragt?",
   "2f74dfe54d8347e3": "Vollzugriff überspringt Genehmigungen, aber eine Nachfrageregel in den Einstellungen des Agenten trifft auf diese Aktion zu, daher fragt er trotzdem. Entferne diese Regel oder schränke sie ein, um diese Nachfragen zu beenden.",
-  "a3ce8d07c1775fc4": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. Praxis kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
   "1c7d050a23500052": [
     [
       "count",
@@ -8591,9 +8167,6 @@
   "cba52a6b34d8905d": "Unbegrenzt",
   "2f6c81d757321d23": "jetzt",
   "8d962e28492f3fd6": [["minutes"], " Min."],
-  "937a6e46619fefa9": "Noch keine Antwort. Öffne den Thread, um mitzulesen.",
-  "5bdf97bd1b332553": "Keine Antwort hinterlassen.",
-  "919fd1a2befecc04": "Ganze Antwort wird geladen…",
   "410d2dafa1c24692": [["hours"], " Std."],
   "82e06f1c9780e8ed": [["days"], " T."],
   "758efd84eae21704": [
@@ -9353,90 +8926,6 @@
       }
     ]
   ],
-  "7958553c3a404a19": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Praxis-Threads erstellt",
-        "declined": "Erstellen von Praxis-Threads abgelehnt",
-        "failed": "Praxis-Threads konnten nicht erstellt werden",
-        "inProgress": "Praxis-Threads werden erstellt",
-        "other": "Praxis-Threads werden erstellt",
-        "stopped": "Erstellen von Praxis-Threads abgebrochen"
-      }
-    ]
-  ],
-  "196e7880154f6754": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Praxis-Thread gestartet",
-        "declined": "Starten eines Praxis-Threads abgelehnt",
-        "failed": "Praxis-Thread konnte nicht gestartet werden",
-        "inProgress": "Praxis-Thread wird gestartet",
-        "other": "Praxis-Thread wird gestartet",
-        "stopped": "Starten eines Praxis-Threads abgebrochen"
-      }
-    ]
-  ],
-  "be40bffe5aa99500": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Praxis-Threads aufgelistet",
-        "declined": "Auflisten von Praxis-Threads abgelehnt",
-        "failed": "Praxis-Threads konnten nicht aufgelistet werden",
-        "inProgress": "Praxis-Threads werden aufgelistet",
-        "other": "Praxis-Threads werden aufgelistet",
-        "stopped": "Auflisten von Praxis-Threads abgebrochen"
-      }
-    ]
-  ],
-  "b69f3df9e42070a0": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Praxis-Thread gelesen",
-        "declined": "Lesen eines Praxis-Threads abgelehnt",
-        "failed": "Praxis-Thread konnte nicht gelesen werden",
-        "inProgress": "Praxis-Thread wird gelesen",
-        "other": "Praxis-Thread wird gelesen",
-        "stopped": "Lesen eines Praxis-Threads abgebrochen"
-      }
-    ]
-  ],
-  "07b3876d18e4729b": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "An einen Praxis-Thread gesendet",
-        "declined": "Senden an einen Praxis-Thread abgelehnt",
-        "failed": "Senden an einen Praxis-Thread fehlgeschlagen",
-        "inProgress": "Wird an einen Praxis-Thread gesendet",
-        "other": "Wird an einen Praxis-Thread gesendet",
-        "stopped": "Senden an einen Praxis-Thread abgebrochen"
-      }
-    ]
-  ],
-  "90f5ea8689cc1a49": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Auf einen Praxis-Thread gewartet",
-        "declined": "Warten auf einen Praxis-Thread abgelehnt",
-        "failed": "Warten auf einen Praxis-Thread fehlgeschlagen",
-        "inProgress": "Wartet auf einen Praxis-Thread",
-        "other": "Wartet auf einen Praxis-Thread",
-        "stopped": "Warten auf einen Praxis-Thread abgebrochen"
-      }
-    ]
-  ],
   "f4dc2a76137673b2": [
     [
       "status",
@@ -9462,20 +8951,6 @@
         "inProgress": "Hintergrund-Wartevorgänge werden aktualisiert",
         "other": "Hintergrund-Wartevorgänge werden aktualisiert",
         "stopped": "Aktualisieren der Hintergrund-Wartevorgänge abgebrochen"
-      }
-    ]
-  ],
-  "db4b72eafe09ef9f": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Unterbrechung eines Praxis-Threads angefordert",
-        "declined": "Unterbrechen eines Praxis-Threads abgelehnt",
-        "failed": "Praxis-Thread konnte nicht unterbrochen werden",
-        "inProgress": "Praxis-Thread wird unterbrochen",
-        "other": "Praxis-Thread wird unterbrochen",
-        "stopped": "Unterbrechen eines Praxis-Threads abgebrochen"
       }
     ]
   ],
@@ -10123,20 +9598,6 @@
       }
     ]
   ],
-  "2adb8ce43795e205": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Metadaten des Praxis-Threads aktualisiert",
-        "declined": "Aktualisieren der Metadaten des Praxis-Threads abgelehnt",
-        "failed": "Metadaten des Praxis-Threads konnten nicht aktualisiert werden",
-        "inProgress": "Metadaten des Praxis-Threads werden aktualisiert",
-        "other": "Metadaten des Praxis-Threads werden aktualisiert",
-        "stopped": "Aktualisieren der Metadaten des Praxis-Threads abgebrochen"
-      }
-    ]
-  ],
   "4324218013bcca9f": [
     [
       "status",
@@ -10501,34 +9962,6 @@
       }
     ]
   ],
-  "f1b9abe25326b522": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Praxis-Feedback verfasst",
-        "declined": "Verfassen von Praxis-Feedback abgelehnt",
-        "failed": "Praxis-Feedback konnte nicht verfasst werden",
-        "inProgress": "Praxis-Feedback wird verfasst",
-        "other": "Praxis-Feedback wird verfasst",
-        "stopped": "Verfassen von Praxis-Feedback abgebrochen"
-      }
-    ]
-  ],
-  "d97ec1291383524e": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Praxis-Tools durchsucht",
-        "declined": "Durchsuchen von Praxis-Tools abgelehnt",
-        "failed": "Praxis-Tools konnten nicht durchsucht werden",
-        "inProgress": "Praxis-Tools werden durchsucht",
-        "other": "Praxis-Tools werden durchsucht",
-        "stopped": "Durchsuchen von Praxis-Tools abgebrochen"
-      }
-    ]
-  ],
   "e9425ec49c42b470": "Gedanke",
   "547f96861c267f10": "Datei gelesen",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " weitere"],
@@ -10543,6 +9976,40 @@
   "bd4f319919f61b8c": "Lauf unterbrochen",
   "499d4cb718be8538": "Nutzungslimit erreicht",
   "257edec5a125ff6e": "Anbieterfehler",
+  "8d7d4c2cb1e435e6": ["Anbieter wird erneut versucht (", ["progress"], ")"],
+  "263afa19a3ef31de": [
+    [
+      "attempt",
+      "plural",
+      {
+        "one": ["Anbieter wiederhergestellt (", ["progress"], " Versuch)"],
+        "other": ["Anbieter wiederhergestellt (", ["progress"], " Versuche)"]
+      }
+    ]
+  ],
+  "52d574b7f1eaf3ce": [
+    [
+      "attempt",
+      "plural",
+      {
+        "one": ["Nutzungslimit nach ", ["progress"], " Versuch erreicht"],
+        "other": ["Nutzungslimit nach ", ["progress"], " Versuchen erreicht"]
+      }
+    ]
+  ],
+  "a0b431fe56ba143a": [
+    [
+      "attempt",
+      "plural",
+      {
+        "one": ["Anbieterfehler nach ", ["progress"], " Versuch"],
+        "other": ["Anbieterfehler nach ", ["progress"], " Versuchen"]
+      }
+    ]
+  ],
+  "aa136a6a72e0aa8b": ["Wiederholung beim Anbieter gestoppt (", ["progress"], ")"],
+  "e30ed48a0b98a0ca": ["Neuer Versuch in ", ["delay"], " ms."],
+  "6a566abbb26c0730": ["Neuer Versuch in ", ["delay"], " s."],
   "dd4c9171aa1932db": "Kontext übergeben",
   "93518930036bf744": "Thread geforkt",
   "680804065f42e3a9": "Thread erstellt",
@@ -10608,9 +10075,7 @@
   "db5c97ba37b447fc": "Relay ansehen",
   "ab1791be94df42b5": "Die Konnektivität des verwalteten Relays prüfen.",
   "c4753af3e09f2b90": "Relay verwalten",
-  "7bb5988eebe83707": "Relay-Einstellungen ändern oder Praxis Connect trennen.",
   "131302c65dab486f": "Relay konfigurieren (Admin)",
-  "041b7b1501644506": "Praxis Connect einrichten oder ersetzen, einschließlich der vertrauenswürdigen Stelle, die Kopplungsdaten ausstellt.",
   "b71c623f6b725126": "Verbinde dich mit dieser Umgebung, um die Berechtigungen dieser Sitzung zu sehen.",
   "e15223b5e89cdd51": "Diese Umgebung hat deine Sitzung nicht akzeptiert. Verbinde dich erneut, um es noch einmal zu versuchen.",
   "599f8a0035749616": "Deine Berechtigungen konnten nicht überprüft werden. Wird automatisch erneut versucht.",
@@ -10677,20 +10142,7 @@
   "b6696b946a92478c": [["name"], " (Setup, beim Erledigen)"],
   "28876a1af0f91aaf": [["name"], " (Setup)"],
   "88cabe9d3d76aa3c": [["name"], " (beim Erledigen)"],
-  "ab2df17c0d22c0eb": [
-    "Dieser Prompt ist länger als ",
-    ["maxLength"],
-    " Zeichen, daher hat Praxis ihn nicht geöffnet."
-  ],
-  "cc114c325dd22080": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. Praxis hat ihn nicht geöffnet.",
-  "89139d1b4507ad6a": "Dieser Link verweist auf einen Pull Request, den Praxis nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
-  "c01cd43359fe6c98": "Dieser Link verweist auf ein Repository, das Praxis nicht lesen kann.",
-  "84e2d16a05d00989": [
-    "Wenn du stoppst, sendet ",
-    ["environment"],
-    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. Praxis fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
-  ],
   "3dddfb8a85fbfab9": [
     "Wenn du stoppst, sendet ",
     ["environment"],
@@ -10734,15 +10186,8 @@
   "40c8e225eed10ca7": "Geplante Aufgabe aktualisieren",
   "0e50139ae52e8574": "Geplante Aufgabe löschen",
   "426e688beafeafb5": "Nach einem Geheimnis fragen",
-  "e3fadc9ae9f73ed3": "Praxis-Threads erstellen",
-  "a75312dd2ae7228b": "Praxis-Thread starten",
-  "903890a4ec20c259": "Praxis-Threads auflisten",
-  "811f06c29180b15f": "Praxis-Thread lesen",
-  "c8976eeeefbf17ad": "An einen Praxis-Thread senden",
-  "cba4d0981c226ab2": "Auf einen Praxis-Thread warten",
   "6c0f36e93d8e8707": "Workflow stoppen",
   "ad9eee7524568002": "Hintergrund-Wartevorgänge aktualisieren",
-  "d187253d7acb87c4": "Praxis-Thread unterbrechen",
   "c2df5bdda884d8bc": "Thread an einen Git-Worktree übergeben",
   "d27ed5407327d529": "Worktree-Status des Threads abrufen",
   "fc504215ae399b8d": "Status des Vorschaubrowsers abrufen",
@@ -10769,11 +10214,6 @@
   "e302d19ce54a659b": "Gerät im Gerätebereich öffnen",
   "23556f5bd5185c9e": "Bildschirmfoto des Geräts erstellen",
   "0cc9f1ce3cd262ed": "Gerät schließen",
-  "8e8af3d972b90d70": "List apps",
-  "5cedc9b0d50de768": "Read app state",
-  "8cfbda214ec1bd78": "Click an element",
-  "4dbda3aa6c0597e5": "Perform a secondary action",
-  "cf199b3f22997078": "Set an element value",
   "db33e42cde6e999b": "Geplante Aufgabe ausführen",
   "98523561eba124b7": "Eingereihte Nachrichten verwalten",
   "d2979ed0d123c217": "Offene Fragen bearbeiten",
@@ -10794,7 +10234,6 @@
   "b8f026420851a65e": "Thread-Inhalte durchsuchen",
   "5f92fd5ae0997594": "Thread-Übertragungen lesen",
   "51dba0dc3fafe4af": "Thread organisieren",
-  "70a6358aeb1d8e31": "Metadaten des Praxis-Threads aktualisieren",
   "bfe15d7f26aa7012": "Branches des Arbeitsbereichs auflisten",
   "509b376752a0aaac": "Vorschau-Tabs auflisten",
   "289a225a6b746ff3": "Vorschau-Tab schließen",
@@ -11209,6 +10648,7 @@
   "3326a14ee3ac5341": "Zum Chat hinzufügen",
   "3751256d2cd6d469": "Vollständigen Pfad kopieren",
   "a8d56811af708de0": "Relativen Pfad kopieren",
+  "0a669d9783403000": "Diff öffnen",
   "e3c66e03f487e479": "URL kopieren",
   "dc739255cb39d311": "Im Dateibetrachter öffnen",
   "bfea4e1c08096661": "Video wird gespeichert…",
@@ -11635,21 +11075,6 @@
   "28c0be74dd5fad3b": "Archivierte Threads aktualisieren",
   "ef5fd3138f95f318": "Nicht alle Archive konnten geladen werden",
   "26a8e439cedbce61": "Archiv wird geladen...",
-  "e3ef271583cb5c9a": "Bots, die auf dich warten",
-  "a3a2fdf3e1f0627d": "Zum nächsten",
-  "d0d9916743d1a848": "Jeden Bot anzeigen",
-  "ab60f45f1f9b21b8": [["name"], " entfernen"],
-  "d9aa1f74dbea2433": "Zweite Meinung",
-  "fa6fdcb7d1069ce1": "Erstelle einen weiteren Bot, um zwei Prüfungen zu vergleichen.",
-  "681af5aab1e93ce9": "Zwei Bots antworten getrennt. Du entscheidest, was behoben wird.",
-  "9546103cf6566174": "Das erstellt eine Nachricht, die du bearbeiten kannst. Beim Senden wird dieser Thread für einen Durchgang geteilt, und dein aktueller Agent läuft ebenfalls. Prüfer behalten die hier gezeigten Berechtigungen.",
-  "8536c096408c9e01": "Ändern",
-  "c33e91a5750c38f2": ["Mit ", ["name"], " spielen"],
-  "babb0312fa9085be": ["Mit ", ["name"], " gestalten"],
-  "2b8dbfcf3c0a08c8": "Entwurf des Modells",
-  "9133aab202ae40be": ["Modell: ", ["model"]],
-  "23aab61e1d9687dc": "Aktuell",
-  "fa7abddc6635a0c7": "Vorschau",
   "b95d1b796e53bf8f": "Browser schließen",
   "08155183d8929aa3": "Zurück",
   "31e04598b19a2d2d": "Adresse",
@@ -11686,7 +11111,6 @@
       "t": "s"
     }
   },
-  "d61e2544321b9b59": "Hilft dem Praxis-Team, Verbindungsprobleme zu beheben. Traces enthalten Zeiten, Fehlertypen, eine ID für diese App-Sitzung und die App-Version, nie deine Threads, Prompts oder deinen Code. Du kannst das unter Einstellungen > Über Praxis > Diagnose ändern.",
   "303f9e0e53a6ce33": ["Aktionen für ", ["environment"]],
   "380ac33a4ff9f22e": "Umgebungen werden geladen",
   "5db99c0d6e154509": "Verbindungen auf diesem Gerät werden in den Einstellungen verwaltet.",
@@ -11849,14 +11273,8 @@
   "7464b878a45eda77": "Aufzeichnungen über Abstürze beim Start werden nur in Store- und TestFlight-Builds gespeichert.",
   "b769ecfb64585798": "Absturzberichte",
   "dc7bb245682702c3": "Absturzberichte senden",
-  "313cc134481ab4de": [
-    "Wenn die App über ",
-    ["product"],
-    " eine Verbindung zu einem Computer herstellt, sendet sie dem Praxis-Team, wie lange jeder Schritt gedauert hat, den Fehlertyp, eine ID für diese App-Sitzung und die App-Version. Traces enthalten nie deine Threads, Prompts oder deinen Code."
-  ],
   "93eb8ae0bf209025": "Absturzprotokoll wird gelesen…",
   "4429ccae147b2b2f": "Füge den Bericht in ein GitHub-Issue ein. Er enthält die App-Version, die JavaScript-Fehlermeldung und den Komponenten-Stack. Fehlermeldungen können Werte aus der App zitieren, also lies ihn vor dem Teilen durch.",
-  "c3490746044ae8bd": "Wenn die App abstürzt oder auf einen Fehler stößt, sendet sie die Fehlermeldung, den Stacktrace, die App-Version sowie Gerätemodell und Betriebssystemversion an das Praxis-Team. Jeder Start sendet außerdem Startzeiten. Berichte tragen eine zufällige ID für diese Installation.",
   "1dd993097b000338": "Diff konnte nicht angezeigt werden",
   "9f5803fbf9c4c9f2": "Versuch, die Diff-Ansicht erneut zu laden.",
   "6303d25312581389": "Diff erneut laden",
@@ -11878,11 +11296,8 @@
   "4d8592f80d61f581": "Keine Dateien gefunden",
   "a8241e5e113bd569": "Zeile auswählen",
   "3febc68d653d9a80": "Zeilenbereich auswählen",
+  "9e0d01a5e08c6f0a": "Diese Zeile ist zu lang für Screenreader. Deaktiviere den Zeilenumbruch, um sie zu lesen.",
   "bbb646ab4aec078f": "Text auswählen",
-  "553db4095d48c334": "Scroll an element",
-  "8044ebf7571563a9": "Drag between points",
-  "15d7b485a3b804fa": "Press a key",
-  "72597d12002c3c85": "Type text",
   "0894d32c42fe7e31": "Nur Text",
   "f6709876b351298a": "Dateisuche schließen",
   "8b04579c5177e4c7": "Dateisuche leeren",
@@ -11951,7 +11366,6 @@
       ]
     }
   ],
-  "3dc1b7abfd5fe3f5": "Praxis, Threads",
   "da26d922c7e1895b": ["Stopp für ", ["name"], " erzwingen"],
   "c4664e872a13bbbb": "Threads nach Umgebung filtern",
   "52df2c66071357de": "Threads nach Projekt filtern",
@@ -11976,26 +11390,6 @@
   "c8d9ad531533cb32": [["status"], " Pull Request ", ["number"], ", ", ["title"]],
   "ef739f0494c3851b": ["Thread ", ["title"], " öffnen"],
   "ccb1bd8c7385aa66": "Issue wird geladen",
-  "dd9fcfe87ea82d44": [
-    "Vor",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "geschlossen"
-  ],
-  "a2660cb34c30e67d": [
-    "Vor",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "eröffnet"
-  ],
   "115e0df4e8da2704": "Zugewiesene Personen",
   "7dd58ad67a6de5ba": "niemand",
   "325276a3fe4e9d12": "Verknüpfte Pull Requests",
@@ -12037,6 +11431,7 @@
   "a648ff3ea5ccb1f3": "Kopieren fehlgeschlagen",
   "3446540566683f55": "Eine Person erwähnen",
   "1e69f6a7c7aabdb9": "Personen werden gesucht...",
+  "01bec54f937f8e44": "Personen werden gesucht...",
   "ed3ad83cd5f9a146": "Personen konnten auf dem Host nicht gesucht werden",
   "9840fb83cc4b557e": "Keine passenden Personen",
   "e75032bff0f9f3e0": "Auf ein Issue oder eine Änderungsanfrage verweisen",
@@ -12301,14 +11696,6 @@
   ],
   "14ef7f4326f2df8f": "Laden der übrigen Dateien wiederholen",
   "129a5cce3c991555": "Keine Aktivität entspricht diesen Filtern.",
-  "eee7d2e73ea2c1eb": [
-    "Aktualisiert vor",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "624da266e73f125b": "Wähle eine aktuelle Zeile und dann „Entwurf in diese Zeile verschieben“ in ihrem Menü.",
   "8731a3896978fa9f": "Der Branch hat sich geändert. Lade neu, bevor du Zeilenkommentare hinzufügst.",
   "099f09dc56979b98": "Weitere Dateien werden geladen…",
@@ -12571,9 +11958,6 @@
   "e53efea34895f488": "Update bereit",
   "e0f68c2e11d6a0a1": "Wird neu gestartet…",
   "18040c4f55f3b533": "Version",
-  "034a648282c1fcd2": "Aussehen, Rolle und Anweisungen",
-  "126cbf095a74fc95": "Orchestrator",
-  "afa384b494e0cef3": "Bots aus dieser Umgebung erscheinen hier.",
   "89607fc089432360": ["Cache für ", ["environment"], " leeren?"],
   "439396cf73bd66d6": "Dadurch werden Offline-Threads, Server-Metadaten und zwischengespeicherte Branches dieser Umgebung entfernt. Die gespeicherte Verbindung und die Anmeldedaten bleiben erhalten.",
   "8c213eeb0e2cd68e": "Cache leeren",
@@ -12633,15 +12017,6 @@
     " gedrückt."
   ],
   "06cd6b2977eca575": "Gilt für das Eingabefeld, wenn eine Hardware-Tastatur verbunden ist.",
-  "b022508551fe63f9": [["kind"], " · ", ["scope"], " · ", ["source"]],
-  "80eea8bf570080ab": "Review",
-  "ba12ffd6eb0ae2b7": "Findet Grenzfälle und schlägt für jeden einen passenden Test vor.",
-  "45a10661e5110c3a": "Redaktion",
-  "73b9dcc98c38af05": "Fasst technische Änderungen in kurzen, klaren Versionshinweisen zusammen.",
-  "d8ae34aadd6b81cf": "Nothing to review.",
-  "49ee3b0584714bee": "Rejection reason",
-  "8ce58d1bd8ab72aa": "Rejection reason (optional)",
-  "6430ada9174619bf": "Browse",
   "594e7e2af13a8e52": "Smartphones zeigen die ersten vier aktivierten Bereiche; Android-Tablet-Leisten zeigen alle aktivierten Bereiche. Übrige Bereiche erscheinen oben in den Einstellungen. Ausgeblendete Bereiche erscheinen nur hier. Einstellungen bleibt immer zuletzt. Auf diesem Gerät gespeichert.",
   "e4ae57e5f7524e2b": "Wähle die Links für die Navigation. Einstellungen bleibt immer sichtbar. Auf diesem Gerät gespeichert.",
   "36c7621ada1896ee": "Navigationseinträge",
@@ -12764,11 +12139,23 @@
       "v": "v"
     }
   ],
+  "a36c546f930bd744": "Mit einem Beispiel beginnen",
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "3df28e6504fad0c4": "Verwende den Filter oben, um eine verbundene Umgebung auszuwählen.",
+  "44b60fcd0e8fdf12": "Dieser Verbindung fehlt die Berechtigung, Einstellungen in der ausgewählten Umgebung zu ändern.",
+  "a9a28873cfcc18bd": "Diese Server gelten für die gesamte Umgebung. Wähle „Alle Projekte“, um sie zu ändern.",
+  "b8b32c36a22b96b2": [["title"], " · ", ["label"]],
+  "737cf82c622fa96f": "Mit jeder Claude-Sitzung starten",
+  "ed16b7112186fcee": "In deinen Agenten gefunden",
+  "8459848bb2b3b3ec": "MCP-Server werden geprüft …",
+  "01d3bf21b276a7dc": "MCP-Server konnten nicht geprüft werden",
+  "ab2634e4754978dc": "Keine MCP-Server",
+  "474caea13d8fc842": "In dieser Umgebung sind keine MCP-Server konfiguriert.",
+  "68175de4e6df4d1d": [["server"], " entfernen?"],
+  "dbb6f56a808e2742": "Praxis meldet dich ab, sofern keine andere Konfiguration diese Anmeldung verwendet.",
+  "f076aef7f0aff806": "Agenten erhalten ihn nicht mehr über Praxis.",
   "5debd2174f396089": "Ausgewählte Projekt-Checkouts verwenden unterschiedliche Werte",
   "2e07ac73a545eb58": "Ausgewählte Umgebungen verwenden unterschiedliche Werte",
-  "0a6e7f9c981b5f0c": "Berichte gehen an das Praxis-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "3c65f5fcf5915911": "Gemischt",
   "373a91e6afc23b7b": [
     "Einige Einstellungen werden von ",
@@ -12787,6 +12174,10 @@
   "c47dc3908b63dd1e": "Auf zwei Zeilen umbrechen",
   "e829707b333ba513": [["item"], " anzeigen als"],
   "7eb7d22f232d5a47": [["item"], " ausblenden"],
+  "3945df5ce3096fc9": ["Abmelden von ", ["server"]],
+  "ca1bdac0c5379462": [["server"], " erneut prüfen"],
+  "4a6edc865c445611": [["server"], " für Agenten in Praxis wieder aktivieren"],
+  "b59354db11526547": [["server"], " aus Praxis entfernen"],
   "51193c00b6c7443c": "Diese Umgebung",
   "8fad9df87dfc16db": "Modelle oder Sprachen suchen",
   "840f960ceb691cbb": "Transkriptionsmodelle schließen",
@@ -12990,7 +12381,6 @@
   ],
   "cd33167e7c49cac0": "Diese Aktion braucht einen gespeicherten Thread.",
   "bd011a70a5d3a000": "Pullen fehlgeschlagen",
-  "ca42958acceaaab6": "Diesen Bericht an das Praxis-Team senden?",
   "bddfc683c21e1362": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden tippst, wird etwas gesendet.",
   "bf19826f81484328": "Unterhaltung mitsenden",
   "ddb7e6f8ce99e657": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
@@ -13137,27 +12527,9 @@
     " kann nicht geladen werden"
   ],
   "22061afc7cad5f74": "Adresse der Seite, die dein Browser geöffnet hat",
-  "f34fe3c94b90463a": [["server"], " für Agenten in Praxis deaktivieren"],
   "8aecbd38f1facf71": "Erlaube den Zugriff in deinem Browser. Danach öffnet er eine Seite, die vielleicht nicht lädt: Kopiere die Adresse dieser Seite und füge sie hier ein.",
   "4740c38b2edd194d": "Nur lesen. Diese Subagenten können keine Nachrichten annehmen.",
   "5a0125dd9241cdec": "Wird geladen…",
-  "d292627e33bc2cc2": "Benutzerdefiniert",
-  "5625dcf495b7fcc8": "Das gilt für jeden neuen Chat. Du kannst später eine Aufgabe stellen.",
-  "371f0ba10bcb49d9": "Fertige Looks",
-  "3c8921c1faccd02a": "Entwurf aus einem beliebigen Modell verwenden",
-  "afa575c3c818d739": "Kopiere das Briefing in ein beliebiges Modell und füge dann das JSON aus der Antwort ein.",
-  "fbd267ac47e8c94d": "Nutzt das Modell des Chats, bei neuen Chats dein Standardmodell.",
-  "16ef82f7584fae58": "Bestehende Chats behalten ihr Modell.",
-  "962697b85cb65e7e": "Für neue Chats, Aufgaben und Erwähnungen.",
-  "5f35cdb6701a255d": "Automatisch",
-  "df30645d2736276a": "Derzeit sind keine Modelle verfügbar.",
-  "2839caaf91c11d1a": "Keine passenden Modelle",
-  "efa40ae28af1b45e": "Bereits gestartete Threads behalten ihre ursprünglichen Anweisungen.",
-  "420495e182c8f41c": [["name"], " schreiben"],
-  "698df94cfb830a1c": "Bots suchen",
-  "d662023a222797a9": "Bot auswählen",
-  "9188f0608a8ebb58": "Keine passenden Bots",
-  "5bde4549efb52add": "„Hier fragen“ startet auch deinen aktuellen Agenten.",
   "292cccd1075abd6e": "Der Anbieter hat keine Aufzeichnung darüber, welche Subagenten dieser Aufruf gestartet hat.",
   "9c1ae7fa9c9b2d0d": "Frühere Schritte werden nicht angezeigt.",
   "19074843c7d134dc": "Noch kein Transkript.",
@@ -13728,6 +13100,8 @@
   "5661986afecc9e5e": "Umlenkung · wartet darauf, gelesen zu werden",
   "270bc6ec122a3a2f": "Umlenkung wartet darauf, dass der Agent sie nach Ende des laufenden Befehls liest",
   "f79d0bbc0cdc88f6": "Umlenkung",
+  "70e007bc58648755": "Abgebrochen",
+  "c200964be0b383bb": "Gestoppt, bevor der Agent das Lesen bestätigt hat. Die Nachricht wurde möglicherweise nicht zugestellt.",
   "ad7ed8b0d622f0f2": "Hat die aktive Runde umgelenkt",
   "90005ecaf617a07c": "Zuerst eingereiht, dann zum Umlenken der aktiven Runde vorgezogen",
   "94e2249f07c5618b": "Details zur Worktree-Einrichtung",
@@ -13762,7 +13136,6 @@
   ],
   "1f8486f9b5a75976": "Nutzungszugriff konnte nicht gespeichert werden",
   "411d9136c9e0dae3": "Agenten-Nutzung anzeigen?",
-  "00f42f76b5c205a2": "Praxis liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
   "16d1331d666983ae": "Du kannst das für jeden Agenten in den Web- oder Desktop-Einstellungen unter Anbieter ändern.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Erlauben",
@@ -13914,16 +13287,7 @@
   "7b24d6356be51736": "Diktieren starten",
   "6cd19936ba9f9f89": "Diktieren wiederholen",
   "136e886dfbe5951a": "Die Sprachaufnahme ist nicht bereit. Versuch es erneut.",
-  "4bb9570c070bd29a": "Aktualisiere Praxis, um in einer Umgebung zu transkribieren.",
   "60fbd9ca94b40a70": ["Begründung für ", ["title"]],
-  "5609160185fd6322": [
-    "gefragt",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "15cf3d003cde7ed7": [
     {
       "i": 1,
@@ -13932,47 +13296,6 @@
     " braucht eine Begründung."
   ],
   "9de4e24c9273b496": "Diese Verbindung kann Ausführungen lesen, aber nicht beantworten.",
-  "de0fac3298075778": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · gestartet",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "4706e84535c91ec9": [
-    "von dir,",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "182751b6ee839a4a": [
-    "beantwortet",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9697d26849df3c8d": [
-    "von ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ",",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "f86e230035fbc5eb": "Issues filtern",
   "34bb3200495d37ad": "Pull Requests filtern",
   "51e4c77f8ed218f0": [
@@ -14178,18 +13501,10 @@
     ["version"]
   ],
   "e126665a344fb619": ["Gesehen aus ", ["observed"]],
-  "ae12614ead202764": ["Angefragt ", ["time"]],
   "7edc09b5a4d33940": "Füge ihn nur hinzu, wenn der Rechner diesen Code anzeigt.",
   "e302302d2510a1fc": "Warten auf die Verbindung des Rechners",
   "b62ac288a6997417": "Der Schlüssel dieser Anfrage passt nicht. Lehne sie ab.",
   "f574e91662aef3a8": "Ablehnen",
-  "6170c3be3257c3c9": "Rejection or forget reason (optional)",
-  "f29ec5d1f2120fb8": ["Scope: ", ["scope"]],
-  "9f1aaabb9630376e": "Project id",
-  "faff47cea22576a9": "Bot profile id",
-  "926cd2a9f18c0e54": "Search memory",
-  "fe2704928c9f0189": "Forget",
-  "01fc138c0efef84c": "Connect to an environment to review its memories.",
   "01a419e11bbdf6df": "Rechner hinzufügen",
   "60b223a4ed49fb07": "Der Schlüssel dieses Rechners hat sich geändert. Aktualisiere und vergleiche den Code erneut.",
   "93cd1976850fed52": ["Relay hat die Rechneranfrage abgelehnt (", ["reason"], ")."],
@@ -14214,6 +13529,9 @@
   "2538540e3b2f58ed": "Schlichte Seitenleiste einschalten",
   "ccc1e5c173b087a2": "Schlichte Seitenleiste (nach Projekt gruppieren)",
   "016a8894ec3445da": "Gruppierung aufheben",
+  "dabce79473702a2b": "Gruppe reaktivieren",
+  "eb14d290369ac632": "Gruppe zurückstellen…",
+  "4c8a1ee83d5e3939": "Gruppe konnte nicht zurückgestellt werden",
   "0d3c18666db35887": ["Gruppenaktionen für ", ["name"]],
   "f5deed8066f7edd5": "In Gruppe verschieben",
   "56b266bf0bdd0a1c": "Zu Gruppe hinzufügen",
@@ -14272,14 +13590,7 @@
   "d026e4c5624bd14c": [["title"], " anheften"],
   "4b3c32488aeb6888": ["Die Sitzung dieses Geräts auf ", ["host"], " ist abgelaufen"],
   "4f999b756625e3c9": ["Der Zugriff dieses Geräts auf ", ["host"], " wurde widerrufen"],
-  "89a02ba5cafb8985": ["Praxis auf ", ["host"], " hat die Anmeldung dieses Geräts nicht erhalten"],
-  "72afb040c21e9790": "Praxis Connect hat den Anmeldenachweis dieses Geräts abgelehnt",
-  "12545e764d41e0e5": ["Praxis auf ", ["host"], " hat den Anmeldenachweis dieses Geräts abgelehnt"],
-  "b6e279d27dc9e014": [["host"], " ist nicht mit deinem Praxis-Connect-Konto verknüpft"],
-  "ca8134962a475f1d": "Praxis Connect hat einen Fehler zurückgegeben",
   "99764ff16fb386f2": ["Dieses Gerät hat keine Berechtigung für den Zugriff auf ", ["host"]],
-  "dd07c39e85b63cf4": ["Praxis auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
-  "6a0eb1937fc71649": ["Praxis auf ", ["host"], " hat nicht geantwortet"],
   "296de0abdaad2844": [
     "Die Sitzung dieses Geräts auf ",
     ["host"],
@@ -14301,7 +13612,6 @@
     ["host"],
     "."
   ],
-  "d56fe231ce7853f5": "Versuche es erneut. Wenn es weiterhin fehlschlägt, melde dich bei Praxis Connect ab und wieder an.",
   "16c7db717f07a9cc": [
     "Prüfe, ob ein Reverse-Proxy vor ",
     ["host"],
@@ -14314,14 +13624,6 @@
     ["host"],
     " oder kopple dieses Gerät erneut."
   ],
-  "77f41e5e9deaaf73": "Prüfe, ob dieses Gerät beim selben Praxis-Connect-Konto angemeldet ist wie der Host.",
-  "f6797fd9bc57a870": [
-    "Öffne auf ",
-    ["host"],
-    " Einstellungen > Freigabe & Zugriff und aktiviere Praxis Connect."
-  ],
-  "e26579911e97b630": "Warte eine Minute. Praxis versucht es von selbst erneut.",
-  "bfe493bed9a2186a": "Warte ein paar Minuten. Praxis versucht es von selbst erneut.",
   "be9c037310085460": [
     "Die Anmeldung dieses Geräts bei ",
     ["host"],
@@ -14329,19 +13631,142 @@
     ["host"],
     ", der die benötigten Berechtigungen enthält."
   ],
-  "e2c05bc6fff6c843": [
-    "Praxis auf ",
-    ["host"],
-    " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei Praxis Connect ab und wieder an."
-  ],
   "57b997ea239b01eb": "Die Umgebung hat keine Zugangsdaten für diese Anfrage erhalten.",
   "4e35f20768655e8d": "Die Umgebungssitzung ist abgelaufen.",
   "3db2fe8775c0c11c": "Die Umgebungssitzung wurde widerrufen.",
   "dfed99393c514126": "Diese Umgebungssitzung ist abgelaufen. Lade die Seite neu oder kopple dieses Gerät erneut.",
   "e86e515f1ecc08b7": "Diese Umgebungssitzung wurde widerrufen. Kopple dieses Gerät erneut, um den Zugriff wiederherzustellen.",
-  "89613595c3ca9f71": "Diese Umgebungssitzung ist nicht mehr gültig (invalid_credential). Lade die Seite neu oder beende Praxis und öffne es erneut.",
   "efe351f7ec99eea8": "Diese Antwort konnte nicht vorgelesen werden.",
   "15dd6ee655517763": "Wiedergabe konnte nicht fortgesetzt werden.",
+  "e91952ce5869d80c": "jetzt",
+  "a97d902d2ae15d65": [["count"], " Min."],
+  "0cb3ef0a31d378bd": [["count"], " Std."],
+  "1c5bbc27975de5fd": [["count"], " T."],
+  "b14f3ea04823081f": "gerade eben",
+  "e8218ab1e3f848fe": ["vor ", ["count"], " Min."],
+  "2ca22ce96f00d9a1": ["vor ", ["count"], " Std."],
+  "fa500368c74b6c98": ["vor ", ["count"], " T."],
+  "72cd46bcad05b934": "her",
+  "9f42ea1a264a99bd": [
+    "Geöffnet ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "dd64ea6549b72a54": [
+    "Geschlossen ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "0ae5631a48a3f69f": [
+    "Aktualisiert ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "9da2c420fd6b4f71": [
+    "Angefragt ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "6788f89a9d8b676d": [
+    "gefragt ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "82db057fe2984d62": [
+    "beantwortet ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "87b26e723e2264c4": [
+    "von dir, ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "f1acf6250b2122a1": [
+    "von ",
+    ["who"],
+    ", ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "0423fedc1a75d222": [
+    ["workflow"],
+    " · gestartet ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
   "a64fc1719e73c34e": "Ab hier vorlesen",
   "96596a9c1cf43dcc": "Vorlesen fehlgeschlagen",
   "728880184d08afe6": [["speed"], "×"],
@@ -14409,7 +13834,6 @@
   "06159fe223ae0433": "Codeblöcke überspringen",
   "95be9183d2878d55": "Vorschau beenden",
   "92d17671e6a4dff8": "Vorschau abspielen",
-  "d36a0e75f9604587": "Das ist Praxis. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
   "8ed56457c94b3078": "Läuft in der ausgewählten Umgebung, sodass Antworten vorgelesen werden, ohne sie zu verlassen.",
   "635dac88b4f0e978": ["Download von ", ["name"], " abbrechen"],
   "f3df412f1662e110": [["percent"], " % heruntergeladen"],
@@ -14650,18 +14074,14 @@
   "9cbfb8fc9be6b579": ["Pull Requests ", ["references"], " werden beobachtet"],
   "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung.",
   "3706b4712aa54731": "Verbinde dich mit dieser Umgebung, bevor du direkt koppelst.",
-  "804d9de9f775f1cd": "Verbinde dich über Praxis Connect mit dieser Umgebung, bevor du direkt koppelst.",
-  "912601ab24731d7d": "Aktualisiere Praxis in dieser Umgebung, um direkt zu koppeln.",
   "2f27f3ecb9bf8c15": ["Die Umgebung konnte keinen Kopplungscode ausstellen: ", ["cause"]],
   "fdf05ae83a79abfe": "Diese Umgebung ist nicht mehr gespeichert.",
   "515cd49a93147b17": "Dieses Gerät konnte die Kopplungsanfrage nicht signieren.",
-  "226261527c0a0424": "Du hast dich während der Kopplung von Praxis Connect abgemeldet.",
   "e0714695efb14842": "automatisch gefunden",
   "ef47854ab3206640": "Wird gekoppelt…",
   "38d7dab5d4d934bd": "Direkt koppeln",
   "7277ba8fdbec9bf4": "direkt gekoppelt",
   "e5b172ccc7d67441": "Direkt gekoppelt",
-  "9302a880d1b06f0d": "Wird entfernt, wenn du dich von Praxis Connect abmeldest oder das Konto wechselst.",
   "5a6ecd53c23f1ef1": [["address"], " · direkt gekoppelt"],
   "d26940b4c84bc412": "Direkte Kopplung fehlgeschlagen",
   "cf60d69dc03bf548": "Diese Route wurde während der Kopplung geändert oder entfernt.",
@@ -14775,6 +14195,15 @@
   "a49146194dd37d55": "Wartet, bis die aktuelle Runde endet, und startet dann eine neue Runde.",
   "db00c929f2ff47c0": "Umlenken oder starten",
   "8f978068b714399f": "Lenkt die aktuelle Runde um, wenn sie neue Eingaben annehmen kann. Andernfalls verhält es sich wie „Einreihen“, das eine neue Runde startet, wenn der Thread inaktiv ist.",
+  "e28153207f21dbf5": "Täglich um 02:00",
+  "c7ad0565a997b609": "Nächtliche Abhängigkeitsprüfung",
+  "a9578aef80c2bf95": "Veraltete Abhängigkeiten aktualisieren und einen PR öffnen, wenn die Tests bestehen.",
+  "e8026bc1ecebaeb9": "Werktags um 09:30",
+  "6e3e60deba762662": "Neue Issues sichten",
+  "4d9fd9a664938601": "Seit gestern eröffnete Issues labeln und zusammenfassen.",
+  "3a213909e52af774": "Alle 6 Stunden",
+  "6cb54d08789d796f": "Instabile Tests beobachten",
+  "0b56144cfba079e9": "Die instabile Testsuite erneut ausführen und Tests melden, die zweimal fehlgeschlagen sind.",
   "ed38905fcb789a13": [
     "Deine Sitzung auf ",
     ["targetName"],
@@ -14787,8 +14216,6 @@
   "36f90da0385c22bf": ["Verbindung zu ", ["target"], " wird hergestellt…"],
   "a225a064cdcfc41a": [["target"], " hat dieses Gerät noch nicht genehmigt."],
   "9a0dec0467a9d35e": ["Verbindung zu ", ["target"], " konnte nicht hergestellt werden."],
-  "c4547e9d933ccbf0": [["target"], " ist in Praxis nicht online."],
-  "171138e4d352d58e": "Starte Praxis dort und verbinde dich neu, um ohne Kopplungscode zu verknüpfen.",
   "652e3e4292197762": "Nur wenn ein Thread dich braucht",
   "c484a6192b725afd": "Genehmigungen, Fragen und Fehler. Fertige Durchläufe bleiben still.",
   "733b1f24386eec96": "Benachrichtigungen konnten nicht aktualisiert werden",
@@ -14917,7 +14344,6 @@
   "25bccb6a4e3571f5": "Dieser Thread wurde nicht geladen. Prüfe, ob seine Umgebung verbunden ist.",
   "159da61a487ae4d0": ["An ", ["title"], " gesendet."],
   "200b4b8a0e780bff": "Dieses Projekt wurde nicht geladen. Prüfe, ob seine Umgebung verbunden ist.",
-  "1d360f2171d49968": "Praxis konnte die Branches des Projekts nicht lesen. Versuch es noch einmal.",
   "bde35a67a94a3e42": [
     "Chat in ",
     ["project"],
@@ -14925,13 +14351,780 @@
   ],
   "6310de4b0aa9e385": ["Chat in ", ["project"], " gestartet."],
   "af14d98ea14638ce": [["title"], " gestartet."],
-  "f00ebed6fae7f1b5": "Praxis konnte das nicht ausführen.",
   "f4b11cba3f95acdb": "Home-Bildschirm-Widget",
   "3de27c47288a73e8": "Widget wird geladen…",
   "79660b93d914e497": "Dieses Widget wurde gelöscht.",
   "c9dfe145a351c5d0": "Home-Bildschirm-Widget",
   "2c8c9a369371dbc7": "Home-Bildschirm-Widgets werden in dieser App nicht unterstützt.",
   "6759f4c70136add9": "Zum Home-Bildschirm",
+  "4db0f99622091c2c": "Dieses Widget konnte nicht geladen werden. Prüfe, ob seine Umgebung verbunden ist.",
+  "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
+  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
+  "0a0aefcbfebac904": [["hop"], " · Fehlgeschlagen"],
+  "1200e62a6d540c14": [["hop"], " · Nicht geprüft"],
+  "35191466396e93e0": ["+", ["percent"], " % jetzt"],
+  "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
+  "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
+  "69b9a667f6add019": ["Referenz in ", ["source"]],
+  "7288ca18c1067a21": "Bot nicht verfügbar",
+  "c9317ef45a8c76a9": "Bitte einen Agenten in Praxis, ein Widget zu erstellen",
+  "cdaab21b8bdf92d7": "Alle entfernen",
+  "40bc0c50aadf64e5": ["Praxis auf ", ["environment"], " aktualisieren"],
+  "4c1267699052e40e": [
+    "Auf ",
+    ["environment"],
+    " läuft eine Praxis-Version, die ihre localhost-Seiten nicht auf diesem Gerät öffnen kann. Aktualisiere sie dort und versuche es dann erneut."
+  ],
+  "6016ce1171d38b2f": "Thread-Modell",
+  "fc35275590c4141e": [["model"], " · Bot-Modell"],
+  "7548c32017003410": "Noch keine Bots",
+  "151d650e6baf2588": "Zwei Prüfungen vergleichen",
+  "0659fea3c0f8ba89": [["name"], " fragen"],
+  "7d8ffe2859155d11": "Benutzerdefiniert",
+  "89121f8628ecf8f4": "Zurück zu den Details",
+  "3d61e103c00c3986": "Aussehen anpassen",
+  "75794fa62141f5cd": [
+    ["device"],
+    " hat sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne es in Praxis auf diesem Computer unter Einstellungen → Zugriff."
+  ],
+  "748dbed02c56efaf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Gerät hat"],
+        "other": [["count"], " Geräte haben"]
+      }
+    ],
+    " sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne sie in Praxis auf diesem Computer unter Einstellungen → Zugriff."
+  ],
+  "faa66fc633816ff3": [
+    ["device"],
+    " hat sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne es in Praxis auf jedem Computer unter Einstellungen → Zugriff."
+  ],
+  "bbdce6a50b0cb4d5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Gerät hat"],
+        "other": [["count"], " Geräte haben"]
+      }
+    ],
+    " sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne sie in Praxis auf jedem Computer unter Einstellungen → Zugriff."
+  ],
+  "ee0c7687fdd39843": [["name"], " einrichten"],
+  "9a3ec7edc251d1a4": "Der Bot konnte nicht erstellt werden.",
+  "21e7e33b06787f42": "Aussehen nicht gespeichert. Versuche es erneut oder bearbeite den Bot.",
+  "4d3ab4c91cfa4351": "Erstellen und chatten",
+  "8866d9e772241d4d": "Bot erstellen",
+  "bebb30a737c36006": "Erlaube Praxis in den Einstellungen, Fotos hinzuzufügen.",
+  "ff424524fd172c59": "Eigenen Bot erstellen",
+  "35ac7ff16a70d1b6": "Diesen Bot-Entwurf verwerfen?",
+  "8da2cb2319c96a81": "Verwerfen",
+  "275522a985f1f757": [
+    "Noch ",
+    ["free"],
+    " frei, wo Praxis seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
+  ],
+  "43b08acb05a60dfc": "macOS kann lokale Agenten und ihre Tools zum Speicherverbrauch von Praxis zählen.",
+  "ef249f668074db9c": [
+    "Lokale Agenten und ihre Tools nutzen etwa ",
+    ["usage"],
+    ". macOS kann diesen Speicher zu Praxis zählen."
+  ],
+  "24cca6be9af1c071": [["name"], " sieht jetzt anders aus"],
+  "754a3b58980791f6": "Aktuell",
+  "a375dcd0b23c850d": "Vorschau",
+  "71b328bc21b5ad9a": "Abspielen",
+  "cff83f587a9f214b": "Anpassen",
+  "32f47ed89434ad8f": "Entwerfen",
+  "ba8341d11497781a": "Rolle",
+  "60312e53b49f473b": "Das hat zu lange gedauert, daher hat Praxis es nicht ausgeführt. Versuch es noch einmal.",
+  "7ca6d78dbf9ef210": "Du darfst keine Bots erstellen.",
+  "d0aca9eaebde551b": "Aktualisiere den Praxis-Server der Umgebung, um Issues zu durchsuchen.",
+  "33c1c64b13b7c2ba": "Bot bearbeiten",
+  "3245c3d5a462059a": [["name"], " bearbeiten"],
+  "6807bfa18e5c46b6": "Im Entwurf",
+  "f62d5adfcccc8e43": "Weiteren Bot hinzufügen",
+  "dc50eafd1db0e7d3": "Hier fragen",
+  "239e02315a53e240": "Nachricht",
+  "956783a8f12c2707": "Nach Namen oder Aufgaben suchen",
+  "e000613916a6a3ec": "Keine passenden Bots",
+  "d799a0d06ebbef55": "Vorlagen ansehen",
+  "898859bbb39bb89c": "„Hier fragen“ startet auch deinen aktuellen Agenten.",
+  "cd3349a7d8313305": "Direktchat nicht verfügbar",
+  "45fe9b6c09fa0362": "Der Direktchat konnte nicht geöffnet werden. Versuche es erneut.",
+  "65583e5237818d96": ["Verwendet das Modell von ", ["name"]],
+  "0000082d5fea4574": [["name"], " · Direktchat"],
+  "638f736034fd91fa": "Prüfer",
+  "aa694cabaefde577": "Zweite Meinung",
+  "645b5964517ac497": "Erstelle einen weiteren Bot, um zwei Prüfungen zu vergleichen.",
+  "58402a634f1fbbf5": "Zwei Bots antworten getrennt. Du entscheidest, was behoben wird.",
+  "875d11e948c80acf": "Zweiter Prüfer",
+  "b52c734d41b5a0c4": "Das erstellt eine Nachricht, die du bearbeiten kannst. Beim Senden wird dieser Thread für einen Durchgang geteilt, und dein aktueller Agent läuft ebenfalls. Prüfer behalten die hier gezeigten Berechtigungen.",
+  "d253b9898166cedc": "Ändern",
+  "b8508a1306854dbe": "Dieser Bot konnte nicht geladen werden.",
+  "33e900edde5a559e": "Dieser Bot konnte nicht gespeichert werden.",
+  "d013759cd40a32b5": "Das neue Aussehen konnte nicht rückgängig gemacht werden.",
+  "ed07b06b45ecc7ef": [
+    ["product"],
+    " ist ein inoffizieller Fork auf Basis des Quellcodes von ",
+    ["upstream"],
+    ". Er steht in keiner Verbindung zu ",
+    ["owner"],
+    " und wird von diesem Unternehmen weder unterstützt noch gepflegt."
+  ],
+  "5be217b11e481774": "Bevorzugt Orchestrierung",
+  "eb4ad484128f1064": "Orchestriert nie",
+  "2e14079611245fdb": "Kann orchestrieren",
+  "4d14d8caebafbee3": [
+    "Prüfe die aktuellen Änderungen auf Randfälle. Nenne die relevanten Zeilen und schlage einen Regressionstest vor. Beginne deine Antwort mit „",
+    ["clear"],
+    "“ oder „",
+    ["changes"],
+    "“."
+  ],
+  "04b0871d25741b1b": [
+    "Prüfe, ob die von dir gemeldeten Probleme behoben sind, und suche nach neuen. Beginne deine Antwort mit „",
+    ["clear"],
+    "“ oder „",
+    ["changes"],
+    "“."
+  ],
+  "57d1fd13ba89cf99": "Arbeitet",
+  "2c229d28bd400f2c": "Änderungen nötig",
+  "1706e713d6077b61": "Keine Einwände",
+  "a0889dd0d50e690d": "Hat geantwortet",
+  "19bfe9fa16eca54d": "Nicht abgeschlossen",
+  "37468ccb4b188d64": "Dein letzter Versuch wurde nicht fertig. Bitte versuch es noch einmal.",
+  "c976da83008f88d8": [
+    "Das ist noch nicht behoben. Sieh noch einmal nach. Beginne deine Antwort mit \"",
+    ["clear"],
+    "\" oder \"",
+    ["changes"],
+    "\"."
+  ],
+  "dad63d86cd7ef70e": "Bestätigt",
+  "91e5a0aecc65f008": "Wieder geöffnet",
+  "981cc1a38d6c901a": "Gestoppt",
+  "cecc8775ffd2d28e": "braucht dich",
+  "4a207d31bf7eb32e": "arbeitet",
+  "2bf897115ab973a8": "fertig",
+  "ba6df96fba37b6af": "da",
+  "850be5871b726e45": "Überall",
+  "744276ad953bc878": "Figur",
+  "42c550438a206e01": "Farbe",
+  "bc8c7b1586dbb144": "Accessoire",
+  "9b2d1cbf0bc93406": "Reaktion, bis zu drei der Reihe nach",
+  "bf614d068e3aa931": "Fertige Looks",
+  "cbc8c349c33c0b8b": "Mehr",
+  "bf59ddc05b2369ff": [["name"], " kann sein Aussehen auch selbst in einem neuen Thread wählen."],
+  "2bd4f4322caa189c": "Gestalte ein Aussehen, das zu dir passt, und übernimm es.",
+  "e1589727c42be0f6": "Entwurf aus einem beliebigen Modell verwenden",
+  "ddf0fba52ed0207c": "Kopiere das Briefing in ein beliebiges Modell und füge dann das JSON aus der Antwort ein.",
+  "2c8e5a3b1921298c": "Briefing kopieren",
+  "35a595f0a8c2cfc5": "Verwende eine Figur, eine Farbe und ein Accessoire aus der Liste und ein bis drei Reaktionen.",
+  "33a2dbf180e30483": "Entwurf ansehen",
+  "8a25c6b7ceedb20f": "Aussehen übernehmen",
+  "4601ddfaa03364ca": "Aussehen zurücksetzen",
+  "dfdc2b2a1da64f9d": ["Melde dich bei deinem Praxis-Konto an, um ", ["product"], " einzurichten."],
+  "99dba788b1c63497": "Bitte einen Agenten um ein Widget, etwa „ein Widget mit meinen offenen PRs“. Füge dann das Praxis-Widget zu deinem Home-Bildschirm hinzu und wähle es aus.",
+  "d2485409d59b0f71": "Agenten senden kein Feedback an das Praxis-Team.",
+  "50dcb0df4500b06e": "Nutzt das Modell des Chats, bei neuen Chats dein Standardmodell.",
+  "6ce36cc14be0633f": "Bestehende Chats behalten ihr Modell.",
+  "9e1e8f31d4acbf19": "Für neue Chats, Aufgaben und Erwähnungen.",
+  "9158eae47c21b730": "Bot-Modell",
+  "a08041ce01ad26cd": "Modelle suchen",
+  "f5b5d9ac0d729778": "Derzeit sind keine Modelle verfügbar.",
+  "00eddfb93a238634": "Agenten melden auch selbstständig Probleme mit Praxis, auf die sie stoßen.",
+  "3300690582956aa2": "Auf einem Mac neue Worktrees aus einem im Praxis-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
+  "6ee86ece6af5ba9f": "Nova",
+  "fb922bf9e966550a": "Wähle einen anderen Namen.",
+  "d9131da976812aaa": "Dauerhafte Aufgabe",
+  "25120711a7afa90b": "Berichte gehen an das Praxis-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
+  "5bf07639571d96de": "Praxis-Konto",
+  "03027d58fe8e299a": "Bots",
+  "abe3a64c0ececb87": "agentenprofile",
+  "adad88a46a47b44b": "orchestrierung",
+  "397e5c8aaf319169": "assistenten",
+  "310e11d779c4b621": "logos",
+  "8ad9ddaa925b4c24": "recall",
+  "74ab7c4e681f8bcd": "proposal",
+  "85eb0e7492b78202": "accept",
+  "0c9427be04006891": "reject",
+  "6f1310fb689fc730": "evidence",
+  "e6bfc3b52cdc1d7b": "forget",
+  "98d3833884b18aff": "Kein Projekt (global)",
+  "513e3734f1686563": [["project"], " (entfernt)"],
+  "17b7b8647d3576fa": "Orchestrierung",
+  "5a247aa6e41f0c39": "Sucht nach Grenzfällen und fehlenden Tests.",
+  "a664b4d2976d2779": "Das gilt für jeden neuen Chat. Du kannst später eine Aufgabe stellen.",
+  "cb6c72fea30b0410": "Chat in",
+  "0e41d5b23fff4d46": "Anweisungen",
+  "17714395349051ad": "Bereits gestartete Threads behalten ihre ursprünglichen Anweisungen.",
+  "9a7160012020a576": "Memory",
+  "850c05d0ed8a05ad": "Feedback für das Praxis-Team",
+  "87be7822f2ade431": "Diesen Bericht an das Praxis-Team senden?",
+  "74eee5cddf1b8e6b": ["Modell von ", ["name"], " festgelegt"],
+  "d352c1377e2f2b74": [
+    "Bearbeite ",
+    ["name"],
+    ", um das Modell zu wechseln oder auf „Automatisch“ zu stellen."
+  ],
+  "0a7b023653967baf": "Eine Runde · Sieht diesen Thread",
+  "4a5c322f9bd367fa": "Nothing to review",
+  "a15041b8f737f1c4": "Accept",
+  "0ae0908e92b6d392": "Von Praxis gesendet",
+  "fdb07d6509f37d90": "Bot",
+  "7a83e890ddb8703a": ["Gemeinsam gefragt: ", ["names"]],
+  "dc94be159d846bea": ["Antwort von ", ["name"], " ausgeblendet."],
+  "21b98f01e2abbed5": "ein Bot",
+  "7c24fdba772a0b41": ["Fix zum Befund von ", ["name"], " · nicht gesendet"],
+  "c7e86071839b4283": "Früheren Entwurf wiederherstellen",
+  "538be910e3d45829": "Für später speichern",
+  "ab8efdbde1290967": ["Gespeicherter Fix zum Befund von ", ["name"]],
+  "95859da36272e4b6": "Fix fortsetzen",
+  "8d0f901048fdfbec": "Dein früherer Entwurf ist noch da",
+  "38cff4f1fa314e4a": "Wiederherstellen",
+  "f6930c28aa74be57": [["name"], " konnte nicht gestoppt werden"],
+  "c3ad4f423ff0a205": "Fix in deinem Entwurf",
+  "e8638cd5a42d6e8a": "Korrektur entwerfen",
+  "cd4dfd359217397e": ["Behebe die von ", ["name"], " gemeldeten Probleme."],
+  "318bf9ff411ecb99": "Alle Änderungen",
+  "97e8b9751089c151": ["Konzentriere dich auf ", ["path"], "."],
+  "7de11cf2349b197c": "Erneut prüfen",
+  "9f25feb90583ab95": "Wieder öffnen",
+  "90a416bea066cb6d": "Erneut fragen",
+  "88aaedb3d10d33fe": "Im Entwurf zitieren",
+  "108a31f698f91829": "Regel merken",
+  "13c37d55ce66ff48": "Stoppen",
+  "6869d01fd26b8ca4": "Die Regel konnte nicht gespeichert werden.",
+  "132c1b4299ebd03f": "Die Regel konnte nicht rückgängig gemacht werden.",
+  "527df2d87d96b93f": "Parser-Änderungen brauchen einen Regressionstest",
+  "b029e04d2116ec74": "Jeder Agent in diesem Projekt kann darauf zugreifen. Vergiss sie unter Einstellungen → Gedächtnis.",
+  "5fc3d5136d465c74": "Für dieses Projekt gespeichert.",
+  "e951189a0827a28d": ["Von ", ["name"], ":"],
+  "f63e1ba340a697c0": "Regel speichern",
+  "2c33054434377375": [["organization"], " verwaltet die Updates von Praxis."],
+  "aed1fcff9131d2da": [
+    ["organization"],
+    " verwaltet die Updates von Praxis. Nur stabile Versionen können installiert werden."
+  ],
+  "fd25b1b01d86653f": ["Die Richtlinie von ", ["organization"], " erlaubt Praxis Connect nicht."],
+  "523889e57726dc79": [
+    "Kontext vorbereiten, während der Agent mit ",
+    ["providers"],
+    " arbeitet. Für ",
+    ["openCode"],
+    " werden Änderungen beim nächsten Start des Servers durch Praxis wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
+  ],
+  "185ef964c3e75a55": "Gib Praxis in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
+  "8b2a4968c3a77753": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Praxis-Feedbackbericht verfasst"],
+        "other": [["count"], " Praxis-Feedbackberichte verfasst"]
+      }
+    ]
+  ],
+  "049b669370aa869e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Praxis-Feedbackbericht zu verfassen"],
+        "other": ["Versucht, ", ["count"], " Praxis-Feedbackberichte zu verfassen"]
+      }
+    ]
+  ],
+  "0d05bb3933ac49ed": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Praxis-Tools ", ["count"], "-mal durchsucht"],
+        "other": ["Praxis-Tools ", ["count"], "-mal durchsucht"]
+      }
+    ]
+  ],
+  "4e73a02f2df25e43": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, Praxis-Tools ", ["count"], "-mal zu durchsuchen"],
+        "other": ["Versucht, Praxis-Tools ", ["count"], "-mal zu durchsuchen"]
+      }
+    ]
+  ],
+  "84b62d969ad8102a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Used computer controls ", ["count"], " time"],
+        "other": ["Used computer controls ", ["count"], " times"]
+      }
+    ]
+  ],
+  "3367ba3a1439e17b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to use computer controls ", ["count"], " time"],
+        "other": ["Tried to use computer controls ", ["count"], " times"]
+      }
+    ]
+  ],
+  "0da7f2a3e3669f32": "Searched memory",
+  "c67d1a746d54eb0c": "Searching memory",
+  "768f96be629120e9": "Proposed a memory",
+  "2c56ec1c13811096": "Proposing a memory",
+  "5abe08ad0c3adba3": "Corrected a memory",
+  "2e62410d44bc3ed7": "Correcting a memory",
+  "7164130e63066789": "Verknüpfe diese Umgebung mit Praxis Connect, um eine öffentliche URL zu erhalten.",
+  "99583be87abbfb7b": "Nur dieser Computer kann diese Adresse aufrufen. Verknüpfe Praxis Connect für eine öffentliche URL.",
+  "c1f6ea91fd3c196c": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy. Verknüpfe Praxis Connect für eine öffentliche URL.",
+  "997f15b6ef19f390": "Warte, bis die Anmeldung bei Praxis Connect geladen ist.",
+  "5793add4728d5e1b": [
+    "Dieser Client benötigt einen neueren Server. Aktualisiere Praxis auf ",
+    ["host"],
+    ", um dich zu verbinden."
+  ],
+  "bd16d14a7628eac3": "Dieses Gerät lädt noch seine Praxis-Connect-Anmeldung",
+  "553b93d52a289553": [["host"], " verwendet eine ältere Praxis-Version"],
+  "675b44e310ffbd34": ["Praxis Connect ist für ", ["host"], " nicht aktiviert"],
+  "b34a27904481f7d0": [
+    "Der Tunnel funktioniert, aber Praxis auf ",
+    ["host"],
+    " hat nicht geantwortet"
+  ],
+  "040ddaef102937f2": ["Praxis auf ", ["host"], " hat eine unerwartete Antwort gesendet"],
+  "c1ecf5311e936b95": "Praxis Connect hat die Anmeldung dieses Geräts nicht akzeptiert",
+  "2c48f9f3f6f416e7": "Dieses Gerät kann Praxis Connect nicht erreichen",
+  "9b18d3f9918801f4": ["Praxis Connect konnte den Tunnel von ", ["host"], " nicht erreichen"],
+  "afa8be211a62de8b": "Verbinde dieses Gerät mit dem Internet. Praxis verbindet sich von selbst neu.",
+  "7acd62f735e37aa7": "Warte einen Moment. Praxis versucht es von selbst erneut.",
+  "f639728ff7cf76a8": "Wenn es weiter wartet, lade Praxis auf diesem Gerät neu oder starte es neu.",
+  "783705b7b06f389b": ["Aktualisiere Praxis auf ", ["host"], "."],
+  "d4b2ea9dfb4a9f69": [
+    "Die Sitzung dieses Geräts auf ",
+    ["host"],
+    " ist abgelaufen. Versuche es erneut oder melde dich bei Praxis Connect ab und wieder an."
+  ],
+  "4ad971cd942785ce": ["Stelle sicher, dass ", ["host"], " wach ist und Praxis darauf läuft."],
+  "a6cc30ab30d7ec2f": ["Öffne Praxis auf ", ["host"], " oder starte es neu."],
+  "f60533e5775dce8c": "Starte Praxis auf diesem Gerät neu.",
+  "3d22ecccd48b96d4": "Melde dich bei Praxis Connect ab und wieder an.",
+  "9dc3707972106086": "Ein VPN, eine Firewall oder ein Werbeblocker auf diesem Gerät kann Praxis Connect blockieren.",
+  "ec161bdc2c499dcd": [
+    "Die Anmeldung dieses Geräts bei ",
+    ["host"],
+    " gewährt nicht den erforderlichen Zugriff. Versuche es erneut oder melde dich bei Praxis Connect ab und wieder an."
+  ],
+  "9e587b764a2789f8": ["Stelle sicher, dass Praxis auf ", ["host"], " läuft."],
+  "f797f545509e8f86": ["Praxis auf ", ["host"]],
+  "197bfe500f642f41": [
+    "Unter dieser Adresse läuft jetzt eine andere Praxis-Installation (",
+    ["actual"],
+    ", nicht ",
+    ["expected"],
+    "). Entferne diese Verbindung und füge sie erneut hinzu."
+  ],
+  "da575987fa874c30": ["Praxis auf ", ["host"], " war zu beschäftigt, um zu antworten."],
+  "0409477cde9de681": "Nur eine Adresse, die Praxis Connect gefunden hat, kann direkt gekoppelt werden.",
+  "139c40983abd91d9": [
+    "Aktualisiere Praxis auf ",
+    ["host"],
+    " manuell; es kann sich nicht selbst aktualisieren."
+  ],
+  "4baafdc2b3b8d364": [["host"], " ist nicht mit einer kompatiblen Praxis-Version zurückgekommen."],
+  "0e64e8dab018ea47": "Dein DNS oder deine Firewall blockiert möglicherweise Praxis Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
+  "8b62a37d0da0c45e": "Das Relay hat keine aktive Verknüpfung für diese Umgebung. Falls sie bei Praxis Connect abgemeldet wurde, verknüpfe sie auf diesem Rechner erneut.",
+  "262e1a357b164bd6": "Der Praxis-Connect-Tunnel der Umgebung wird noch eingerichtet.",
+  "4bfac8ecbac00e5e": "Diese Umgebung ist nur zum Veröffentlichen von Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Öffne auf diesem Computer Einstellungen > Freigabe & Zugriff und aktiviere Praxis Connect.",
+  "1a3c8385dd0feecf": [
+    "Das Relay hat die Verknüpfung abgelehnt: Dieses Konto hat bereits das Maximum von ",
+    ["maxTunnels"],
+    " verwalteten Tunneln. Löse eine Umgebung oder verknüpfe ein kostenpflichtiges T3-Chat-Konto in deinen Praxis-Connect-Kontoeinstellungen im Web oder auf dem Desktop. Pro hebt das Standardlimit auf ",
+    ["pro"],
+    " an, Premier auf ",
+    ["premier"],
+    "."
+  ],
+  "51d6ecd1311603ef": "Eine Weile offline, daher wurde der Praxis-Connect-Tunnel entfernt. Starte Praxis auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
+  "7589744bcc8b07e1": "Das Sitzungstoken für Praxis Connect konnte nicht abgerufen werden.",
+  "13637fff1862030c": "Zeitüberschreitung beim Abrufen des Sitzungstokens für Praxis Connect.",
+  "effcdc4d3365b5f9": "Das Sitzungstoken für Praxis Connect ist nicht verfügbar.",
+  "c65ecd77ae980f68": "Melde dich bei Praxis Connect an, bevor du eine Umgebung abmeldest.",
+  "565bdd2c7ea36e41": "Melde dich bei Praxis Connect an, bevor du T3 Chat verknüpfst.",
+  "734be98dab2bdac9": "Melde dich bei Praxis Connect an, bevor du T3 Chat trennst.",
+  "254f3eb029861eda": "Melde dich bei Praxis Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
+  "d8534d17f43e0260": "Melde dich bei Praxis Connect an, bevor du Relay-Daten lädst.",
+  "80d0ba5d5d81c82b": "Praxis-Connect-Daten konnten nicht geladen werden.",
+  "c88e416e195a76ea": "Recherche",
+  "2fac243f856980a5": "Prüft Annahmen anhand der Quelle und weist auf Beleglücken hin.",
+  "e002d134b0d20b74": "Geht die Bedienung durch und erkennt verwirrende Zustände.",
+  "5966573b38ef7f32": "Wegführer",
+  "d11941faa1c53e04": "Nachtschicht",
+  "1ce61e57cc47b784": "Tagtraum",
+  "e8f788aa0668b804": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Bot braucht dich"],
+        "other": [["count"], " Bots brauchen dich"]
+      }
+    ]
+  ],
+  "dceb5b99f6e29773": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Bot ist fertig"],
+        "other": [["count"], " Bots sind fertig"]
+      }
+    ]
+  ],
+  "28555ec9ed1429cb": "Braucht dich",
+  "9fdb48755e45bced": "Nicht fertig geworden",
+  "7c5d0fa56eac3ba0": "Fertig",
+  "cc3d010d1b665183": "Bevorzugter Orchestrator",
+  "57751c18098ce5bc": "Diese Umgebung war mit diesem Konto über Praxis Connect nicht erreichbar.",
+  "f305f4dfe68567b5": "Der Praxis-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
+  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
+  "d66e68da7dc5818f": "Diese Threads und alle archivierten Threads werden aus Praxis gelöscht. Anbietersitzungen bleiben erhalten.",
+  "46ee801d8de4768b": "Alle archivierten Threads werden aus Praxis gelöscht. Anbietersitzungen bleiben erhalten.",
+  "7315754d41a852ab": "Praxis-Tools",
+  "4b4347a583a51a97": "Braucht dich",
+  "302a179ca7787f5d": "Unterhaltung starten",
+  "837993cecee361ca": "Unterhaltung",
+  "39ca429594006f6c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Helfer"],
+        "other": [["count"], " Helfer"]
+      }
+    ]
+  ],
+  "eb1d69a88a5ee915": "Keine Bots",
+  "a7fa3bb3284419c4": "Nicht zugewiesen",
+  "37fd58e0247d4c48": "Bots verwenden",
+  "8b64cd9f267a034b": "Aus blendet Bots, Prüfungen, Erwähnungen und den Begleiter aus. Deine Threads, Entwürfe und Bots bleiben, wie sie sind.",
+  "35b0c26048706eed": "Bot-Begleiter",
+  "e0a46dc841b9886b": "In Threads anzeigen",
+  "80c5f47f5da22747": "Behalte einen Bot über der Unterhaltung. Zieh ihn überallhin und tippe ihn zum Spielen an.",
+  "5abb554ea475a149": "Bots in diesem Thread",
+  "b84ba0802d9f2199": "Keine Prüfung dieser Änderungen anbieten",
+  "f5363e1c49247021": "Gespeicherten Fix verwerfen",
+  "fc0b0e6957c5b1ac": "Früheren Entwurf verwerfen",
+  "80413a510d15c049": [["name"], " ausblenden"],
+  "a1141cdc78e20ca5": ["Thread von ", ["name"], " öffnen"],
+  "32906eedaf3f26c6": [["name"], " stoppen"],
+  "871a23ac9044dbae": "Regel",
+  "adf8df0b792cc36d": "Fix in deinem Entwurf",
+  "8331d79daa667f28": "Noch keine Antwort. Öffne den Thread, um mitzulesen.",
+  "b3e966bd0169753c": "Keine Antwort hinterlassen.",
+  "3e38e9914c88bb47": "Ganze Antwort wird geladen…",
+  "07652af3910ce0dc": "Jeder Agent in diesem Projekt kann darauf zugreifen. Vergiss sie unter Einstellungen → Gedächtnis.",
+  "bf50d76ad2903397": "Für dieses Projekt gespeichert.",
+  "a8c85cb7b6deb343": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", ", ["count"], " braucht dich"],
+        "other": [", ", ["count"], " brauchen dich"]
+      }
+    ]
+  ],
+  "a3ce8d07c1775fc4": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. Praxis kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
+  "937a6e46619fefa9": "Noch keine Antwort. Öffne den Thread, um mitzulesen.",
+  "5bdf97bd1b332553": "Keine Antwort hinterlassen.",
+  "919fd1a2befecc04": "Ganze Antwort wird geladen…",
+  "7958553c3a404a19": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Praxis-Threads erstellt",
+        "declined": "Erstellen von Praxis-Threads abgelehnt",
+        "failed": "Praxis-Threads konnten nicht erstellt werden",
+        "inProgress": "Praxis-Threads werden erstellt",
+        "other": "Praxis-Threads werden erstellt",
+        "stopped": "Erstellen von Praxis-Threads abgebrochen"
+      }
+    ]
+  ],
+  "196e7880154f6754": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Praxis-Thread gestartet",
+        "declined": "Starten eines Praxis-Threads abgelehnt",
+        "failed": "Praxis-Thread konnte nicht gestartet werden",
+        "inProgress": "Praxis-Thread wird gestartet",
+        "other": "Praxis-Thread wird gestartet",
+        "stopped": "Starten eines Praxis-Threads abgebrochen"
+      }
+    ]
+  ],
+  "be40bffe5aa99500": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Praxis-Threads aufgelistet",
+        "declined": "Auflisten von Praxis-Threads abgelehnt",
+        "failed": "Praxis-Threads konnten nicht aufgelistet werden",
+        "inProgress": "Praxis-Threads werden aufgelistet",
+        "other": "Praxis-Threads werden aufgelistet",
+        "stopped": "Auflisten von Praxis-Threads abgebrochen"
+      }
+    ]
+  ],
+  "b69f3df9e42070a0": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Praxis-Thread gelesen",
+        "declined": "Lesen eines Praxis-Threads abgelehnt",
+        "failed": "Praxis-Thread konnte nicht gelesen werden",
+        "inProgress": "Praxis-Thread wird gelesen",
+        "other": "Praxis-Thread wird gelesen",
+        "stopped": "Lesen eines Praxis-Threads abgebrochen"
+      }
+    ]
+  ],
+  "07b3876d18e4729b": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "An einen Praxis-Thread gesendet",
+        "declined": "Senden an einen Praxis-Thread abgelehnt",
+        "failed": "Senden an einen Praxis-Thread fehlgeschlagen",
+        "inProgress": "Wird an einen Praxis-Thread gesendet",
+        "other": "Wird an einen Praxis-Thread gesendet",
+        "stopped": "Senden an einen Praxis-Thread abgebrochen"
+      }
+    ]
+  ],
+  "90f5ea8689cc1a49": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Auf einen Praxis-Thread gewartet",
+        "declined": "Warten auf einen Praxis-Thread abgelehnt",
+        "failed": "Warten auf einen Praxis-Thread fehlgeschlagen",
+        "inProgress": "Wartet auf einen Praxis-Thread",
+        "other": "Wartet auf einen Praxis-Thread",
+        "stopped": "Warten auf einen Praxis-Thread abgebrochen"
+      }
+    ]
+  ],
+  "db4b72eafe09ef9f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Unterbrechung eines Praxis-Threads angefordert",
+        "declined": "Unterbrechen eines Praxis-Threads abgelehnt",
+        "failed": "Praxis-Thread konnte nicht unterbrochen werden",
+        "inProgress": "Praxis-Thread wird unterbrochen",
+        "other": "Praxis-Thread wird unterbrochen",
+        "stopped": "Unterbrechen eines Praxis-Threads abgebrochen"
+      }
+    ]
+  ],
+  "2adb8ce43795e205": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Metadaten des Praxis-Threads aktualisiert",
+        "declined": "Aktualisieren der Metadaten des Praxis-Threads abgelehnt",
+        "failed": "Metadaten des Praxis-Threads konnten nicht aktualisiert werden",
+        "inProgress": "Metadaten des Praxis-Threads werden aktualisiert",
+        "other": "Metadaten des Praxis-Threads werden aktualisiert",
+        "stopped": "Aktualisieren der Metadaten des Praxis-Threads abgebrochen"
+      }
+    ]
+  ],
+  "f1b9abe25326b522": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Praxis-Feedback verfasst",
+        "declined": "Verfassen von Praxis-Feedback abgelehnt",
+        "failed": "Praxis-Feedback konnte nicht verfasst werden",
+        "inProgress": "Praxis-Feedback wird verfasst",
+        "other": "Praxis-Feedback wird verfasst",
+        "stopped": "Verfassen von Praxis-Feedback abgebrochen"
+      }
+    ]
+  ],
+  "d97ec1291383524e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Praxis-Tools durchsucht",
+        "declined": "Durchsuchen von Praxis-Tools abgelehnt",
+        "failed": "Praxis-Tools konnten nicht durchsucht werden",
+        "inProgress": "Praxis-Tools werden durchsucht",
+        "other": "Praxis-Tools werden durchsucht",
+        "stopped": "Durchsuchen von Praxis-Tools abgebrochen"
+      }
+    ]
+  ],
+  "7bb5988eebe83707": "Relay-Einstellungen ändern oder Praxis Connect trennen.",
+  "041b7b1501644506": "Praxis Connect einrichten oder ersetzen, einschließlich der vertrauenswürdigen Stelle, die Kopplungsdaten ausstellt.",
+  "ab2df17c0d22c0eb": [
+    "Dieser Prompt ist länger als ",
+    ["maxLength"],
+    " Zeichen, daher hat Praxis ihn nicht geöffnet."
+  ],
+  "cc114c325dd22080": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. Praxis hat ihn nicht geöffnet.",
+  "89139d1b4507ad6a": "Dieser Link verweist auf einen Pull Request, den Praxis nicht lesen kann.",
+  "c01cd43359fe6c98": "Dieser Link verweist auf ein Repository, das Praxis nicht lesen kann.",
+  "84e2d16a05d00989": [
+    "Wenn du stoppst, sendet ",
+    ["environment"],
+    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. Praxis fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
+  ],
+  "e3fadc9ae9f73ed3": "Praxis-Threads erstellen",
+  "a75312dd2ae7228b": "Praxis-Thread starten",
+  "903890a4ec20c259": "Praxis-Threads auflisten",
+  "811f06c29180b15f": "Praxis-Thread lesen",
+  "c8976eeeefbf17ad": "An einen Praxis-Thread senden",
+  "cba4d0981c226ab2": "Auf einen Praxis-Thread warten",
+  "d187253d7acb87c4": "Praxis-Thread unterbrechen",
+  "8e8af3d972b90d70": "List apps",
+  "5cedc9b0d50de768": "Read app state",
+  "8cfbda214ec1bd78": "Click an element",
+  "4dbda3aa6c0597e5": "Perform a secondary action",
+  "cf199b3f22997078": "Set an element value",
+  "70a6358aeb1d8e31": "Metadaten des Praxis-Threads aktualisieren",
+  "e3ef271583cb5c9a": "Bots, die auf dich warten",
+  "a3a2fdf3e1f0627d": "Zum nächsten",
+  "d0d9916743d1a848": "Jeden Bot anzeigen",
+  "ab60f45f1f9b21b8": [["name"], " entfernen"],
+  "d9aa1f74dbea2433": "Zweite Meinung",
+  "fa6fdcb7d1069ce1": "Erstelle einen weiteren Bot, um zwei Prüfungen zu vergleichen.",
+  "681af5aab1e93ce9": "Zwei Bots antworten getrennt. Du entscheidest, was behoben wird.",
+  "9546103cf6566174": "Das erstellt eine Nachricht, die du bearbeiten kannst. Beim Senden wird dieser Thread für einen Durchgang geteilt, und dein aktueller Agent läuft ebenfalls. Prüfer behalten die hier gezeigten Berechtigungen.",
+  "8536c096408c9e01": "Ändern",
+  "c33e91a5750c38f2": ["Mit ", ["name"], " spielen"],
+  "babb0312fa9085be": ["Mit ", ["name"], " gestalten"],
+  "2b8dbfcf3c0a08c8": "Entwurf des Modells",
+  "9133aab202ae40be": ["Modell: ", ["model"]],
+  "23aab61e1d9687dc": "Aktuell",
+  "fa7abddc6635a0c7": "Vorschau",
+  "d61e2544321b9b59": "Hilft dem Praxis-Team, Verbindungsprobleme zu beheben. Traces enthalten Zeiten, Fehlertypen, eine ID für diese App-Sitzung und die App-Version, nie deine Threads, Prompts oder deinen Code. Du kannst das unter Einstellungen > Über Praxis > Diagnose ändern.",
+  "313cc134481ab4de": [
+    "Wenn die App über ",
+    ["product"],
+    " eine Verbindung zu einem Computer herstellt, sendet sie dem Praxis-Team, wie lange jeder Schritt gedauert hat, den Fehlertyp, eine ID für diese App-Sitzung und die App-Version. Traces enthalten nie deine Threads, Prompts oder deinen Code."
+  ],
+  "c3490746044ae8bd": "Wenn die App abstürzt oder auf einen Fehler stößt, sendet sie die Fehlermeldung, den Stacktrace, die App-Version sowie Gerätemodell und Betriebssystemversion an das Praxis-Team. Jeder Start sendet außerdem Startzeiten. Berichte tragen eine zufällige ID für diese Installation.",
+  "553db4095d48c334": "Scroll an element",
+  "8044ebf7571563a9": "Drag between points",
+  "15d7b485a3b804fa": "Press a key",
+  "72597d12002c3c85": "Type text",
+  "3dc1b7abfd5fe3f5": "Praxis, Threads",
+  "034a648282c1fcd2": "Aussehen, Rolle und Anweisungen",
+  "126cbf095a74fc95": "Orchestrator",
+  "afa384b494e0cef3": "Bots aus dieser Umgebung erscheinen hier.",
+  "b022508551fe63f9": [["kind"], " · ", ["scope"], " · ", ["source"]],
+  "80eea8bf570080ab": "Review",
+  "ba12ffd6eb0ae2b7": "Findet Grenzfälle und schlägt für jeden einen passenden Test vor.",
+  "45a10661e5110c3a": "Redaktion",
+  "73b9dcc98c38af05": "Fasst technische Änderungen in kurzen, klaren Versionshinweisen zusammen.",
+  "d8ae34aadd6b81cf": "Nothing to review.",
+  "49ee3b0584714bee": "Rejection reason",
+  "8ce58d1bd8ab72aa": "Rejection reason (optional)",
+  "6430ada9174619bf": "Browse",
+  "0a6e7f9c981b5f0c": "Berichte gehen an das Praxis-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
+  "ca42958acceaaab6": "Diesen Bericht an das Praxis-Team senden?",
+  "f34fe3c94b90463a": [["server"], " für Agenten in Praxis deaktivieren"],
+  "d292627e33bc2cc2": "Benutzerdefiniert",
+  "5625dcf495b7fcc8": "Das gilt für jeden neuen Chat. Du kannst später eine Aufgabe stellen.",
+  "371f0ba10bcb49d9": "Fertige Looks",
+  "3c8921c1faccd02a": "Entwurf aus einem beliebigen Modell verwenden",
+  "afa575c3c818d739": "Kopiere das Briefing in ein beliebiges Modell und füge dann das JSON aus der Antwort ein.",
+  "fbd267ac47e8c94d": "Nutzt das Modell des Chats, bei neuen Chats dein Standardmodell.",
+  "16ef82f7584fae58": "Bestehende Chats behalten ihr Modell.",
+  "962697b85cb65e7e": "Für neue Chats, Aufgaben und Erwähnungen.",
+  "5f35cdb6701a255d": "Automatisch",
+  "df30645d2736276a": "Derzeit sind keine Modelle verfügbar.",
+  "2839caaf91c11d1a": "Keine passenden Modelle",
+  "efa40ae28af1b45e": "Bereits gestartete Threads behalten ihre ursprünglichen Anweisungen.",
+  "420495e182c8f41c": [["name"], " schreiben"],
+  "698df94cfb830a1c": "Bots suchen",
+  "d662023a222797a9": "Bot auswählen",
+  "9188f0608a8ebb58": "Keine passenden Bots",
+  "5bde4549efb52add": "„Hier fragen“ startet auch deinen aktuellen Agenten.",
+  "00f42f76b5c205a2": "Praxis liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
+  "4bb9570c070bd29a": "Aktualisiere Praxis, um in einer Umgebung zu transkribieren.",
+  "6170c3be3257c3c9": "Rejection or forget reason (optional)",
+  "f29ec5d1f2120fb8": ["Scope: ", ["scope"]],
+  "9f1aaabb9630376e": "Project id",
+  "faff47cea22576a9": "Bot profile id",
+  "926cd2a9f18c0e54": "Search memory",
+  "fe2704928c9f0189": "Forget",
+  "01fc138c0efef84c": "Connect to an environment to review its memories.",
+  "89a02ba5cafb8985": ["Praxis auf ", ["host"], " hat die Anmeldung dieses Geräts nicht erhalten"],
+  "72afb040c21e9790": "Praxis Connect hat den Anmeldenachweis dieses Geräts abgelehnt",
+  "12545e764d41e0e5": ["Praxis auf ", ["host"], " hat den Anmeldenachweis dieses Geräts abgelehnt"],
+  "b6e279d27dc9e014": [["host"], " ist nicht mit deinem Praxis-Connect-Konto verknüpft"],
+  "ca8134962a475f1d": "Praxis Connect hat einen Fehler zurückgegeben",
+  "dd07c39e85b63cf4": ["Praxis auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
+  "6a0eb1937fc71649": ["Praxis auf ", ["host"], " hat nicht geantwortet"],
+  "d56fe231ce7853f5": "Versuche es erneut. Wenn es weiterhin fehlschlägt, melde dich bei Praxis Connect ab und wieder an.",
+  "77f41e5e9deaaf73": "Prüfe, ob dieses Gerät beim selben Praxis-Connect-Konto angemeldet ist wie der Host.",
+  "f6797fd9bc57a870": [
+    "Öffne auf ",
+    ["host"],
+    " Einstellungen > Freigabe & Zugriff und aktiviere Praxis Connect."
+  ],
+  "e26579911e97b630": "Warte eine Minute. Praxis versucht es von selbst erneut.",
+  "bfe493bed9a2186a": "Warte ein paar Minuten. Praxis versucht es von selbst erneut.",
+  "e2c05bc6fff6c843": [
+    "Praxis auf ",
+    ["host"],
+    " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei Praxis Connect ab und wieder an."
+  ],
+  "89613595c3ca9f71": "Diese Umgebungssitzung ist nicht mehr gültig (invalid_credential). Lade die Seite neu oder beende Praxis und öffne es erneut.",
+  "d36a0e75f9604587": "Das ist Praxis. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
+  "804d9de9f775f1cd": "Verbinde dich über Praxis Connect mit dieser Umgebung, bevor du direkt koppelst.",
+  "912601ab24731d7d": "Aktualisiere Praxis in dieser Umgebung, um direkt zu koppeln.",
+  "226261527c0a0424": "Du hast dich während der Kopplung von Praxis Connect abgemeldet.",
+  "9302a880d1b06f0d": "Wird entfernt, wenn du dich von Praxis Connect abmeldest oder das Konto wechselst.",
+  "c4547e9d933ccbf0": [["target"], " ist in Praxis nicht online."],
+  "171138e4d352d58e": "Starte Praxis dort und verbinde dich neu, um ohne Kopplungscode zu verknüpfen.",
+  "1d360f2171d49968": "Praxis konnte die Branches des Projekts nicht lesen. Versuch es noch einmal.",
+  "f00ebed6fae7f1b5": "Praxis konnte das nicht ausführen.",
   "9e9a46188ddb6528": [
     "Halte eine freie Stelle auf deinem Startbildschirm gedrückt, tippe auf „Widgets“ und füge „Custom Widget“ von Praxis hinzu. Wähle dann „",
     ["title"],
@@ -14942,15 +15135,6 @@
     ["title"],
     "“."
   ],
-  "4db0f99622091c2c": "Dieses Widget konnte nicht geladen werden. Prüfe, ob seine Umgebung verbunden ist.",
-  "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
-  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
-  "0a0aefcbfebac904": [["hop"], " · Fehlgeschlagen"],
-  "1200e62a6d540c14": [["hop"], " · Nicht geprüft"],
-  "35191466396e93e0": ["+", ["percent"], " % jetzt"],
-  "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
-  "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
-  "69b9a667f6add019": ["Referenz in ", ["source"]],
   "c4b6cacd294ab0e6": "Ermöglicht Agenten, Apps auf diesem Mac über Bedienungshilfen und Bildschirmfotos zu sehen und zu steuern. Erfordert außerdem den Vollzugriffsmodus und macOS-Berechtigungen. Deaktiviert blendet die Tools aus.",
   "8ef75b325801f87b": "Computersteuerung",
   "353c88a30e0ef98e": "Desktop-Steuerung"

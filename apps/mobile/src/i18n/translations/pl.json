@@ -110,7 +110,6 @@
   "f5367df81d216e89": "The request failed. Try again.",
   "34cdfb23f52ff218": "Choose a project first.",
   "a2a632e48a4cb54c": "This project is not loaded yet.",
-  "7288ca18c1067a21": "Bot niedostępny",
   "8ad88d03b55218b9": "No model is available on this environment.",
   "adfbaeb670de7c00": "Szkice są zachowywane w tej sesji, ale nie udało się zapisać ich na tym urządzeniu.",
   "fc1c573f44c6329b": "The thread could not be started.",
@@ -203,7 +202,6 @@
   "f5d52ecc6e4e824d": ["Zaloguj się do ", ["product"], ", aby zobaczyć agentów"],
   "48e19f09d546191b": ["Nie udało się połączyć z ", ["product"]],
   "46031a631d8ffd36": "Ładowanie agentów…",
-  "c9317ef45a8c76a9": "Poproś agenta w Praxis o utworzenie widżetu",
   "715f10c75e69c6df": "Konto",
   "018f9e5edf0f7b0a": ["Otwórz ", ["app"], ", aby odświeżyć"],
   "b41df0905d0e909e": "Brak zgłoszonego limitu sesji",
@@ -258,7 +256,6 @@
   "4254e3d054697333": ["Następny reset ", ["time"]],
   "d476966d0432c477": ["Reset ", ["time"]],
   "d4111b58decfa721": "Czas resetu niedostępny",
-  "cdaab21b8bdf92d7": "Wyczyść wszystko",
   "7f259835c8818a22": "Wpisz adres URL",
   "f2c28d57ce1b0bae": "Obraz w obrazie jest niedostępny",
   "3e2baa73d40b4fe6": "Nie udało się otworzyć tego adresu",
@@ -294,13 +291,8 @@
   "82bcca755b3375da": "Tunel podglądu jest tam wyłączony, więc jego lokalne serwery otwierają się tylko w przesyłanej przeglądarce.",
   "02149a5e94cf92b9": "To urządzenie nie może otwierać stron localhost",
   "01e9eeba94f16e47": [["reason"], " Nadal możesz używać przesyłanej przeglądarki dla tej karty."],
-  "40bc0c50aadf64e5": ["Zaktualizuj Praxis na ", ["environment"]],
   "75468727bc97f171": ["Brak połączenia z ", ["environment"]],
   "ef0966762e0bc8a2": ["Nie można połączyć się z ", ["host"]],
-  "4c1267699052e40e": [
-    ["environment"],
-    " uruchamia wersję Praxis, która nie może otwierać swoich stron localhost na tym urządzeniu. Zaktualizuj ją tam, a następnie spróbuj ponownie."
-  ],
   "e0024a2eaf9b5531": [
     "Strony na localhoście ",
     ["environment"],
@@ -314,11 +306,6 @@
     ". Uruchom tam serwer, a następnie spróbuj ponownie."
   ],
   "54aa046892677e0e": "Spróbuj ponownie",
-  "6016ce1171d38b2f": "Model wątku",
-  "fc35275590c4141e": [["model"], " · Model bota"],
-  "7548c32017003410": "Nie ma jeszcze botów",
-  "151d650e6baf2588": "Porównaj dwa przeglądy",
-  "0659fea3c0f8ba89": ["Zapytaj: ", ["name"]],
   "c6e1fb334b55c06c": "Strona prosi o pliki.",
   "30591f7cc1362b53": "Strona prosi o plik.",
   "91eb878d25ed1496": "Choosing files for a page is not available in this app yet.",
@@ -328,9 +315,6 @@
   "cb565eccaa34e3e7": "Zapisz lub udostępnij",
   "72c1b10a02a4137e": "Łączenie z przeglądarką...",
   "6958c12e7c5bf16f": "Ponów",
-  "7d8ffe2859155d11": "Niestandardowe",
-  "89121f8628ecf8f4": "Wróć do szczegółów",
-  "3d61e103c00c3986": "Dostosuj wygląd",
   "3a962d28552f422c": "Strona przeglądarki",
   "a0ba2f1b544a4004": "Dane wejściowe strony przeglądarki",
   "ada53532986920ee": "Strona jeszcze się nie pokazała. Spróbuj ponownie za chwilę.",
@@ -365,48 +349,6 @@
         "other": [["count"], " środowiska"]
       }
     ]
-  ],
-  "75794fa62141f5cd": [
-    ["device"],
-    " połączyło się przez ",
-    ["product"],
-    ". Jeśli to nie ty, usuń je w Ustawienia → Dostęp w Praxis na tym komputerze."
-  ],
-  "748dbed02c56efaf": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Połączono ", ["count"], " urządzenia"],
-        "many": ["Połączono ", ["count"], " urządzeń"],
-        "one": ["Połączono ", ["count"], " urządzenie"],
-        "other": ["Połączono ", ["count"], " urządzeń"]
-      }
-    ],
-    " przez ",
-    ["product"],
-    ". Jeśli to nie ty, usuń je w Ustawienia → Dostęp w Praxis na tym komputerze."
-  ],
-  "faa66fc633816ff3": [
-    ["device"],
-    " połączyło się przez ",
-    ["product"],
-    ". Jeśli to nie ty, usuń je w Ustawienia → Dostęp w Praxis na każdym komputerze."
-  ],
-  "bbdce6a50b0cb4d5": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Połączono ", ["count"], " urządzenia"],
-        "many": ["Połączono ", ["count"], " urządzeń"],
-        "one": ["Połączono ", ["count"], " urządzenie"],
-        "other": ["Połączono ", ["count"], " urządzeń"]
-      }
-    ],
-    " przez ",
-    ["product"],
-    ". Jeśli to nie ty, usuń je w Ustawienia → Dostęp w Praxis na każdym komputerze."
   ],
   "1b724aa461039271": "Odmów",
   "24cb27df6ff1c9fc": "Zatwierdź",
@@ -467,12 +409,8 @@
   "0e209a6a9b297a7d": "Preview limited to the first 1 MB of this file.",
   "434e56cd74e98446": "Wstrzymaj",
   "da538f16f19de0d3": "Wczytywanie…",
-  "ee0c7687fdd39843": ["Skonfiguruj bota ", ["name"]],
-  "9a3ec7edc251d1a4": "Nie udało się utworzyć bota.",
-  "21e7e33b06787f42": "Nie zapisano wyglądu. Spróbuj ponownie lub edytuj bota.",
-  "4d3ab4c91cfa4351": "Utwórz i rozpocznij czat",
-  "8866d9e772241d4d": "Utwórz bota",
   "c8f628c10dd40f1c": "Odtwarzaj",
+  "55d6547d5a55c878": "Nie udało się odtworzyć tego nagrania audio. Spróbuj ponownie albo zapisz je, aby otworzyć w innej aplikacji.",
   "8d035762fcba998e": "Tabela ograniczona do pierwszych 100 wierszy i 30 kolumn. Źródło pokazuje resztę.",
   "a7723be8b02333ac": "Brak podglądu dla tego pliku",
   "f21cba54359bc29e": "Nie udało się wyrenderować pliku.",
@@ -483,12 +421,12 @@
   "e415d3fa370ee1ca": "Otwórz w przeglądarce",
   "67e986f069cdaa44": "Otwórz w Safari",
   "6a46665bf291e113": "Udostępnij",
+  "e7f5f1c91048079e": "Otwórz go w przeglądarce lub udostępnij innej aplikacji.",
   "aaa8d2ef5b9ce1ab": "Zapisz film",
   "e5d6452f7cc33d19": "Zapisz obraz",
   "803b8be95bc84f86": ["Zapisano w ", ["folder"]],
   "adf5b34fa8c2558e": "Nie udało się zapisać filmu",
   "5d9ec13a4496fad2": "Nie udało się zapisać obrazu",
-  "bebb30a737c36006": "Zezwól aplikacji Praxis na dodawanie zdjęć w Ustawieniach.",
   "02a856cd05be1a3a": "Udostępnij",
   "a2abf7c762846f68": "Obraz",
   "0b303b3ba7026e1f": "Pliki",
@@ -567,7 +505,6 @@
     ]
   ],
   "dacf5e91681c0bf1": "Wstecz",
-  "ff424524fd172c59": "Utwórz własnego bota",
   "e484739922d1e141": [
     "Podglądy kończą się na ",
     ["size"],
@@ -647,8 +584,6 @@
   "51bac5d7ec223674": "Wszystkie środowiska",
   "e5680bbaf9f83c44": "Projekt",
   "b80b9f86f2172c46": "Wszystkie projekty",
-  "35ac7ff16a70d1b6": "Odrzucić ten szkic bota?",
-  "8da2cb2319c96a81": "Porzuć",
   "265b5694c307f960": "Przeszukiwanie wiadomości wątków…",
   "0a92a01bc45dbf9e": ["Szukanie „", ["query"], "” w wiadomościach."],
   "4fb8f22ba6bb3b31": "Wyszukiwanie nie powiodło się",
@@ -728,19 +663,8 @@
   "20de429f218cecde": [["name"], " jest przeciążona"],
   "cc68f10e6c5a1150": "Agenci ciągle czekają, aż system zwolni pamięć, więc mogą przestać odpowiadać. Zatrzymanie największego agenta pomoże pozostałym.",
   "86bfd4007360f1b2": "Gdy dysk się zapełni, agenci przestaną działać. Usuń niepotrzebne worktree.",
-  "275522a985f1f757": [
-    "Zostało ",
-    ["free"],
-    " tam, gdzie Praxis trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree."
-  ],
   "a2ef71d438eccb33": "Niektóre zadania czekają na wolny procesor.",
   "17fa2f20e4ca5c3f": "Niektóre zadania czekają na odczyt lub zapis danych na dysku.",
-  "43b08acb05a60dfc": "macOS może wliczać pamięć lokalnych agentów i ich narzędzi do pamięci używanej przez Praxis.",
-  "ef249f668074db9c": [
-    "Lokalni agenci i ich narzędzia używają około ",
-    ["usage"],
-    ". macOS może wliczać tę pamięć do zużycia Praxis."
-  ],
   "8331636ba4228be0": [["agent"], " (współdzielony)"],
   "c1063e828b48acfd": "Nie udało się wymusić zatrzymania agenta",
   "64fc680292b5ee66": "Wymusić zatrzymanie agenta?",
@@ -770,7 +694,6 @@
   "0cf13c0cce4c25bc": "Uśpione",
   "f8d9f7cd7fdae259": "Dokończone",
   "0a85b907cb9dc873": "Dokończone",
-  "24cca6be9af1c071": [["name"], " ma nowy wygląd"],
   "e708e26a76b0d6d4": "Przeciągnij, aby zmienić kolejność, przypiąć lub dokończyć. Zmiany zapisują się po upuszczeniu.",
   "d01cbbcbbb3545c6": "Przenieś w górę",
   "020d18c320e5dd3f": "Przenieś w dół",
@@ -788,6 +711,7 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "Działające",
+  "7a5fe3b80532692e": "Odłóż grupę",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -801,6 +725,10 @@
     ]
   ],
   "9b51a3499fc09585": "Niestandardowe…",
+  "41a56c46e2dd681d": "Odepnij grupę",
+  "4da8560a17b4d404": "Przypnij grupę",
+  "11808094777900f8": "Otwórz grupę ponownie",
+  "6e8a03b314b28718": "Zakończ grupę",
   "9f6b439458af058c": "Łączenie",
   "6709f3d2bb833134": "Łączenie ponownie",
   "7ca97056e5a14fad": "Offline",
@@ -917,22 +845,10 @@
   "97be0bc26acbaf9b": "Nie udało się przenieść wątku",
   "81e765a9d8205e0d": "Serwer tego środowiska nie obsługuje jeszcze zmieniania kolejności tych wątków. Zaktualizuj serwer, aby je ułożyć.",
   "a43197fc01c3931b": "Nie udało się przenieść wątku.",
-  "2c48d0c6ee3cc9ec": "teraz",
-  "be0b1613de92e6ea": [["count"], " min"],
-  "2623428ac6566efa": [["count"], " godz."],
-  "0494da6b334ce1dc": [["count"], " d."],
-  "740d0e527a516259": [["count"], "w"],
   "b4ccae094c938f64": "Wątek dokończony",
   "a8fc51f0b2663813": "Wątek uśpiony",
   "01d4c303ea0528cd": "Wątek odpięty",
   "c9d86f68f5e2e61f": "Cofnij",
-  "754a3b58980791f6": "Obecny",
-  "a375dcd0b23c850d": "Podgląd",
-  "71b328bc21b5ad9a": "Odtwórz",
-  "cff83f587a9f214b": "Dostosuj",
-  "32f47ed89434ad8f": "Projekt",
-  "ba8341d11497781a": "Rola",
-  "60312e53b49f473b": "Trwało to zbyt długo, więc Praxis tego nie zrobił. Spróbuj ponownie.",
   "dd633616606eb095": "Szukaj etykiet",
   "fc859072a76ba3d6": "Szukaj osób",
   "07c70cd83e3aa30c": "Nie udało się wczytać etykiet",
@@ -956,8 +872,6 @@
   "49e9fd60a80f16b4": ["Stan zgłoszenia, ", ["state"]],
   "10970e64555d9978": "Stan zgłoszenia",
   "dba9c00ab2c89e1a": "Nieznany autor",
-  "1f2a1a01291a134d": ["Closed ", ["time"], " ago"],
-  "e6b4b5bdcd6e1fdd": ["Opened ", ["time"], " ago"],
   "da726a0e478a93bd": "Edytuj",
   "c250e7baa84197cf": "Dodaj etykiety",
   "f44329dc97a47c84": "brak",
@@ -971,7 +885,6 @@
   "d35e15e79ab8b8eb": "Wątek bez tytułu",
   "8000324897b0612e": "Wątek zarchiwizowany",
   "ade9e61c4ba82bd0": "Projekt",
-  "7ca6d78dbf9ef210": "Nie masz uprawnień do tworzenia botów.",
   "ba3fa151a0d1cbad": "Wczytaj starsze komentarze",
   "0973e04154d07e98": "Nic się tu jeszcze nie wydarzyło.",
   "76a4114404a71d1e": "Ktoś",
@@ -1013,7 +926,6 @@
   "06f372b474ad4cc7": "Środowisko offline",
   "d499607681259951": "Połącz ponownie, aby wczytać zgłoszenia.",
   "9d4dd7d1d3c2c1bf": "Zgłoszenia niedostępne",
-  "d0aca9eaebde551b": "Zaktualizuj serwer Praxis środowiska, aby przeglądać zgłoszenia.",
   "a20baba0c6f9c47f": "Połącz środowisko",
   "6302509a41c43566": "Dodaj środowisko w Ustawieniach, aby przeglądać jego zgłoszenia.",
   "ee07a37a7d4fa36f": "Pobranie następnej strony nie powiodło się.",
@@ -1035,6 +947,7 @@
   "0e3278a840d97202": "Wiersze wątków",
   "03bc8a7318d5c286": "Zarządzaj środowiskami",
   "c1d65ff684515b18": "Zaplanowane zadania",
+  "66029954dc3532cb": "Serwery MCP",
   "6c6f3fe0e66aed59": "Użycie",
   "3ef2f40a87c9dfca": "Zarchiwizowane wątki",
   "2ea232f9a98b7594": "Przełącz inspektor",
@@ -1046,18 +959,6 @@
   "8253bf01dd74b3f5": "Przejdź do pliku",
   "b0fa7077d63b1b71": "Otwórz terminal",
   "e5303c69b96c06dc": "Przejrzyj zmiany",
-  "33c1c64b13b7c2ba": "Edytuj bota",
-  "3245c3d5a462059a": ["Edytuj: ", ["name"]],
-  "6807bfa18e5c46b6": "W szkicu",
-  "f62d5adfcccc8e43": "Dodaj kolejnego bota",
-  "dc50eafd1db0e7d3": "Zapytaj tutaj",
-  "239e02315a53e240": "Napisz",
-  "956783a8f12c2707": "Szukaj według nazwy lub zadań",
-  "e000613916a6a3ec": "Brak pasujących botów",
-  "d799a0d06ebbef55": "Przeglądaj szablony",
-  "898859bbb39bb89c": "„Zapytaj tutaj” uruchamia również bieżącego agenta.",
-  "cd3349a7d8313305": "Nie udało się otworzyć czatu",
-  "45fe9b6c09fa0362": "Nie udało się otworzyć czatu bezpośredniego. Spróbuj ponownie.",
   "d06b4f34bb41ab30": "Skopiuj link PR lub wątek",
   "4e5476e3ca5fb3ab": ["Nowy wątek · ", ["environment"]],
   "02158996aa76f7f1": "Szukanie…",
@@ -1153,8 +1054,6 @@
   "9b49799013d1999f": ["Z ", ["branchName"], " (zdalna)"],
   "9f1dabe030d1d7d5": ["Z ", ["branchName"]],
   "f164c9289b344ca4": ["on ", ["label"]],
-  "65583e5237818d96": ["Używa modelu bota ", ["name"]],
-  "0000082d5fea4574": [["name"], " · Czat bezpośredni"],
   "688481c7d3782a33": "Nowy worktree",
   "83a00a8b00f571db": "Bieżący checkout",
   "715bb3406a22f84d": "Każde repozytorium zaczyna od własnej domyślnej gałęzi",
@@ -1447,7 +1346,6 @@
     ", który odwróci te zmiany?"
   ],
   "f1a92226021b1db2": "Prywatne",
-  "635cf59a04929016": ["Updated ", ["time"], " ago"],
   "d87f14c8d9a1e099": "Przegląd",
   "bbb056dfb2f5537f": "Artefakty",
   "1fbb9b3b758e0d32": "Przewodnik",
@@ -1778,16 +1676,6 @@
       }
     ]
   ],
-  "638f736034fd91fa": "Recenzent",
-  "aa694cabaefde577": "Druga opinia",
-  "645b5964517ac497": "Utwórz kolejnego bota, aby porównać dwa przeglądy.",
-  "58402a634f1fbbf5": "Dwa boty odpowiadają osobno. Ty decydujesz, co poprawić.",
-  "875d11e948c80acf": "Drugi recenzent",
-  "b52c734d41b5a0c4": "To tworzy wiadomość, którą możesz edytować. Wysłanie udostępnia ten wątek na jedną turę, a Twój obecny agent też działa. Recenzenci zachowują pokazane tu uprawnienia.",
-  "d253b9898166cedc": "Zmień",
-  "b8508a1306854dbe": "Nie udało się wczytać tego bota.",
-  "33e900edde5a559e": "Nie udało się zapisać tego bota.",
-  "d013759cd40a32b5": "Nie udało się cofnąć nowego wyglądu.",
   "47acf44f8ce2e014": "Brak dostępnych zmian tekstu.",
   "be656bbfc4ac900d": [
     "Nie udało się wczytać tego ",
@@ -2354,22 +2242,14 @@
   "eca8f0f5e82dca02": "Diagnostyka",
   "52057c74d550af7f": "Licencje open source",
   "4caaafb5bd6e5556": "Informacje prawne",
-  "ed07b06b45ecc7ef": [
-    ["product"],
-    " to nieoficjalny fork oparty na kodzie źródłowym ",
-    ["upstream"],
-    ". Nie jest powiązany z ",
-    ["owner"],
-    " ani przez tę firmę wspierany czy utrzymywany."
-  ],
   "db330a304b3c7a17": "Nie połączono",
   "f642a2c310cf519a": "Cleared.",
   "cb3de01825167957": "Could not clear the cache.",
-  "bb9c3e90a29d5145": "This device caches each environment's thread list, opened threads and server config in the app cache directory so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. Android may also clear it when storage runs low.",
-  "fc4c03fcf791c13d": [
-    "This device caches each environment's thread list, opened threads and server config under ",
+  "9e2624f11f648c4c": "To urządzenie przechowuje listę wątków każdego środowiska, otwarte wątki, ich obrazy i konfigurację serwera w katalogu pamięci podręcznej aplikacji, aby wątki pojawiały się, zanim się wczytają. Wyczyszczenie pamięci podręcznej nie usuwa Twoich środowisk, logowań ani ustawień; zapełnia się ona ponownie podczas korzystania z aplikacji. Android też może ją wyczyścić, gdy zaczyna brakować miejsca.",
+  "e82d9cb4f8739fb0": [
+    "To urządzenie przechowuje w pamięci podręcznej listę wątków każdego środowiska, otwarte wątki, ich obrazy i konfigurację serwera w ",
     ["path"],
-    " so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. iOS may also clear it when storage runs low."
+    ", aby wątki pojawiały się, zanim się wczytają. Wyczyszczenie pamięci podręcznej nie usuwa Twoich środowisk, logowań ani ustawień; zapełnia się ona ponownie podczas korzystania z aplikacji. iOS też może ją wyczyścić, gdy zaczyna brakować miejsca."
   ],
   "d08ab04f7b784240": "Cached environments",
   "544ce45e6b104f54": "No environments are cached.",
@@ -2485,59 +2365,6 @@
   "e15dec65e9af7991": "Brak zarchiwizowanych wątków",
   "51be347f869ce7c8": "Spróbuj innego wyszukiwania albo środowiska.",
   "4763a31cc2958f08": "Wątki, które zarchiwizujesz, pojawią się tutaj.",
-  "5be217b11e481774": "Preferuje orkiestrację",
-  "eb4ad484128f1064": "Nigdy nie orkiestruje",
-  "2e14079611245fdb": "Może orkiestrować",
-  "4d14d8caebafbee3": [
-    "Sprawdź bieżące zmiany pod kątem przypadków brzegowych. Wskaż odpowiednie wiersze i zaproponuj test regresji. Zacznij odpowiedź od „",
-    ["clear"],
-    "” lub „",
-    ["changes"],
-    "”."
-  ],
-  "04b0871d25741b1b": [
-    "Sprawdź, czy zgłoszone przez ciebie problemy zostały naprawione, i poszukaj nowych. Zacznij odpowiedź od „",
-    ["clear"],
-    "” lub „",
-    ["changes"],
-    "”."
-  ],
-  "57d1fd13ba89cf99": "Pracuje",
-  "2c229d28bd400f2c": "Wymaga zmian",
-  "1706e713d6077b61": "Bez uwag",
-  "a0889dd0d50e690d": "Odpowiedział",
-  "19bfe9fa16eca54d": "Nie ukończono",
-  "37468ccb4b188d64": "Ostatnia próba nie została ukończona. Spróbuj ponownie.",
-  "c976da83008f88d8": [
-    "To nadal nie jest naprawione. Spójrz jeszcze raz. Zacznij odpowiedź od \"",
-    ["clear"],
-    "\" lub \"",
-    ["changes"],
-    "\"."
-  ],
-  "dad63d86cd7ef70e": "Potwierdzone",
-  "91e5a0aecc65f008": "Ponownie otwarte",
-  "981cc1a38d6c901a": "Zatrzymany",
-  "cecc8775ffd2d28e": "potrzebuje cię",
-  "4a207d31bf7eb32e": "pracuje",
-  "2bf897115ab973a8": "gotowe",
-  "ba6df96fba37b6af": "jest tutaj",
-  "850be5871b726e45": "Wszędzie",
-  "744276ad953bc878": "Postać",
-  "42c550438a206e01": "Kolor",
-  "bc8c7b1586dbb144": "Dodatek",
-  "9b2d1cbf0bc93406": "Reakcja, do trzech po kolei",
-  "bf614d068e3aa931": "Gotowe wyglądy",
-  "cbc8c349c33c0b8b": "Więcej",
-  "bf59ddc05b2369ff": [["name"], " może też sam wybrać swój wygląd w nowym wątku."],
-  "2bd4f4322caa189c": "Zaprojektuj wygląd, który do ciebie pasuje, i ustaw go.",
-  "e1589727c42be0f6": "Użyj projektu z dowolnego modelu",
-  "ddf0fba52ed0207c": "Wklej opis do dowolnego modelu, a potem wklej tu JSON z odpowiedzi.",
-  "2c8e5a3b1921298c": "Kopiuj opis",
-  "35a595f0a8c2cfc5": "Użyj postaci, koloru i dodatku z listy oraz od jednej do trzech reakcji.",
-  "33a2dbf180e30483": "Podgląd projektu",
-  "8a25c6b7ceedb20f": "Zastosuj wygląd",
-  "4601ddfaa03364ca": "Przywróć wygląd",
   "14e2cedff2cdec36": ["Nie udało się zapisać konta ", ["provider"], "."],
   "2b2a670d42a82cb0": "Wyłączone",
   "2c5ad3233c3687d6": "Zalogowano",
@@ -2574,7 +2401,6 @@
   "4453bd64f3953ed4": ["Folder konfiguracji, np. ", ["path"]],
   "200b118f02777c45": "Dodaj",
   "a7ddc2e3231f2462": "Odśwież środowiska",
-  "dfdc2b2a1da64f9d": ["Zaloguj się do swojego konta Praxis, aby skonfigurować ", ["product"], "."],
   "ec88a8212d95fe67": "Nie pokazuj tego ponownie",
   "f340e3b7ed882d90": [
     "Pozostaje na Twoim koncie ",
@@ -2671,25 +2497,17 @@
   "8a8ff278f0e01f14": "Odśwież środowiska chmurowe",
   "27c4ea0622dd8d08": "Nie połączono jeszcze żadnych środowisk.",
   "20fb17df3ae85930": "Tap + to add one.",
-  "99dba788b1c63497": "Poproś agenta o widżet, np. „widżet z moimi otwartymi PR-ami”. Następnie dodaj widżet Praxis do ekranu początkowego i wybierz go.",
   "30744965b7824336": "Wyłączone",
-  "d2485409d59b0f71": "Agenci nie wysyłają feedbacku zespołowi Praxis.",
   "67b629d0f2dcabdb": "Gdy zapytam",
   "0c642bfe7530bfda": "Gdy zapytasz, widzisz krótki raport i wysyłasz go po zatwierdzeniu.",
   "7649181bd2173f19": "Automatycznie",
-  "50dcb0df4500b06e": "Używa modelu czatu lub domyślnego modelu dla nowych czatów.",
-  "6ce36cc14be0633f": "Istniejące czaty zachowują swój model.",
-  "9e1e8f31d4acbf19": "Używany w nowych czatach, zadaniach i wzmiankach.",
-  "9158eae47c21b730": "Model bota",
-  "a08041ce01ad26cd": "Szukaj modeli",
-  "f5b5d9ac0d729778": "Obecnie nie ma dostępnych modeli.",
-  "00eddfb93a238634": "Agenci zgłaszają też samodzielnie problemy Praxis, na które trafiają.",
   "81db114dcfa23e26": "Informacje zwrotne agentów",
   "84629ebbe25ce4a5": ["Informacje zwrotne agentów · ", ["label"]],
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "eaa192350a5a77de": "Szybki checkout worktree",
-  "3300690582956aa2": "Na Macu klonuj nowe worktree z checkoutu zapisanego w pamięci podręcznej w folderze domowym Praxis zamiast zapisywać każdy plik. Używa normalnego checkoutu Gita, gdy się nie da. Wyłączenie usuwa pamięć podręczną.",
   "bfe8496c33b2169d": "Kompaktowanie w tle",
+  "889c35cc22f62748": "Brama MCP",
+  "1bbc0ce882fd13f9": "Praxis obsługuje logowanie do serwerów MCP przez HTTP. Jeśli logujesz się gdzie indziej, zaloguj się ponownie tutaj. Gdy Praxis pozna narzędzia, Claude uruchomi serwery poleceń przy pierwszym użyciu. Aby uruchamiać serwer w każdej sesji, wybierz Ustawienia → Narzędzia. Zmiany zaczną obowiązywać po ponownym uruchomieniu agenta.",
   "e16a9dad2a2b646f": "Connect an environment to try its betas.",
   "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "Kolejność kart",
@@ -2904,6 +2722,7 @@
   "ee3624f690dee81b": "Uruchom teraz",
   "fd18f42dccbb6610": "Usunąć zadanie?",
   "323911d52a848a99": "Nowe zaplanowane zadanie",
+  "6c58d7f5133ae3a8": "Zacznij od przykładu",
   "151c342d587d346a": "To zadanie już nie istnieje.",
   "acd51e3666266cfb": "Wybierz model",
   "a24d19fb446705f6": "Brak dostępnych modeli",
@@ -2937,9 +2756,6 @@
   "54a91ff60df73f67": "Uruchamia się",
   "d4edf5fdae30568c": "Zadanie",
   "1381f649a54865d2": "Nazwa",
-  "6ee86ece6af5ba9f": "Nova",
-  "fb922bf9e966550a": "Wybierz inną nazwę.",
-  "d9131da976812aaa": "Stały zakres obowiązków",
   "fcfef3208e148d3c": "Sprawdź problemy",
   "86d681e02962bb29": "Prompt",
   "386970de589b9a12": "Co agent ma robić za każdym razem?",
@@ -3078,6 +2894,8 @@
   "8a0d63098b57730b": "Domyślny obszar roboczy",
   "87116d3aa4641da2": "Domyślne uprawnienia",
   "6e01051c277edcf0": "Strumieniowanie odpowiedzi",
+  "ab8c13ed56c1c28b": "Proponuj następny prompt",
+  "8c876bf61f962449": "Pokazuj przewidywaną następną wiadomość w pustym composerze po turze, u dostawców, którzy to obsługują. W przeglądarce i na komputerze wpisuje ją Tab, na telefonie spacja. Każda to dodatkowe zapisane żądanie w ramach Twojego planu. Otwarte wątki mogą wymagać restartu, by uwzględnić zmianę.",
   "080216bcb7953282": "Przeglądarka podglądu",
   "cc274ca68179cb42": "Dostęp agenta do przeglądarki",
   "f10b70ce3d236ea6": "Pozwalaj agentom używać przeglądarki podglądu w aplikacji.",
@@ -3121,9 +2939,7 @@
   "cc219dda86f357ab": "Wznawiaj przerwane wątki po aktualizacji lub ponownym uruchomieniu.",
   "ed2b58aa84b4ca1c": "Nie usypiaj, gdy pracują agenci",
   "6422aaf10e826a7a": "Powstrzymuj komputer przed usypianiem, gdy pracują agenci. Zamknięcie pokrywy laptopa nadal go usypia.",
-  "25120711a7afa90b": "Raporty trafiają do zespołu Praxis. Raport, o który poprosisz, jest najpierw pokazywany Tobie w karcie, wraz ze zarysami ostatnich tur. Włącz tam Dołącz rozmowę, aby dodać wiadomości tur, których dotyczy raport.",
   "b35682794f0edef1": "Połączenia",
-  "5bf07639571d96de": "Konto Praxis",
   "d29aa6295b2ed960": "zaloguj się",
   "15368ca423bc9cd5": "wyloguj się",
   "d84e696bb1658803": "logowanie",
@@ -3206,27 +3022,20 @@
   "732ee0e54c1a3a7a": "domyślne uprawnienia",
   "be92b27f88d00bca": "strumieniowanie odpowiedzi",
   "1bc077d73c9484de": "dostęp do przeglądarki",
+  "df8a013dbb54d56e": "proponuj następny prompt",
+  "a68b70b8c6e78dfc": "uzupełnianie tabem",
+  "04e194d3cc7ae81e": "autouzupełnianie",
   "9ee8326c8132871d": "automatyczne dokańczanie",
-  "03027d58fe8e299a": "Boty",
-  "abe3a64c0ececb87": "profile agentów",
-  "adad88a46a47b44b": "orkiestracja",
-  "397e5c8aaf319169": "asystenci",
-  "310e11d779c4b621": "logos",
-  "8ad9ddaa925b4c24": "recall",
-  "74ab7c4e681f8bcd": "proposal",
-  "85eb0e7492b78202": "accept",
-  "0c9427be04006891": "reject",
-  "6f1310fb689fc730": "evidence",
-  "e6bfc3b52cdc1d7b": "forget",
   "e3e59889b55da4b1": "automatyzacje",
   "d1b6ae22b856c2b1": "harmonogram",
   "2a2660f4ff5ab85f": "cykliczne",
   "ce60d0ef054940d7": "webhook",
+  "6d094f19f872ffda": "Narzędzia",
+  "ee8e6f38359d106a": "Serwery MCP",
+  "5eaae12d8b0208db": "brama",
+  "57f61620a52a9a16": "łącznik",
   "6eefc4a4a2fea182": "Kod",
   "ecba5df38e97ffdd": "Projekty",
-  "98d3833884b18aff": "Brak projektu (globalny)",
-  "513e3734f1686563": [["project"], " (usunięto)"],
-  "17b7b8647d3576fa": "Orkiestracja",
   "820956969bef9b61": "projekt",
   "e893a8622cbc024f": "przegląd",
   "92163b55f329fb76": "checkouty",
@@ -3252,11 +3061,6 @@
   "ff10e831e3611536": "szybki checkout worktree",
   "fcac476519a8afec": "feedback agentów",
   "b9048fe222bb7936": "O aplikacji",
-  "5a247aa6e41f0c39": "Szuka przypadków brzegowych i brakujących testów.",
-  "a664b4d2976d2779": "Dotyczy to każdego nowego czatu. Zadanie możesz zlecić później.",
-  "cb6c72fea30b0410": "Czatuj w",
-  "0e41d5b23fff4d46": "Instrukcje",
-  "17714395349051ad": "Rozpoczęte już wątki zachowują pierwotne instrukcje.",
   "45f8a509e1694a73": "wersja",
   "6242a11a71a13faf": "pamięć klienta",
   "4f9fe492d32c6974": "pamięć podręczna",
@@ -3343,7 +3147,6 @@
   "de1ce76602af2a2d": "Inne konto",
   "27bc969b35a90c51": ["Połącz drugi obszar roboczy lub użytkownika ", ["tracker"], "."],
   "4a2528bddfc4b083": "Żądanie nie powiodło się.",
-  "9a7160012020a576": "Memory",
   "cae1855877242c2a": "Replacing…",
   "2972f2817ea47c52": "Łączenie…",
   "eeb8a7b783677172": "Zastąp",
@@ -3449,6 +3252,12 @@
     ["environment"]
   ],
   "a30f97d7f85ecb99": "Selected",
+  "eeb001ea5e6cefc8": "Nie udało się zwolnić modelu z pamięci",
+  "dc6f407ba5e69d41": "Model w pamięci",
+  "64b7380f4187297c": "Silnik rozpoznawania mowy jest zajęty.",
+  "0f9626425493a0bf": "Żaden model rozpoznawania mowy nie jest załadowany.",
+  "7a04546cd84a02fd": "Model załaduje się ponownie przy następnej transkrypcji.",
+  "4e571ddcd370f1fc": "Zwolnij teraz",
   "de8c535b20542f32": "Zapomnij",
   "c067130b3f0daf9d": ["Zapomnij ", ["title"]],
   "7fd64dbb5d3ef423": "Dostawca chmury",
@@ -3780,8 +3589,6 @@
   "334d39ccc4da3883": "Enter values securely",
   "60bdf5a1798475b3": "Enter securely",
   "11635de46626cc0f": "Odrzuć",
-  "850c05d0ed8a05ad": "Informacja zwrotna dla zespołu Praxis",
-  "87be7822f2ade431": "Wysłać ten raport do zespołu Praxis?",
   "b8cf226928423636": "To wszystko, co opuszcza Twoją maszynę. Nic nie zostanie wysłane, dopóki nie dotkniesz Wyślij.",
   "840a2c62208b6191": "Dołącz rozmowę",
   "3edaf4f782a485b3": "Tylko ktoś, kto może uruchamiać agentów na tej maszynie, może go wysłać lub odrzucić.",
@@ -3812,19 +3619,12 @@
   "d6515e16e908a762": "Zrób zdjęcie lub nagraj film",
   "a1aa5adb2216d8b8": ["Zatwierdzenie od ", ["title"]],
   "fe3bfcfb45f5b2b3": "Wybierz, jak wysłać tę wiadomość",
-  "74eee5cddf1b8e6b": ["Model ustawiony przez ", ["name"]],
-  "d352c1377e2f2b74": [
-    "Edytuj bota ",
-    ["name"],
-    ", aby zmienić model lub wybrać tryb automatyczny."
-  ],
   "58340a699c9ec941": "Czat boczny",
   "84f4cf2931251360": "Wyślij feedback, aby odrzucić to żądanie",
   "071b8c1c6ac06f60": "Wyślij wiadomość, aby odrzucić i przekierować agenta",
   "38a21c63de1daf72": "Nie udało się dodać cytatu",
   "ec3d4812e6db0664": "Ten cytat sprawiłby, że wiadomość będzie za długa do wysłania. Skróć szkic lub zaznacz mniej tekstu.",
   "63fb55da2b0d1aa9": "Edytowanie wiadomości w kolejce",
-  "0a7b023653967baf": "Jedna tura · Widzi ten wątek",
   "13f7bdd4cffdd47c": "Model niedostępny. Otwórz ustawienia modelu.",
   "d718fdf33b5ef28a": "Twoja następna wiadomość rozpocznie nową sesję. Agent nie zobaczy wcześniejszych wiadomości w tym wątku.",
   "771962ef67527f6f": "Spacja, by użyć",
@@ -3963,8 +3763,6 @@
   "8deda35b623b297e": "Tylko do odczytu. Te subagenty nie mogą odbierać wiadomości.",
   "660d4592c4e9501d": "Dostawca nie ma zapisu, które subagenty uruchomiło to wywołanie.",
   "91d4bb5c268624f3": "Odśwież",
-  "4a5c322f9bd367fa": "Nothing to review",
-  "a15041b8f737f1c4": "Accept",
   "c2c58c0234355f79": "Subagent",
   "19706e06b349f9c3": "Wcześniejsze kroki nie są wyświetlane.",
   "31534e5a9b2104e4": "Brak transkrypcji.",
@@ -3977,7 +3775,6 @@
   "6d49600afc9dede2": "Brak wiadomości czekających w tej kolejce.",
   "509a461bc24d0107": "Załączniki",
   "7ac271fd763812bc": "Wiadomość w kolejce",
-  "0ae0908e92b6d392": "Wysłane przez Praxis",
   "79dc8f0e03d92a29": "Edytowanie",
   "a4a5a4c55a65e00d": ["Działania dla wiadomości w kolejce ", ["number"]],
   "30acc752519ca54c": "Wyślij teraz",
@@ -4037,36 +3834,6 @@
   "c0ba1ec68e4e3faf": "Polecenie",
   "d5fc26bc0e251a53": "Nic nie działa w tle.",
   "52dc93a40982a2a0": "Nie udało się zaktualizować wątku",
-  "fdb07d6509f37d90": "Bot",
-  "7a83e890ddb8703a": ["Zapytani razem: ", ["names"]],
-  "dc94be159d846bea": ["Odrzucono odpowiedź: ", ["name"], "."],
-  "21b98f01e2abbed5": "bot",
-  "7c24fdba772a0b41": ["Poprawka do uwag: ", ["name"], " · niewysłana"],
-  "c7e86071839b4283": "Przywróć mój poprzedni szkic",
-  "538be910e3d45829": "Zachowaj na później",
-  "ab8efdbde1290967": ["Zapisana poprawka do uwag: ", ["name"]],
-  "95859da36272e4b6": "Wróć do poprawki",
-  "8d0f901048fdfbec": "Twój poprzedni szkic nadal tu jest",
-  "38cff4f1fa314e4a": "Przywróć",
-  "f6930c28aa74be57": ["Nie udało się zatrzymać: ", ["name"]],
-  "c3ad4f423ff0a205": "Poprawka w Twoim szkicu",
-  "e8638cd5a42d6e8a": "Przygotuj poprawkę",
-  "cd4dfd359217397e": ["Napraw problemy zgłoszone przez ", ["name"], "."],
-  "318bf9ff411ecb99": "Wszystkie zmiany",
-  "97e8b9751089c151": ["Skup się na ", ["path"], "."],
-  "7de11cf2349b197c": "Sprawdź ponownie",
-  "9f25feb90583ab95": "Otwórz ponownie",
-  "90a416bea066cb6d": "Zapytaj ponownie",
-  "88aaedb3d10d33fe": "Cytuj w szkicu",
-  "108a31f698f91829": "Zapamiętaj regułę",
-  "13c37d55ce66ff48": "Zatrzymaj",
-  "6869d01fd26b8ca4": "Nie udało się zapisać reguły.",
-  "132c1b4299ebd03f": "Nie udało się cofnąć reguły.",
-  "527df2d87d96b93f": "Zmiany w parserze wymagają testu regresji",
-  "b029e04d2116ec74": "Każdy agent w tym projekcie może to przywołać. Zapomnij w Ustawienia → Pamięć.",
-  "5fc3d5136d465c74": "Zapisano dla tego projektu.",
-  "e951189a0827a28d": ["Od: ", ["name"], ":"],
-  "f63e1ba340a697c0": "Zapisz regułę",
   "2ac326714c36ea39": "Zatrzymaj",
   "c5385a5c132bc69a": "Przestać udostępniać?",
   "cbd275d81dc7eb35": "Gość straci dostęp, a link przestanie działać.",
@@ -4253,6 +4020,15 @@
   "4cf9f622f256004d": "Brak folderu roboczego",
   "16b4c53c12aac779": "Wybierz folder",
   "82bae19370780d87": "Sprawdź ponownie",
+  "0019e97b2f3494a0": "Włącz",
+  "143155b9fbfe5d8b": "Serwery z własnych konfiguracji Twoich agentów. Dodaj je do Praxis w wersji webowej lub na komputerze.",
+  "9f91196ac3d30cab": "Odczytywanie konfiguracji agentów…",
+  "8deba54eb5e045d1": "Nie udało się odczytać konfiguracji agentów",
+  "c0de756bfd28035a": "Nie znaleziono serwerów MCP",
+  "db6d9be9e4adf903": "Żaden z Claude, Codex, Grok Build, Kiro, Antigravity ani fx nie wymienia serwera w swojej konfiguracji.",
+  "5b58929ccaaf1135": "Transport SSE",
+  "d119d748e04dbe13": "Dodane",
+  "cef1b6a90a93731d": "Nieobsługiwany",
   "fcd156036dc2d6e9": "Nie udało się zmienić obszaru roboczego.",
   "771498d98b72af60": "Ten wątek będzie kontynuowany w pustym folderze. Historia rozmowy zostanie tutaj.",
   "c2998382ff71411f": "Historia rozmowy zostanie w wątku. Pliki pozostaną w bieżącym folderze.",
@@ -4503,7 +4279,6 @@
   "71c5c59d780cc21a": "Transkrypcja głosowa nie powiodła się.",
   "d5c3087874b4aaba": "Nie udało się wysłać odpowiedzi",
   "a39bd5adbd093b60": "Potrzebuje Ciebie",
-  "d468c34ed4d4c170": ["asked ", ["time"]],
   "b309ef79a47395cb": "Dlaczego, w jednym zdaniu. Towarzyszy dowolnej odpowiedzi, którą wybierzesz.",
   "2aba4111ef8b63ea": [["choice"], " needs a reason."],
   "c1b3a8d67bf48697": "Najpierw zapytaj agenta",
@@ -4519,7 +4294,6 @@
   "c5b5baa12282ba8b": "Nie może kontynuować, dopóki jego wersja workflow nie zostanie ponownie zarejestrowana.",
   "3c1a42111c032ddc": "Czeka, aż je wznowisz.",
   "a5c7dbc7c3a4452d": "Próbuje ponownie samodzielnie, albo wznowić je teraz.",
-  "9c37dfce9fdbb448": [["workflow"], " · started ", ["time"]],
   "cc1e7cb932c643db": "Ładowanie kroków uruchomienia…",
   "2f5a7fc2b59e90be": "Ładowanie uruchomienia…",
   "1560ba9b106abab6": "Nie udało się załadować uruchomienia",
@@ -4532,9 +4306,6 @@
   "6f9212ed860d178f": "Gotowe",
   "8594db67359d5fac": ["Odpowiedziano ", ["choice"]],
   "65ce18ed9e68a629": ["Odpowiedziano ", ["choice"], ": ", ["reason"]],
-  "366e81c3514df129": ["by you, ", ["time"]],
-  "71c95a5976a3f601": ["answered ", ["time"]],
-  "2f09590a7f4f03e3": ["by ", ["who"], ", ", ["time"]],
   "cd29db2808e23bcb": ["Wycofane przez ", ["by"], "."],
   "f6f26af74f5e9ec3": ["Wycofane przez ", ["by"], ": ", ["reason"]],
   "5cf1711f75abaf49": "Oglądaj na żywo",
@@ -4860,11 +4631,6 @@
   "ece7c59acc26a52f": "Rozwiązywanie delt",
   "72ff7998c0bc5796": "Wykonywanie checkoutu plików",
   "f999afca00c8768e": "Zastój",
-  "2c33054434377375": [["organization"], " zarządza aktualizacjami Praxis."],
-  "aed1fcff9131d2da": [
-    ["organization"],
-    " zarządza aktualizacjami Praxis. Instalować można tylko stabilne wydania."
-  ],
   "78f24f0bffc911e5": [["organization"], " ogranicza wątki do trybu Nadzorowany."],
   "3d01047596ba4f86": [
     ["organization"],
@@ -4881,7 +4647,6 @@
     ["organization"],
     " nie zezwala na łączenie z innych urządzeń."
   ],
-  "fd25b1b01d86653f": ["Polityka ", ["organization"], " nie zezwala na Praxis Connect."],
   "ce3cd163937e0408": ["Polityka ", ["organization"], " nie zezwala na zadania webhooków."],
   "dd55ffa14363ed2b": [
     "Polityka ",
@@ -4898,13 +4663,6 @@
     ["organization"],
     " nie pozwala na polecenia układu worktree projektów."
   ],
-  "523889e57726dc79": [
-    "Przygotowuj kontekst, gdy agent pracuje z ",
-    ["providers"],
-    ". W przypadku ",
-    ["openCode"],
-    " zmiany zaczną obowiązywać przy następnym uruchomieniu serwera przez Praxis. W testach Codex przerwy skróciły się z 7–8 sekund do około 20 ms. Codex wymaga zdalnej kompakcji v2 i stosuje zmiany od następnej tury."
-  ],
   "5d32a2f2dc3fa825": "Użyj domyślnych",
   "9166fb07e13f1ba7": "Gdy wrócisz",
   "6df173423afc9e8e": "Zanim wygaśnie cache (beta)",
@@ -4912,7 +4670,6 @@
   "173fdc5b4643db9d": "Nie zainstalowano na tej maszynie.",
   "844111bf06abda7b": "Potrzebuje dostępu do Keychain, aby odczytać swoje pliki cookie.",
   "5200d1e06ba2b6af": "Brak klucza szyfrowania w Twoim Keychain. Zaloguj się raz w tej przeglądarce, a potem spróbuj ponownie.",
-  "185ef964c3e75a55": "Nadaj Praxis pełny dostęp do dysku w Ustawieniach systemowych → Poufność i bezpieczeństwo, a potem spróbuj ponownie.",
   "0014fd338f658c7e": "Najpierw zamknij przeglądarkę, aby można było odczytać jej bazę plików cookie.",
   "a9c9b92f663fa340": "Import z tej przeglądarki nie jest możliwy na tej platformie.",
   "d8429a8868b599d8": "Nie udało się uzyskać dostępu do systemowego magazynu kluczy. Upewnij się, że magazyn kluczy pulpitu działa i jest odblokowany, a potem spróbuj ponownie.",
@@ -6384,54 +6141,6 @@
       }
     ]
   ],
-  "8b2a4968c3a77753": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Napisano ", ["count"], " raport opinii Praxis"],
-        "few": ["Napisano ", ["count"], " raporty opinii Praxis"],
-        "many": ["Napisano ", ["count"], " raportów opinii Praxis"],
-        "other": ["Napisano ", ["count"], " raportu opinii Praxis"]
-      }
-    ]
-  ],
-  "049b669370aa869e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Próbowano napisać ", ["count"], " raport opinii Praxis"],
-        "few": ["Próbowano napisać ", ["count"], " raporty opinii Praxis"],
-        "many": ["Próbowano napisać ", ["count"], " raportów opinii Praxis"],
-        "other": ["Próbowano napisać ", ["count"], " raportu opinii Praxis"]
-      }
-    ]
-  ],
-  "0d05bb3933ac49ed": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Przeszukano narzędzia Praxis ", ["count"], " raz"],
-        "few": ["Przeszukano narzędzia Praxis ", ["count"], " razy"],
-        "many": ["Przeszukano narzędzia Praxis ", ["count"], " razy"],
-        "other": ["Przeszukano narzędzia Praxis ", ["count"], " razy"]
-      }
-    ]
-  ],
-  "4e73a02f2df25e43": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Próbowano przeszukać narzędzia Praxis ", ["count"], " raz"],
-        "few": ["Próbowano przeszukać narzędzia Praxis ", ["count"], " razy"],
-        "many": ["Próbowano przeszukać narzędzia Praxis ", ["count"], " razy"],
-        "other": ["Próbowano przeszukać narzędzia Praxis ", ["count"], " razy"]
-      }
-    ]
-  ],
   "8c1d2bab52241228": [
     [
       "count",
@@ -7005,26 +6714,6 @@
         "many": ["Próbowano użyć sterowania urządzeniem ", ["count"], " razy"],
         "one": ["Próbowano użyć sterowania urządzeniem ", ["count"], " raz"],
         "other": ["Próbowano użyć sterowania urządzeniem ", ["count"], " razy"]
-      }
-    ]
-  ],
-  "84b62d969ad8102a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Used computer controls ", ["count"], " time"],
-        "other": ["Used computer controls ", ["count"], " times"]
-      }
-    ]
-  ],
-  "3367ba3a1439e17b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to use computer controls ", ["count"], " time"],
-        "other": ["Tried to use computer controls ", ["count"], " times"]
       }
     ]
   ],
@@ -8139,12 +7828,6 @@
       }
     ]
   ],
-  "0da7f2a3e3669f32": "Searched memory",
-  "c67d1a746d54eb0c": "Searching memory",
-  "768f96be629120e9": "Proposed a memory",
-  "2c56ec1c13811096": "Proposing a memory",
-  "5abe08ad0c3adba3": "Corrected a memory",
-  "2e62410d44bc3ed7": "Correcting a memory",
   "9f218771174cc38d": "Monogram",
   "e6923dd37872e51a": "Szary",
   "f49d6ba6c406a5f7": "Czerwony",
@@ -8186,6 +7869,31 @@
   "b069ded57ef01684": "Przejrzyj teksty wprowadzenia",
   "01f591cca48d38b4": "Przenieś edytor na nowe API",
   "10205cfa484b5416": "Sprawdź, dlaczego pasek boczny skacze przy zmianie rozmiaru okna w widoku podzielonym",
+  "cbf47c59b0ae22c4": "Zalogowano",
+  "a41f942a5d5544d7": "Wymagają logowania",
+  "c7b3ae5f93e6f973": "Inne serwery",
+  "e68dd637d9cfef4e": "Brama MCP jest wyłączona, więc nie możesz się tu zalogować.",
+  "ebdbdde697bb064d": "Brama MCP jest wyłączona, więc agenci nie korzystają z tych logowań.",
+  "8fe865d8891b046f": "Brama MCP jest wyłączona. Włącz ją w Laboratorium, aby korzystać tu z logowań.",
+  "62f675cebd956a18": "Wyłączony",
+  "a5da1fbd17b11cee": "Wyłączony w ustawieniach. Praxis nadal przechowuje logowanie.",
+  "0462bb0803bc46c8": "Lokalne",
+  "3102fb5cc90c5368": "Działa na tym komputerze. Praxis nadal przechowuje logowanie.",
+  "4fb23f60717d69d3": "Zwykłe HTTP",
+  "d88c317ae14238cd": "Nieszyfrowane HTTP do innego komputera; Praxis nie wyśle tam logowania. Praxis nadal przechowuje logowanie.",
+  "500ee9f256ddaf2f": "Niezaufany certyfikat",
+  "040657521825594f": "Podczas sprawdzania opcji logowania Praxis nie mógł zweryfikować certyfikatu TLS serwera MCP. Jeśli korzystasz z prywatnego urzędu certyfikacji, ustaw NODE_EXTRA_CA_CERTS na ścieżkę do jego pliku PEM i uruchom ponownie serwer Praxis.",
+  "eb18941d08cbd941": "Nieosiągalne",
+  "56f2dbd498ad43c7": "Nie udało się z nim połączyć, aby sprawdzić logowanie.",
+  "6e26e63dc5feafca": "Używa nagłówków",
+  "2c61b7165fa9c4bb": "Używa ustawionych tu nagłówków. Każdy agent w tym projekcie go dostaje.",
+  "f32721eb9465ffc3": "Używa ustawionych tu nagłówków. Każdy agent go dostaje.",
+  "599789f783e8fee1": "Bez logowania",
+  "c81395b5770debd2": "Nie wymaga logowania. Każdy agent w tym projekcie go dostaje.",
+  "9eac33b5dfe37339": "Nie wymaga logowania. Każdy agent go dostaje.",
+  "ad480c858a398334": "Działa na tym komputerze.",
+  "f51e39340dd70138": "Nieszyfrowane HTTP do innego komputera; Praxis nie wyśle tam logowania.",
+  "87f474254f5564fe": "Wyłączony w ustawieniach.",
   "d6064ab3de2ceb9b": "Zapomnieć tę próbę wysłania?",
   "95f6e6eb39eb739a": "Nie potwierdzono dostarczenia wiadomości. Pierwotna wiadomość może jeszcze dotrzeć.",
   "5862b59a59f2ffb3": "Wersja robocza zostanie tutaj. Jeśli zapomnisz tę próbę, ponowne wysłanie rozpocznie osobny czat boczny.",
@@ -8193,9 +7901,6 @@
   "01072a167f10eb08": "Kompaktowanie…",
   "cd7b04b6cf312a8e": "Automatycznie skompaktowano przed wygaśnięciem cache",
   "29996e99c60908c9": "Skompaktowano kontekst przed wysłaniem",
-  "7164130e63066789": "Połącz to środowisko z Praxis Connect, aby uzyskać publiczny URL.",
-  "99583be87abbfb7b": "Tylko ten komputer może wywołać ten adres. Połącz Praxis Connect, aby uzyskać publiczny URL.",
-  "c1f6ea91fd3c196c": "Działa wszędzie tam, gdzie adres tego środowiska jest osiągalny, na przykład przez Tailscale lub własny proxy. Połącz Praxis Connect, aby uzyskać publiczny URL.",
   "50bf2c8a1914d74d": "Nie jest już zarejestrowany na tym serwerze",
   "ff740b9a85183f7a": "Uruchamia się jako część innych workflowów",
   "3a22d6e521b377c5": "Uruchomione ręcznie",
@@ -8242,7 +7947,6 @@
   ],
   "f2364cf2e915fb11": "Nie udało się utworzyć dowodu autoryzacji websocket.",
   "fa218ed09d743bea": "Twoje logowanie do chmury się zmieniło. Zaloguj się ponownie, aby autoryzować środowisko.",
-  "997f15b6ef19f390": "Oczekiwanie na wczytanie logowania Praxis Connect.",
   "84d2e00915e85ac4": "Nie udało się utworzyć dowodu autoryzacji środowiska.",
   "bb92b468263bf828": "Nie udało się wczytać klucza autoryzacji środowiska.",
   "10a08bee0ec77b65": "Przekroczono limit czasu odnawiania poświadczenia środowiska.",
@@ -8251,38 +7955,22 @@
     ["host"],
     "."
   ],
-  "5793add4728d5e1b": [
-    "Ten klient wymaga nowszego serwera. Zaktualizuj Praxis na ",
-    ["host"],
-    ", aby się połączyć."
-  ],
   "061db4286660c980": "To urządzenie jest offline",
-  "bd16d14a7628eac3": "To urządzenie nadal wczytuje swoje logowanie Praxis Connect",
   "bc1e9f13486ec3a5": [["host"], " czeka, aż ktoś zatwierdzi to urządzenie"],
-  "553b93d52a289553": [["host"], " uruchamia starszy Praxis"],
   "1264a8595d7f54c0": "Zegar tego urządzenia się rozjechał",
   "9cb566bb725d2984": ["Tunel ", ["host"], " jest nadal konfigurowany"],
-  "675b44e310ffbd34": ["Praxis Connect nie jest włączony dla ", ["host"]],
   "ec84381209552a7a": ["Tunel ", ["host"], " jest offline"],
-  "b34a27904481f7d0": ["Tunel działa, ale Praxis na ", ["host"], " nie odpowiedział"],
-  "040ddaef102937f2": ["Praxis na ", ["host"], " wysłał nieoczekiwaną odpowiedź"],
   "1eaee247ae41504e": ["Adres tunelu ", ["host"], " nie został rozstrzygnięty"],
   "e10f24b8aaffb6cc": ["Bezpieczne połączenie z tunelem ", ["host"], " nie powiodło się"],
   "89afd6fd3f7e1da0": ["Tunel ", ["host"], " odrzucił połączenie"],
   "b55a208cde6310e5": [["host"], " nie odpowiedział na czas"],
   "0e7c41f9168ff3d4": "To urządzenie nie mogło przygotować połączenia",
-  "c1ecf5311e936b95": "Praxis Connect nie zaakceptował logowania tego urządzenia",
-  "2c48f9f3f6f416e7": "To urządzenie nie może się połączyć z Praxis Connect",
   "8f820ec6dbabefd2": ["To urządzenie nie może się połączyć z tunelem ", ["host"]],
-  "9b18d3f9918801f4": ["Praxis Connect nie mógł połączyć się z tunelem ", ["host"]],
   "bb54c41bcdcd711b": [
     "Na ",
     ["host"],
     " sprawdź Ustawienia > Udostępnianie i dostęp lub uruchom `t3 connect status`."
   ],
-  "afa8be211a62de8b": "Połącz to urządzenie z internetem. Praxis połączy się ponownie sam.",
-  "7acd62f735e37aa7": "Odczekaj chwilę. Praxis ponowi próbę sam.",
-  "f639728ff7cf76a8": "Jeśli będzie dalej czekać, odśwież lub zrestartuj Praxis na tym urządzeniu.",
   "d8acbd125d2486c5": [
     "Na urządzeniu już połączonym z ",
     ["host"],
@@ -8302,42 +7990,26 @@
     ["host"],
     "."
   ],
-  "783705b7b06f389b": ["Zaktualizuj Praxis na ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Włącz automatyczną datę i godzinę na tym urządzeniu oraz na ",
     ["host"],
     ", a potem spróbuj ponownie."
   ],
-  "d4b2ea9dfb4a9f69": [
-    "Sesja tego urządzenia na ",
-    ["host"],
-    " wygasła. Spróbuj ponownie albo wyloguj się z Praxis Connect i zaloguj się ponownie."
-  ],
   "e3f82d69d5f4af68": "Jeśli problem się powtarza, skopiuj diagnostykę i zgłoś to.",
-  "4ad971cd942785ce": ["Upewnij się, że ", ["host"], " nie śpi i że działa na nim Praxis."],
   "39eb7a38b5f05efa": [
     "VPN lub węzeł wyjściowy Tailscale na ",
     ["host"],
     " może blokować tunel (port 7844). Wyłącz go albo zezwól na tunel."
   ],
-  "a6cc30ab30d7ec2f": ["Otwórz lub zrestartuj Praxis na ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Upewnij się, że ", ["host"], " nie śpi i jest online."],
-  "f60533e5775dce8c": "Zrestartuj Praxis na tym urządzeniu.",
   "a06bdd94d9a766d7": [
     "Jeśli problem się powtarza, usuń ",
     ["host"],
     " z tego urządzenia i dodaj ponownie."
   ],
-  "3d22ecccd48b96d4": "Wyloguj się z Praxis Connect i zaloguj ponownie.",
   "e074b845dd506894": "Sprawdź połączenie internetowe tego urządzenia.",
-  "9dc3707972106086": "VPN, firewall lub bloker reklam na tym urządzeniu może blokować Praxis Connect.",
   "78e71c35396e1200": "VPN, firewall lub filtr DNS na tym urządzeniu może blokować tunel.",
   "1a91e028fcc66d25": "Spróbuj innej sieci lub dodaj bezpośrednią trasę, np. adres Tailscale.",
-  "ec161bdc2c499dcd": [
-    "Logowanie tego urządzenia do ",
-    ["host"],
-    " nie przyznaje wymaganego dostępu. Spróbuj ponownie albo wyloguj się z Praxis Connect i zaloguj się ponownie."
-  ],
   "a13e24621d73dee1": [
     "Logowanie tego urządzenia do ",
     ["host"],
@@ -8345,10 +8017,8 @@
     ["host"],
     "."
   ],
-  "9e587b764a2789f8": ["Upewnij się, że Praxis działa na ", ["host"], "."],
   "908211dc25baaa25": "Spróbuj ponownie. Jeśli problem się powtarza, skopiuj diagnostykę.",
   "febd60fc49e52e52": ["Tunel ", ["host"]],
-  "f797f545509e8f86": ["Praxis na ", ["host"]],
   "19525502f7f9d83d": "Przyczyna",
   "142615b813f083e3": "Status HTTP",
   "5097e97ca9105f0b": "Próby",
@@ -8362,13 +8032,6 @@
   "1a0b465bc6ae14a6": [["host"], " nie odpowiedział na żadnej zapisanej trasie."],
   "f5ab5f07f6647836": ["Profil połączenia ", ["connectionId"], " jest niedostępny."],
   "1b71a62f4551088c": ["Poświadczenie połączenia ", ["connectionId"], " jest niedostępne."],
-  "197bfe500f642f41": [
-    "Ten adres prowadzi teraz do innej instalacji Praxis (",
-    ["actual"],
-    ", nie ",
-    ["expected"],
-    "). Usuń to połączenie i dodaj je ponownie."
-  ],
   "6a7eefcdebd51956": "Poświadczenie środowiska jest nieprawidłowe.",
   "0a923bdf389555ac": "Poświadczenie środowiska nie przyznaje wymaganego dostępu.",
   "b554ce38015db36b": "Środowisko odrzuciło żądanie uwierzytelnienia.",
@@ -8392,23 +8055,15 @@
     ],
     ")."
   ],
-  "da575987fa874c30": ["Praxis na ", ["host"], " był zbyt zajęty, żeby odpowiedzieć."],
   "8abbb805af80b2a5": "Dane parowania są nieprawidłowe.",
   "f0d1a3ad1f6a872f": [
     "Ten adres prowadzi do ",
     ["host"],
     ", innej maszyny. Dodaj go jako osobne środowisko."
   ],
-  "0409477cde9de681": "Bezpośrednio można sparować tylko adres znaleziony przez Praxis Connect.",
   "9e0bfb0117e752dd": "URL środowiska jest nieprawidłowy.",
   "78b74c9039fcde9a": "Edytować można tylko środowiska z zapisanym bearer.",
   "3aebd53b885b54da": "Zapisane poświadczenie bearer jest niedostępne.",
-  "139c40983abd91d9": [
-    "Zaktualizuj Praxis na ",
-    ["host"],
-    " ręcznie; nie może zaktualizować się sam."
-  ],
-  "4baafdc2b3b8d364": [["host"], " nie wrócił na zgodnej wersji Praxis."],
   "967e098b5f1cd486": "Dostępny",
   "e5178e2feb17b236": "Łączenie...",
   "fc6c336587b4276a": "Oczekiwanie na zatwierdzenie na hoście",
@@ -8476,7 +8131,6 @@
   "4f334daae8d6f5fd": "Ta przeglądarka nie potrafi odbierać strumienia WebRTC urządzenia.",
   "f1b60a28c714227b": "Ta przeglądarka nie potrafi dekodować strumienia Androida (WebCodecs niedostępne).",
   "65dacd78e64ee408": "Ta przeglądarka nie potrafi dekodować strumienia tego urządzenia (WebCodecs niedostępne).",
-  "0e64e8dab018ea47": "Twój DNS lub firewall może blokować Praxis Connect. Spróbuj innej sieci, np. innego Wi-Fi lub danych komórkowych.",
   "6fe2a1d2cdd2b639": "Może być przeciążony, uśpiony lub poza siecią.",
   "94bf1f38fc8b649e": [["host"], " nie potwierdził wiadomości w ciągu 60 sekund."],
   "43f8b64a91308514": "Git URL",
@@ -8511,9 +8165,6 @@
   "c0f95819f7b40c4a": "Relay odrzucił uwierzytelnione żądanie.",
   "d97bd3895f42af39": "Relay odrzucił wygasły dowód linku środowiska.",
   "ef1c3cc4ca798ef0": ["Relay odrzucił dowód linku środowiska (", ["reason"], ")."],
-  "8b62a37d0da0c45e": "Relay nie ma aktywnego linku dla tego środowiska. Jeśli został wyrejestrowany z Praxis Connect, połącz go ponownie na tej maszynie.",
-  "262e1a357b164bd6": "Tunel Praxis Connect tego środowiska jest nadal konfigurowany.",
-  "4bfac8ecbac00e5e": "To środowisko jest połączone tylko do publikowania aktywności agentów, więc nie może przyjmować połączeń. Na tym komputerze otwórz Ustawienia > Udostępnianie i dostęp i włącz Praxis Connect.",
   "0185144978496216": ["Relay odrzucił żądanie połączenia środowiska (", ["reason"], ")."],
   "7862e9408c2e2094": "Relay odrzucił żądanie połączenia środowiska.",
   "a7ae4d73f8f95762": ["Relay nie mógł dotrzeć do punktu końcowego środowiska (", ["reason"], ")."],
@@ -8531,15 +8182,6 @@
     ["reason"],
     ")."
   ],
-  "1a3c8385dd0feecf": [
-    "Relay odmówił połączenia: to konto ma już swoje maksimum ",
-    ["maxTunnels"],
-    " zarządzanych tuneli. Odłącz środowisko albo podepnij płatne konto T3 Chat w ustawieniach konta Praxis Connect na webie lub desktopie. Pro podnosi domyślny limit do ",
-    ["pro"],
-    ", a Premier do ",
-    ["premier"],
-    "."
-  ],
   "393dd3ea657c1ffd": [
     "Relay odmówił połączenia: to konto ma już swoje maksimum ",
     ["maxTunnels"],
@@ -8550,7 +8192,6 @@
   "95690dfe04bff138": ["Relay napotkał błąd wewnętrzny (", ["reason"], ")."],
   "451052f59781a678": "Relay przekroczył limit czasu przed zakończeniem żądania (HTTP 504). Spróbuj ponownie za kilka minut. Jeśli problem się powtarza, skopiuj identyfikator trace'a przy zgłaszaniu.",
   "cd1b7f7fe4209f60": ["Relay zwrócił nieoczekiwany HTTP ", ["status"], "."],
-  "51d6ecd1311603ef": "Był offline przez jakiś czas, więc jego tunel Praxis Connect został usunięty. Uruchom Praxis na tym komputerze i zaktualizuj go do najnowszej wersji, aby połączyć ponownie.",
   "2047a3b7ca77f365": "Nie udało się wczytać klucza dowodu DPoP relaya.",
   "9516251633488486": "Przekroczono limit czasu wymiany tokena dostępu DPoP relaya.",
   "1860144bdea16f13": "Przekroczono limit czasu wypisywania środowisk relaya.",
@@ -8601,15 +8242,6 @@
   "732a89aba392f0e2": "Relay nadał nieoczekiwane zakresy tokena dostępu DPoP.",
   "5f452876d6f22e93": "Nie udało się utworzyć dowodu DPoP tokena relaya.",
   "5ccb5d6ac62fb4c4": "Nie udało się utworzyć dowodu DPoP żądania relaya.",
-  "7589744bcc8b07e1": "Nie udało się uzyskać tokena sesji Praxis Connect.",
-  "13637fff1862030c": "Przekroczono limit czasu uzyskiwania tokena sesji Praxis Connect.",
-  "effcdc4d3365b5f9": "Token sesji Praxis Connect jest niedostępny.",
-  "c65ecd77ae980f68": "Zaloguj się do Praxis Connect przed wyrejestrowaniem środowiska.",
-  "565bdd2c7ea36e41": "Zaloguj się do Praxis Connect przed połączeniem T3 Chat.",
-  "734be98dab2bdac9": "Zaloguj się do Praxis Connect przed odłączeniem T3 Chat.",
-  "254f3eb029861eda": "Zaloguj się do Praxis Connect, zanim dodasz lub odrzucisz komputer.",
-  "d8534d17f43e0260": "Zaloguj się do Praxis Connect przed wczytaniem danych relaya.",
-  "80d0ba5d5d81c82b": "Nie udało się wczytać danych Praxis Connect.",
   "3d04fa76db44a4c8": ["To połączenie wymaga ", ["scope"], "."],
   "849d98121b8e81c5": [["host"], " nie jest połączony."],
   "0521142bfed308ba": [
@@ -8666,42 +8298,25 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' przekracza limit załącznika ", ["size"], "."],
-  "c88e416e195a76ea": "Badania",
-  "2fac243f856980a5": "Sprawdza założenia u źródła i wskazuje brakujące dowody.",
-  "e002d134b0d20b74": "Analizuje kolejne kroki i wykrywa niejasne stany.",
-  "5966573b38ef7f32": "Przewodnik szlaku",
-  "d11941faa1c53e04": "Nocna zmiana",
-  "1ce61e57cc47b784": "Marzenie",
-  "e8f788aa0668b804": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " boty czekają na Ciebie"],
-        "many": [["count"], " botów czeka na Ciebie"],
-        "one": [["count"], " bot czeka na Ciebie"],
-        "other": [["count"], " bota czeka na Ciebie"]
-      }
-    ]
+  "7b47cab68ea2ef52": [
+    "'",
+    ["name"],
+    "' przekracza limit załącznika ",
+    ["limit"],
+    " MB przez Praxis Connect. Połącz się przez LAN lub Tailscale, aby załączać pliki do ",
+    ["directLimit"],
+    " GB."
   ],
-  "dceb5b99f6e29773": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " boty skończyły"],
-        "many": [["count"], " botów skończyło"],
-        "one": [["count"], " bot skończył"],
-        "other": [["count"], " bota skończyło"]
-      }
-    ]
+  "41bbc658cf19dbe0": [
+    "'",
+    ["name"],
+    "' przekracza limit załącznika ",
+    ["limit"],
+    " MB dla tego połączenia. Połącz się przez LAN lub Tailscale, aby załączać pliki do ",
+    ["directLimit"],
+    " GB."
   ],
-  "28555ec9ed1429cb": "Czeka na Ciebie",
-  "9fdb48755e45bced": "Nie ukończył",
-  "7c5d0fa56eac3ba0": "Gotowe",
-  "cc3d010d1b665183": "Preferowany orkiestrator",
   "b4761d662bed1fc9": "Nie można utworzyć forka z ostatniej odpowiedzi.",
-  "57751c18098ce5bc": "Nie udało się dotrzeć do tego środowiska przez Praxis Connect z tego konta.",
   "2cab5cc58b8bf952": "Wersje narzędzi urządzenia nie zostały sprawdzone.",
   "faf9a54c3da0cfa0": "Centrum urządzeń",
   "dd60f32ec278b01d": "Narzędzia agenta",
@@ -8727,7 +8342,6 @@
   "805d4132c9755233": "Wersje nie zostały sprawdzone. Połącz hosta ponownie i sprawdź wersje.",
   "ee8f10f9673d9aa2": "Aktualizacja oczekuje. Wymagane narzędzia zainstalują się automatycznie przy następnym użyciu. Host potrzebuje dostępu do sieci; starsza instalacja nie jest używana jako zapas.",
   "97ecf466ac79272d": "Wymagane narzędzia instalują się automatycznie w razie potrzeby. Sprawdzanie wersji niczego nie instaluje ani nie uruchamia.",
-  "f305f4dfe68567b5": "Serwer Praxis tego środowiska wybiera wersje narzędzi urządzeń dla siebie i swoich hostów SSH. Zaktualizuj ten serwer, aby otrzymać nowsze wersje narzędzi; aktualizacja samej przeglądarki lub aplikacji mobilnej nie aktualizuje zdalnego serwera.",
   "eb6ece736b73c30b": "Brak podpisującego DPoP do autoryzacji żądania środowiska.",
   "1cc3606699b32265": "Nie udało się utworzyć dowodu autoryzacji żądania środowiska.",
   "b99d23b1147d1483": "Brak usługi autoryzacji relaya dla żądania środowiska.",
@@ -8950,7 +8564,6 @@
   "16fdda75ed209332": "Środowisko nie ma sesji.",
   "73697a9ce78c8797": "Środowisko źródłowe nie jest połączone.",
   "a4737907fab5726a": "Folder dla wątków bez projektu nie dotarł jeszcze na to urządzenie. Spróbuj ponownie.",
-  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "c4b7304c1507325a": [
     [
       "count",
@@ -8980,8 +8593,6 @@
   "94e485621988ab44": ["Ścieżka: ", ["path"]],
   "ff56417bdb195448": ["Środowisko: ", ["environment"]],
   "d4c2ae84e841347e": ["To usuwa ", ["count"], " zgrupowanych wpisów projektów."],
-  "d66e68da7dc5818f": "Te wątki i wszystkie zarchiwizowane wątki zostają usunięte z Praxis. Sesje dostawców są zachowane.",
-  "46ee801d8de4768b": "Wszystkie zarchiwizowane wątki zostają usunięte z Praxis. Sesje dostawców są zachowane.",
   "bebcd316dae945d9": "To usuwa tylko wpisy projektów, a nie pliki na dysku.",
   "35dbd4fa0d95b57e": "Inne wpisy w tym zgrupowanym projekcie pozostają bez zmian.",
   "0e54bead1984a4c7": "Tej akcji nie można cofnąć.",
@@ -9046,7 +8657,6 @@
     "."
   ],
   "bea831d808c58a30": "Aktualizacja serwera nie powiodła się:",
-  "7315754d41a852ab": "Narzędzia Praxis",
   "4794fd5ae2302a97": ["Zawsze dozwolone: ", ["count"]],
   "7d58eea9b7b3617b": "Nie udało się zsynchronizować danych środowiska.",
   "1f18ce565b54190e": [
@@ -9109,28 +8719,6 @@
     ]
   ],
   "f5655e9e3559a718": "Pracuje",
-  "4b4347a583a51a97": "Wymaga uwagi",
-  "302a179ca7787f5d": "Rozpocznij rozmowę",
-  "837993cecee361ca": "Rozmowa",
-  "39ca429594006f6c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " pomocnik"],
-        "few": [["count"], " pomocników"],
-        "many": [["count"], " pomocników"],
-        "other": [["count"], " pomocnika"]
-      }
-    ]
-  ],
-  "eb1d69a88a5ee915": "Brak botów",
-  "a7fa3bb3284419c4": "Nieprzypisane",
-  "37fd58e0247d4c48": "Używaj botów",
-  "8b64cd9f267a034b": "Wyłączenie ukrywa boty, przeglądy, wzmianki i towarzysza. Twoje wątki, szkice i boty zostają bez zmian.",
-  "35b0c26048706eed": "Bot towarzysz",
-  "e0a46dc841b9886b": "Pokazuj w wątkach",
-  "80c5f47f5da22747": "Trzymaj bota nad rozmową. Przeciągnij go w dowolne miejsce i dotknij, aby się pobawić.",
   "8f87dd57633cf866": "Wymaga zatwierdzenia",
   "775c4a4f12684201": "Wymaga Twojego wkładu",
   "7648cd8201317d85": "Nieudane",
@@ -9204,20 +8792,6 @@
       "v": "v"
     }
   ],
-  "5abb554ea475a149": "Boty w tym wątku",
-  "b84ba0802d9f2199": "Nie proponuj przeglądu tych zmian",
-  "f5363e1c49247021": "Odrzuć zapisaną poprawkę",
-  "fc0b0e6957c5b1ac": "Odrzuć mój poprzedni szkic",
-  "80413a510d15c049": ["Odrzuć ", ["name"]],
-  "a1141cdc78e20ca5": ["Otwórz wątek bota ", ["name"]],
-  "32906eedaf3f26c6": ["Zatrzymaj: ", ["name"]],
-  "871a23ac9044dbae": "Reguła",
-  "adf8df0b792cc36d": "Poprawka w Twoim szkicu",
-  "8331d79daa667f28": "Nie ma jeszcze odpowiedzi. Otwórz wątek, aby śledzić postęp.",
-  "b3e966bd0169753c": "Nie zostawił odpowiedzi.",
-  "3e38e9914c88bb47": "Ładowanie całej odpowiedzi…",
-  "07652af3910ce0dc": "Każdy agent w tym projekcie może to przywołać. Zapomnij w Ustawienia → Pamięć.",
-  "bf50d76ad2903397": "Zapisano dla tego projektu.",
   "3e1325a7c4923f84": "Czeka na ciebie",
   "94d9357656f20c22": ["Czeka na ciebie · ", ["tasks"]],
   "d0a56145cb89b208": "Oczekiwanie na subagenta",
@@ -9259,20 +8833,8 @@
     "`"
   ],
   "a1dbcb6bfbe48af8": ["Nie udało się wysłać informacji zwrotnej do OpenAI.\n\n", ["errorMessage"]],
-  "7c3356f5c9b20257": "<1 min",
   "99176868269d7231": "Więcej",
-  "a8c85cb7b6deb343": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [", ", ["count"], " potrzebuje cię"],
-        "few": [", ", ["count"], " potrzebują cię"],
-        "many": [", ", ["count"], " potrzebuje cię"],
-        "other": [", ", ["count"], " potrzebuje cię"]
-      }
-    ]
-  ],
+  "945d51eefb352167": "Gość wysłał wiadomość do tego wątku. Przejrzyj ją, zanim uśpisz wątek.",
   "9d8419ae066f8832": "Zmień kolejność",
   "912fa18b4e5bb780": "Cofnij dokończenie",
   "1fd83569bffef27c": "Obudź",
@@ -9298,7 +8860,6 @@
   "86fd5e56fce46f08": "Skonfigurowany hook",
   "983f531acc51c3c2": "Dlaczego pojawiło się to pytanie?",
   "2f74dfe54d8347e3": "Pełny dostęp pomija zatwierdzenia, ale reguła pytania we własnych ustawieniach agenta pasuje do tej akcji, więc nadal pyta. Usuń lub zawęź tę regułę, aby zatrzymać te monity.",
-  "a3ce8d07c1775fc4": "Pełny dostęp pomija zatwierdzenia, ale agent nadal zatrzymuje się na kilka własnych sprawdzeń bezpieczeństwa, których żadne ustawienie nie może pominąć, np. usunięcie, którego ścieżki nie może zweryfikować. Praxis nie może ich wyłączyć, więc sprawdź żądanie i zatwierdź je, jeśli tego oczekujesz.",
   "1c7d050a23500052": [
     [
       "count",
@@ -9356,9 +8917,6 @@
   "cba52a6b34d8905d": "Bezterminowo",
   "2f6c81d757321d23": "teraz",
   "8d962e28492f3fd6": [["minutes"], " min"],
-  "937a6e46619fefa9": "Nie ma jeszcze odpowiedzi. Otwórz wątek, aby śledzić postęp.",
-  "5bdf97bd1b332553": "Nie zostawił odpowiedzi.",
-  "919fd1a2befecc04": "Ładowanie całej odpowiedzi…",
   "410d2dafa1c24692": [["hours"], " godz."],
   "82e06f1c9780e8ed": [["days"], " d."],
   "758efd84eae21704": [
@@ -10114,90 +9672,6 @@
       }
     ]
   ],
-  "7958553c3a404a19": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Utworzono wątki Praxis",
-        "declined": "Odmówiono utworzenia wątków Praxis",
-        "failed": "Nie udało się utworzyć wątków Praxis",
-        "inProgress": "Tworzenie wątków Praxis",
-        "other": "Tworzenie wątków Praxis",
-        "stopped": "Zatrzymano tworzenie wątków Praxis"
-      }
-    ]
-  ],
-  "196e7880154f6754": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Uruchomiono wątek Praxis",
-        "declined": "Odmówiono uruchomienia wątku Praxis",
-        "failed": "Nie udało się uruchomić wątku Praxis",
-        "inProgress": "Uruchamianie wątku Praxis",
-        "other": "Uruchamianie wątku Praxis",
-        "stopped": "Zatrzymano uruchamianie wątku Praxis"
-      }
-    ]
-  ],
-  "be40bffe5aa99500": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Wyświetlono listę wątków Praxis",
-        "declined": "Odmówiono wyświetlenia listy wątków Praxis",
-        "failed": "Nie udało się wyświetlić listy wątków Praxis",
-        "inProgress": "Wyświetlanie listy wątków Praxis",
-        "other": "Wyświetlanie listy wątków Praxis",
-        "stopped": "Zatrzymano wyświetlanie listy wątków Praxis"
-      }
-    ]
-  ],
-  "b69f3df9e42070a0": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Przeczytano wątek Praxis",
-        "declined": "Odmówiono przeczytania wątku Praxis",
-        "failed": "Nie udało się przeczytać wątku Praxis",
-        "inProgress": "Czytanie wątku Praxis",
-        "other": "Czytanie wątku Praxis",
-        "stopped": "Zatrzymano czytanie wątku Praxis"
-      }
-    ]
-  ],
-  "07b3876d18e4729b": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Wysłano do wątku Praxis",
-        "declined": "Odmówiono wysłania do wątku Praxis",
-        "failed": "Nie udało się wysłać do wątku Praxis",
-        "inProgress": "Wysyłanie do wątku Praxis",
-        "other": "Wysyłanie do wątku Praxis",
-        "stopped": "Zatrzymano wysyłanie do wątku Praxis"
-      }
-    ]
-  ],
-  "90f5ea8689cc1a49": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Oczekiwano na wątek Praxis",
-        "declined": "Odmówiono oczekiwania na wątek Praxis",
-        "failed": "Nie udało się doczekać na wątek Praxis",
-        "inProgress": "Oczekiwanie na wątek Praxis",
-        "other": "Oczekiwanie na wątek Praxis",
-        "stopped": "Zatrzymano oczekiwanie na wątek Praxis"
-      }
-    ]
-  ],
   "f4dc2a76137673b2": [
     [
       "status",
@@ -10223,20 +9697,6 @@
         "inProgress": "Aktualizowanie oczekiwań w tle",
         "other": "Aktualizowanie oczekiwań w tle",
         "stopped": "Zatrzymano aktualizowanie oczekiwań w tle"
-      }
-    ]
-  ],
-  "db4b72eafe09ef9f": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Zażądano przerwania wątku Praxis",
-        "declined": "Odmówiono przerwania wątku Praxis",
-        "failed": "Nie udało się przerwać wątku Praxis",
-        "inProgress": "Przerywanie wątku Praxis",
-        "other": "Przerywanie wątku Praxis",
-        "stopped": "Zatrzymano przerywanie wątku Praxis"
       }
     ]
   ],
@@ -10884,20 +10344,6 @@
       }
     ]
   ],
-  "2adb8ce43795e205": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Zaktualizowano metadane wątku Praxis",
-        "declined": "Odmówiono zaktualizowania metadanych wątku Praxis",
-        "failed": "Nie udało się zaktualizować metadanych wątku Praxis",
-        "inProgress": "Aktualizowanie metadanych wątku Praxis",
-        "other": "Aktualizowanie metadanych wątku Praxis",
-        "stopped": "Zatrzymano aktualizowanie metadanych wątku Praxis"
-      }
-    ]
-  ],
   "4324218013bcca9f": [
     [
       "status",
@@ -11262,34 +10708,6 @@
       }
     ]
   ],
-  "f1b9abe25326b522": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Napisano opinię Praxis",
-        "declined": "Odrzucono pisanie opinii Praxis",
-        "failed": "Nie udało się napisać opinii Praxis",
-        "inProgress": "Pisanie opinii Praxis",
-        "other": "Pisanie opinii Praxis",
-        "stopped": "Zatrzymano pisanie opinii Praxis"
-      }
-    ]
-  ],
-  "d97ec1291383524e": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Przeszukano narzędzia Praxis",
-        "declined": "Odrzucono przeszukiwanie narzędzi Praxis",
-        "failed": "Nie udało się przeszukać narzędzi Praxis",
-        "inProgress": "Przeszukiwanie narzędzi Praxis",
-        "other": "Przeszukiwanie narzędzi Praxis",
-        "stopped": "Zatrzymano przeszukiwanie narzędzi Praxis"
-      }
-    ]
-  ],
   "e9425ec49c42b470": "Myśl",
   "547f96861c267f10": "Przeczytano plik",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " więcej"],
@@ -11304,6 +10722,46 @@
   "bd4f319919f61b8c": "Uruchomienie przerwane",
   "499d4cb718be8538": "Osiągnięto limit użycia",
   "257edec5a125ff6e": "Błąd dostawcy",
+  "8d7d4c2cb1e435e6": ["Ponawianie dostawcy (", ["progress"], ")"],
+  "263afa19a3ef31de": [
+    [
+      "attempt",
+      "plural",
+      {
+        "few": ["Dostawca odzyskany (", ["progress"], " ponowne próby)"],
+        "many": ["Dostawca odzyskany (", ["progress"], " ponownych prób)"],
+        "one": ["Dostawca odzyskany (", ["progress"], " ponowna próba)"],
+        "other": ["Dostawca odzyskany (", ["progress"], " ponownych prób)"]
+      }
+    ]
+  ],
+  "52d574b7f1eaf3ce": [
+    [
+      "attempt",
+      "plural",
+      {
+        "few": ["Osiągnięto limit użycia po ", ["progress"], " ponownych próbach"],
+        "many": ["Osiągnięto limit użycia po ", ["progress"], " ponownych próbach"],
+        "one": ["Osiągnięto limit użycia po ", ["progress"], " ponownej próbie"],
+        "other": ["Osiągnięto limit użycia po ", ["progress"], " ponownych próbach"]
+      }
+    ]
+  ],
+  "a0b431fe56ba143a": [
+    [
+      "attempt",
+      "plural",
+      {
+        "few": ["Błąd dostawcy po ", ["progress"], " ponownych próbach"],
+        "many": ["Błąd dostawcy po ", ["progress"], " ponownych próbach"],
+        "one": ["Błąd dostawcy po ", ["progress"], " ponownej próbie"],
+        "other": ["Błąd dostawcy po ", ["progress"], " ponownych próbach"]
+      }
+    ]
+  ],
+  "aa136a6a72e0aa8b": ["Zatrzymano ponawianie dostawcy (", ["progress"], ")"],
+  "e30ed48a0b98a0ca": ["Ponawianie za ", ["delay"], "ms."],
+  "6a566abbb26c0730": ["Ponawianie za ", ["delay"], "s."],
   "dd4c9171aa1932db": "Kontekst przekazany",
   "93518930036bf744": "Wątek sforkowany",
   "680804065f42e3a9": "Utworzono wątek",
@@ -11369,9 +10827,7 @@
   "db5c97ba37b447fc": "Wyświetlanie relay",
   "ab1791be94df42b5": "Sprawdzanie łączności zarządzanego relay.",
   "c4753af3e09f2b90": "Zarządzanie relay",
-  "7bb5988eebe83707": "Aktualizowanie preferencji relay lub odłączanie Praxis Connect.",
   "131302c65dab486f": "Konfigurowanie relay (admin)",
-  "041b7b1501644506": "Konfigurowanie lub zastępowanie Praxis Connect, włącznie z jego zaufanym wystawcą poświadczeń parowania.",
   "b71c623f6b725126": "Połącz się z tym środowiskiem, aby wyświetlić uprawnienia tej sesji.",
   "e15223b5e89cdd51": "To środowisko nie przyjęło Twojej sesji. Połącz się ponownie, aby spróbować jeszcze raz.",
   "599f8a0035749616": "Nie udało się zweryfikować Twoich uprawnień. Ponawianie automatyczne.",
@@ -11438,20 +10894,7 @@
   "b6696b946a92478c": [["name"], " (konfiguracja, przy dokończeniu)"],
   "28876a1af0f91aaf": [["name"], " (konfiguracja)"],
   "88cabe9d3d76aa3c": [["name"], " (przy dokończeniu)"],
-  "ab2df17c0d22c0eb": [
-    "Ten prompt ma więcej niż ",
-    ["maxLength"],
-    " znaków, więc Praxis go nie otworzyło."
-  ],
-  "cc114c325dd22080": "Ten prompt zawierał tylko ukryte znaki, więc może być złośliwy. Praxis go nie otworzyło.",
-  "89139d1b4507ad6a": "Ten link wskazuje pull request, którego Praxis nie może odczytać.",
   "7e2a2a42f64ae9aa": "Ten link nie ma promptu.",
-  "c01cd43359fe6c98": "Ten link wskazuje repozytorium, którego Praxis nie może odczytać.",
-  "84e2d16a05d00989": [
-    "Po zatrzymaniu ",
-    ["environment"],
-    " wysyła nagranie do OpenRouter. OpenRouter wybiera, kto uruchamia Twój model. Praxis żąda zerowego przechowywania danych; Twoje konto OpenRouter może zezwalać na przechowywanie ze względów bezpieczeństwa."
-  ],
   "3dddfb8a85fbfab9": [
     "Po zatrzymaniu ",
     ["environment"],
@@ -11495,15 +10938,8 @@
   "40c8e225eed10ca7": "Zaktualizuj zaplanowane zadanie",
   "0e50139ae52e8574": "Usuń zaplanowane zadanie",
   "426e688beafeafb5": "Poproś o sekret",
-  "e3fadc9ae9f73ed3": "Utwórz wątki Praxis",
-  "a75312dd2ae7228b": "Uruchom wątek Praxis",
-  "903890a4ec20c259": "Wyświetl listę wątków Praxis",
-  "811f06c29180b15f": "Przeczytaj wątek Praxis",
-  "c8976eeeefbf17ad": "Wyślij do wątku Praxis",
-  "cba4d0981c226ab2": "Czekaj na wątek Praxis",
   "6c0f36e93d8e8707": "Zatrzymaj workflowa",
   "ad9eee7524568002": "Zaktualizuj oczekiwania w tle",
-  "d187253d7acb87c4": "Przerwij wątek Praxis",
   "c2df5bdda884d8bc": "Przekaż wątek do worktree gita",
   "d27ed5407327d529": "Pobierz status worktree wątku",
   "fc504215ae399b8d": "Pobierz status przeglądarki podglądu",
@@ -11530,11 +10966,6 @@
   "e302d19ce54a659b": "Otwórz urządzenie w panelu Device",
   "23556f5bd5185c9e": "Wykonaj zrzut ekranu urządzenia",
   "0cc9f1ce3cd262ed": "Zamknij urządzenie",
-  "8e8af3d972b90d70": "List apps",
-  "5cedc9b0d50de768": "Read app state",
-  "8cfbda214ec1bd78": "Click an element",
-  "4dbda3aa6c0597e5": "Perform a secondary action",
-  "cf199b3f22997078": "Set an element value",
   "db33e42cde6e999b": "Uruchom zaplanowane zadanie",
   "98523561eba124b7": "Zarządzaj wiadomościami w kolejce",
   "d2979ed0d123c217": "Obsłuż oczekujące pytania",
@@ -11555,7 +10986,6 @@
   "b8f026420851a65e": "Przeszukaj treść wątku",
   "5f92fd5ae0997594": "Przeczytaj transfery wątku",
   "51dba0dc3fafe4af": "Zorganizuj wątek",
-  "70a6358aeb1d8e31": "Zaktualizuj metadane wątku Praxis",
   "bfe15d7f26aa7012": "Wyświetl listę gałęzi obszaru roboczego",
   "509b376752a0aaac": "Wyświetl listę kart podglądu",
   "289a225a6b746ff3": "Zamknij kartę podglądu",
@@ -11982,6 +11412,7 @@
   "3326a14ee3ac5341": "Dodaj do czatu",
   "3751256d2cd6d469": "Skopiuj pełną ścieżkę",
   "a8d56811af708de0": "Skopiuj ścieżkę względną",
+  "0a669d9783403000": "Otwórz diff",
   "e3c66e03f487e479": "Skopiuj URL",
   "dc739255cb39d311": "Otwórz w przeglądarce plików",
   "bfea4e1c08096661": "Zapisywanie filmu…",
@@ -12604,21 +12035,6 @@
   "28c0be74dd5fad3b": "Odśwież zarchiwizowane wątki",
   "ef5fd3138f95f318": "Nie udało się wczytać wszystkich archiwów",
   "26a8e439cedbce61": "Ładowanie archiwum...",
-  "e3ef271583cb5c9a": "Boty czekające na Ciebie",
-  "a3a2fdf3e1f0627d": "Przejdź do następnego",
-  "d0d9916743d1a848": "Pokaż każdego bota",
-  "ab60f45f1f9b21b8": ["Wyczyść: ", ["name"]],
-  "d9aa1f74dbea2433": "Druga opinia",
-  "fa6fdcb7d1069ce1": "Utwórz kolejnego bota, aby porównać dwa przeglądy.",
-  "681af5aab1e93ce9": "Dwa boty odpowiadają osobno. Ty decydujesz, co poprawić.",
-  "9546103cf6566174": "To tworzy wiadomość, którą możesz edytować. Wysłanie udostępnia ten wątek na jedną turę, a Twój obecny agent też działa. Recenzenci zachowują pokazane tu uprawnienia.",
-  "8536c096408c9e01": "Zmień",
-  "c33e91a5750c38f2": ["Pobaw się z: ", ["name"]],
-  "babb0312fa9085be": ["Projektuj z: ", ["name"]],
-  "2b8dbfcf3c0a08c8": "Projekt modelu",
-  "9133aab202ae40be": ["Model: ", ["model"]],
-  "23aab61e1d9687dc": "Obecny",
-  "fa7abddc6635a0c7": "Podgląd",
   "b95d1b796e53bf8f": "Zamknij przeglądarkę",
   "08155183d8929aa3": "Wstecz",
   "31e04598b19a2d2d": "Adres",
@@ -12655,7 +12071,6 @@
       "t": "s"
     }
   },
-  "d61e2544321b9b59": "Pomaga zespołowi Praxis naprawiać problemy z połączeniami. Ślady zawierają czasy, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji, nigdy Twoje wątki, prompty ani kod. Możesz to zmienić w Ustawienia > O Praxis > Diagnostyka.",
   "303f9e0e53a6ce33": ["Akcje dla ", ["environment"]],
   "380ac33a4ff9f22e": "Wczytywanie środowisk",
   "5db99c0d6e154509": "Połączenia na tym urządzeniu są zarządzane w Ustawieniach.",
@@ -12818,14 +12233,8 @@
   "7464b878a45eda77": "Zapisy awarii przy uruchamianiu są przechowywane tylko w wersjach ze sklepu i TestFlight.",
   "b769ecfb64585798": "Raporty awarii",
   "dc7bb245682702c3": "Wysyłaj raporty awarii",
-  "313cc134481ab4de": [
-    "Gdy aplikacja łączy się z komputerem przez ",
-    ["product"],
-    ", wysyła zespołowi Praxis czas trwania każdego kroku, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji. Ślady nigdy nie zawierają Twoich wątków, promptów ani kodu."
-  ],
   "93eb8ae0bf209025": "Odczytywanie dziennika awarii…",
   "4429ccae147b2b2f": "Wklej raport do zgłoszenia na GitHubie. Zawiera wersję aplikacji, komunikat błędu JavaScript i stos komponentów. Komunikaty błędów mogą cytować wartości z aplikacji, więc przeczytaj go przed udostępnieniem.",
-  "c3490746044ae8bd": "Gdy aplikacja ulega awarii albo napotyka błąd, wysyła komunikat błędu, ślad stosu, wersję aplikacji oraz model urządzenia i wersję systemu operacyjnego do zespołu Praxis. Każde uruchomienie wysyła też czasy startu. Raporty zawierają losowy identyfikator tej instalacji.",
   "1dd993097b000338": "Nie udało się wyświetlić diffu",
   "9f5803fbf9c4c9f2": "Spróbuj ponownie wczytać widok diffu.",
   "6303d25312581389": "Ponów diff",
@@ -12847,11 +12256,8 @@
   "4d8592f80d61f581": "Nie znaleziono plików",
   "a8241e5e113bd569": "Zaznacz wiersz",
   "3febc68d653d9a80": "Zaznacz zakres wierszy",
+  "9e0d01a5e08c6f0a": "Ten wiersz jest zbyt długi dla czytników ekranu. Wyłącz zawijanie wierszy, aby go przeczytać.",
   "bbb646ab4aec078f": "Zaznacz tekst",
-  "553db4095d48c334": "Scroll an element",
-  "8044ebf7571563a9": "Drag between points",
-  "15d7b485a3b804fa": "Press a key",
-  "72597d12002c3c85": "Type text",
   "0894d32c42fe7e31": "Zwykły tekst",
   "f6709876b351298a": "Zamknij wyszukiwanie plików",
   "8b04579c5177e4c7": "Wyczyść wyszukiwanie plików",
@@ -12922,7 +12328,6 @@
       ]
     }
   ],
-  "3dc1b7abfd5fe3f5": "Praxis, Wątki",
   "da26d922c7e1895b": ["Wymuś zatrzymanie ", ["name"]],
   "c4664e872a13bbbb": "Filtruj wątki według środowiska",
   "52df2c66071357de": "Filtruj wątki według projektu",
@@ -12947,26 +12352,6 @@
   "c8d9ad531533cb32": [["status"], " pull request ", ["number"], ", ", ["title"]],
   "ef739f0494c3851b": ["Otwórz wątek ", ["title"]],
   "ccb1bd8c7385aa66": "Wczytywanie zgłoszenia",
-  "dd9fcfe87ea82d44": [
-    "Zamknięte",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "temu"
-  ],
-  "a2660cb34c30e67d": [
-    "Otwarte",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "temu"
-  ],
   "115e0df4e8da2704": "Przydzieleni",
   "7dd58ad67a6de5ba": "brak",
   "325276a3fe4e9d12": "Powiązane pull requesty",
@@ -13008,6 +12393,7 @@
   "a648ff3ea5ccb1f3": "Nie udało się skopiować",
   "3446540566683f55": "Wspomnij użytkownika",
   "1e69f6a7c7aabdb9": "Szukanie użytkowników...",
+  "01bec54f937f8e44": "Szukanie użytkowników...",
   "ed3ad83cd5f9a146": "Nie udało się przeszukać użytkowników na hoście",
   "9840fb83cc4b557e": "Brak pasujących użytkowników",
   "e75032bff0f9f3e0": "Odnieś się do zgłoszenia lub zgłoszenia zmiany",
@@ -13300,16 +12686,6 @@
   ],
   "14ef7f4326f2df8f": "Ponów wczytywanie pozostałych plików",
   "129a5cce3c991555": "Żadna aktywność nie pasuje do tych filtrów.",
-  "eee7d2e73ea2c1eb": [
-    "Zaktualizowano",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "temu"
-  ],
   "624da266e73f125b": "Wybierz bieżący wiersz, a następnie wybierz z jego menu “Przenieś szkic do tego wiersza”.",
   "8731a3896978fa9f": "Gałąź się zmieniła. Przeładuj przed dodaniem komentarzy w wierszach.",
   "099f09dc56979b98": "Wczytywanie kolejnych plików…",
@@ -13576,9 +12952,6 @@
   "e53efea34895f488": "Aktualizacja gotowa",
   "e0f68c2e11d6a0a1": "Ponowne uruchamianie…",
   "18040c4f55f3b533": "Wersja",
-  "034a648282c1fcd2": "Wygląd, rola i instrukcje",
-  "126cbf095a74fc95": "Orkiestrator",
-  "afa384b494e0cef3": "Boty utworzone w tym środowisku pojawiają się tutaj.",
   "89607fc089432360": ["Wyczyścić pamięć podręczną ", ["environment"], "?"],
   "439396cf73bd66d6": "Usuwa to wątki offline, metadane serwera i zapisane w pamięci podręcznej gałęzie dla tego środowiska. Zachowane połączenie i dane uwierzytelniające pozostają nienaruszone.",
   "8c213eeb0e2cd68e": "Wyczyść pamięć podręczną",
@@ -13640,15 +13013,6 @@
     " podczas wysyłania."
   ],
   "06cd6b2977eca575": "Dotyczy kompozytora, gdy podłączona jest klawiatura sprzętowa.",
-  "b022508551fe63f9": [["kind"], " · ", ["scope"], " · ", ["source"]],
-  "80eea8bf570080ab": "Review",
-  "ba12ffd6eb0ae2b7": "Znajduje przypadki brzegowe i dla każdego proponuje test.",
-  "45a10661e5110c3a": "Pisanie",
-  "73b9dcc98c38af05": "Przedstawia zmiany techniczne w krótkich, zrozumiałych informacjach o wydaniu.",
-  "d8ae34aadd6b81cf": "Nothing to review.",
-  "49ee3b0584714bee": "Rejection reason",
-  "8ce58d1bd8ab72aa": "Rejection reason (optional)",
-  "6430ada9174619bf": "Browse",
   "594e7e2af13a8e52": "Telefony pokazują pierwsze cztery włączone sekcje; paski tabletów Android pokazują wszystkie włączone sekcje. Pozostałe sekcje pojawiają się na górze Ustawień. Ukryte sekcje pojawiają się tylko tutaj. Ustawienia zawsze są na końcu. Zapisane na tym urządzeniu.",
   "e4ae57e5f7524e2b": "Wybierz linki widoczne w nawigacji. Ustawienia są zawsze widoczne. Zapisano na tym urządzeniu.",
   "36c7621ada1896ee": "Elementy nawigacji",
@@ -13776,11 +13140,23 @@
       "v": "v"
     }
   ],
+  "a36c546f930bd744": "Zacznij od przykładu",
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "3df28e6504fad0c4": "Użyj filtru powyżej, aby wybrać połączone środowisko.",
+  "44b60fcd0e8fdf12": "To połączenie nie ma uprawnienia do zmiany ustawień w wybranym środowisku.",
+  "a9a28873cfcc18bd": "Te serwery dotyczą całego środowiska. Wybierz Wszystkie projekty, aby je zmienić.",
+  "b8b32c36a22b96b2": [["title"], " · ", ["label"]],
+  "737cf82c622fa96f": "Uruchamiaj z każdą sesją Claude",
+  "ed16b7112186fcee": "Znalezione u Twoich agentów",
+  "8459848bb2b3b3ec": "Sprawdzanie serwerów MCP…",
+  "01d3bf21b276a7dc": "Nie udało się sprawdzić serwerów MCP",
+  "ab2634e4754978dc": "Brak serwerów MCP",
+  "474caea13d8fc842": "W tym środowisku nie skonfigurowano żadnych serwerów MCP.",
+  "68175de4e6df4d1d": ["Usunąć ", ["server"], "?"],
+  "dbb6f56a808e2742": "Praxis wyloguje Cię, chyba że inna konfiguracja korzysta z tego logowania.",
+  "f076aef7f0aff806": "Agenci przestają go dostawać od Praxis.",
   "5debd2174f396089": "Wybrane checkouty projektu używają różnych wartości",
   "2e07ac73a545eb58": "Wybrane środowiska używają różnych wartości",
-  "0a6e7f9c981b5f0c": "Raporty trafiają do zespołu Praxis. Raport, o który poprosisz, jest najpierw pokazywany Tobie w karcie, wraz ze zarysami ostatnich tur. Włącz tam Dołącz rozmowę, aby dodać wiadomości tur, których dotyczy raport.",
   "3c65f5fcf5915911": "Mieszane",
   "373a91e6afc23b7b": [
     "Niektóre ustawienia są zarządzane przez ",
@@ -13799,6 +13175,10 @@
   "c47dc3908b63dd1e": "Zawijaj do dwóch linii",
   "e829707b333ba513": ["Pokaż ", ["item"], " jako"],
   "7eb7d22f232d5a47": ["Ukryj: ", ["item"]],
+  "3945df5ce3096fc9": ["Wyloguj z ", ["server"]],
+  "ca1bdac0c5379462": ["Sprawdź ponownie ", ["server"]],
+  "4a6edc865c445611": ["Włącz ponownie ", ["server"], " dla agentów w Praxis"],
+  "b59354db11526547": ["Usuń ", ["server"], " z Praxis"],
   "51193c00b6c7443c": "To środowisko",
   "8fad9df87dfc16db": "Szukaj modeli lub języków",
   "840f960ceb691cbb": "Zamknij modele transkrypcji",
@@ -14000,7 +13380,6 @@
   ],
   "cd33167e7c49cac0": "To działanie wymaga zapisanego wątku.",
   "bd011a70a5d3a000": "Nie udało się wykonać pull",
-  "ca42958acceaaab6": "Wysłać ten raport do zespołu Praxis?",
   "bddfc683c21e1362": "To wszystko, co opuszcza Twoją maszynę. Nic nie zostanie wysłane, dopóki nie dotkniesz Wyślij.",
   "bf19826f81484328": "Dołącz rozmowę",
   "ddb7e6f8ce99e657": "Tylko ktoś, kto może uruchamiać agentów na tej maszynie, może go wysłać lub odrzucić.",
@@ -14147,27 +13526,9 @@
     " na tym urządzeniu"
   ],
   "22061afc7cad5f74": "Adres strony, którą otworzyła przeglądarka",
-  "f34fe3c94b90463a": ["Wyłącz ", ["server"], " dla agentów w Praxis"],
   "8aecbd38f1facf71": "Zatwierdź dostęp w przeglądarce. Następnie otworzy się strona, która może się nie wczytać: skopiuj adres tej strony i wklej go tutaj.",
   "4740c38b2edd194d": "Tylko do odczytu. Te subagenty nie mogą odbierać wiadomości.",
   "5a0125dd9241cdec": "Ładowanie…",
-  "d292627e33bc2cc2": "Niestandardowe",
-  "5625dcf495b7fcc8": "Dotyczy to każdego nowego czatu. Zadanie możesz zlecić później.",
-  "371f0ba10bcb49d9": "Gotowe wyglądy",
-  "3c8921c1faccd02a": "Użyj projektu z dowolnego modelu",
-  "afa575c3c818d739": "Wklej opis do dowolnego modelu, a potem wklej tu JSON z odpowiedzi.",
-  "fbd267ac47e8c94d": "Używa modelu czatu lub domyślnego modelu dla nowych czatów.",
-  "16ef82f7584fae58": "Istniejące czaty zachowują swój model.",
-  "962697b85cb65e7e": "Używany w nowych czatach, zadaniach i wzmiankach.",
-  "5f35cdb6701a255d": "Automatycznie",
-  "df30645d2736276a": "Obecnie nie ma dostępnych modeli.",
-  "2839caaf91c11d1a": "Brak pasujących modeli",
-  "efa40ae28af1b45e": "Rozpoczęte już wątki zachowują pierwotne instrukcje.",
-  "420495e182c8f41c": ["Napisz do ", ["name"]],
-  "698df94cfb830a1c": "Szukaj botów",
-  "d662023a222797a9": "Wybierz bota",
-  "9188f0608a8ebb58": "Brak pasujących botów",
-  "5bde4549efb52add": "„Zapytaj tutaj” uruchamia również bieżącego agenta.",
   "292cccd1075abd6e": "Dostawca nie ma zapisu, które subagenty uruchomiło to wywołanie.",
   "9c1ae7fa9c9b2d0d": "Wcześniejsze kroki nie są wyświetlane.",
   "19074843c7d134dc": "Brak transkrypcji.",
@@ -14764,6 +14125,8 @@
   "5661986afecc9e5e": "Sterowanie · czeka na odczytanie",
   "270bc6ec122a3a2f": "Sterowanie czeka, aż agent je odczyta po zakończeniu działającego polecenia",
   "f79d0bbc0cdc88f6": "Steruj",
+  "70e007bc58648755": "Anulowano",
+  "c200964be0b383bb": "Zatrzymano, zanim agent potwierdził odczytanie. Wiadomość mogła nie zostać dostarczona.",
   "ad7ed8b0d622f0f2": "Sterowano bieżącą wymianą",
   "90005ecaf617a07c": "Początkowo w kolejce, potem podniesione do sterowania bieżącą wymianą",
   "94e2249f07c5618b": "Szczegóły konfiguracji worktree",
@@ -14798,7 +14161,6 @@
   ],
   "1f8486f9b5a75976": "Nie udało się zapisać dostępu do użycia",
   "411d9136c9e0dae3": "Pokazać użycie agentów?",
-  "00f42f76b5c205a2": "Praxis odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
   "16d1331d666983ae": "Możesz to zmienić dla każdego agenta w wersji webowej lub desktopowej: Ustawienia → Dostawcy.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Zezwól",
@@ -14953,16 +14315,7 @@
   "7b24d6356be51736": "Rozpocznij dyktowanie",
   "6cd19936ba9f9f89": "Ponów dyktowanie",
   "136e886dfbe5951a": "Rejestrator głosu nie jest gotowy. Spróbuj ponownie.",
-  "4bb9570c070bd29a": "Zaktualizuj Praxis, aby transkrybować na środowisku.",
   "60fbd9ca94b40a70": ["Powód dla ", ["title"]],
-  "5609160185fd6322": [
-    "zapytano",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "15cf3d003cde7ed7": [
     {
       "i": 1,
@@ -14971,47 +14324,6 @@
     " wymaga podania powodu."
   ],
   "9de4e24c9273b496": "To połączenie może odczytywać uruchomienia, ale nie może na nie odpowiadać.",
-  "de0fac3298075778": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · rozpoczęto",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "4706e84535c91ec9": [
-    "od Ciebie,",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "182751b6ee839a4a": [
-    "odpowiedziano:",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9697d26849df3c8d": [
-    "od ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ",",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "f86e230035fbc5eb": "Filtruj zgłoszenia",
   "34bb3200495d37ad": "Filtruj pull requesty",
   "51e4c77f8ed218f0": [
@@ -15220,18 +14532,10 @@
     ["version"]
   ],
   "e126665a344fb619": ["Widziane z ", ["observed"]],
-  "ae12614ead202764": ["Żądanie ", ["time"]],
   "7edc09b5a4d33940": "Dodaj go tylko wtedy, gdy komputer pokazuje ten kod.",
   "e302302d2510a1fc": "Oczekiwanie na połączenie komputera",
   "b62ac288a6997417": "Klucz tego żądania się nie zgadza. Odrzuć je.",
   "f574e91662aef3a8": "Odrzuć",
-  "6170c3be3257c3c9": "Rejection or forget reason (optional)",
-  "f29ec5d1f2120fb8": ["Scope: ", ["scope"]],
-  "9f1aaabb9630376e": "Project id",
-  "faff47cea22576a9": "Bot profile id",
-  "926cd2a9f18c0e54": "Search memory",
-  "fe2704928c9f0189": "Forget",
-  "01fc138c0efef84c": "Connect to an environment to review its memories.",
   "01a419e11bbdf6df": "Dodaj komputer",
   "60b223a4ed49fb07": "Klucz tego komputera się zmienił. Odśwież i ponownie porównaj kod.",
   "93cd1976850fed52": ["Relay odrzucił żądanie komputera (", ["reason"], ")."],
@@ -15256,6 +14560,9 @@
   "2538540e3b2f58ed": "Włącz nieciekawy panel boczny",
   "ccc1e5c173b087a2": "Nieciekawy panel boczny (grupowanie po projekcie)",
   "016a8894ec3445da": "Rozgrupuj wątki",
+  "dabce79473702a2b": "Wybudź grupę",
+  "eb14d290369ac632": "Odłóż grupę…",
+  "4c8a1ee83d5e3939": "Nie udało się odłożyć grupy",
   "0d3c18666db35887": ["Działania dla grupy ", ["name"]],
   "f5deed8066f7edd5": "Przenieś do grupy",
   "56b266bf0bdd0a1c": "Dodaj do grupy",
@@ -15318,14 +14625,7 @@
   "d026e4c5624bd14c": ["Przypnij ", ["title"]],
   "4b3c32488aeb6888": ["Sesja tego urządzenia na ", ["host"], " wygasła"],
   "4f999b756625e3c9": ["Dostęp tego urządzenia do ", ["host"], " został odwołany"],
-  "89a02ba5cafb8985": ["Praxis na ", ["host"], " nie otrzymał logowania tego urządzenia"],
-  "72afb040c21e9790": "Praxis Connect odrzuciło dowód logowania tego urządzenia",
-  "12545e764d41e0e5": ["Praxis na ", ["host"], " odrzucił dowód logowania tego urządzenia"],
-  "b6e279d27dc9e014": [["host"], " nie jest połączony z Twoim kontem Praxis Connect"],
-  "ca8134962a475f1d": "Praxis Connect zwrócił błąd",
   "99764ff16fb386f2": ["To urządzenie nie ma uprawnień do dostępu do ", ["host"]],
-  "dd07c39e85b63cf4": ["Praxis na ", ["host"], " nie zaakceptował tego urządzenia"],
-  "6a0eb1937fc71649": ["Praxis na ", ["host"], " nie odpowiedział"],
   "296de0abdaad2844": [
     "Sesja tego urządzenia na ",
     ["host"],
@@ -15347,7 +14647,6 @@
     ["host"],
     "."
   ],
-  "d56fe231ce7853f5": "Spróbuj ponownie. Jeśli błąd nadal występuje, wyloguj się z Praxis Connect i zaloguj się ponownie.",
   "16c7db717f07a9cc": [
     "Sprawdź, czy reverse proxy przed ",
     ["host"],
@@ -15360,14 +14659,6 @@
     ["host"],
     " albo sparuj to urządzenie ponownie."
   ],
-  "77f41e5e9deaaf73": "Sprawdź, czy to urządzenie jest zalogowane do tego samego konta Praxis Connect co host.",
-  "f6797fd9bc57a870": [
-    "Na ",
-    ["host"],
-    " otwórz Ustawienia > Udostępnianie i dostęp i włącz Praxis Connect."
-  ],
-  "e26579911e97b630": "Odczekaj minutę. Praxis ponowi próbę sam.",
-  "bfe493bed9a2186a": "Odczekaj kilka minut. Praxis ponowi próbę sam.",
   "be9c037310085460": [
     "Logowanie tego urządzenia do ",
     ["host"],
@@ -15375,19 +14666,142 @@
     ["host"],
     ", który przyznaje potrzebne uprawnienia."
   ],
-  "e2c05bc6fff6c843": [
-    "Praxis na ",
-    ["host"],
-    " nie zaakceptował logowania tego urządzenia. Spróbuj ponownie albo wyloguj się z Praxis Connect i zaloguj się ponownie."
-  ],
   "57b997ea239b01eb": "Środowisko nie otrzymało poświadczeń dla tego żądania.",
   "4e35f20768655e8d": "Sesja środowiska wygasła.",
   "3db2fe8775c0c11c": "Sesja środowiska została odwołana.",
   "dfed99393c514126": "Ta sesja środowiska wygasła. Odśwież stronę lub sparuj to urządzenie ponownie.",
   "e86e515f1ecc08b7": "Ta sesja środowiska została odwołana. Sparuj to urządzenie ponownie, aby przywrócić dostęp.",
-  "89613595c3ca9f71": "Ta sesja środowiska nie jest już ważna (invalid_credential). Odśwież stronę albo wyjdź i otwórz ponownie Praxis.",
   "efe351f7ec99eea8": "Nie udało się odczytać tej odpowiedzi.",
   "15dd6ee655517763": "Nie udało się wznowić mowy.",
+  "e91952ce5869d80c": "teraz",
+  "a97d902d2ae15d65": [["count"], "m"],
+  "0cb3ef0a31d378bd": [["count"], "h"],
+  "1c5bbc27975de5fd": [["count"], "d"],
+  "b14f3ea04823081f": "właśnie teraz",
+  "e8218ab1e3f848fe": [["count"], "m temu"],
+  "2ca22ce96f00d9a1": [["count"], "h temu"],
+  "fa500368c74b6c98": [["count"], "d temu"],
+  "72cd46bcad05b934": "temu",
+  "9f42ea1a264a99bd": [
+    "Otwarto ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [["count"], "h temu"],
+        "minutes": [["count"], "m temu"],
+        "now": "właśnie teraz",
+        "other": [["count"], "d temu"]
+      }
+    ]
+  ],
+  "dd64ea6549b72a54": [
+    "Zamknięto ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [["count"], "h temu"],
+        "minutes": [["count"], "m temu"],
+        "now": "właśnie teraz",
+        "other": [["count"], "d temu"]
+      }
+    ]
+  ],
+  "0ae5631a48a3f69f": [
+    "Zaktualizowano ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [["count"], "h temu"],
+        "minutes": [["count"], "m temu"],
+        "now": "właśnie teraz",
+        "other": [["count"], "d temu"]
+      }
+    ]
+  ],
+  "9da2c420fd6b4f71": [
+    "Żądanie ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [["count"], "h temu"],
+        "minutes": [["count"], "m temu"],
+        "now": "właśnie teraz",
+        "other": [["count"], "d temu"]
+      }
+    ]
+  ],
+  "6788f89a9d8b676d": [
+    "zapytano ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [["count"], "h temu"],
+        "minutes": [["count"], "m temu"],
+        "now": "właśnie teraz",
+        "other": [["count"], "d temu"]
+      }
+    ]
+  ],
+  "82db057fe2984d62": [
+    "odpowiedziano ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [["count"], "h temu"],
+        "minutes": [["count"], "m temu"],
+        "now": "właśnie teraz",
+        "other": [["count"], "d temu"]
+      }
+    ]
+  ],
+  "87b26e723e2264c4": [
+    "przez ciebie, ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [["count"], "h temu"],
+        "minutes": [["count"], "m temu"],
+        "now": "właśnie teraz",
+        "other": [["count"], "d temu"]
+      }
+    ]
+  ],
+  "f1acf6250b2122a1": [
+    "przez ",
+    ["who"],
+    ", ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [["count"], "h temu"],
+        "minutes": [["count"], "m temu"],
+        "now": "właśnie teraz",
+        "other": [["count"], "d temu"]
+      }
+    ]
+  ],
+  "0423fedc1a75d222": [
+    ["workflow"],
+    " · uruchomiono ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": [["count"], "h temu"],
+        "minutes": [["count"], "m temu"],
+        "now": "właśnie teraz",
+        "other": [["count"], "d temu"]
+      }
+    ]
+  ],
   "a64fc1719e73c34e": "Czytaj od tego miejsca",
   "96596a9c1cf43dcc": "Nie udało się przeczytać na głos",
   "728880184d08afe6": [["speed"], "×"],
@@ -15455,7 +14869,6 @@
   "06159fe223ae0433": "Pomijaj bloki kodu",
   "95be9183d2878d55": "Zatrzymaj podgląd",
   "92d17671e6a4dff8": "Odtwórz podgląd",
-  "d36a0e75f9604587": "To jest Praxis. Odpowiedź Twojego agenta jest gotowa do przeczytania na głos.",
   "8ed56457c94b3078": "Działa w wybranym środowisku, więc odpowiedzi są czytane bez opuszczania go.",
   "635dac88b4f0e978": ["Anuluj pobieranie ", ["name"]],
   "f3df412f1662e110": ["Pobrano ", ["percent"], "%"],
@@ -15730,18 +15143,14 @@
   "9cbfb8fc9be6b579": ["Obserwowanie pull requestów ", ["references"]],
   "8aa9ad39cfb09049": "Relay ogranicza aktualizacje aktywności agenta z tego środowiska.",
   "3706b4712aa54731": "Połącz się z tym środowiskiem przed bezpośrednim parowaniem.",
-  "804d9de9f775f1cd": "Połącz się z tym środowiskiem przez Praxis Connect przed bezpośrednim parowaniem.",
-  "912601ab24731d7d": "Zaktualizuj Praxis w tym środowisku, aby sparować bezpośrednio.",
   "2f27f3ecb9bf8c15": ["Środowisko nie mogło wydać kodu parowania: ", ["cause"]],
   "fdf05ae83a79abfe": "To środowisko nie jest już zapisane.",
   "515cd49a93147b17": "To urządzenie nie mogło podpisać żądania parowania.",
-  "226261527c0a0424": "Wylogowano z Praxis Connect podczas parowania.",
   "e0714695efb14842": "znaleziono automatycznie",
   "ef47854ab3206640": "Parowanie…",
   "38d7dab5d4d934bd": "Sparuj bezpośrednio",
   "7277ba8fdbec9bf4": "sparowano bezpośrednio",
   "e5b172ccc7d67441": "Sparowano bezpośrednio",
-  "9302a880d1b06f0d": "Usuwane po wylogowaniu z Praxis Connect lub zmianie konta.",
   "5a6ecd53c23f1ef1": [["address"], " · sparowano bezpośrednio"],
   "d26940b4c84bc412": "Nie udało się sparować bezpośrednio",
   "cf60d69dc03bf548": "Podczas parowania ta trasa została zmieniona lub usunięta.",
@@ -15861,6 +15270,15 @@
   "a49146194dd37d55": "Czeka na zakończenie bieżącej tury, a potem rozpoczyna nową turę.",
   "db00c929f2ff47c0": "Steruj lub rozpocznij",
   "8f978068b714399f": "Steruje bieżącą turą, gdy może ona przyjąć nowe dane. W przeciwnym razie działa jak Kolejkuj, czyli rozpoczyna nową turę, gdy wątek jest bezczynny.",
+  "e28153207f21dbf5": "Codziennie o 02:00",
+  "c7ad0565a997b609": "Nocne sprawdzanie zależności",
+  "a9578aef80c2bf95": "Zaktualizuj przestarzałe zależności i otwórz PR, jeśli testy przejdą.",
+  "e8026bc1ecebaeb9": "W dni robocze o 09:30",
+  "6e3e60deba762662": "Przejrzyj nowe zgłoszenia",
+  "4d9fd9a664938601": "Oznacz etykietami i podsumuj zgłoszenia otwarte od wczoraj.",
+  "3a213909e52af774": "Co 6 godzin",
+  "6cb54d08789d796f": "Obserwuj niestabilne testy",
+  "0b56144cfba079e9": "Uruchom ponownie niestabilny zestaw i zgłoś testy, które zawiodły dwa razy.",
   "ed38905fcb789a13": ["Twoja sesja na ", ["targetName"], " nie może tworzyć kodów parowania."],
   "1ea17acfdb86b419": "Użyj zamiast tego kodu parowania",
   "0f383e3376d7de0b": ["Sprawdzanie dostępu na ", ["target"], "…"],
@@ -15869,8 +15287,6 @@
   "36f90da0385c22bf": ["Łączenie z ", ["target"], "…"],
   "a225a064cdcfc41a": ["Urządzenie nie zostało jeszcze zatwierdzone na ", ["target"], "."],
   "9a0dec0467a9d35e": ["Nie udało się połączyć z ", ["target"], "."],
-  "c4547e9d933ccbf0": [["target"], " nie jest online w Praxis."],
-  "171138e4d352d58e": "Uruchom tam Praxis, a następnie połącz się ponownie, aby połączyć bez kodu parowania.",
   "652e3e4292197762": "Tylko gdy wątek Cię potrzebuje",
   "c484a6192b725afd": "Zatwierdzenia, pytania i niepowodzenia. Zakończone tury nie wysyłają powiadomień.",
   "733b1f24386eec96": "Nie udało się zaktualizować powiadomień",
@@ -16011,7 +15427,6 @@
   "25bccb6a4e3571f5": "Nie udało się wczytać tego wątku. Sprawdź, czy jego środowisko jest połączone.",
   "159da61a487ae4d0": ["Wysłano do ", ["title"], "."],
   "200b4b8a0e780bff": "Nie udało się wczytać tego projektu. Sprawdź, czy jego środowisko jest połączone.",
-  "1d360f2171d49968": "Praxis nie mógł odczytać gałęzi projektu. Spróbuj ponownie.",
   "bde35a67a94a3e42": [
     "Zapisano czat w ",
     ["project"],
@@ -16019,13 +15434,795 @@
   ],
   "6310de4b0aa9e385": ["Rozpoczęto czat w ", ["project"], "."],
   "af14d98ea14638ce": ["Uruchomiono ", ["title"], "."],
-  "f00ebed6fae7f1b5": "Praxis nie mógł tego zrobić.",
   "f4b11cba3f95acdb": "Widżet ekranu głównego",
   "3de27c47288a73e8": "Wczytywanie widżetu…",
   "79660b93d914e497": "Ten widżet został usunięty.",
   "c9dfe145a351c5d0": "Widżet ekranu głównego",
   "2c8c9a369371dbc7": "Widżety ekranu głównego nie są obsługiwane w tej aplikacji.",
   "6759f4c70136add9": "Dodaj do ekranu głównego",
+  "4db0f99622091c2c": "Nie udało się wczytać tego widżetu. Sprawdź, czy jego środowisko jest połączone.",
+  "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
+  "184a922d82984a2b": "Te instrukcje umiejętności sprawiłyby, że wiadomość byłaby zbyt długa do wysłania. Skróć wersję roboczą lub wybierz krótszą umiejętność.",
+  "0a0aefcbfebac904": [["hop"], " · Niepowodzenie"],
+  "1200e62a6d540c14": [["hop"], " · Nie sprawdzono"],
+  "35191466396e93e0": ["+", ["percent"], "% teraz"],
+  "eb1790e015a8b351": ["+", ["percent"], "% resetuje się za chwilę"],
+  "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]],
+  "69b9a667f6add019": ["Odwołanie w ", ["source"]],
+  "7288ca18c1067a21": "Bot niedostępny",
+  "c9317ef45a8c76a9": "Poproś agenta w Praxis o utworzenie widżetu",
+  "cdaab21b8bdf92d7": "Wyczyść wszystko",
+  "40bc0c50aadf64e5": ["Zaktualizuj Praxis na ", ["environment"]],
+  "4c1267699052e40e": [
+    ["environment"],
+    " uruchamia wersję Praxis, która nie może otwierać swoich stron localhost na tym urządzeniu. Zaktualizuj ją tam, a następnie spróbuj ponownie."
+  ],
+  "6016ce1171d38b2f": "Model wątku",
+  "fc35275590c4141e": [["model"], " · Model bota"],
+  "7548c32017003410": "Nie ma jeszcze botów",
+  "151d650e6baf2588": "Porównaj dwa przeglądy",
+  "0659fea3c0f8ba89": ["Zapytaj: ", ["name"]],
+  "7d8ffe2859155d11": "Niestandardowe",
+  "89121f8628ecf8f4": "Wróć do szczegółów",
+  "3d61e103c00c3986": "Dostosuj wygląd",
+  "75794fa62141f5cd": [
+    ["device"],
+    " połączyło się przez ",
+    ["product"],
+    ". Jeśli to nie ty, usuń je w Ustawienia → Dostęp w Praxis na tym komputerze."
+  ],
+  "748dbed02c56efaf": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Połączono ", ["count"], " urządzenia"],
+        "many": ["Połączono ", ["count"], " urządzeń"],
+        "one": ["Połączono ", ["count"], " urządzenie"],
+        "other": ["Połączono ", ["count"], " urządzeń"]
+      }
+    ],
+    " przez ",
+    ["product"],
+    ". Jeśli to nie ty, usuń je w Ustawienia → Dostęp w Praxis na tym komputerze."
+  ],
+  "faa66fc633816ff3": [
+    ["device"],
+    " połączyło się przez ",
+    ["product"],
+    ". Jeśli to nie ty, usuń je w Ustawienia → Dostęp w Praxis na każdym komputerze."
+  ],
+  "bbdce6a50b0cb4d5": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Połączono ", ["count"], " urządzenia"],
+        "many": ["Połączono ", ["count"], " urządzeń"],
+        "one": ["Połączono ", ["count"], " urządzenie"],
+        "other": ["Połączono ", ["count"], " urządzeń"]
+      }
+    ],
+    " przez ",
+    ["product"],
+    ". Jeśli to nie ty, usuń je w Ustawienia → Dostęp w Praxis na każdym komputerze."
+  ],
+  "ee0c7687fdd39843": ["Skonfiguruj bota ", ["name"]],
+  "9a3ec7edc251d1a4": "Nie udało się utworzyć bota.",
+  "21e7e33b06787f42": "Nie zapisano wyglądu. Spróbuj ponownie lub edytuj bota.",
+  "4d3ab4c91cfa4351": "Utwórz i rozpocznij czat",
+  "8866d9e772241d4d": "Utwórz bota",
+  "bebb30a737c36006": "Zezwól aplikacji Praxis na dodawanie zdjęć w Ustawieniach.",
+  "ff424524fd172c59": "Utwórz własnego bota",
+  "35ac7ff16a70d1b6": "Odrzucić ten szkic bota?",
+  "8da2cb2319c96a81": "Porzuć",
+  "275522a985f1f757": [
+    "Zostało ",
+    ["free"],
+    " tam, gdzie Praxis trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree."
+  ],
+  "43b08acb05a60dfc": "macOS może wliczać pamięć lokalnych agentów i ich narzędzi do pamięci używanej przez Praxis.",
+  "ef249f668074db9c": [
+    "Lokalni agenci i ich narzędzia używają około ",
+    ["usage"],
+    ". macOS może wliczać tę pamięć do zużycia Praxis."
+  ],
+  "24cca6be9af1c071": [["name"], " ma nowy wygląd"],
+  "754a3b58980791f6": "Obecny",
+  "a375dcd0b23c850d": "Podgląd",
+  "71b328bc21b5ad9a": "Odtwórz",
+  "cff83f587a9f214b": "Dostosuj",
+  "32f47ed89434ad8f": "Projekt",
+  "ba8341d11497781a": "Rola",
+  "60312e53b49f473b": "Trwało to zbyt długo, więc Praxis tego nie zrobił. Spróbuj ponownie.",
+  "7ca6d78dbf9ef210": "Nie masz uprawnień do tworzenia botów.",
+  "d0aca9eaebde551b": "Zaktualizuj serwer Praxis środowiska, aby przeglądać zgłoszenia.",
+  "33c1c64b13b7c2ba": "Edytuj bota",
+  "3245c3d5a462059a": ["Edytuj: ", ["name"]],
+  "6807bfa18e5c46b6": "W szkicu",
+  "f62d5adfcccc8e43": "Dodaj kolejnego bota",
+  "dc50eafd1db0e7d3": "Zapytaj tutaj",
+  "239e02315a53e240": "Napisz",
+  "956783a8f12c2707": "Szukaj według nazwy lub zadań",
+  "e000613916a6a3ec": "Brak pasujących botów",
+  "d799a0d06ebbef55": "Przeglądaj szablony",
+  "898859bbb39bb89c": "„Zapytaj tutaj” uruchamia również bieżącego agenta.",
+  "cd3349a7d8313305": "Nie udało się otworzyć czatu",
+  "45fe9b6c09fa0362": "Nie udało się otworzyć czatu bezpośredniego. Spróbuj ponownie.",
+  "65583e5237818d96": ["Używa modelu bota ", ["name"]],
+  "0000082d5fea4574": [["name"], " · Czat bezpośredni"],
+  "638f736034fd91fa": "Recenzent",
+  "aa694cabaefde577": "Druga opinia",
+  "645b5964517ac497": "Utwórz kolejnego bota, aby porównać dwa przeglądy.",
+  "58402a634f1fbbf5": "Dwa boty odpowiadają osobno. Ty decydujesz, co poprawić.",
+  "875d11e948c80acf": "Drugi recenzent",
+  "b52c734d41b5a0c4": "To tworzy wiadomość, którą możesz edytować. Wysłanie udostępnia ten wątek na jedną turę, a Twój obecny agent też działa. Recenzenci zachowują pokazane tu uprawnienia.",
+  "d253b9898166cedc": "Zmień",
+  "b8508a1306854dbe": "Nie udało się wczytać tego bota.",
+  "33e900edde5a559e": "Nie udało się zapisać tego bota.",
+  "d013759cd40a32b5": "Nie udało się cofnąć nowego wyglądu.",
+  "ed07b06b45ecc7ef": [
+    ["product"],
+    " to nieoficjalny fork oparty na kodzie źródłowym ",
+    ["upstream"],
+    ". Nie jest powiązany z ",
+    ["owner"],
+    " ani przez tę firmę wspierany czy utrzymywany."
+  ],
+  "5be217b11e481774": "Preferuje orkiestrację",
+  "eb4ad484128f1064": "Nigdy nie orkiestruje",
+  "2e14079611245fdb": "Może orkiestrować",
+  "4d14d8caebafbee3": [
+    "Sprawdź bieżące zmiany pod kątem przypadków brzegowych. Wskaż odpowiednie wiersze i zaproponuj test regresji. Zacznij odpowiedź od „",
+    ["clear"],
+    "” lub „",
+    ["changes"],
+    "”."
+  ],
+  "04b0871d25741b1b": [
+    "Sprawdź, czy zgłoszone przez ciebie problemy zostały naprawione, i poszukaj nowych. Zacznij odpowiedź od „",
+    ["clear"],
+    "” lub „",
+    ["changes"],
+    "”."
+  ],
+  "57d1fd13ba89cf99": "Pracuje",
+  "2c229d28bd400f2c": "Wymaga zmian",
+  "1706e713d6077b61": "Bez uwag",
+  "a0889dd0d50e690d": "Odpowiedział",
+  "19bfe9fa16eca54d": "Nie ukończono",
+  "37468ccb4b188d64": "Ostatnia próba nie została ukończona. Spróbuj ponownie.",
+  "c976da83008f88d8": [
+    "To nadal nie jest naprawione. Spójrz jeszcze raz. Zacznij odpowiedź od \"",
+    ["clear"],
+    "\" lub \"",
+    ["changes"],
+    "\"."
+  ],
+  "dad63d86cd7ef70e": "Potwierdzone",
+  "91e5a0aecc65f008": "Ponownie otwarte",
+  "981cc1a38d6c901a": "Zatrzymany",
+  "cecc8775ffd2d28e": "potrzebuje cię",
+  "4a207d31bf7eb32e": "pracuje",
+  "2bf897115ab973a8": "gotowe",
+  "ba6df96fba37b6af": "jest tutaj",
+  "850be5871b726e45": "Wszędzie",
+  "744276ad953bc878": "Postać",
+  "42c550438a206e01": "Kolor",
+  "bc8c7b1586dbb144": "Dodatek",
+  "9b2d1cbf0bc93406": "Reakcja, do trzech po kolei",
+  "bf614d068e3aa931": "Gotowe wyglądy",
+  "cbc8c349c33c0b8b": "Więcej",
+  "bf59ddc05b2369ff": [["name"], " może też sam wybrać swój wygląd w nowym wątku."],
+  "2bd4f4322caa189c": "Zaprojektuj wygląd, który do ciebie pasuje, i ustaw go.",
+  "e1589727c42be0f6": "Użyj projektu z dowolnego modelu",
+  "ddf0fba52ed0207c": "Wklej opis do dowolnego modelu, a potem wklej tu JSON z odpowiedzi.",
+  "2c8e5a3b1921298c": "Kopiuj opis",
+  "35a595f0a8c2cfc5": "Użyj postaci, koloru i dodatku z listy oraz od jednej do trzech reakcji.",
+  "33a2dbf180e30483": "Podgląd projektu",
+  "8a25c6b7ceedb20f": "Zastosuj wygląd",
+  "4601ddfaa03364ca": "Przywróć wygląd",
+  "dfdc2b2a1da64f9d": ["Zaloguj się do swojego konta Praxis, aby skonfigurować ", ["product"], "."],
+  "99dba788b1c63497": "Poproś agenta o widżet, np. „widżet z moimi otwartymi PR-ami”. Następnie dodaj widżet Praxis do ekranu początkowego i wybierz go.",
+  "d2485409d59b0f71": "Agenci nie wysyłają feedbacku zespołowi Praxis.",
+  "50dcb0df4500b06e": "Używa modelu czatu lub domyślnego modelu dla nowych czatów.",
+  "6ce36cc14be0633f": "Istniejące czaty zachowują swój model.",
+  "9e1e8f31d4acbf19": "Używany w nowych czatach, zadaniach i wzmiankach.",
+  "9158eae47c21b730": "Model bota",
+  "a08041ce01ad26cd": "Szukaj modeli",
+  "f5b5d9ac0d729778": "Obecnie nie ma dostępnych modeli.",
+  "00eddfb93a238634": "Agenci zgłaszają też samodzielnie problemy Praxis, na które trafiają.",
+  "3300690582956aa2": "Na Macu klonuj nowe worktree z checkoutu zapisanego w pamięci podręcznej w folderze domowym Praxis zamiast zapisywać każdy plik. Używa normalnego checkoutu Gita, gdy się nie da. Wyłączenie usuwa pamięć podręczną.",
+  "6ee86ece6af5ba9f": "Nova",
+  "fb922bf9e966550a": "Wybierz inną nazwę.",
+  "d9131da976812aaa": "Stały zakres obowiązków",
+  "25120711a7afa90b": "Raporty trafiają do zespołu Praxis. Raport, o który poprosisz, jest najpierw pokazywany Tobie w karcie, wraz ze zarysami ostatnich tur. Włącz tam Dołącz rozmowę, aby dodać wiadomości tur, których dotyczy raport.",
+  "5bf07639571d96de": "Konto Praxis",
+  "03027d58fe8e299a": "Boty",
+  "abe3a64c0ececb87": "profile agentów",
+  "adad88a46a47b44b": "orkiestracja",
+  "397e5c8aaf319169": "asystenci",
+  "310e11d779c4b621": "logos",
+  "8ad9ddaa925b4c24": "recall",
+  "74ab7c4e681f8bcd": "proposal",
+  "85eb0e7492b78202": "accept",
+  "0c9427be04006891": "reject",
+  "6f1310fb689fc730": "evidence",
+  "e6bfc3b52cdc1d7b": "forget",
+  "98d3833884b18aff": "Brak projektu (globalny)",
+  "513e3734f1686563": [["project"], " (usunięto)"],
+  "17b7b8647d3576fa": "Orkiestracja",
+  "5a247aa6e41f0c39": "Szuka przypadków brzegowych i brakujących testów.",
+  "a664b4d2976d2779": "Dotyczy to każdego nowego czatu. Zadanie możesz zlecić później.",
+  "cb6c72fea30b0410": "Czatuj w",
+  "0e41d5b23fff4d46": "Instrukcje",
+  "17714395349051ad": "Rozpoczęte już wątki zachowują pierwotne instrukcje.",
+  "9a7160012020a576": "Memory",
+  "850c05d0ed8a05ad": "Informacja zwrotna dla zespołu Praxis",
+  "87be7822f2ade431": "Wysłać ten raport do zespołu Praxis?",
+  "74eee5cddf1b8e6b": ["Model ustawiony przez ", ["name"]],
+  "d352c1377e2f2b74": [
+    "Edytuj bota ",
+    ["name"],
+    ", aby zmienić model lub wybrać tryb automatyczny."
+  ],
+  "0a7b023653967baf": "Jedna tura · Widzi ten wątek",
+  "4a5c322f9bd367fa": "Nothing to review",
+  "a15041b8f737f1c4": "Accept",
+  "0ae0908e92b6d392": "Wysłane przez Praxis",
+  "fdb07d6509f37d90": "Bot",
+  "7a83e890ddb8703a": ["Zapytani razem: ", ["names"]],
+  "dc94be159d846bea": ["Odrzucono odpowiedź: ", ["name"], "."],
+  "21b98f01e2abbed5": "bot",
+  "7c24fdba772a0b41": ["Poprawka do uwag: ", ["name"], " · niewysłana"],
+  "c7e86071839b4283": "Przywróć mój poprzedni szkic",
+  "538be910e3d45829": "Zachowaj na później",
+  "ab8efdbde1290967": ["Zapisana poprawka do uwag: ", ["name"]],
+  "95859da36272e4b6": "Wróć do poprawki",
+  "8d0f901048fdfbec": "Twój poprzedni szkic nadal tu jest",
+  "38cff4f1fa314e4a": "Przywróć",
+  "f6930c28aa74be57": ["Nie udało się zatrzymać: ", ["name"]],
+  "c3ad4f423ff0a205": "Poprawka w Twoim szkicu",
+  "e8638cd5a42d6e8a": "Przygotuj poprawkę",
+  "cd4dfd359217397e": ["Napraw problemy zgłoszone przez ", ["name"], "."],
+  "318bf9ff411ecb99": "Wszystkie zmiany",
+  "97e8b9751089c151": ["Skup się na ", ["path"], "."],
+  "7de11cf2349b197c": "Sprawdź ponownie",
+  "9f25feb90583ab95": "Otwórz ponownie",
+  "90a416bea066cb6d": "Zapytaj ponownie",
+  "88aaedb3d10d33fe": "Cytuj w szkicu",
+  "108a31f698f91829": "Zapamiętaj regułę",
+  "13c37d55ce66ff48": "Zatrzymaj",
+  "6869d01fd26b8ca4": "Nie udało się zapisać reguły.",
+  "132c1b4299ebd03f": "Nie udało się cofnąć reguły.",
+  "527df2d87d96b93f": "Zmiany w parserze wymagają testu regresji",
+  "b029e04d2116ec74": "Każdy agent w tym projekcie może to przywołać. Zapomnij w Ustawienia → Pamięć.",
+  "5fc3d5136d465c74": "Zapisano dla tego projektu.",
+  "e951189a0827a28d": ["Od: ", ["name"], ":"],
+  "f63e1ba340a697c0": "Zapisz regułę",
+  "2c33054434377375": [["organization"], " zarządza aktualizacjami Praxis."],
+  "aed1fcff9131d2da": [
+    ["organization"],
+    " zarządza aktualizacjami Praxis. Instalować można tylko stabilne wydania."
+  ],
+  "fd25b1b01d86653f": ["Polityka ", ["organization"], " nie zezwala na Praxis Connect."],
+  "523889e57726dc79": [
+    "Przygotowuj kontekst, gdy agent pracuje z ",
+    ["providers"],
+    ". W przypadku ",
+    ["openCode"],
+    " zmiany zaczną obowiązywać przy następnym uruchomieniu serwera przez Praxis. W testach Codex przerwy skróciły się z 7–8 sekund do około 20 ms. Codex wymaga zdalnej kompakcji v2 i stosuje zmiany od następnej tury."
+  ],
+  "185ef964c3e75a55": "Nadaj Praxis pełny dostęp do dysku w Ustawieniach systemowych → Poufność i bezpieczeństwo, a potem spróbuj ponownie.",
+  "8b2a4968c3a77753": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Napisano ", ["count"], " raport opinii Praxis"],
+        "few": ["Napisano ", ["count"], " raporty opinii Praxis"],
+        "many": ["Napisano ", ["count"], " raportów opinii Praxis"],
+        "other": ["Napisano ", ["count"], " raportu opinii Praxis"]
+      }
+    ]
+  ],
+  "049b669370aa869e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Próbowano napisać ", ["count"], " raport opinii Praxis"],
+        "few": ["Próbowano napisać ", ["count"], " raporty opinii Praxis"],
+        "many": ["Próbowano napisać ", ["count"], " raportów opinii Praxis"],
+        "other": ["Próbowano napisać ", ["count"], " raportu opinii Praxis"]
+      }
+    ]
+  ],
+  "0d05bb3933ac49ed": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Przeszukano narzędzia Praxis ", ["count"], " raz"],
+        "few": ["Przeszukano narzędzia Praxis ", ["count"], " razy"],
+        "many": ["Przeszukano narzędzia Praxis ", ["count"], " razy"],
+        "other": ["Przeszukano narzędzia Praxis ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "4e73a02f2df25e43": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Próbowano przeszukać narzędzia Praxis ", ["count"], " raz"],
+        "few": ["Próbowano przeszukać narzędzia Praxis ", ["count"], " razy"],
+        "many": ["Próbowano przeszukać narzędzia Praxis ", ["count"], " razy"],
+        "other": ["Próbowano przeszukać narzędzia Praxis ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "84b62d969ad8102a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Used computer controls ", ["count"], " time"],
+        "other": ["Used computer controls ", ["count"], " times"]
+      }
+    ]
+  ],
+  "3367ba3a1439e17b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to use computer controls ", ["count"], " time"],
+        "other": ["Tried to use computer controls ", ["count"], " times"]
+      }
+    ]
+  ],
+  "0da7f2a3e3669f32": "Searched memory",
+  "c67d1a746d54eb0c": "Searching memory",
+  "768f96be629120e9": "Proposed a memory",
+  "2c56ec1c13811096": "Proposing a memory",
+  "5abe08ad0c3adba3": "Corrected a memory",
+  "2e62410d44bc3ed7": "Correcting a memory",
+  "7164130e63066789": "Połącz to środowisko z Praxis Connect, aby uzyskać publiczny URL.",
+  "99583be87abbfb7b": "Tylko ten komputer może wywołać ten adres. Połącz Praxis Connect, aby uzyskać publiczny URL.",
+  "c1f6ea91fd3c196c": "Działa wszędzie tam, gdzie adres tego środowiska jest osiągalny, na przykład przez Tailscale lub własny proxy. Połącz Praxis Connect, aby uzyskać publiczny URL.",
+  "997f15b6ef19f390": "Oczekiwanie na wczytanie logowania Praxis Connect.",
+  "5793add4728d5e1b": [
+    "Ten klient wymaga nowszego serwera. Zaktualizuj Praxis na ",
+    ["host"],
+    ", aby się połączyć."
+  ],
+  "bd16d14a7628eac3": "To urządzenie nadal wczytuje swoje logowanie Praxis Connect",
+  "553b93d52a289553": [["host"], " uruchamia starszy Praxis"],
+  "675b44e310ffbd34": ["Praxis Connect nie jest włączony dla ", ["host"]],
+  "b34a27904481f7d0": ["Tunel działa, ale Praxis na ", ["host"], " nie odpowiedział"],
+  "040ddaef102937f2": ["Praxis na ", ["host"], " wysłał nieoczekiwaną odpowiedź"],
+  "c1ecf5311e936b95": "Praxis Connect nie zaakceptował logowania tego urządzenia",
+  "2c48f9f3f6f416e7": "To urządzenie nie może się połączyć z Praxis Connect",
+  "9b18d3f9918801f4": ["Praxis Connect nie mógł połączyć się z tunelem ", ["host"]],
+  "afa8be211a62de8b": "Połącz to urządzenie z internetem. Praxis połączy się ponownie sam.",
+  "7acd62f735e37aa7": "Odczekaj chwilę. Praxis ponowi próbę sam.",
+  "f639728ff7cf76a8": "Jeśli będzie dalej czekać, odśwież lub zrestartuj Praxis na tym urządzeniu.",
+  "783705b7b06f389b": ["Zaktualizuj Praxis na ", ["host"], "."],
+  "d4b2ea9dfb4a9f69": [
+    "Sesja tego urządzenia na ",
+    ["host"],
+    " wygasła. Spróbuj ponownie albo wyloguj się z Praxis Connect i zaloguj się ponownie."
+  ],
+  "4ad971cd942785ce": ["Upewnij się, że ", ["host"], " nie śpi i że działa na nim Praxis."],
+  "a6cc30ab30d7ec2f": ["Otwórz lub zrestartuj Praxis na ", ["host"], "."],
+  "f60533e5775dce8c": "Zrestartuj Praxis na tym urządzeniu.",
+  "3d22ecccd48b96d4": "Wyloguj się z Praxis Connect i zaloguj ponownie.",
+  "9dc3707972106086": "VPN, firewall lub bloker reklam na tym urządzeniu może blokować Praxis Connect.",
+  "ec161bdc2c499dcd": [
+    "Logowanie tego urządzenia do ",
+    ["host"],
+    " nie przyznaje wymaganego dostępu. Spróbuj ponownie albo wyloguj się z Praxis Connect i zaloguj się ponownie."
+  ],
+  "9e587b764a2789f8": ["Upewnij się, że Praxis działa na ", ["host"], "."],
+  "f797f545509e8f86": ["Praxis na ", ["host"]],
+  "197bfe500f642f41": [
+    "Ten adres prowadzi teraz do innej instalacji Praxis (",
+    ["actual"],
+    ", nie ",
+    ["expected"],
+    "). Usuń to połączenie i dodaj je ponownie."
+  ],
+  "da575987fa874c30": ["Praxis na ", ["host"], " był zbyt zajęty, żeby odpowiedzieć."],
+  "0409477cde9de681": "Bezpośrednio można sparować tylko adres znaleziony przez Praxis Connect.",
+  "139c40983abd91d9": [
+    "Zaktualizuj Praxis na ",
+    ["host"],
+    " ręcznie; nie może zaktualizować się sam."
+  ],
+  "4baafdc2b3b8d364": [["host"], " nie wrócił na zgodnej wersji Praxis."],
+  "0e64e8dab018ea47": "Twój DNS lub firewall może blokować Praxis Connect. Spróbuj innej sieci, np. innego Wi-Fi lub danych komórkowych.",
+  "8b62a37d0da0c45e": "Relay nie ma aktywnego linku dla tego środowiska. Jeśli został wyrejestrowany z Praxis Connect, połącz go ponownie na tej maszynie.",
+  "262e1a357b164bd6": "Tunel Praxis Connect tego środowiska jest nadal konfigurowany.",
+  "4bfac8ecbac00e5e": "To środowisko jest połączone tylko do publikowania aktywności agentów, więc nie może przyjmować połączeń. Na tym komputerze otwórz Ustawienia > Udostępnianie i dostęp i włącz Praxis Connect.",
+  "1a3c8385dd0feecf": [
+    "Relay odmówił połączenia: to konto ma już swoje maksimum ",
+    ["maxTunnels"],
+    " zarządzanych tuneli. Odłącz środowisko albo podepnij płatne konto T3 Chat w ustawieniach konta Praxis Connect na webie lub desktopie. Pro podnosi domyślny limit do ",
+    ["pro"],
+    ", a Premier do ",
+    ["premier"],
+    "."
+  ],
+  "51d6ecd1311603ef": "Był offline przez jakiś czas, więc jego tunel Praxis Connect został usunięty. Uruchom Praxis na tym komputerze i zaktualizuj go do najnowszej wersji, aby połączyć ponownie.",
+  "7589744bcc8b07e1": "Nie udało się uzyskać tokena sesji Praxis Connect.",
+  "13637fff1862030c": "Przekroczono limit czasu uzyskiwania tokena sesji Praxis Connect.",
+  "effcdc4d3365b5f9": "Token sesji Praxis Connect jest niedostępny.",
+  "c65ecd77ae980f68": "Zaloguj się do Praxis Connect przed wyrejestrowaniem środowiska.",
+  "565bdd2c7ea36e41": "Zaloguj się do Praxis Connect przed połączeniem T3 Chat.",
+  "734be98dab2bdac9": "Zaloguj się do Praxis Connect przed odłączeniem T3 Chat.",
+  "254f3eb029861eda": "Zaloguj się do Praxis Connect, zanim dodasz lub odrzucisz komputer.",
+  "d8534d17f43e0260": "Zaloguj się do Praxis Connect przed wczytaniem danych relaya.",
+  "80d0ba5d5d81c82b": "Nie udało się wczytać danych Praxis Connect.",
+  "c88e416e195a76ea": "Badania",
+  "2fac243f856980a5": "Sprawdza założenia u źródła i wskazuje brakujące dowody.",
+  "e002d134b0d20b74": "Analizuje kolejne kroki i wykrywa niejasne stany.",
+  "5966573b38ef7f32": "Przewodnik szlaku",
+  "d11941faa1c53e04": "Nocna zmiana",
+  "1ce61e57cc47b784": "Marzenie",
+  "e8f788aa0668b804": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " boty czekają na Ciebie"],
+        "many": [["count"], " botów czeka na Ciebie"],
+        "one": [["count"], " bot czeka na Ciebie"],
+        "other": [["count"], " bota czeka na Ciebie"]
+      }
+    ]
+  ],
+  "dceb5b99f6e29773": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " boty skończyły"],
+        "many": [["count"], " botów skończyło"],
+        "one": [["count"], " bot skończył"],
+        "other": [["count"], " bota skończyło"]
+      }
+    ]
+  ],
+  "28555ec9ed1429cb": "Czeka na Ciebie",
+  "9fdb48755e45bced": "Nie ukończył",
+  "7c5d0fa56eac3ba0": "Gotowe",
+  "cc3d010d1b665183": "Preferowany orkiestrator",
+  "57751c18098ce5bc": "Nie udało się dotrzeć do tego środowiska przez Praxis Connect z tego konta.",
+  "f305f4dfe68567b5": "Serwer Praxis tego środowiska wybiera wersje narzędzi urządzeń dla siebie i swoich hostów SSH. Zaktualizuj ten serwer, aby otrzymać nowsze wersje narzędzi; aktualizacja samej przeglądarki lub aplikacji mobilnej nie aktualizuje zdalnego serwera.",
+  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
+  "d66e68da7dc5818f": "Te wątki i wszystkie zarchiwizowane wątki zostają usunięte z Praxis. Sesje dostawców są zachowane.",
+  "46ee801d8de4768b": "Wszystkie zarchiwizowane wątki zostają usunięte z Praxis. Sesje dostawców są zachowane.",
+  "7315754d41a852ab": "Narzędzia Praxis",
+  "4b4347a583a51a97": "Wymaga uwagi",
+  "302a179ca7787f5d": "Rozpocznij rozmowę",
+  "837993cecee361ca": "Rozmowa",
+  "39ca429594006f6c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pomocnik"],
+        "few": [["count"], " pomocników"],
+        "many": [["count"], " pomocników"],
+        "other": [["count"], " pomocnika"]
+      }
+    ]
+  ],
+  "eb1d69a88a5ee915": "Brak botów",
+  "a7fa3bb3284419c4": "Nieprzypisane",
+  "37fd58e0247d4c48": "Używaj botów",
+  "8b64cd9f267a034b": "Wyłączenie ukrywa boty, przeglądy, wzmianki i towarzysza. Twoje wątki, szkice i boty zostają bez zmian.",
+  "35b0c26048706eed": "Bot towarzysz",
+  "e0a46dc841b9886b": "Pokazuj w wątkach",
+  "80c5f47f5da22747": "Trzymaj bota nad rozmową. Przeciągnij go w dowolne miejsce i dotknij, aby się pobawić.",
+  "5abb554ea475a149": "Boty w tym wątku",
+  "b84ba0802d9f2199": "Nie proponuj przeglądu tych zmian",
+  "f5363e1c49247021": "Odrzuć zapisaną poprawkę",
+  "fc0b0e6957c5b1ac": "Odrzuć mój poprzedni szkic",
+  "80413a510d15c049": ["Odrzuć ", ["name"]],
+  "a1141cdc78e20ca5": ["Otwórz wątek bota ", ["name"]],
+  "32906eedaf3f26c6": ["Zatrzymaj: ", ["name"]],
+  "871a23ac9044dbae": "Reguła",
+  "adf8df0b792cc36d": "Poprawka w Twoim szkicu",
+  "8331d79daa667f28": "Nie ma jeszcze odpowiedzi. Otwórz wątek, aby śledzić postęp.",
+  "b3e966bd0169753c": "Nie zostawił odpowiedzi.",
+  "3e38e9914c88bb47": "Ładowanie całej odpowiedzi…",
+  "07652af3910ce0dc": "Każdy agent w tym projekcie może to przywołać. Zapomnij w Ustawienia → Pamięć.",
+  "bf50d76ad2903397": "Zapisano dla tego projektu.",
+  "a8c85cb7b6deb343": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", ", ["count"], " potrzebuje cię"],
+        "few": [", ", ["count"], " potrzebują cię"],
+        "many": [", ", ["count"], " potrzebuje cię"],
+        "other": [", ", ["count"], " potrzebuje cię"]
+      }
+    ]
+  ],
+  "a3ce8d07c1775fc4": "Pełny dostęp pomija zatwierdzenia, ale agent nadal zatrzymuje się na kilka własnych sprawdzeń bezpieczeństwa, których żadne ustawienie nie może pominąć, np. usunięcie, którego ścieżki nie może zweryfikować. Praxis nie może ich wyłączyć, więc sprawdź żądanie i zatwierdź je, jeśli tego oczekujesz.",
+  "937a6e46619fefa9": "Nie ma jeszcze odpowiedzi. Otwórz wątek, aby śledzić postęp.",
+  "5bdf97bd1b332553": "Nie zostawił odpowiedzi.",
+  "919fd1a2befecc04": "Ładowanie całej odpowiedzi…",
+  "7958553c3a404a19": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Utworzono wątki Praxis",
+        "declined": "Odmówiono utworzenia wątków Praxis",
+        "failed": "Nie udało się utworzyć wątków Praxis",
+        "inProgress": "Tworzenie wątków Praxis",
+        "other": "Tworzenie wątków Praxis",
+        "stopped": "Zatrzymano tworzenie wątków Praxis"
+      }
+    ]
+  ],
+  "196e7880154f6754": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Uruchomiono wątek Praxis",
+        "declined": "Odmówiono uruchomienia wątku Praxis",
+        "failed": "Nie udało się uruchomić wątku Praxis",
+        "inProgress": "Uruchamianie wątku Praxis",
+        "other": "Uruchamianie wątku Praxis",
+        "stopped": "Zatrzymano uruchamianie wątku Praxis"
+      }
+    ]
+  ],
+  "be40bffe5aa99500": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Wyświetlono listę wątków Praxis",
+        "declined": "Odmówiono wyświetlenia listy wątków Praxis",
+        "failed": "Nie udało się wyświetlić listy wątków Praxis",
+        "inProgress": "Wyświetlanie listy wątków Praxis",
+        "other": "Wyświetlanie listy wątków Praxis",
+        "stopped": "Zatrzymano wyświetlanie listy wątków Praxis"
+      }
+    ]
+  ],
+  "b69f3df9e42070a0": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Przeczytano wątek Praxis",
+        "declined": "Odmówiono przeczytania wątku Praxis",
+        "failed": "Nie udało się przeczytać wątku Praxis",
+        "inProgress": "Czytanie wątku Praxis",
+        "other": "Czytanie wątku Praxis",
+        "stopped": "Zatrzymano czytanie wątku Praxis"
+      }
+    ]
+  ],
+  "07b3876d18e4729b": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Wysłano do wątku Praxis",
+        "declined": "Odmówiono wysłania do wątku Praxis",
+        "failed": "Nie udało się wysłać do wątku Praxis",
+        "inProgress": "Wysyłanie do wątku Praxis",
+        "other": "Wysyłanie do wątku Praxis",
+        "stopped": "Zatrzymano wysyłanie do wątku Praxis"
+      }
+    ]
+  ],
+  "90f5ea8689cc1a49": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Oczekiwano na wątek Praxis",
+        "declined": "Odmówiono oczekiwania na wątek Praxis",
+        "failed": "Nie udało się doczekać na wątek Praxis",
+        "inProgress": "Oczekiwanie na wątek Praxis",
+        "other": "Oczekiwanie na wątek Praxis",
+        "stopped": "Zatrzymano oczekiwanie na wątek Praxis"
+      }
+    ]
+  ],
+  "db4b72eafe09ef9f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Zażądano przerwania wątku Praxis",
+        "declined": "Odmówiono przerwania wątku Praxis",
+        "failed": "Nie udało się przerwać wątku Praxis",
+        "inProgress": "Przerywanie wątku Praxis",
+        "other": "Przerywanie wątku Praxis",
+        "stopped": "Zatrzymano przerywanie wątku Praxis"
+      }
+    ]
+  ],
+  "2adb8ce43795e205": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Zaktualizowano metadane wątku Praxis",
+        "declined": "Odmówiono zaktualizowania metadanych wątku Praxis",
+        "failed": "Nie udało się zaktualizować metadanych wątku Praxis",
+        "inProgress": "Aktualizowanie metadanych wątku Praxis",
+        "other": "Aktualizowanie metadanych wątku Praxis",
+        "stopped": "Zatrzymano aktualizowanie metadanych wątku Praxis"
+      }
+    ]
+  ],
+  "f1b9abe25326b522": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Napisano opinię Praxis",
+        "declined": "Odrzucono pisanie opinii Praxis",
+        "failed": "Nie udało się napisać opinii Praxis",
+        "inProgress": "Pisanie opinii Praxis",
+        "other": "Pisanie opinii Praxis",
+        "stopped": "Zatrzymano pisanie opinii Praxis"
+      }
+    ]
+  ],
+  "d97ec1291383524e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Przeszukano narzędzia Praxis",
+        "declined": "Odrzucono przeszukiwanie narzędzi Praxis",
+        "failed": "Nie udało się przeszukać narzędzi Praxis",
+        "inProgress": "Przeszukiwanie narzędzi Praxis",
+        "other": "Przeszukiwanie narzędzi Praxis",
+        "stopped": "Zatrzymano przeszukiwanie narzędzi Praxis"
+      }
+    ]
+  ],
+  "7bb5988eebe83707": "Aktualizowanie preferencji relay lub odłączanie Praxis Connect.",
+  "041b7b1501644506": "Konfigurowanie lub zastępowanie Praxis Connect, włącznie z jego zaufanym wystawcą poświadczeń parowania.",
+  "ab2df17c0d22c0eb": [
+    "Ten prompt ma więcej niż ",
+    ["maxLength"],
+    " znaków, więc Praxis go nie otworzyło."
+  ],
+  "cc114c325dd22080": "Ten prompt zawierał tylko ukryte znaki, więc może być złośliwy. Praxis go nie otworzyło.",
+  "89139d1b4507ad6a": "Ten link wskazuje pull request, którego Praxis nie może odczytać.",
+  "c01cd43359fe6c98": "Ten link wskazuje repozytorium, którego Praxis nie może odczytać.",
+  "84e2d16a05d00989": [
+    "Po zatrzymaniu ",
+    ["environment"],
+    " wysyła nagranie do OpenRouter. OpenRouter wybiera, kto uruchamia Twój model. Praxis żąda zerowego przechowywania danych; Twoje konto OpenRouter może zezwalać na przechowywanie ze względów bezpieczeństwa."
+  ],
+  "e3fadc9ae9f73ed3": "Utwórz wątki Praxis",
+  "a75312dd2ae7228b": "Uruchom wątek Praxis",
+  "903890a4ec20c259": "Wyświetl listę wątków Praxis",
+  "811f06c29180b15f": "Przeczytaj wątek Praxis",
+  "c8976eeeefbf17ad": "Wyślij do wątku Praxis",
+  "cba4d0981c226ab2": "Czekaj na wątek Praxis",
+  "d187253d7acb87c4": "Przerwij wątek Praxis",
+  "8e8af3d972b90d70": "List apps",
+  "5cedc9b0d50de768": "Read app state",
+  "8cfbda214ec1bd78": "Click an element",
+  "4dbda3aa6c0597e5": "Perform a secondary action",
+  "cf199b3f22997078": "Set an element value",
+  "70a6358aeb1d8e31": "Zaktualizuj metadane wątku Praxis",
+  "e3ef271583cb5c9a": "Boty czekające na Ciebie",
+  "a3a2fdf3e1f0627d": "Przejdź do następnego",
+  "d0d9916743d1a848": "Pokaż każdego bota",
+  "ab60f45f1f9b21b8": ["Wyczyść: ", ["name"]],
+  "d9aa1f74dbea2433": "Druga opinia",
+  "fa6fdcb7d1069ce1": "Utwórz kolejnego bota, aby porównać dwa przeglądy.",
+  "681af5aab1e93ce9": "Dwa boty odpowiadają osobno. Ty decydujesz, co poprawić.",
+  "9546103cf6566174": "To tworzy wiadomość, którą możesz edytować. Wysłanie udostępnia ten wątek na jedną turę, a Twój obecny agent też działa. Recenzenci zachowują pokazane tu uprawnienia.",
+  "8536c096408c9e01": "Zmień",
+  "c33e91a5750c38f2": ["Pobaw się z: ", ["name"]],
+  "babb0312fa9085be": ["Projektuj z: ", ["name"]],
+  "2b8dbfcf3c0a08c8": "Projekt modelu",
+  "9133aab202ae40be": ["Model: ", ["model"]],
+  "23aab61e1d9687dc": "Obecny",
+  "fa7abddc6635a0c7": "Podgląd",
+  "d61e2544321b9b59": "Pomaga zespołowi Praxis naprawiać problemy z połączeniami. Ślady zawierają czasy, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji, nigdy Twoje wątki, prompty ani kod. Możesz to zmienić w Ustawienia > O Praxis > Diagnostyka.",
+  "313cc134481ab4de": [
+    "Gdy aplikacja łączy się z komputerem przez ",
+    ["product"],
+    ", wysyła zespołowi Praxis czas trwania każdego kroku, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji. Ślady nigdy nie zawierają Twoich wątków, promptów ani kodu."
+  ],
+  "c3490746044ae8bd": "Gdy aplikacja ulega awarii albo napotyka błąd, wysyła komunikat błędu, ślad stosu, wersję aplikacji oraz model urządzenia i wersję systemu operacyjnego do zespołu Praxis. Każde uruchomienie wysyła też czasy startu. Raporty zawierają losowy identyfikator tej instalacji.",
+  "553db4095d48c334": "Scroll an element",
+  "8044ebf7571563a9": "Drag between points",
+  "15d7b485a3b804fa": "Press a key",
+  "72597d12002c3c85": "Type text",
+  "3dc1b7abfd5fe3f5": "Praxis, Wątki",
+  "034a648282c1fcd2": "Wygląd, rola i instrukcje",
+  "126cbf095a74fc95": "Orkiestrator",
+  "afa384b494e0cef3": "Boty utworzone w tym środowisku pojawiają się tutaj.",
+  "b022508551fe63f9": [["kind"], " · ", ["scope"], " · ", ["source"]],
+  "80eea8bf570080ab": "Review",
+  "ba12ffd6eb0ae2b7": "Znajduje przypadki brzegowe i dla każdego proponuje test.",
+  "45a10661e5110c3a": "Pisanie",
+  "73b9dcc98c38af05": "Przedstawia zmiany techniczne w krótkich, zrozumiałych informacjach o wydaniu.",
+  "d8ae34aadd6b81cf": "Nothing to review.",
+  "49ee3b0584714bee": "Rejection reason",
+  "8ce58d1bd8ab72aa": "Rejection reason (optional)",
+  "6430ada9174619bf": "Browse",
+  "0a6e7f9c981b5f0c": "Raporty trafiają do zespołu Praxis. Raport, o który poprosisz, jest najpierw pokazywany Tobie w karcie, wraz ze zarysami ostatnich tur. Włącz tam Dołącz rozmowę, aby dodać wiadomości tur, których dotyczy raport.",
+  "ca42958acceaaab6": "Wysłać ten raport do zespołu Praxis?",
+  "f34fe3c94b90463a": ["Wyłącz ", ["server"], " dla agentów w Praxis"],
+  "d292627e33bc2cc2": "Niestandardowe",
+  "5625dcf495b7fcc8": "Dotyczy to każdego nowego czatu. Zadanie możesz zlecić później.",
+  "371f0ba10bcb49d9": "Gotowe wyglądy",
+  "3c8921c1faccd02a": "Użyj projektu z dowolnego modelu",
+  "afa575c3c818d739": "Wklej opis do dowolnego modelu, a potem wklej tu JSON z odpowiedzi.",
+  "fbd267ac47e8c94d": "Używa modelu czatu lub domyślnego modelu dla nowych czatów.",
+  "16ef82f7584fae58": "Istniejące czaty zachowują swój model.",
+  "962697b85cb65e7e": "Używany w nowych czatach, zadaniach i wzmiankach.",
+  "5f35cdb6701a255d": "Automatycznie",
+  "df30645d2736276a": "Obecnie nie ma dostępnych modeli.",
+  "2839caaf91c11d1a": "Brak pasujących modeli",
+  "efa40ae28af1b45e": "Rozpoczęte już wątki zachowują pierwotne instrukcje.",
+  "420495e182c8f41c": ["Napisz do ", ["name"]],
+  "698df94cfb830a1c": "Szukaj botów",
+  "d662023a222797a9": "Wybierz bota",
+  "9188f0608a8ebb58": "Brak pasujących botów",
+  "5bde4549efb52add": "„Zapytaj tutaj” uruchamia również bieżącego agenta.",
+  "00f42f76b5c205a2": "Praxis odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
+  "4bb9570c070bd29a": "Zaktualizuj Praxis, aby transkrybować na środowisku.",
+  "6170c3be3257c3c9": "Rejection or forget reason (optional)",
+  "f29ec5d1f2120fb8": ["Scope: ", ["scope"]],
+  "9f1aaabb9630376e": "Project id",
+  "faff47cea22576a9": "Bot profile id",
+  "926cd2a9f18c0e54": "Search memory",
+  "fe2704928c9f0189": "Forget",
+  "01fc138c0efef84c": "Connect to an environment to review its memories.",
+  "89a02ba5cafb8985": ["Praxis na ", ["host"], " nie otrzymał logowania tego urządzenia"],
+  "72afb040c21e9790": "Praxis Connect odrzuciło dowód logowania tego urządzenia",
+  "12545e764d41e0e5": ["Praxis na ", ["host"], " odrzucił dowód logowania tego urządzenia"],
+  "b6e279d27dc9e014": [["host"], " nie jest połączony z Twoim kontem Praxis Connect"],
+  "ca8134962a475f1d": "Praxis Connect zwrócił błąd",
+  "dd07c39e85b63cf4": ["Praxis na ", ["host"], " nie zaakceptował tego urządzenia"],
+  "6a0eb1937fc71649": ["Praxis na ", ["host"], " nie odpowiedział"],
+  "d56fe231ce7853f5": "Spróbuj ponownie. Jeśli błąd nadal występuje, wyloguj się z Praxis Connect i zaloguj się ponownie.",
+  "77f41e5e9deaaf73": "Sprawdź, czy to urządzenie jest zalogowane do tego samego konta Praxis Connect co host.",
+  "f6797fd9bc57a870": [
+    "Na ",
+    ["host"],
+    " otwórz Ustawienia > Udostępnianie i dostęp i włącz Praxis Connect."
+  ],
+  "e26579911e97b630": "Odczekaj minutę. Praxis ponowi próbę sam.",
+  "bfe493bed9a2186a": "Odczekaj kilka minut. Praxis ponowi próbę sam.",
+  "e2c05bc6fff6c843": [
+    "Praxis na ",
+    ["host"],
+    " nie zaakceptował logowania tego urządzenia. Spróbuj ponownie albo wyloguj się z Praxis Connect i zaloguj się ponownie."
+  ],
+  "89613595c3ca9f71": "Ta sesja środowiska nie jest już ważna (invalid_credential). Odśwież stronę albo wyjdź i otwórz ponownie Praxis.",
+  "d36a0e75f9604587": "To jest Praxis. Odpowiedź Twojego agenta jest gotowa do przeczytania na głos.",
+  "804d9de9f775f1cd": "Połącz się z tym środowiskiem przez Praxis Connect przed bezpośrednim parowaniem.",
+  "912601ab24731d7d": "Zaktualizuj Praxis w tym środowisku, aby sparować bezpośrednio.",
+  "226261527c0a0424": "Wylogowano z Praxis Connect podczas parowania.",
+  "9302a880d1b06f0d": "Usuwane po wylogowaniu z Praxis Connect lub zmianie konta.",
+  "c4547e9d933ccbf0": [["target"], " nie jest online w Praxis."],
+  "171138e4d352d58e": "Uruchom tam Praxis, a następnie połącz się ponownie, aby połączyć bez kodu parowania.",
+  "1d360f2171d49968": "Praxis nie mógł odczytać gałęzi projektu. Spróbuj ponownie.",
+  "f00ebed6fae7f1b5": "Praxis nie mógł tego zrobić.",
   "9e9a46188ddb6528": [
     "Przytrzymaj puste miejsce na ekranie głównym, stuknij Widżety i dodaj Custom Widget z Praxis. Następnie wybierz „",
     ["title"],
@@ -16036,15 +16233,6 @@
     ["title"],
     "”."
   ],
-  "4db0f99622091c2c": "Nie udało się wczytać tego widżetu. Sprawdź, czy jego środowisko jest połączone.",
-  "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
-  "184a922d82984a2b": "Te instrukcje umiejętności sprawiłyby, że wiadomość byłaby zbyt długa do wysłania. Skróć wersję roboczą lub wybierz krótszą umiejętność.",
-  "0a0aefcbfebac904": [["hop"], " · Niepowodzenie"],
-  "1200e62a6d540c14": [["hop"], " · Nie sprawdzono"],
-  "35191466396e93e0": ["+", ["percent"], "% teraz"],
-  "eb1790e015a8b351": ["+", ["percent"], "% resetuje się za chwilę"],
-  "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]],
-  "69b9a667f6add019": ["Odwołanie w ", ["source"]],
   "c4b6cacd294ab0e6": "Pozwala agentom widzieć i obsługiwać aplikacje na tym Macu przez ułatwienia dostępu i zrzuty ekranu. Wymaga też trybu pełnego dostępu oraz uprawnień macOS. Wyłączenie ukrywa narzędzia.",
   "8ef75b325801f87b": "sterowanie komputerem",
   "353c88a30e0ef98e": "sterowanie pulpitem"
