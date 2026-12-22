@@ -12,8 +12,8 @@ Download [the standalone study](./optional-bots.html) and open it locally. The s
 resets on reload. It is independent of the clients and uses simulated responses. Try the picker,
 a second opinion from **Review changes**, or **Try returning to work** in Settings.
 
-The finding-to-recheck flow, sample memory rule, project attention counts and draggable
-companion are design explorations. The study cannot run models, modify files, or store memories.
+The finding-to-recheck flow, project memory rule, project attention counts and draggable companion
+also ship in the product, described in [Bots and agent profiles](../../../user/bots.md). The study cannot run models, modify files, or store memories.
 The [original checkpoint](https://github.com/berniemackie97/Praxis/blob/321662eaa5835bcf41bca26bc80dd7959043764c/docs/praxis/designs/bot-ui/optional-bots.html)
 remains available.
 

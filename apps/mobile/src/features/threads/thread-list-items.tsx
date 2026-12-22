@@ -1,3 +1,4 @@
+import { projectFolderAttentionLabel } from "@t3tools/client-runtime/state/thread-list";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -589,6 +590,7 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
   readonly collapsed: boolean;
   readonly hiddenCount: number;
   readonly dot: ProjectFolderDot | null;
+  readonly attentionCount: number;
   readonly disabled?: boolean;
   readonly pane?: "screen" | "sidebar";
   readonly onToggle: (folderKey: string) => void;
@@ -596,6 +598,7 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
   readonly onNewThreadInProject?: ((project: EnvironmentProject) => void) | undefined;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { scope, targetProject, onNewThreadInProject } = props;
   const project = scope.representative;
   const sidebarPane = props.pane === "sidebar";
@@ -603,7 +606,7 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
   const mutedTint = sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted";
   const folderLabel =
     props.dot === "attention"
-      ? gt`${{ project: scope.title }}, needs you`
+      ? `${scope.title}${m(projectFolderAttentionLabel(props.attentionCount))}`
       : props.dot === "failed"
         ? gt`${{ project: scope.title }}, failed`
         : props.dot === "unread"
@@ -642,6 +645,11 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
         </Text>
         {props.dot ? (
           <View className={cn("h-1.5 w-1.5 rounded-full", FOLDER_DOT_CLASS_NAME[props.dot])} />
+        ) : null}
+        {props.attentionCount > 0 ? (
+          <Text className="-ml-1 shrink-0 text-xs tabular-nums text-warning-foreground">
+            {props.attentionCount}
+          </Text>
         ) : null}
         {props.collapsed && props.hiddenCount > 0 ? (
           <Text className={cn("shrink-0 text-xs tabular-nums", mutedText)}>
@@ -983,6 +991,7 @@ export function renderThreadListProjectFolderRow(input: {
       collapsed={input.item.collapsed}
       hiddenCount={input.item.hiddenCount}
       dot={input.item.dot}
+      attentionCount={input.item.attentionCount}
       disabled={input.item.disabled}
       onToggle={input.onToggle}
       targetProject={targetProject}

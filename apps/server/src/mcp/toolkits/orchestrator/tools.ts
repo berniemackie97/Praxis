@@ -14,6 +14,8 @@ import {
   OrchestratorMcpBotGetInput,
   OrchestratorMcpBotGetResult,
   OrchestratorMcpBotListInput,
+  OrchestratorMcpBotSetLookInput,
+  OrchestratorMcpBotSetLookResult,
   OrchestratorMcpBotListResult,
   OrchestratorMcpCreateThreadsInput,
   OrchestratorMcpCreateThreadsResult,
@@ -261,6 +263,20 @@ const BotCreateTool = Tool.make("bot_create", {
   .annotate(Tool.Destructive, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots);
 
+const BotSetLookTool = Tool.make("bot_set_look", {
+  description:
+    "Change your own bot portrait: character, color, accessory and one to three reaction gestures. Use when the user asks you to pick or change your look.",
+  parameters: OrchestratorMcpBotSetLookInput,
+  success: OrchestratorMcpBotSetLookResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Change your look")
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots);
+
 const BotListTool = Tool.make("bot_list", {
   description:
     "List the bots eligible in this thread's project, oldest first, including the ones the owner made. `includeArchived` also shows retired ones; a retired bot keeps working but cannot create more.",
@@ -456,6 +472,7 @@ export const OrchestratorToolkit = Toolkit.make(
   RequestSecretTool,
   CreateThreadsTool,
   BotCreateTool,
+  BotSetLookTool,
   BotListTool,
   BotGetTool,
   ThreadListTool,

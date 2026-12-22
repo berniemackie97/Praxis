@@ -11,6 +11,7 @@ import {
   type MemoryProposalsInput,
   type MemoryProposalsResult,
   type MemoryProposeInput,
+  type MemoryRememberInput,
   type MemoryRecord,
   type MemoryReviewInput,
   type MemoryReviewResult,
@@ -96,6 +97,11 @@ export class LogosMemoryService extends Context.Service<
       input: MemoryReviewInput,
       caller: MemoryCaller,
     ) => Effect.Effect<MemoryReviewResult, MemoryError>;
+    /** The owner's own write: proposed and accepted in one call, with the same evidence rules. */
+    readonly remember: (
+      input: MemoryRememberInput,
+      caller: MemoryCaller,
+    ) => Effect.Effect<MemoryRecord, MemoryError>;
     readonly proposals: (
       input: MemoryProposalsInput,
       caller: MemoryCaller,
@@ -226,6 +232,22 @@ const make = Effect.gen(function* () {
       const reviewed = yield* fromStore("getProposal", store.getProposal(input.proposalId));
       if (reviewed._tag === "None") return yield* failed("not-found");
       return { proposal: reviewed.value, memory: accepted.value };
+    },
+  );
+
+  const remember: LogosMemoryService["Service"]["remember"] = Effect.fn("LogosMemory.remember")(
+    function* (input, caller) {
+      if (!caller.owner) return yield* failed("owner-required");
+      const proposal = yield* propose(
+        { ...input, confidence: 1, importance: 0.7 },
+        caller,
+        "owner",
+      );
+      const { memory } = yield* review(
+        { proposalId: proposal.id, decision: "accept", actor: "owner" },
+        caller,
+      );
+      return memory ?? (yield* failed("store-error"));
     },
   );
 
@@ -402,6 +424,7 @@ const make = Effect.gen(function* () {
   return LogosMemoryService.of({
     propose,
     review,
+    remember,
     proposals,
     search,
     get,

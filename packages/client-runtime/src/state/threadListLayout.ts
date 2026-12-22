@@ -18,7 +18,7 @@ import {
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 import * as Schema from "effect/Schema";
-import { mSource, msg, type M } from "gt-i18n";
+import { mSource, msg, part, plural, type M } from "gt-i18n";
 
 import { resolveThreadProviderStack, type EnvironmentThreadShell } from "./models.ts";
 import { createInboxReturnTracker } from "./threadInbox.ts";
@@ -514,7 +514,32 @@ export interface ThreadListProjectFolder {
   readonly rowCount: number;
   readonly hiddenCount: number;
   readonly dot: ProjectFolderDot | null;
+  readonly attentionCount: number;
   readonly canShowLess: boolean;
+}
+
+const ATTENTION_STATUSES = new Set<ReturnType<typeof resolveThreadListRowStatus>>([
+  "input",
+  "action",
+  "approval",
+  "request",
+  "limited",
+]);
+
+/** Read after a project's name, in place of its attention dot's label. */
+export function projectFolderAttentionLabel(count: number) {
+  return msg`${plural(
+    { count },
+    { one: part`, ${{ count }} needs you`, other: part`, ${{ count }} need you` },
+  )}`;
+}
+
+/** How many of a folder's hidden threads wait on the person. */
+export function countThreadsNeedingAttention(
+  threads: ReadonlyArray<ThreadListRowStatusInput>,
+): number {
+  return threads.filter((thread) => ATTENTION_STATUSES.has(resolveThreadListRowStatus(thread)))
+    .length;
 }
 
 export function resolveProjectFolderDot(
@@ -525,14 +550,7 @@ export function resolveProjectFolderDot(
   let hasWorking = false;
   for (const thread of threads) {
     const status = resolveThreadListRowStatus(thread);
-    if (
-      status === "input" ||
-      status === "action" ||
-      status === "approval" ||
-      status === "request" ||
-      status === "limited"
-    )
-      return "attention";
+    if (ATTENTION_STATUSES.has(status)) return "attention";
     if (status === "failed") hasFailed = true;
     else if (status === "ready" && hasUnseenCompletion(thread)) hasUnread = true;
     else if (status === "working" || status === "preparing" || status === "waiting")
@@ -588,6 +606,7 @@ export function buildProjectFolderSections(input: {
       rowCount: shown.length,
       hiddenCount: hiddenThreads.length,
       dot: resolveProjectFolderDot(hiddenThreads),
+      attentionCount: countThreadsNeedingAttention(hiddenThreads),
       canShowLess: showAll && hidden.length > 0,
     });
     visibleThreads.push(...shown);
@@ -804,6 +823,7 @@ export interface ThreadListProjectFolderListItem {
   readonly collapsed: boolean;
   readonly hiddenCount: number;
   readonly dot: ProjectFolderDot | null;
+  readonly attentionCount: number;
   readonly disabled: boolean;
 }
 
@@ -840,6 +860,7 @@ export function spliceProjectFolderListItems<Item>(
       collapsed: folder.collapsed,
       hiddenCount: folder.hiddenCount,
       dot: folder.dot,
+      attentionCount: folder.attentionCount,
       disabled: shelfDisabled,
     });
     out.push(...threadItems.slice(folder.startIndex, folder.startIndex + folder.rowCount));
@@ -867,6 +888,7 @@ export function projectFolderListItemsAreEqual(
       prev.collapsed === item.collapsed &&
       prev.hiddenCount === item.hiddenCount &&
       prev.dot === item.dot &&
+      prev.attentionCount === item.attentionCount &&
       prev.disabled === item.disabled
     );
   }

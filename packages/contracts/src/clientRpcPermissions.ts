@@ -33,6 +33,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.memoryHistory]: AuthKnowledgeReadScope,
   [WS_METHODS.memoryCorrect]: AuthKnowledgeReadScope,
   [WS_METHODS.memoryForget]: AuthKnowledgeReadScope,
+  [WS_METHODS.memoryRemember]: AuthKnowledgeReadScope,
   [WS_METHODS.agentProfilesList]: AuthOrchestrationReadScope,
   [WS_METHODS.agentProfilesGet]: AuthOrchestrationReadScope,
   [WS_METHODS.agentProfilesSubscribe]: AuthOrchestrationReadScope,

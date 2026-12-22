@@ -34,7 +34,7 @@ import { useSplitRole } from "../../navigation/splitView.ts";
 import type { DetailRoutes, SettingsRoutes } from "../../routes.ts";
 import { agentProfileAtoms, agentProfilesUpdateCommand } from "../../state/agentProfiles.ts";
 import { beginNewChatWithBot } from "../../state/newChat.ts";
-import { readPreferences } from "../../state/preferences.ts";
+import { preferencesAtom, savePreferences, readPreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import {
@@ -44,7 +44,7 @@ import {
   threadFamilies,
 } from "../../state/threads.ts";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
-import { SettingsPage } from "./controls.tsx";
+import { SettingsPage, ToggleRow } from "./controls.tsx";
 import { useSettingsScopeFilter } from "./EnvironmentPicker.tsx";
 import {
   botRowPresentation,
@@ -301,6 +301,8 @@ export function BotsScreen() {
   const role = useSplitRole();
   const { selectedTargets } = useSettingsScopeFilter();
   const projects = useAtomValue(environmentProjects.projectsAtom);
+  const m = useMessages();
+  const companionEnabled = useAtomValue(preferencesAtom).botCompanionEnabled;
 
   const openBot = (
     environmentId: EnvironmentId,
@@ -340,6 +342,16 @@ export function BotsScreen() {
 
   return (
     <SettingsPage>
+      <GroupedSection title={m(msg("Bot companion"))}>
+        <ToggleRow
+          title={m(msg("Show in threads"))}
+          description={m(
+            msg("Keep a bot over the conversation. Drag it anywhere, and tap it to play."),
+          )}
+          value={companionEnabled}
+          onChange={(botCompanionEnabled) => void savePreferences({ botCompanionEnabled })}
+        />
+      </GroupedSection>
       {selectedTargets.map((target) => (
         <EnvironmentBotSections
           key={target.environmentId}

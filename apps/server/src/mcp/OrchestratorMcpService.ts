@@ -27,6 +27,8 @@ import {
   type OrchestratorMcpBotGetInput,
   type OrchestratorMcpBotGetResult,
   type OrchestratorMcpBotListInput,
+  type OrchestratorMcpBotSetLookInput,
+  type OrchestratorMcpBotSetLookResult,
   type OrchestratorMcpBotListResult,
   type OrchestratorMcpCreateThreadsInput,
   type OrchestratorMcpCreateThreadsResult,
@@ -257,6 +259,10 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpBotCreateInput,
   ) => Effect.Effect<OrchestratorMcpBotCreateResult, OrchestratorMcpFailure>;
+  readonly botSetLook: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpBotSetLookInput,
+  ) => Effect.Effect<OrchestratorMcpBotSetLookResult, OrchestratorMcpFailure>;
   readonly botList: (
     scope: McpInvocationScope,
     input: OrchestratorMcpBotListInput,
@@ -3997,6 +4003,27 @@ const make = Effect.gen(function* () {
         profile: record.child,
         auditEvent: record.auditEvent,
       } satisfies OrchestratorMcpBotCreateResult;
+    }),
+    botSetLook: Effect.fn("OrchestratorMcpService.botSetLook")(function* (callerScope, input) {
+      const { parent } = yield* loadThreadCaller(callerScope, "bot_set_look");
+      const binding = parent.thread.agentProfile;
+      if (binding === undefined) {
+        return yield* failure(
+          "capability_denied",
+          "bot_set_look runs only in a thread started with an agent profile.",
+        );
+      }
+      // Always the caller's own profile: a look carries no authority, but it is not another bot's to pick.
+      const profile = yield* agentProfiles
+        .update({ profileId: binding.profileId, appearance: input.appearance })
+        .pipe(
+          Effect.mapError((error) =>
+            error._tag === "AgentProfileStoreError"
+              ? failure("orchestration_error", error.message)
+              : failure("capability_denied", error.message),
+          ),
+        );
+      return { profile: agentProfileSummaryOf(profile) } satisfies OrchestratorMcpBotSetLookResult;
     }),
     botList: Effect.fn("OrchestratorMcpService.botList")(function* (callerScope, input) {
       const { parent } = yield* loadThreadCaller(callerScope, "bot_list");

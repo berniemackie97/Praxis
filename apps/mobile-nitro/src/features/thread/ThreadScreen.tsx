@@ -1,3 +1,5 @@
+import { ThreadBotCompanion } from "./ThreadBotCompanion.tsx";
+import { ThreadBotReviews } from "./ThreadBotReviews.tsx";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
@@ -55,6 +57,7 @@ import {
   isProviderNativeSubagentThread,
   type RunId,
   type ScopedThreadRef,
+  type ThreadId,
   type ThreadGuestMessage,
 } from "@t3tools/contracts";
 import { imageMimeType } from "@t3tools/shared/image";
@@ -1231,6 +1234,16 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       userInput,
     ],
   );
+  const openBotThread = useCallback(
+    (childThreadId: ThreadId) =>
+      navigation.push("Thread", {
+        environmentId,
+        threadId: childThreadId,
+        title: "",
+        subtitle: "",
+      }),
+    [environmentId, navigation],
+  );
   const composerAccessory = useMemo(
     () => (
       <>
@@ -1246,6 +1259,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           />
         ) : null}
         <ChildThreadApprovals threadRef={threadRef} />
+        <ThreadBotReviews
+          projection={projection}
+          threadRef={threadRef}
+          projectId={projectId}
+          canSend={canOperate}
+          openThread={openBotThread}
+        />
         {guestShare !== null ? (
           <ThreadGuestShareBar threadRef={threadRef} canOperateThread={canOperate} />
         ) : null}
@@ -1282,6 +1302,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       </>
     ),
     [
+      openBotThread,
+      projection,
+      projectId,
       accessory,
       approval,
       backgroundTasks.length,
@@ -1392,6 +1415,19 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             threadId={threadId}
             enabled={serverBrowserEnabled}
             onOpen={openBrowserPreview}
+          />
+        ) : null}
+        {inspectorPreview === undefined ? (
+          <ThreadBotCompanion
+            projection={projection}
+            threadRef={threadRef}
+            projectId={projectId}
+            threadProfileId={shell?.source.agentProfile?.profileId ?? null}
+            needsYou={approval !== null || userInput !== null}
+            working={activeWorkStartedAt !== null}
+            left={contentSides.left}
+            width={contentSides.contentWidth}
+            bottomInset={bottomInset}
           />
         ) : null}
         {isProviderSubagent && shell ? (

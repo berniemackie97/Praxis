@@ -240,6 +240,8 @@ const NavigationTabSchema = Schema.Literals(NAVIGATION_TAB_ORDER);
 
 const ThreadRowLayoutSchema = Schema.Record(Schema.String, Schema.Array(Schema.String));
 
+const BotCompanionPosition = Schema.Struct({ x: Schema.Number, y: Schema.Number });
+
 const Preferences = Schema.Struct({
   /** The client `language` setting: a locale code or "system", as apps/mobile saves it. */
   language: Schema.String,
@@ -311,6 +313,10 @@ const Preferences = Schema.Struct({
   openThreadsAtLastUserMessage: Schema.Boolean,
   /** Fill usage limit bars from 0% to 100% used instead of draining remaining allowance. */
   usageLimitsShowUsed: Schema.Boolean,
+  /** A draggable bot over the open thread. */
+  botCompanionEnabled: Schema.Boolean,
+  botCompanionPosition: BotCompanionPosition,
+  dismissedBotReviews: Schema.Array(Schema.String),
 });
 export type Preferences = typeof Preferences.Type;
 
@@ -367,6 +373,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   resizeImageAttachments: true,
   openThreadsAtLastUserMessage: false,
   usageLimitsShowUsed: false,
+  botCompanionEnabled: false,
+  botCompanionPosition: { x: 1, y: 1 },
+  dismissedBotReviews: [],
 };
 
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
@@ -616,6 +625,19 @@ export function decodePreferences(raw: string | undefined): Preferences {
     usageLimitsShowUsed: boolOr(
       record.usageLimitsShowUsed,
       DEFAULT_PREFERENCES.usageLimitsShowUsed,
+    ),
+    botCompanionEnabled: boolOr(
+      record.botCompanionEnabled,
+      DEFAULT_PREFERENCES.botCompanionEnabled,
+    ),
+    botCompanionPosition: fieldOr(
+      BotCompanionPosition,
+      record.botCompanionPosition,
+      DEFAULT_PREFERENCES.botCompanionPosition,
+    ),
+    dismissedBotReviews: stringArrayOr(
+      record.dismissedBotReviews,
+      DEFAULT_PREFERENCES.dismissedBotReviews,
     ),
   };
 }

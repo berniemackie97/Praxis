@@ -43,6 +43,7 @@ export interface ProjectThreadStartTurnSpec {
   readonly worktreeRepositories?: ReadonlyArray<string>;
   /** An Argos agent profile the new thread launches as. */
   readonly agentProfileId?: AgentProfileId;
+  readonly botCallIns?: ReadonlyArray<AgentProfileId>;
 }
 
 export function buildProjectThreadStartTurnInput(
@@ -70,6 +71,7 @@ export function buildProjectThreadStartTurnInput(
     runtimeMode: spec.runtimeMode,
     interactionMode: spec.interactionMode,
     ...(spec.agentProfileId === undefined ? {} : { agentProfileId: spec.agentProfileId }),
+    ...(spec.botCallIns === undefined ? {} : { botCallIns: spec.botCallIns }),
     bootstrap: {
       createThread: {
         projectId: spec.projectId,

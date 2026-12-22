@@ -1,11 +1,23 @@
 import type { AgentProfileSummary, BotAppearance } from "@t3tools/contracts";
-import { botAppearance, botPortrait, botTint } from "@t3tools/client-runtime/state/bot-appearance";
+import {
+  botAppearance,
+  botMotion,
+  botPortrait,
+  botTint,
+} from "@t3tools/client-runtime/state/bot-appearance";
 import type { BotActivity } from "@t3tools/client-runtime/state/bot-conversations";
 import { useGT } from "gt-react";
 import { useState } from "react";
 import { cn } from "../lib/utils";
 
-const SIZES = { xs: "size-4", sm: "size-5", md: "size-6", lg: "size-7", xl: "size-9" } as const;
+const SIZES = {
+  xs: "size-4",
+  sm: "size-5",
+  md: "size-6",
+  lg: "size-7",
+  xl: "size-9",
+  "2xl": "size-14",
+} as const;
 
 export function portraitSource(look: BotAppearance, happy = false) {
   return "data:image/svg+xml," + encodeURIComponent(botPortrait(look, happy));
@@ -37,7 +49,10 @@ export function BotAvatar(props: {
       {activity === "idle" ? null : (
         <span
           className={cn(
-            "absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ring-sidebar",
+            "absolute rounded-full ring-2 ring-sidebar",
+            props.size === "2xl"
+              ? "right-0.5 bottom-0.5 size-2.5"
+              : "-right-0.5 -bottom-0.5 size-2",
             activity === "working" ? "bg-info-foreground" : "bg-warning-foreground",
           )}
         />
@@ -45,22 +60,24 @@ export function BotAvatar(props: {
     </span>
   );
 }
-const moves = {
-  Hop: ["translateY(4px) scale(1.08,.88)", "translateY(-12px)", "translateY(1px) scale(1.04,.94)"],
-  Tilt: ["rotate(-14deg)", "rotate(9deg)", "rotate(-3deg)"],
-  Twirl: ["translateY(-6px) rotate(70deg)", "translateY(-9px) rotate(280deg)", "rotate(360deg)"],
-  Wiggle: [
-    "translateX(-5px) rotate(-9deg)",
-    "translateX(5px) rotate(9deg)",
-    "translateX(-4px) rotate(-4deg)",
-  ],
-  Glide: [
-    "translate(-10px,-5px) rotate(-6deg)",
-    "translate(7px,-10px) rotate(4deg)",
-    "translate(10px,-4px)",
-  ],
-  Bow: ["translateY(3px) scale(1.05,.88)", "translateY(7px) scale(1.08,.78)", "translateY(-2px)"],
-};
+/** Plays a bot's gestures once; false when the person asked for less motion. */
+export function playBotGesture(
+  el: Element | null | undefined,
+  gesture: BotAppearance["gesture"],
+  onFinish?: () => void,
+): boolean {
+  if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  el.getAnimations().forEach((animation) => animation.cancel());
+  const { poses, duration } = botMotion(gesture);
+  const animation = el.animate(
+    poses.map((pose) => ({
+      transform: `translate(${pose.x}px, ${pose.y}px) rotate(${pose.rotate}deg) scale(${pose.scaleX}, ${pose.scaleY})`,
+    })),
+    { duration, easing: "ease-in-out" },
+  );
+  if (onFinish) animation.onfinish = onFinish;
+  return true;
+}
 export function BotPortrait({
   look,
   name,
@@ -120,22 +137,10 @@ export function BotReaction({
       )}
       aria-label={gt`Play with ${{ name }}`}
       onClick={(event) => {
-        const el = event.currentTarget.firstElementChild;
-        if (!el) return;
-        el.getAnimations().forEach((a) => a.cancel());
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          setHappy(!happy);
-          return;
-        }
-        setHappy(true);
-        const frames = look.gesture
-          .flatMap((g) => ["none", ...moves[g], "none"])
-          .map((transform) => ({ transform }));
-        const animation = el.animate(frames, {
-          duration: look.gesture.length * 510,
-          easing: "ease-in-out",
-        });
-        animation.onfinish = () => setHappy(false);
+        const played = playBotGesture(event.currentTarget.firstElementChild, look.gesture, () =>
+          setHappy(false),
+        );
+        setHappy(played || !happy);
       }}
     >
       <img draggable={false} className="size-full" src={portraitSource(look, happy)} alt="" />

@@ -46,6 +46,8 @@ export interface ComposerEditorProps {
       Partial<Pick<ServerProviderSkill, "path">>
   >;
   readonly models?: ReadonlyArray<SelectableMarkdownModel>;
+  /** Names for the `@bot:` mentions in the draft, by profile id. */
+  readonly botNames?: ReadonlyMap<string, string>;
   readonly selection?: ComposerEditorSelection;
   readonly placeholder?: string;
   /** Follows the placeholder, dimmed; the placeholder then wraps to show whole. */

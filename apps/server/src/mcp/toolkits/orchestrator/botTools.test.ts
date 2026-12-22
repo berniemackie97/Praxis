@@ -3,6 +3,8 @@ import {
   AgentProfileId,
   EnvironmentId,
   EventId,
+  BOT_CHARACTERS,
+  BOT_COLORS,
   MessageId,
   NodeId,
   OWNER_AGENT_SPAWN_POLICY,
@@ -71,7 +73,7 @@ const callerScope: McpInvocationScope = {
 
 describe("bot tools", () => {
   it("are offered to bot threads only", () => {
-    for (const name of ["bot_create", "bot_list", "bot_get"] as const) {
+    for (const name of ["bot_create", "bot_set_look", "bot_list", "bot_get"] as const) {
       const tool = OrchestratorToolkit.tools[name];
       expect(tool).toBeDefined();
       expect(Context.getOrUndefined(tool.annotations, McpSchema.EnabledWhen)).toBe(
@@ -90,6 +92,13 @@ describe("bot tools", () => {
       ).toBe("thread_credential_required");
       expect(yield* refusalCode(service.botList(client, {}))).toBe("thread_credential_required");
       expect(yield* refusalCode(service.botGet(client, {}))).toBe("thread_credential_required");
+      expect(
+        yield* refusalCode(
+          service.botSetLook(client, {
+            appearance: { character: "Sprout", color: "Mint", accessory: "None", gesture: ["Hop"] },
+          }),
+        ),
+      ).toBe("thread_credential_required");
     }).pipe(Effect.provide(Mcp.layer.pipe(Layer.provideMerge(layerCore)))),
   );
 
@@ -162,6 +171,17 @@ describe("bot tools", () => {
         expect(yield* refusalCode(service.botGet(callerScope, { profileId: elsewhere.id }))).toBe(
           "capability_denied",
         );
+
+        // A bot picks its own look; the tool has no way to name another profile.
+        const look = {
+          character: BOT_CHARACTERS[1],
+          color: BOT_COLORS[2],
+          accessory: "Star",
+          gesture: ["Hop"],
+        } as const;
+        const looked = yield* service.botSetLook(callerScope, { appearance: look });
+        expect(looked.profile).toMatchObject({ id: lead.id, appearance: look });
+        expect((yield* profiles.get(root.id)).appearance).toBeUndefined();
 
         // Archived bots leave the default list and come back on request.
         yield* profiles.archive(child.child.id);

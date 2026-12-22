@@ -1,3 +1,4 @@
+import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts";
 import { wholeUploadPercent } from "@t3tools/client-runtime/upload-progress";
 import type { ChatAttachment, EnvironmentId } from "@t3tools/contracts";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -28,6 +29,9 @@ const OVERLAY = "rgba(0, 0, 0, 0.55)";
 const BADGE = "rgba(0, 0, 0, 0.7)";
 const ON_OVERLAY = "#ffffff";
 
+/** The native menu is flat, so each section stays short; typing @ reaches every bot. */
+const BOT_MENU_LIMIT = 4;
+
 const MEDIA_MENU = [
   { id: "camera", title: msg("Take Photo"), group: "", on: false, systemImage: "camera" },
   { id: "media", title: msg("Photo Library"), group: "", on: false, systemImage: "photo" },
@@ -56,9 +60,19 @@ export function AttachButton(props: {
   readonly onPick: (source: "media" | "camera" | "files") => void;
   /** Present when the environment can keep a key out of chat. */
   readonly onAddSecret?: () => void;
+  readonly bots: ReadonlyArray<AgentProfileSummary>;
+  readonly onAskBot: (profileId: AgentProfileId, review: boolean) => void;
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const botItems = (kind: "ask" | "review", group: string) =>
+    props.bots.slice(0, BOT_MENU_LIMIT).map((bot) => ({
+      id: `${kind}:${bot.id}`,
+      title: bot.name,
+      group,
+      on: false,
+      systemImage: kind === "ask" ? "text.bubble" : "checkmark.circle",
+    }));
   const items = [
     ...MEDIA_MENU,
     ...(props.supportsFiles ? [FILES_MENU_ITEM] : []),
@@ -77,13 +91,26 @@ export function AttachButton(props: {
       {props.enabled ? (
         <MenuOverlay
           accessibilityTitle={m(msg("Add attachment"))}
-          items={items.map((item) => ({
-            ...item,
-            title: m(
-              item.id === "camera" && props.supportsFiles ? msg("Take Photo or Video") : item.title,
-            ),
-          }))}
+          items={[
+            ...items.map((item) => ({
+              ...item,
+              title: m(
+                item.id === "camera" && props.supportsFiles
+                  ? msg("Take Photo or Video")
+                  : item.title,
+              ),
+            })),
+            ...botItems("ask", m(msg("Ask a bot"))),
+            ...botItems("review", m(msg("Ask for a review"))),
+          ]}
           onSelect={(id) => {
+            const bot = props.bots.find(
+              (entry) => id === `ask:${entry.id}` || id === `review:${entry.id}`,
+            );
+            if (bot !== undefined) {
+              props.onAskBot(bot.id, id.startsWith("review:"));
+              return;
+            }
             const item = items.find((candidate) => candidate.id === id);
             if (item?.id === "secret") props.onAddSecret?.();
             else if (item !== undefined) props.onPick(item.id);

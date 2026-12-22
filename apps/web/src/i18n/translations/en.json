@@ -3150,6 +3150,29 @@
   "cc3d010d1b665183": "Preferred orchestrator",
   "eb4ad484128f1064": "Never orchestrates",
   "2e14079611245fdb": "Can orchestrate",
+  "4d14d8caebafbee3": [
+    "Review the current changes for edge cases. Cite the relevant lines and suggest a regression test. Start your reply with \"",
+    ["clear"],
+    "\" or \"",
+    ["changes"],
+    "\"."
+  ],
+  "04b0871d25741b1b": [
+    "Check whether the issues you reported are fixed, and look for new ones. Start your reply with \"",
+    ["clear"],
+    "\" or \"",
+    ["changes"],
+    "\"."
+  ],
+  "57d1fd13ba89cf99": "Working",
+  "2c229d28bd400f2c": "Changes needed",
+  "1706e713d6077b61": "Clear",
+  "a0889dd0d50e690d": "Replied",
+  "19bfe9fa16eca54d": "Didn’t finish",
+  "cecc8775ffd2d28e": "needs you",
+  "4a207d31bf7eb32e": "working",
+  "2bf897115ab973a8": "done",
+  "ba6df96fba37b6af": "here",
   "b4761d662bed1fc9": "Cannot fork from the last response.",
   "57751c18098ce5bc": "Could not reach that environment through Praxis Connect with this account.",
   "2cab5cc58b8bf952": "Device tool versions have not been checked.",
@@ -3649,6 +3672,16 @@
   "2623428ac6566efa": [["count"], "h"],
   "0494da6b334ce1dc": [["count"], "d"],
   "99176868269d7231": "More",
+  "a8c85cb7b6deb343": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", ", ["count"], " needs you"],
+        "other": [", ", ["count"], " need you"]
+      }
+    ]
+  ],
   "768276567a03861e": "Settle",
   "9d8419ae066f8832": "Reorder",
   "a0e3354bdf2fe7d5": "Pin",
@@ -6242,6 +6275,7 @@
   "10daa080e8af2b4c": "Could not approve the worktree layout command.",
   "a8fe96557edf70f8": "Bot picker in chat",
   "1e8f8f72ebe572a3": "Show bots in the sidebar",
+  "35b0c26048706eed": "Bot companion",
   "7870d94bcd6f41e8": [
     "Can create agents: ",
     ["maxChildren"],
@@ -22574,6 +22608,33 @@
   "b64bad46b0393fcc": "read the run",
   "8779da9f65deb1b4": "filter",
   "115c69de3202f664": "Open",
+  "65f850d490058582": "Remember a rule",
+  "109a710562fda190": [
+    "Every agent in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " can recall this. Edit or forget it in Settings → Memory."
+  ],
+  "0582c51dc0edabab": [
+    "Saved for ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "fb31ffff5d4dd5ce": [
+    "From ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ":"
+  ],
+  "51829d20001814fb": "Save rule",
+  "f510356291976f4f": "Undo",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -23759,6 +23820,7 @@
   "3343aa865332afdb": "Max children",
   "8c30ddf6dd76a319": "Save profile",
   "c33e91a5750c38f2": ["Play with ", ["name"]],
+  "1b5fc6a02df486b9": [["name"], ", ", ["mood"], ". Drag or use the arrow keys to move."],
   "6eff0e0f4ee7ad85": "Looking for its conversation…",
   "cc694b0d1e54b3ba": "No messages yet",
   "9f83d68c2b760a94": ["You: ", ["message"]],
@@ -23776,7 +23838,6 @@
   "03027d58fe8e299a": "Bots",
   "956783a8f12c2707": "Search names or responsibilities",
   "6016ce1171d38b2f": "Thread model",
-  "0823e86935e6f06d": "Review the current changes for edge cases. Cite the relevant lines and suggest a regression test. ",
   "6807bfa18e5c46b6": "In draft",
   "f62d5adfcccc8e43": "Add another bot",
   "dc50eafd1db0e7d3": "Ask here",
@@ -23785,6 +23846,17 @@
   "9188f0608a8ebb58": "No matching bots",
   "15803be23a4fc975": "New bot",
   "aed763efb0a6d555": "New thread",
+  "fdb07d6509f37d90": "Bot",
+  "5abb554ea475a149": "Bots in this thread",
+  "cd4dfd359217397e": ["Fix the issues ", ["name"], " reported."],
+  "a1141cdc78e20ca5": ["Open ", ["name"], "’s thread"],
+  "80413a510d15c049": ["Dismiss ", ["name"]],
+  "9251ccc5daf015ed": "this project",
+  "871a23ac9044dbae": "Rule",
+  "527df2d87d96b93f": "Parser changes need a regression test",
+  "c7d4baedf4f204dd": "Draft fix",
+  "4f0b69908bd4d2a5": "Recheck",
+  "d32afc5aa06ee030": "Remember",
   "a36ad57e67a4b611": ["Appearance of ", ["name"]],
   "22bce906cfb793b2": "New bot",
   "c6e1d4f94545dc5a": "Archive",
@@ -23803,6 +23875,8 @@
   "bfbd5e979e7d94ad": "Show the picker and bot suggestions when typing @. Existing drafts keep their mentions.",
   "3a09821bab83279d": "Show bots in the sidebar",
   "c130d22dce81ad5d": "Keep conversations in their projects and add shortcuts above them.",
+  "e3b4a2b14a8f33f6": "Bot companion",
+  "78c8c6cc004f523b": "Keep a bot over the conversation. Drag it anywhere, and click it to play.",
   "c4b6cacd294ab0e6": "Let agents see and control apps on this Mac through accessibility and screenshots. It also needs full-access mode and macOS permissions. Off hides the tools.",
   "0529ffb6aadfac9f": "beta mac macos desktop control apps accessibility screenshot click type key window"
 }

@@ -1,3 +1,4 @@
+import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -36,6 +37,7 @@ import { OutboxPairings } from "../connection/storage.ts";
 import { m as mNow } from "../i18n/messages.ts";
 import { t3Platform } from "../platform/native.ts";
 import { discardAttachmentFiles, SavedDraftAttachment } from "./attachmentCache.ts";
+import { readAgentProfiles } from "./agentProfiles.ts";
 import { uploadAttachmentsForSend } from "./composerAttachments.ts";
 import { environmentShell } from "./environments.ts";
 import { alert } from "../ui/uikit.ts";
@@ -365,6 +367,10 @@ async function deliver(chat: QueuedNewChat) {
     const workspace = await pullRequestWorkspace(chat, signal);
     if (workspace === null || signal.aborted) return;
     const isWorktree = workspace.workspaceMode === "worktree";
+    const { text, ...callIns } = prepareBotCallIns(
+      chat.text,
+      readAgentProfiles(chat.environmentId),
+    );
     const result = await runAtomCommand(
       appAtomRegistry,
       threadEnvironment.startTurn,
@@ -377,7 +383,7 @@ async function deliver(chat: QueuedNewChat) {
           message: {
             messageId: chat.messageId,
             role: "user",
-            text: restoreAttachmentOnlyBootstrapPrompt(chat.text, uploaded.references.length > 0),
+            text: restoreAttachmentOnlyBootstrapPrompt(text, uploaded.references.length > 0),
             attachments: uploaded.references,
             ...(chat.context ? { context: chat.context } : {}),
           },
@@ -386,6 +392,7 @@ async function deliver(chat: QueuedNewChat) {
           runtimeMode: chat.runtimeMode,
           interactionMode: chat.interactionMode,
           ...(chat.agentProfileId === undefined ? {} : { agentProfileId: chat.agentProfileId }),
+          ...callIns,
           bootstrap: {
             createThread: {
               projectId: chat.projectId,

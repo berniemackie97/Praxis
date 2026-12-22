@@ -522,6 +522,7 @@ export const AgentProfileChildCreateInput = Schema.Struct({
   runtimeModeCeiling: Schema.optional(RuntimeMode),
   modelPreference: Schema.optional(ModelSelection),
   toolAccess: Schema.optional(AgentProfileToolAccess),
+  appearance: Schema.optional(BotAppearance),
 });
 export type AgentProfileChildCreateInput = typeof AgentProfileChildCreateInput.Type;
 

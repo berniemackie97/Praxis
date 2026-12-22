@@ -4548,6 +4548,8 @@ const layerWsRpc = (
             authorizeKnowledge.effect(
               logosMemory.correct({ ...input, actor: "owner" }, ownerMemory),
             ),
+          [WS_METHODS.memoryRemember]: (input) =>
+            authorizeKnowledge.effect(logosMemory.remember(input, ownerMemory)),
           [WS_METHODS.memoryForget]: (input) =>
             authorizeKnowledge
               .effect(logosMemory.forget({ ...input, actor: "owner" }, ownerMemory))

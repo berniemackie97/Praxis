@@ -1,3 +1,4 @@
+import { collectBotMentions, type AgentProfileId } from "@t3tools/contracts";
 import {
   collectComposerModelMentions,
   type ComposerModelMentionOccurrence,
@@ -152,6 +153,8 @@ export interface ComposerChipInputs {
   readonly skillLabels: ReadonlyMap<string, string>;
   /** `model:` mention sources the composer can run, to their label. */
   readonly modelLabels: ReadonlyMap<string, string>;
+  /** Names for `@bot:` mentions, by profile id. */
+  readonly botNames?: ReadonlyMap<AgentProfileId, string>;
   readonly theme: Theme;
   /** The previous result's inline tokens, so a chip keeps while backspace removes its space. */
   readonly previous: ReadonlyArray<ComposerInlineToken>;
@@ -177,6 +180,7 @@ export function composerChips(input: ComposerChipInputs): {
     preserveTrailingFrom: input.previous,
     ...(findMath ? { findMath } : {}),
   });
+  const bots = collectBotMentions(text).filter((mention) => input.botNames?.has(mention.profileId));
   const references = collectComposerContextReferences(text);
   const citations = collectAssistantCitations(text);
   const secrets = pastedSecretReferenceFiles(text).map((secret) => ({
@@ -191,6 +195,7 @@ export function composerChips(input: ComposerChipInputs): {
     (token) =>
       // `$HOME` and other `$name` text that is not one of the provider's skills stays prose.
       (token.type !== "skill" || input.skillLabels.has(token.value)) &&
+      !overlaps(token, bots) &&
       !overlaps(token, references) &&
       !overlaps(token, citations) &&
       !overlaps(token, secrets),
@@ -243,6 +248,13 @@ export function composerChips(input: ComposerChipInputs): {
       token.type === "skill"
         ? chip(token, input.skillLabels.get(token.value) ?? token.value, PRESENTATIONS.skill)
         : chip(token, fileDisplayName(token.value), PRESENTATIONS.mention, "", token.value),
+    ),
+    ...bots.map((mention) =>
+      chip(mention, `@${input.botNames?.get(mention.profileId)}`, {
+        accent: "",
+        symbol: "cpu",
+        icon: "bot",
+      }),
     ),
     ...references.map((reference) => {
       const record = input.records.find((entry) => entry.contextId === reference.contextId);

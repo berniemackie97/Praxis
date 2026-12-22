@@ -312,9 +312,17 @@
       "types": "./src/state/botAppearance.ts",
       "default": "./src/state/botAppearance.ts"
     },
+    "./state/bot-call-ins": {
+      "types": "./src/state/botCallIns.ts",
+      "default": "./src/state/botCallIns.ts"
+    },
     "./state/bot-conversations": {
       "types": "./src/state/botConversations.ts",
       "default": "./src/state/botConversations.ts"
+    },
+    "./state/bot-reviews": {
+      "types": "./src/state/botReviews.ts",
+      "default": "./src/state/botReviews.ts"
     },
     "./state/memory-inbox": {
       "types": "./src/state/memoryInbox.ts",

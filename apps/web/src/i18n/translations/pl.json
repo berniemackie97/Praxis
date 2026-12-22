@@ -3877,6 +3877,29 @@
   "cc3d010d1b665183": "Preferowany orkiestrator",
   "eb4ad484128f1064": "Nigdy nie orkiestruje",
   "2e14079611245fdb": "Może orkiestrować",
+  "4d14d8caebafbee3": [
+    "Sprawdź bieżące zmiany pod kątem przypadków brzegowych. Wskaż odpowiednie wiersze i zaproponuj test regresji. Zacznij odpowiedź od „",
+    ["clear"],
+    "” lub „",
+    ["changes"],
+    "”."
+  ],
+  "04b0871d25741b1b": [
+    "Sprawdź, czy zgłoszone przez ciebie problemy zostały naprawione, i poszukaj nowych. Zacznij odpowiedź od „",
+    ["clear"],
+    "” lub „",
+    ["changes"],
+    "”."
+  ],
+  "57d1fd13ba89cf99": "Pracuje",
+  "2c229d28bd400f2c": "Wymaga zmian",
+  "1706e713d6077b61": "Bez uwag",
+  "a0889dd0d50e690d": "Odpowiedział",
+  "19bfe9fa16eca54d": "Nie ukończono",
+  "cecc8775ffd2d28e": "potrzebuje cię",
+  "4a207d31bf7eb32e": "pracuje",
+  "2bf897115ab973a8": "gotowe",
+  "ba6df96fba37b6af": "jest tutaj",
   "b4761d662bed1fc9": "Nie można utworzyć forka z ostatniej odpowiedzi.",
   "57751c18098ce5bc": "Nie udało się dotrzeć do tego środowiska przez Praxis Connect z tego konta.",
   "2cab5cc58b8bf952": "Wersje narzędzi urządzenia nie zostały sprawdzone.",
@@ -4420,6 +4443,18 @@
   "2623428ac6566efa": [["count"], " godz."],
   "0494da6b334ce1dc": [["count"], " d."],
   "99176868269d7231": "Więcej",
+  "a8c85cb7b6deb343": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", ", ["count"], " potrzebuje cię"],
+        "few": [", ", ["count"], " potrzebują cię"],
+        "many": [", ", ["count"], " potrzebuje cię"],
+        "other": [", ", ["count"], " potrzebuje cię"]
+      }
+    ]
+  ],
   "768276567a03861e": "Dokończ",
   "9d8419ae066f8832": "Zmień kolejność",
   "a0e3354bdf2fe7d5": "Przypnij",
@@ -7092,6 +7127,7 @@
   "10daa080e8af2b4c": "Nie udało się zatwierdzić polecenia układu worktree.",
   "a8fe96557edf70f8": "Wybór botów na czacie",
   "1e8f8f72ebe572a3": "Pokaż boty na pasku bocznym",
+  "35b0c26048706eed": "Bot towarzysz",
   "7870d94bcd6f41e8": [
     "Może tworzyć agentów: podrzędnych: ",
     ["maxChildren"],
@@ -24546,6 +24582,33 @@
   "b64bad46b0393fcc": "czytaj uruchomienie",
   "8779da9f65deb1b4": "filtruj",
   "115c69de3202f664": "Otwórz",
+  "65f850d490058582": "Zapamiętaj regułę",
+  "109a710562fda190": [
+    "Każdy agent w ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " może to przywołać. Edytuj lub zapomnij w Ustawienia → Pamięć."
+  ],
+  "0582c51dc0edabab": [
+    "Zapisano dla ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "fb31ffff5d4dd5ce": [
+    "Od ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ":"
+  ],
+  "51829d20001814fb": "Zapisz regułę",
+  "f510356291976f4f": "Cofnij",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -25760,6 +25823,12 @@
   "3343aa865332afdb": "Maksymalna liczba podrzędnych",
   "8c30ddf6dd76a319": "Zapisz profil",
   "c33e91a5750c38f2": ["Pobaw się z ", ["name"]],
+  "1b5fc6a02df486b9": [
+    ["name"],
+    ", ",
+    ["mood"],
+    ". Przeciągnij lub użyj klawiszy strzałek, aby przesunąć."
+  ],
   "6eff0e0f4ee7ad85": "Szukanie rozmowy…",
   "cc694b0d1e54b3ba": "Nie ma jeszcze wiadomości",
   "9f83d68c2b760a94": ["Ty: ", ["message"]],
@@ -25779,7 +25848,6 @@
   "03027d58fe8e299a": "Boty",
   "956783a8f12c2707": "Szukaj według nazwy lub zadań",
   "6016ce1171d38b2f": "Model wątku",
-  "0823e86935e6f06d": "Review the current changes for edge cases. Cite the relevant lines and suggest a regression test. ",
   "6807bfa18e5c46b6": "W szkicu",
   "f62d5adfcccc8e43": "Dodaj kolejnego bota",
   "dc50eafd1db0e7d3": "Zapytaj tutaj",
@@ -25788,6 +25856,17 @@
   "9188f0608a8ebb58": "Brak pasujących botów",
   "15803be23a4fc975": "Nowy bot",
   "aed763efb0a6d555": "Nowy wątek",
+  "fdb07d6509f37d90": "Bot",
+  "5abb554ea475a149": "Boty w tym wątku",
+  "cd4dfd359217397e": ["Napraw problemy zgłoszone przez ", ["name"], "."],
+  "a1141cdc78e20ca5": ["Otwórz wątek bota ", ["name"]],
+  "80413a510d15c049": ["Odrzuć ", ["name"]],
+  "9251ccc5daf015ed": "tym projekcie",
+  "871a23ac9044dbae": "Reguła",
+  "527df2d87d96b93f": "Zmiany w parserze wymagają testu regresji",
+  "c7d4baedf4f204dd": "Przygotuj poprawkę",
+  "4f0b69908bd4d2a5": "Sprawdź ponownie",
+  "d32afc5aa06ee030": "Zapamiętaj",
   "a36ad57e67a4b611": ["Wygląd bota ", ["name"]],
   "22bce906cfb793b2": "Nowy bot",
   "c6e1d4f94545dc5a": "Archiwizuj",
@@ -25806,6 +25885,8 @@
   "bfbd5e979e7d94ad": "Pokaż wybór botów i sugestie po wpisaniu @. Wzmianki w szkicach pozostaną.",
   "3a09821bab83279d": "Pokaż boty na pasku bocznym",
   "c130d22dce81ad5d": "Zachowaj rozmowy w projektach i dodaj nad nimi skróty.",
+  "e3b4a2b14a8f33f6": "Bot towarzysz",
+  "78c8c6cc004f523b": "Trzymaj bota nad rozmową. Przeciągnij go w dowolne miejsce i kliknij, aby się pobawić.",
   "c4b6cacd294ab0e6": "Pozwala agentom widzieć i obsługiwać aplikacje na tym Macu przez ułatwienia dostępu i zrzuty ekranu. Wymaga też trybu pełnego dostępu oraz uprawnień macOS. Wyłączenie ukrywa narzędzia.",
   "0529ffb6aadfac9f": "beta mac macos sterowanie komputerem pulpitem aplikacje ułatwienia dostępu zrzut ekranu kliknij wpisz klawisz okno"
 }

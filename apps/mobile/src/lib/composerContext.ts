@@ -13,6 +13,7 @@ import {
   expandAssistantCitationsForProvider,
 } from "@t3tools/shared/assistantCitations";
 import {
+  collectBotMentions,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   COMPOSER_CONTEXT_MAX_RECORDS,
   ComposerContextId,
@@ -38,6 +39,7 @@ import { markdownMathRanges } from "@t3tools/shared/markdownMath";
 
 export { reidentifyComposerContext } from "@t3tools/shared/composerContextReferences";
 
+const NO_BOTS: ReadonlyMap<string, string> = new Map();
 const isMessageContext = Schema.is(OrchestrationMessageContext);
 const decodeMessageContext = Schema.decodeUnknownOption(OrchestrationMessageContext);
 
@@ -169,7 +171,9 @@ export function composerContextEditorTokens(
   tokens: readonly ComposerInlineToken[],
   knownSkills: { has(name: string): boolean },
   modelTokens: ReadonlyArray<ComposerModelMentionOccurrence> = [],
+  botNames: ReadonlyMap<string, string> = NO_BOTS,
 ) {
+  const bots = collectBotMentions(text).filter((mention) => botNames.has(mention.profileId));
   const references = collectComposerContextReferences(text);
   const citations = collectAssistantCitations(text);
   const secrets = pastedSecretReferenceFiles(text);
@@ -177,6 +181,7 @@ export function composerContextEditorTokens(
     (token) =>
       // `$HOME` and other `$name` text that is not one of the provider's skills stays prose.
       (token.type !== "skill" || knownSkills.has(token.value)) &&
+      !bots.some((ref) => token.start < ref.end && token.end > ref.start) &&
       !references.some((ref) => token.start < ref.end && token.end > ref.start) &&
       !citations.some((ref) => token.start < ref.end && token.end > ref.start) &&
       !secrets.some((ref) => token.start < ref.end && token.end > ref.start),
@@ -193,6 +198,13 @@ export function composerContextEditorTokens(
   );
   return [
     ...inlineTokens,
+    ...bots.map((ref) => ({
+      type: "bot" as const,
+      value: `@${botNames.get(ref.profileId)}`,
+      source: ref.source,
+      start: ref.start,
+      end: ref.end,
+    })),
     ...references.map((ref) => ({
       type: "context" as const,
       value: ref.label,

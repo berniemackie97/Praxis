@@ -3250,6 +3250,29 @@
   "cc3d010d1b665183": "Bevorzugter Orchestrator",
   "eb4ad484128f1064": "Orchestriert nie",
   "2e14079611245fdb": "Kann orchestrieren",
+  "4d14d8caebafbee3": [
+    "Prüfe die aktuellen Änderungen auf Randfälle. Nenne die relevanten Zeilen und schlage einen Regressionstest vor. Beginne deine Antwort mit „",
+    ["clear"],
+    "“ oder „",
+    ["changes"],
+    "“."
+  ],
+  "04b0871d25741b1b": [
+    "Prüfe, ob die von dir gemeldeten Probleme behoben sind, und suche nach neuen. Beginne deine Antwort mit „",
+    ["clear"],
+    "“ oder „",
+    ["changes"],
+    "“."
+  ],
+  "57d1fd13ba89cf99": "Arbeitet",
+  "2c229d28bd400f2c": "Änderungen nötig",
+  "1706e713d6077b61": "Keine Einwände",
+  "a0889dd0d50e690d": "Hat geantwortet",
+  "19bfe9fa16eca54d": "Nicht abgeschlossen",
+  "cecc8775ffd2d28e": "braucht dich",
+  "4a207d31bf7eb32e": "arbeitet",
+  "2bf897115ab973a8": "fertig",
+  "ba6df96fba37b6af": "da",
   "b4761d662bed1fc9": "Ab der letzten Antwort kann kein Fork erstellt werden.",
   "57751c18098ce5bc": "Diese Umgebung war mit diesem Konto über Praxis Connect nicht erreichbar.",
   "2cab5cc58b8bf952": "Die Versionen der Geräte-Tools wurden nicht geprüft.",
@@ -3768,6 +3791,16 @@
   "2623428ac6566efa": [["count"], " Std."],
   "0494da6b334ce1dc": [["count"], " T."],
   "99176868269d7231": "Mehr",
+  "a8c85cb7b6deb343": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", ", ["count"], " braucht dich"],
+        "other": [", ", ["count"], " brauchen dich"]
+      }
+    ]
+  ],
   "768276567a03861e": "Erledigen",
   "9d8419ae066f8832": "Neu anordnen",
   "a0e3354bdf2fe7d5": "Anheften",
@@ -6422,6 +6455,7 @@
   "10daa080e8af2b4c": "Der Worktree-Layout-Befehl konnte nicht genehmigt werden.",
   "a8fe96557edf70f8": "Bot-Auswahl im Chat",
   "1e8f8f72ebe572a3": "Bots in der Seitenleiste anzeigen",
+  "35b0c26048706eed": "Bot-Begleiter",
   "7870d94bcd6f41e8": [
     "Kann Agenten erstellen: ",
     ["maxChildren"],
@@ -22936,6 +22970,33 @@
   "b64bad46b0393fcc": "Lauf lesen",
   "8779da9f65deb1b4": "filtern",
   "115c69de3202f664": "Öffnen",
+  "65f850d490058582": "Regel merken",
+  "109a710562fda190": [
+    "Jeder Agent in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kann darauf zugreifen. Bearbeite oder vergiss sie unter Einstellungen → Gedächtnis."
+  ],
+  "0582c51dc0edabab": [
+    "Für ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " gespeichert."
+  ],
+  "fb31ffff5d4dd5ce": [
+    "Von ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ":"
+  ],
+  "51829d20001814fb": "Regel speichern",
+  "f510356291976f4f": "Rückgängig",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -24123,6 +24184,12 @@
   "3343aa865332afdb": "Maximale Anzahl Kinder",
   "8c30ddf6dd76a319": "Profil speichern",
   "c33e91a5750c38f2": ["Mit ", ["name"], " spielen"],
+  "1b5fc6a02df486b9": [
+    ["name"],
+    ", ",
+    ["mood"],
+    ". Zum Bewegen ziehen oder die Pfeiltasten verwenden."
+  ],
   "6eff0e0f4ee7ad85": "Unterhaltung wird gesucht…",
   "cc694b0d1e54b3ba": "Noch keine Nachrichten",
   "9f83d68c2b760a94": ["Du: ", ["message"]],
@@ -24140,7 +24207,6 @@
   "03027d58fe8e299a": "Bots",
   "956783a8f12c2707": "Nach Namen oder Aufgaben suchen",
   "6016ce1171d38b2f": "Thread-Modell",
-  "0823e86935e6f06d": "Review the current changes for edge cases. Cite the relevant lines and suggest a regression test. ",
   "6807bfa18e5c46b6": "Im Entwurf",
   "f62d5adfcccc8e43": "Weiteren Bot hinzufügen",
   "dc50eafd1db0e7d3": "Hier fragen",
@@ -24149,6 +24215,17 @@
   "9188f0608a8ebb58": "Keine passenden Bots",
   "15803be23a4fc975": "Neuer Bot",
   "aed763efb0a6d555": "Neuer Thread",
+  "fdb07d6509f37d90": "Bot",
+  "5abb554ea475a149": "Bots in diesem Thread",
+  "cd4dfd359217397e": ["Behebe die von ", ["name"], " gemeldeten Probleme."],
+  "a1141cdc78e20ca5": ["Thread von ", ["name"], " öffnen"],
+  "80413a510d15c049": [["name"], " ausblenden"],
+  "9251ccc5daf015ed": "diesem Projekt",
+  "871a23ac9044dbae": "Regel",
+  "527df2d87d96b93f": "Parser-Änderungen brauchen einen Regressionstest",
+  "c7d4baedf4f204dd": "Korrektur entwerfen",
+  "4f0b69908bd4d2a5": "Erneut prüfen",
+  "d32afc5aa06ee030": "Merken",
   "a36ad57e67a4b611": ["Aussehen von ", ["name"]],
   "22bce906cfb793b2": "Neuer Bot",
   "c6e1d4f94545dc5a": "Archivieren",
@@ -24167,6 +24244,8 @@
   "bfbd5e979e7d94ad": "Bei @ die Auswahl und Bot-Vorschläge anzeigen. Erwähnungen in Entwürfen bleiben erhalten.",
   "3a09821bab83279d": "Bots in der Seitenleiste anzeigen",
   "c130d22dce81ad5d": "Unterhaltungen bleiben in ihren Projekten. Darüber erscheinen Verknüpfungen.",
+  "e3b4a2b14a8f33f6": "Bot-Begleiter",
+  "78c8c6cc004f523b": "Behalte einen Bot über der Unterhaltung. Zieh ihn überallhin und klick ihn zum Spielen an.",
   "c4b6cacd294ab0e6": "Ermöglicht Agenten, Apps auf diesem Mac über Bedienungshilfen und Bildschirmfotos zu sehen und zu steuern. Erfordert außerdem den Vollzugriffsmodus und macOS-Berechtigungen. Deaktiviert blendet die Tools aus.",
   "0529ffb6aadfac9f": "beta mac macos computersteuerung desktop steuerung apps bedienungshilfen bildschirmfoto klicken tippen taste fenster"
 }

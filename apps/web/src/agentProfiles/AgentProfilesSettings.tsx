@@ -48,13 +48,14 @@ import {
 import { agentProfileLineage } from "./agentProfileLineage";
 import { BotAvatar } from "./BotAvatar";
 import { BotStudio } from "./BotStudio";
-import { useBotRoster, useBotShortcuts } from "./botPreferences";
+import { useBotCompanionEnabled, useBotRoster, useBotShortcuts } from "./botPreferences";
 import { useAgentProfiles } from "./useAgentProfiles";
 
 export function AgentProfilesSettings() {
   const gt = useGT();
   const [roster, setRoster] = useBotRoster();
   const [shortcuts, setShortcuts] = useBotShortcuts();
+  const [companion, setCompanion] = useBotCompanionEnabled();
   const m = useMessages();
   const environmentId = usePrimaryEnvironmentId();
   const { profiles, error, get, create, update, setArchived } = useAgentProfiles(environmentId);
@@ -142,6 +143,19 @@ export function AgentProfilesSettings() {
               aria-label={gt`Show bots in the sidebar`}
               checked={roster}
               onCheckedChange={(v) => setRoster(v)}
+            />
+          }
+        />
+        <SettingsRow
+          title={<T>Bot companion</T>}
+          description={
+            <T>Keep a bot over the conversation. Drag it anywhere, and click it to play.</T>
+          }
+          control={
+            <Switch
+              aria-label={gt`Bot companion`}
+              checked={companion}
+              onCheckedChange={(v) => setCompanion(v)}
             />
           }
         />

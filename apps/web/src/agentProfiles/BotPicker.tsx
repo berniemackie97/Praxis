@@ -3,7 +3,6 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import {
   BOT_CALL_IN_MAX,
-  botMentionSource,
   narrowRuntimeMode,
   type RuntimeMode,
   type AgentProfileSummary,
@@ -13,7 +12,11 @@ import {
 import { T, useGT, useMessages } from "gt-react";
 import { BotIcon, PlusIcon, SquarePenIcon, AtSignIcon } from "lucide-react";
 import { useState } from "react";
-import { botCallInProfileIds, matchComposerBotItems } from "../components/chat/composerBotMentions";
+import {
+  botCallInProfileIds,
+  matchComposerBotItems,
+} from "@t3tools/client-runtime/state/bot-call-ins";
+import { BOT_REVIEW_REQUEST, botRequestDraft } from "@t3tools/client-runtime/state/bot-reviews";
 import { Checkbox } from "../components/ui/checkbox";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -201,10 +204,8 @@ function PickerContent({
               type="button"
               disabled={invited.includes(profile.id) || invited.length >= BOT_CALL_IN_MAX}
               onClick={() => {
-                const request = review
-                  ? gt`Review the current changes for edge cases. Cite the relevant lines and suggest a regression test. `
-                  : "";
-                if (insert(botMentionSource(profile.id) + " " + request)) close();
+                const request = review ? `${m(BOT_REVIEW_REQUEST)} ` : "";
+                if (insert(botRequestDraft(profile.id, request))) close();
               }}
             >
               <AtSignIcon />

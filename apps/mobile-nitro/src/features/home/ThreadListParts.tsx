@@ -243,6 +243,7 @@ export function ProjectFolderHeader(props: {
   readonly collapsed: boolean;
   readonly hiddenCount: number;
   readonly dot: ProjectFolderDot | null;
+  readonly attentionCount: number;
   readonly onToggle: () => void;
   readonly onNewThread?: (() => void) | undefined;
   readonly sidebarPane?: boolean;
@@ -297,6 +298,11 @@ export function ProjectFolderHeader(props: {
             layout={{ width: 6, height: 6 }}
             style={{ background: FOLDER_DOT_COLOR[props.dot](theme), cornerRadius: 3 }}
           />
+        ) : null}
+        {props.attentionCount > 0 ? (
+          <Text fontSize={12} color={FOLDER_DOT_COLOR.attention(theme)} layout={{ marginLeft: -4 }}>
+            {String(props.attentionCount)}
+          </Text>
         ) : null}
         {props.collapsed && props.hiddenCount > 0 ? (
           <Text fontSize={12} color={mutedColor}>

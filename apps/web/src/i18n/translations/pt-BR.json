@@ -3213,6 +3213,29 @@
   "cc3d010d1b665183": "Orquestrador preferido",
   "eb4ad484128f1064": "Nunca orquestra",
   "2e14079611245fdb": "Pode orquestrar",
+  "4d14d8caebafbee3": [
+    "Revise as alterações atuais em busca de casos extremos. Cite as linhas relevantes e sugira um teste de regressão. Comece sua resposta com \"",
+    ["clear"],
+    "\" ou \"",
+    ["changes"],
+    "\"."
+  ],
+  "04b0871d25741b1b": [
+    "Verifique se os problemas que você relatou foram corrigidos e procure novos. Comece sua resposta com \"",
+    ["clear"],
+    "\" ou \"",
+    ["changes"],
+    "\"."
+  ],
+  "57d1fd13ba89cf99": "Trabalhando",
+  "2c229d28bd400f2c": "Requer alterações",
+  "1706e713d6077b61": "Sem problemas",
+  "a0889dd0d50e690d": "Respondeu",
+  "19bfe9fa16eca54d": "Não terminou",
+  "cecc8775ffd2d28e": "precisa de você",
+  "4a207d31bf7eb32e": "trabalhando",
+  "2bf897115ab973a8": "concluído",
+  "ba6df96fba37b6af": "aqui",
   "b4761d662bed1fc9": "Não é possível criar um fork a partir da última resposta.",
   "57751c18098ce5bc": "Não foi possível acessar esse ambiente pelo Praxis Connect com esta conta.",
   "2cab5cc58b8bf952": "As versões das ferramentas de dispositivo não foram verificadas.",
@@ -3736,6 +3759,17 @@
   "2623428ac6566efa": [["count"], "h"],
   "0494da6b334ce1dc": [["count"], "d"],
   "99176868269d7231": "Mais",
+  "a8c85cb7b6deb343": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", ", ["count"], " precisa de você"],
+        "many": [", ", ["count"], " precisam de você"],
+        "other": [", ", ["count"], " precisam de você"]
+      }
+    ]
+  ],
   "768276567a03861e": "Concluir",
   "9d8419ae066f8832": "Reordenar",
   "a0e3354bdf2fe7d5": "Fixar",
@@ -6362,6 +6396,7 @@
   "10daa080e8af2b4c": "Não foi possível aprovar o comando de layout de worktree.",
   "a8fe96557edf70f8": "Seletor de bots no chat",
   "1e8f8f72ebe572a3": "Mostrar bots na barra lateral",
+  "35b0c26048706eed": "Bot companheiro",
   "7870d94bcd6f41e8": [
     "Pode criar agentes: ",
     ["maxChildren"],
@@ -22885,6 +22920,33 @@
   "b64bad46b0393fcc": "ler a execução",
   "8779da9f65deb1b4": "filtrar",
   "115c69de3202f664": "Abrir",
+  "65f850d490058582": "Lembrar uma regra",
+  "109a710562fda190": [
+    "Todos os agentes em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " podem lembrar disso. Edite ou esqueça em Configurações → Memória."
+  ],
+  "0582c51dc0edabab": [
+    "Salva para ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "fb31ffff5d4dd5ce": [
+    "De ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ":"
+  ],
+  "51829d20001814fb": "Salvar regra",
+  "f510356291976f4f": "Desfazer",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -24077,6 +24139,7 @@
   "3343aa865332afdb": "Máximo de filhos",
   "8c30ddf6dd76a319": "Salvar perfil",
   "c33e91a5750c38f2": ["Brincar com ", ["name"]],
+  "1b5fc6a02df486b9": [["name"], ", ", ["mood"], ". Arraste ou use as setas para mover."],
   "6eff0e0f4ee7ad85": "Procurando a conversa…",
   "cc694b0d1e54b3ba": "Ainda não há mensagens",
   "9f83d68c2b760a94": ["Você: ", ["message"]],
@@ -24095,7 +24158,6 @@
   "03027d58fe8e299a": "Bots",
   "956783a8f12c2707": "Buscar por nome ou responsabilidade",
   "6016ce1171d38b2f": "Modelo da conversa",
-  "0823e86935e6f06d": "Review the current changes for edge cases. Cite the relevant lines and suggest a regression test. ",
   "6807bfa18e5c46b6": "No rascunho",
   "f62d5adfcccc8e43": "Adicionar outro bot",
   "dc50eafd1db0e7d3": "Perguntar aqui",
@@ -24104,6 +24166,17 @@
   "9188f0608a8ebb58": "Nenhum bot encontrado",
   "15803be23a4fc975": "Novo bot",
   "aed763efb0a6d555": "Nova conversa",
+  "fdb07d6509f37d90": "Bot",
+  "5abb554ea475a149": "Bots nesta conversa",
+  "cd4dfd359217397e": ["Corrija os problemas relatados por ", ["name"], "."],
+  "a1141cdc78e20ca5": ["Abrir a conversa de ", ["name"]],
+  "80413a510d15c049": ["Dispensar ", ["name"]],
+  "9251ccc5daf015ed": "este projeto",
+  "871a23ac9044dbae": "Regra",
+  "527df2d87d96b93f": "Alterações no parser precisam de um teste de regressão",
+  "c7d4baedf4f204dd": "Rascunhar correção",
+  "4f0b69908bd4d2a5": "Verificar de novo",
+  "d32afc5aa06ee030": "Lembrar",
   "a36ad57e67a4b611": ["Visual de ", ["name"]],
   "22bce906cfb793b2": "Novo bot",
   "c6e1d4f94545dc5a": "Arquivar",
@@ -24122,6 +24195,8 @@
   "bfbd5e979e7d94ad": "Mostrar o seletor e sugerir bots ao digitar @. Os rascunhos mantêm as menções.",
   "3a09821bab83279d": "Mostrar bots na barra lateral",
   "c130d22dce81ad5d": "Manter as conversas nos projetos e adicionar atalhos acima deles.",
+  "e3b4a2b14a8f33f6": "Bot companheiro",
+  "78c8c6cc004f523b": "Mantenha um bot sobre a conversa. Arraste-o para qualquer lugar e clique para brincar.",
   "c4b6cacd294ab0e6": "Permite que os agentes vejam e controlem apps neste Mac por acessibilidade e capturas de tela. Também exige modo de acesso total e permissões do macOS. Desativado, as ferramentas ficam ocultas.",
   "0529ffb6aadfac9f": "beta mac macos uso do computador controle desktop apps acessibilidade captura tela clicar digitar tecla janela"
 }

@@ -1,3 +1,10 @@
+import {
+  type ComposerBotItem,
+  matchComposerBotItems,
+} from "@t3tools/client-runtime/state/bot-call-ins";
+import { botMentionSource } from "@t3tools/contracts";
+import { BotPortrait } from "../../ui/BotPortrait.tsx";
+import { useProjectBots } from "../../state/agentProfiles.ts";
 import { useAtomValue } from "@effect/atom-react";
 import { appThreadOpens } from "@t3tools/client-runtime/state/thread-search";
 import {
@@ -106,6 +113,7 @@ const PULL_REQUEST_SEARCH_DEBOUNCE_MS = 180;
 const MAX_LIST_HEIGHT = 180;
 
 type CommandItem =
+  | ComposerBotItem
   | {
       readonly id: string;
       readonly type: "model-picker";
@@ -478,6 +486,8 @@ function replacementFor(item: CommandItem): string {
       return `$${item.skill.name} `;
     case "provider-slash-command":
       return `/${item.command.name} `;
+    case "bot":
+      return `${botMentionSource(item.profileId)} `;
     case "model":
       return `${formatComposerModelMention(item.option.selection.instanceId, item.option.selection.model)} `;
     case "model-picker":
@@ -608,6 +618,9 @@ const SKILL_SOURCE_SYMBOL: Record<ProviderSkillSourceKind, string> = {
 
 function ItemIcon(props: { readonly item: CommandItem; readonly theme: Theme }) {
   const { item, theme } = props;
+  if (item.type === "bot") {
+    return <BotPortrait id={item.profileId} appearance={item.appearance} size={20} />;
+  }
   if (item.type === "model") return <ProviderIcon driver={item.option.driver} size={16} />;
   if (item.type === "pull-request") {
     const status = pullRequestStatus(item.pullRequest);
@@ -745,6 +758,7 @@ function MenuPopover(props: {
     trigger.kind === "path" ? props.cwd : null,
     trigger.kind === "path" ? trigger.query : null,
   );
+  const bots = useProjectBots(trigger.kind === "path" ? environmentId : null, props.projectId);
   const threadShell = useAtomValue(
     trigger.kind === "pull-request"
       ? environmentThreadShells.threadShellAtom(props.threadRef)
@@ -827,6 +841,7 @@ function MenuPopover(props: {
               }${entry.title}`,
             }))
           : [
+              ...matchComposerBotItems({ profiles: bots, query: trigger.query }),
               ...matchComposerThreadItems(
                 {
                   shells,

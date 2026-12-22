@@ -119,6 +119,7 @@ import {
 import {
   MemoryCorrectInput,
   MemoryForgetInput,
+  MemoryRememberInput,
   MemoryGetInput,
   MemoryHistoryResult,
   MemoryOperationError,
@@ -728,6 +729,7 @@ export const WS_METHODS = {
   memoryHistory: "memory.history",
   memoryCorrect: "memory.correct",
   memoryForget: "memory.forget",
+  memoryRemember: "memory.remember",
   agentProfilesList: "agentProfiles.list",
   agentProfilesGet: "agentProfiles.get",
   agentProfilesCreate: "agentProfiles.create",
@@ -1341,6 +1343,12 @@ const WsMemoryHistoryRpc = Rpc.make(WS_METHODS.memoryHistory, {
 
 const WsMemoryCorrectRpc = Rpc.make(WS_METHODS.memoryCorrect, {
   payload: MemoryCorrectInput,
+  success: MemoryRecord,
+  error: MemoryRpcErrorUnion,
+});
+
+const WsMemoryRememberRpc = Rpc.make(WS_METHODS.memoryRemember, {
+  payload: MemoryRememberInput,
   success: MemoryRecord,
   error: MemoryRpcErrorUnion,
 });
@@ -3051,6 +3059,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsMemoryHistoryRpc,
   WsMemoryCorrectRpc,
   WsMemoryForgetRpc,
+  WsMemoryRememberRpc,
   WsAgentProfilesListRpc,
   WsAgentProfilesGetRpc,
   WsAgentProfilesCreateRpc,

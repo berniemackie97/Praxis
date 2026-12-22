@@ -1,3 +1,7 @@
+import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
+import { readAgentProfiles } from "../../state/agentProfiles";
+import { ThreadBotCompanion } from "./ThreadBotCompanion";
+import { ThreadBotReviews } from "./ThreadBotReviews";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { FORK_UNAVAILABLE } from "@t3tools/client-runtime/state/composer-dispatch";
@@ -500,7 +504,15 @@ function ThreadTimelineFeed(
   const pendingCreation =
     pendingCreationMessage !== null &&
     !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
-      ? [pendingThreadCreationMessage(pendingCreationMessage)]
+      ? [
+          pendingThreadCreationMessage({
+            ...pendingCreationMessage,
+            text: prepareBotCallIns(
+              pendingCreationMessage.text,
+              readAgentProfiles(pendingCreationMessage.environmentId),
+            ).text,
+          }),
+        ]
       : [];
   const baseFeed = buildThreadFeed(timelineVisibleTurnItems, {
     anchoredMessages: pendingCreation,
@@ -562,6 +574,8 @@ function ThreadDetailBody(
   if (sidebarSearchActive && composerOwnsKeyboard) setComposerOwnsKeyboard(false);
   const navigation = useNavigation();
   const openLinkedThread = useOpenLinkedThread();
+  const threadStructure =
+    useQuietThreadStructure(props.selectedThreadDetailRef)?.projection ?? null;
   const openInspector = useOpenThreadInspector();
   const { session: voiceInputSession, pendingSendOwnerKey } = useGlobalVoiceInput();
   const reportedModelSelection = useThreadReportedModelSelection(props.selectedThreadDetailRef);
@@ -1926,6 +1940,19 @@ function ThreadDetailBody(
         />
       ) : null}
 
+      {showContent && props.selectedThreadDetailRef ? (
+        <ThreadBotCompanion
+          projection={threadStructure}
+          threadRef={props.selectedThreadDetailRef}
+          projectId={props.selectedThread.projectId}
+          threadProfileId={props.selectedThread.source.agentProfile?.profileId ?? null}
+          needsYou={props.activePendingApproval !== null || props.activePendingUserInput !== null}
+          working={props.activeThreadBusy}
+          top={navigationHeaderHeight}
+          bottomInset={liveKeyboardHeight + estimatedOverlayHeight}
+        />
+      ) : null}
+
       {showContent ? (
         <KeyboardStickyView
           enabled={keyboardStickyEnabled}
@@ -2072,6 +2099,16 @@ function ThreadDetailBody(
                       threadRef={props.selectedThreadDetailRef}
                       maxHeight={pendingUserInputMaxHeight}
                     />
+                    {props.selectedThreadDetailRef ? (
+                      <ThreadBotReviews
+                        key={`bots:${selectedThreadKey}`}
+                        projection={threadStructure}
+                        threadRef={props.selectedThreadDetailRef}
+                        projectId={props.selectedThread.projectId}
+                        draftKey={props.composerDraftKey}
+                        canSend={props.canOperateThread && !composerSlotHidden}
+                      />
+                    ) : null}
                     <ThreadGuestShareBar
                       threadRef={props.selectedThreadDetailRef}
                       canOperateThread={props.canOperateThread}

@@ -12,6 +12,7 @@ import type {
   MemoryHistoryResult,
   MemoryHit,
   MemoryProposal,
+  MemoryRememberInput,
   MemoryScope,
   MemorySearchInput,
 } from "@t3tools/contracts";
@@ -22,6 +23,7 @@ import {
   memoryForgetCommand,
   memoryHistoryCommand,
   memoryProposalsCommand,
+  memoryRememberCommand,
   memoryReviewCommand,
   memorySearchCommand,
 } from "../state/logosMemory";
@@ -108,7 +110,7 @@ export function useLogosMemory(environmentId: EnvironmentId | null) {
   };
 
   const forget = async (input: Omit<MemoryForgetInput, "actor">) => {
-    if (environmentId === null) return;
+    if (environmentId === null) return false;
     const result = await run(memoryForgetCommand, {
       environmentId,
       input: { ...input, actor: "owner" },
@@ -117,7 +119,11 @@ export function useLogosMemory(environmentId: EnvironmentId | null) {
       setHits((current) => current.filter((hit) => hit.record.id !== input.memoryId));
       setHistory(null);
     }
+    return result !== undefined;
   };
+
+  const remember = async (input: MemoryRememberInput) =>
+    environmentId === null ? undefined : run(memoryRememberCommand, { environmentId, input });
 
   const readHistory = async (memoryId: MemoryHistoryResult["memoryId"]) => {
     if (environmentId === null) return;
@@ -137,6 +143,7 @@ export function useLogosMemory(environmentId: EnvironmentId | null) {
     search,
     correct,
     forget,
+    remember,
     readHistory,
   };
 }

@@ -6,6 +6,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { ThreadBotCompanion, ThreadBotReviews } from "../agentProfiles/ThreadBots";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -885,6 +886,10 @@ export default function ChatView(props: ChatViewProps) {
     }
     return accepted;
   });
+  const insertBotRequestStable = useStableCallback(
+    (text: string) =>
+      composerRef.current?.insertTextAtEnd(text, { ensureLeadingBoundary: true }) ?? false,
+  );
   const [isWorkspaceFileDragActive, setIsWorkspaceFileDragActive] = useState(false);
   const [knowledgeDialogOpen, setKnowledgeDialogOpen] = useState(false);
   const [optimisticBlobPreviews] = useState(createOptimisticBlobPreviews);
@@ -4426,6 +4431,21 @@ export default function ChatView(props: ChatViewProps) {
                 />
               </WorkspaceMutationIdContext>
 
+              {isServerThread && activeThreadRef !== null ? (
+                <ThreadBotCompanion
+                  projection={serverProjection}
+                  threadRef={activeThreadRef}
+                  projectId={activeThread.projectId}
+                  threadProfileId={activeThreadShell?.source.agentProfile?.profileId ?? null}
+                  needsYou={
+                    activePendingApproval !== null ||
+                    activePendingUserInput !== null ||
+                    activeThreadShell?.hasPendingUserInput === true
+                  }
+                  working={isWorking}
+                  bottomInset={composerReservedHeight}
+                />
+              ) : null}
               {showScrollToBottom && !isThreadFindActive && (
                 <ScrollToEndButton
                   bottom={scrollToEndClearance + 4}
@@ -4487,6 +4507,16 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    <ThreadBotReviews
+                      projection={serverProjection}
+                      environmentId={environmentId}
+                      threadId={threadId}
+                      projectId={activeThread.projectId}
+                      projectTitle={activeProject?.title ?? null}
+                      canSend={canOperateThread}
+                      insert={insertBotRequestStable}
+                      openThread={onOpenRelatedThreadStable}
+                    />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host

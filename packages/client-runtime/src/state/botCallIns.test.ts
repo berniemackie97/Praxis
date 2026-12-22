@@ -6,7 +6,7 @@ import {
   botCallInProfileIds,
   matchComposerBotItems,
   parentTextForBotCallIns,
-} from "./composerBotMentions";
+} from "./botCallIns.ts";
 
 const profile = (id: string, name: string, description = "Help out."): AgentProfileSummary => ({
   id: AgentProfileId.make(id),

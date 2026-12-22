@@ -1,3 +1,5 @@
+import { botMentionSource } from "@t3tools/contracts";
+import { useMentionedBots } from "../state/bot-mentions";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { providerSkillHasFile } from "@t3tools/client-runtime/providerSkills";
 import {
@@ -112,6 +114,8 @@ export function ComposerEditor({
   const selected = opened && opened.generation === readResetGeneration() ? opened : null;
   const linkedEnvironments = useLinkedEnvironments(environmentId ?? null);
   const models = useModelMentions(environmentId ?? draft.project?.environmentId, props.value);
+  const bots = useMentionedBots(environmentId ?? draft.project?.environmentId, props.value);
+  const botNames = new Map<string, string>(bots.map((bot) => [bot.id, bot.name]));
   const contextImports = useAtomValue(composerContextImportsAtom);
   const importing = draftKey ? contextImports[draftKey] === true : false;
   const pasteContext = async (
@@ -287,6 +291,7 @@ export function ComposerEditor({
         key={hidden ? "hidden" : "visible"}
         {...props}
         models={models}
+        botNames={botNames}
         enterBehavior={props.enterBehavior ?? preferredEnterBehavior}
         onChangeText={changeText}
         readResetGeneration={readResetGeneration}
@@ -313,6 +318,11 @@ export function ComposerEditor({
           const model = enrichedModelReference(selection.source, models);
           if (model) {
             Dialog.alert(model.label, enrichedModelDetails(model));
+            return;
+          }
+          const bot = bots.find(({ id }) => selection.source === botMentionSource(id));
+          if (bot) {
+            Dialog.alert(bot.name, bot.description ?? undefined);
             return;
           }
           const document = composerDocumentAttachment(selection.source, draft.context);

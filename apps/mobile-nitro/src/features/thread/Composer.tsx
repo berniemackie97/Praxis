@@ -1,3 +1,9 @@
+import {
+  appendToDraft,
+  BOT_REVIEW_REQUEST,
+  botRequestDraft,
+} from "@t3tools/client-runtime/state/bot-reviews";
+import { useProjectBots } from "../../state/agentProfiles.ts";
 import { useAtomValue } from "@effect/atom-react";
 import {
   formatComposerModelMention,
@@ -564,6 +570,13 @@ export function queueComposerDraft(
   else setComposerDraftText(key, text);
 }
 
+/** Adds a bot request after whatever the thread's composer already holds. */
+export function insertComposerBotRequest(ref: ScopedThreadRef, text: string): void {
+  const key = draftKeyOf(ref);
+  if (hasQueuedDictationSend(key)) return;
+  queueComposerDraft(ref, appendToDraft(readComposerDraft(key).text, text), "append");
+}
+
 /** Inserts an assistant citation chip into the thread's composer and focuses it. */
 export function insertComposerCitation(ref: ScopedThreadRef, citation: AssistantCitation): void {
   const key = draftKeyOf(ref);
@@ -701,6 +714,8 @@ export const Composer = memo(function Composer(props: {
       ),
     [picks.options],
   );
+  const bots = useProjectBots(props.threadRef.environmentId, picks.projectId);
+  const botNames = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots]);
   const locale = useFormattingLocale();
   const inlineTokens = useRef<ReadonlyArray<ComposerInlineToken>>([]);
   const modelTokens = useRef<ReadonlyArray<ComposerModelMentionOccurrence>>([]);
@@ -710,6 +725,7 @@ export const Composer = memo(function Composer(props: {
       records: readComposerDraft(draftKey).records,
       skillLabels,
       modelLabels,
+      botNames,
       theme,
       previous: inlineTokens.current,
       previousModels: modelTokens.current,
@@ -721,8 +737,8 @@ export const Composer = memo(function Composer(props: {
     return result.chips;
   };
   const chipInputsKey = useMemo(
-    () => `${[...skillLabels].join()}\u0000${[...modelLabels].join()}`,
-    [skillLabels, modelLabels],
+    () => [skillLabels, modelLabels, botNames].map((labels) => [...labels].join()).join("\u0000"),
+    [skillLabels, modelLabels, botNames],
   );
   const latestChipsFor = useRef(chipsFor);
   useLayoutEffect(() => {
@@ -1679,6 +1695,16 @@ export const Composer = memo(function Composer(props: {
       enabled={editable}
       supportsFiles={supportsFiles}
       {...(canAddSecret ? { onAddSecret: addSecret } : {})}
+      bots={bots}
+      onAskBot={(profileId, review) => {
+        replaceDraft(
+          appendToDraft(
+            draftRef.current,
+            botRequestDraft(profileId, review ? m(BOT_REVIEW_REQUEST) : ""),
+          ),
+        );
+        editor.current?.focus();
+      }}
       onPick={(source) =>
         void pickDraftAttachments({
           key: draftKey,

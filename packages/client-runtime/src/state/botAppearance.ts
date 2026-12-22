@@ -37,6 +37,60 @@ export function cycleBotAppearance(look: BotAppearance, key: keyof BotAppearance
   }
 }
 
+export interface BotPose {
+  readonly x: number;
+  readonly y: number;
+  readonly rotate: number;
+  readonly scaleX: number;
+  readonly scaleY: number;
+}
+const pose = (x = 0, y = 0, rotate = 0, scaleX = 1, scaleY = 1): BotPose => ({
+  x,
+  y,
+  rotate,
+  scaleX,
+  scaleY,
+});
+const REST = pose();
+const MOVES: Record<BotAppearance["gesture"][number], ReadonlyArray<BotPose>> = {
+  Hop: [pose(0, 4, 0, 1.08, 0.88), pose(0, -12), pose(0, 1, 0, 1.04, 0.94)],
+  Tilt: [pose(0, 0, -14), pose(0, 0, 9), pose(0, 0, -3)],
+  Twirl: [pose(0, -6, 70), pose(0, -9, 280), pose(0, 0, 360)],
+  Wiggle: [pose(-5, 0, -9), pose(5, 0, 9), pose(-4, 0, -4)],
+  Glide: [pose(-10, -5, -6), pose(7, -10, 4), pose(10, -4)],
+  Bow: [pose(0, 3, 0, 1.05, 0.88), pose(0, 7, 0, 1.08, 0.78), pose(0, -2)],
+};
+const GESTURE_MS = 510;
+
+/** One pass through a bot's gestures, from rest to rest. */
+export function botMotion(gesture: BotAppearance["gesture"]): {
+  readonly poses: ReadonlyArray<BotPose>;
+  readonly duration: number;
+} {
+  return {
+    poses: gesture.flatMap((name) => [REST, ...MOVES[name], REST]),
+    duration: gesture.length * GESTURE_MS,
+  };
+}
+
+/** The pose at `progress` (0 to 1) of a motion, for clients without keyframe animations. */
+export function botPoseAt(poses: ReadonlyArray<BotPose>, progress: number): BotPose {
+  "worklet";
+  const at = Math.max(0, Math.min(1, progress)) * (poses.length - 1);
+  const from = poses[Math.floor(at)]!;
+  const to = poses[Math.ceil(at)]!;
+  const t = at - Math.floor(at);
+  // A full turn ends upright, so leaving it must not spin back.
+  const turn = from.rotate === 360 && to.rotate === 0 ? 0 : from.rotate;
+  return {
+    x: from.x + (to.x - from.x) * t,
+    y: from.y + (to.y - from.y) * t,
+    rotate: turn + (to.rotate - turn) * t,
+    scaleX: from.scaleX + (to.scaleX - from.scaleX) * t,
+    scaleY: from.scaleY + (to.scaleY - from.scaleY) * t,
+  };
+}
+
 const palette = {
   Mint: ["#96ecc1", "#55d9a6", "#168573", "#d0ffb1"],
   Lilac: ["#e5bcff", "#be90ff", "#7152cb", "#fff0d6"],
