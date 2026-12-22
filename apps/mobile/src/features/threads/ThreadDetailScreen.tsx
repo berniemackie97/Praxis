@@ -4,6 +4,7 @@ import { readBotsEnabled } from "../../state/botPreferences";
 import { ThreadBotCompanion } from "./ThreadBotCompanion";
 import { ThreadBotReviews, BotTimeline } from "./ThreadBotReviews";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { FORK_UNAVAILABLE } from "@t3tools/client-runtime/state/composer-dispatch";
 import { watchShownPage } from "./threadForkNavigation";
@@ -567,6 +568,7 @@ function ThreadDetailBody(
 ) {
   const gt = useGT();
   const messages = useMessages();
+  const formattingLocale = useFormattingLocale();
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
   const deviceType = useDeviceType();
   const workspace = useWorkspaceTabs();
@@ -677,7 +679,6 @@ function ThreadDetailBody(
   const queuedCount = useThreadQueuedCount(props.selectedThreadDetailRef);
   const hasSubagents = useThreadHasSubagents(props.selectedThreadDetailRef);
   const turnSubagents = useThreadTurnSubagents(props.selectedThreadDetailRef);
-  // The turn still names an archived child; the agents sheet leaves it out.
   const agentsSegment = hasSubagents ? resolveSubagentPillSegment(turnSubagents, messages) : null;
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
@@ -977,7 +978,12 @@ function ThreadDetailBody(
   const statusLines = [userActionLine, lifecycleLine].filter((line) => line !== null);
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
-      ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)
+      ? presentProviderGoal(
+          props.selectedThread.goal,
+          props.activeThreadBusy,
+          messages,
+          formattingLocale,
+        )
       : null;
   const goalControls =
     props.selectedThread.goal !== null

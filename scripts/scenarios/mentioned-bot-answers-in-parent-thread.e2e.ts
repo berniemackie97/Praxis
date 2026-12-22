@@ -5,14 +5,22 @@ import { test, WEB } from "./t3.ts";
 test(
   "A bot mentioned with @ is called into the thread and its answer lands in the parent",
   WEB,
-  async ({ t3, app, screen }) => {
+  async ({ t3, app, browser, screen }) => {
     await t3.project("bot-call-in");
+    // The bot list in the sidebar is off until a person turns it on.
+    await browser.addInitScript(() => localStorage.setItem("praxis.bots.sidebar", "true"));
     await t3.open();
 
-    // Make Juno from the sidebar: its first message is its job. Scenarios share one server, so
-    // each names its own bot.
+    // Scenarios share one server, so each names its own bot.
     await screen.getByRole("button", { name: /New bot/ }).tap();
-    await screen.getByRole("textbox", { name: "Bot name" }).fill("Juno");
+    await screen.getByRole("textbox", { name: "Name" }).fill("Juno");
+    await screen.getByRole("textbox", { name: "Role" }).fill("Reviewer");
+    await screen
+      .getByRole("textbox", { name: "Ongoing responsibility" })
+      .fill("Looks for missing tests.");
+    await screen.getByRole("button", { name: "Create and chat" }).tap();
+    // The previous page's composer stays up until the chat opens and would take the text.
+    await screen.getByText("Message Juno…", { exact: true }).waitFor();
     const composer = screen.getByTestId("composer-editor");
     await composer.fill("Keep this conversation.");
     await composer.press("Enter");

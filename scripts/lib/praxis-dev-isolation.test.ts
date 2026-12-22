@@ -65,7 +65,6 @@ describe("praxis-dev-isolation", () => {
         T3CODE_CLERK_JWT_TEMPLATE: "t3-relay",
         T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: "hzxSgY2cH10sDU2r",
         T3CODE_TELEMETRY_HOST: "https://ingest.t3.codes",
-        T3CODE_TELEMETRY_KEY: "phc_XOWci4oZP4VvLiEyrFqkFjP4CZn55mjYYBMREK5Wd6m",
         T3CODE_TELEMETRY_ENABLED: "true",
       },
       input,
@@ -79,7 +78,6 @@ describe("praxis-dev-isolation", () => {
     expect(isolated.T3CODE_CLERK_JWT_TEMPLATE).toBeUndefined();
     expect(isolated.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID).toBeUndefined();
     expect(isolated.T3CODE_TELEMETRY_HOST).toBeUndefined();
-    expect(isolated.T3CODE_TELEMETRY_KEY).toBeUndefined();
     expect(isolated.T3CODE_TELEMETRY_ENABLED).toBe("false");
     expect(isolated.T3CODE_DISABLE_AUTO_UPDATE).toBe("1");
     expect(isolated.T3CODE_DISABLE_REMOTE_MODEL_MANIFEST).toBe("1");
@@ -98,7 +96,6 @@ describe("praxis-dev-isolation", () => {
       {
         T3CODE_RELAY_URL: "https://relay.selfhosted.test",
         T3CODE_TELEMETRY_HOST: "http://127.0.0.1:9000",
-        T3CODE_TELEMETRY_KEY: "local_key",
         T3CODE_TELEMETRY_ENABLED: "true",
       },
       input,
@@ -106,13 +103,13 @@ describe("praxis-dev-isolation", () => {
 
     expect(isolated.T3CODE_RELAY_URL).toBe("https://relay.selfhosted.test");
     expect(isolated.T3CODE_TELEMETRY_HOST).toBe("http://127.0.0.1:9000");
-    expect(isolated.T3CODE_TELEMETRY_KEY).toBe("local_key");
     expect(isolated.T3CODE_TELEMETRY_ENABLED).toBe("true");
   });
 
-  it("keeps telemetry off when only the enable flag is inherited without an endpoint and key", () => {
-    const isolated = applyPraxisDevIsolation({ T3CODE_TELEMETRY_ENABLED: "true" }, input);
-    expect(isolated.T3CODE_TELEMETRY_ENABLED).toBe("false");
+  it("keeps telemetry off when a flag or tier is inherited without a host", () => {
+    for (const env of [{ T3CODE_TELEMETRY_ENABLED: "true" }, { T3CODE_TELEMETRY_TIER: "full" }]) {
+      expect(applyPraxisDevIsolation(env, input).T3CODE_TELEMETRY_ENABLED).toBe("false");
+    }
   });
 
   it("rejects a dev home that overlaps the installed upstream home, including case variants", () => {

@@ -120,7 +120,7 @@ it.effect("uses the Praxis home for remote device state, never upstream ~/.t3", 
   Effect.sync(() => {
     const script = remoteDeviceScript("owner", "probe");
     expect(script).toContain('const dataDirName = ".praxis";');
-    expect(script).not.toContain("'.t3'");
+    expect(script).not.toMatch(/["']\.t3["']/);
   }),
 );
 

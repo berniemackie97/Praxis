@@ -5,12 +5,12 @@ import {
 } from "@t3tools/client-runtime/state/bot-conversations";
 import type { AgentProfileSummary, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { part, plural, useGT } from "gt-react";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { part, plural, useGT, useMessages } from "gt-react";
 import { PlusIcon, StarIcon } from "lucide-react";
 
 import { SidebarMenuButton } from "../components/ui/sidebar";
 import { useProjects } from "../state/entities";
-import { formatRelativeTimeLabel } from "../timestampFormat";
 import { BotAvatar } from "./BotAvatar";
 import { useBotConversation } from "./useBotConversation";
 
@@ -24,6 +24,7 @@ function BotRow(props: {
   readonly onOpenBot: (bot: AgentProfileSummary, projectId: ProjectId) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const conversation = useBotConversation({
     environmentId: props.environmentId,
     profileId: props.bot.id,
@@ -74,7 +75,7 @@ function BotRow(props: {
             </span>
             {meta.updatedAt === null ? null : (
               <span className="shrink-0 text-2xs text-sidebar-muted-foreground">
-                {formatRelativeTimeLabel(meta.updatedAt)}
+                {formatRelativeTimeLabel(meta.updatedAt, messages)}
               </span>
             )}
           </span>

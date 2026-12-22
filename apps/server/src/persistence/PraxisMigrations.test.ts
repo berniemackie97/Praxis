@@ -244,7 +244,7 @@ describe("fork migration ledger", () => {
         const sql = yield* SqlClient.SqlClient;
         yield* sql`PRAGMA journal_mode = WAL`;
         const main = yield* fs.readFile(walDbPath);
-        yield* sql`INSERT INTO praxis_sql_migrations (migration_id, name) VALUES (10, 'FutureForkFeature')`;
+        yield* sql`INSERT INTO praxis_sql_migrations (migration_id, name) VALUES (9999, 'FutureForkFeature')`;
         return { main, wal: yield* fs.readFile(`${walDbPath}-wal`) };
       }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: walDbPath })));
       yield* fs.writeFile(walDbPath, main);
@@ -262,7 +262,7 @@ describe("fork migration ledger", () => {
           ),
           Effect.flip,
         ),
-        "10_FutureForkFeature (this build has no fork migration 10)",
+        "9999_FutureForkFeature (this build has no fork migration 9999)",
       );
       assert.isTrue(
         opened.some((config) => config.filename === walDbPath && config.readonly === true),

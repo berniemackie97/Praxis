@@ -5,8 +5,9 @@ import { parseSync, Visitor } from "vite-plus";
 
 import { replaceUpstreamMark } from "./praxis-mark.ts";
 
-/** Names that stay: other products, and words of upstream's own wire formats. */
-const KEPT = /T3 (?:Chat|Pierre|Tools|release)\b|\bT3-[A-Z]|\bT3-code\.|Namespace T3\b/;
+/** Names that stay: other products, credit to upstream, and words of its own wire formats. */
+const KEPT =
+  /T3 (?:Chat|Pierre|Tools|release)\b|\bT3-[A-Z]|\bT3-code\.|Namespace T3\b|(?:upstream|on the) T3 Code\b/;
 
 /** npm's `t3` is upstream's package, so the advice to run it becomes a link to our releases. */
 const UPSTREAM_NPM_CLI = /\\?`npx t3@latest\\?`/g;
@@ -17,7 +18,7 @@ export function rebrandText(text: string): string {
       .replace(UPSTREAM_NPM_CLI, PRAXIS_BRAND.urls.releases)
       .replace(/\bT3(?:%20|\+)Code\b/g, "Praxis")
       .replace(/\bT3-Code\b/g, "Praxis")
-      .replace(/\bT3[ \u00a0]Code\b/gu, "Praxis")
+      .replace(/(?<!\bupstream |\bbased on the )\bT3[ \u00a0]Code\b/gu, "Praxis")
       .replace(/\bT3[ \u00a0]CONNECT\b/gu, "PRAXIS CONNECT")
       // Source text: in "\\nT3 threads" the name follows an escape. `T3.workflow` and `= T3;` are code.
       .replace(
@@ -56,16 +57,20 @@ export const REBRAND_EXCLUDED: ReadonlyArray<{ readonly path: RegExp; readonly w
     why: "matches the MCP server ID t3-code as providers capitalize it",
   },
   { path: /paletteSearch\.test\.ts$/, why: "searches thread titles a user wrote" },
+  {
+    path: /speech\/(customWords|SpeechService)\.test\.ts$/,
+    why: "corrects dictation, so the name must match how it is spoken",
+  },
   { path: /\.podspec$/, why: "credits upstream as the author of its modules" },
 ];
 
 export const isRebrandExcluded = (path: string) =>
   REBRAND_EXCLUDED.some((entry) => entry.path.test(path));
 
-const SCRIPT = /\.(tsx?|mts|mjs|jsx?)$/;
+const SCRIPT = /\.(tsx?|mts|[cm]?jsx?)$/;
 /** Markup and native sources, where a whole-line comment is the only text left alone. */
 const OTHER =
-  /\.(swift|kt|xml|plist|svg|nsh|html|sh|ps1|desktop|webmanifest|ndjson)$|\/(metadata|package)\.json$/;
+  /\.(swift|kt|xml|plist|svg|nsh|html|sh|ps1|desktop|webmanifest|ndjson|template)$|\/(metadata|package)\.json$/;
 const COMMENT_LINE = /^\s*(\/\/|\*|\/\*|<!--|;|#(?!!))/;
 
 export const isRebrandSource = (path: string) =>

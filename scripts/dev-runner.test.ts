@@ -117,12 +117,11 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           baseEnv: {
             T3CODE_TELEMETRY_ENABLED: "true",
             T3CODE_TELEMETRY_HOST: "http://127.0.0.1:9000",
-            T3CODE_TELEMETRY_KEY: "local_key",
           },
         });
 
         assert.equal(byDefault.T3CODE_TELEMETRY_ENABLED, "false");
-        // The flag alone is not an opt-in: without a non-upstream endpoint and key it stays off.
+        // The flag alone is not an opt-in: without a non-upstream host it stays off.
         assert.equal(flagOnly.T3CODE_TELEMETRY_ENABLED, "false");
         assert.equal(optedIn.T3CODE_TELEMETRY_ENABLED, "true");
       }),
