@@ -318,6 +318,7 @@ export function startAppServices(): AppRouter {
   subscribeDraftThreadPromotion({
     registry: appAtomRegistry,
     threadShellAtom: environmentThreadShells.quietThreadShellAtom,
+    botChatShellAtom: environmentThreadShells.quietThreadShellAtom,
     threadRefsAtom: environmentThreadShells.threadRefsAtom,
   });
   subscribeComposerDraftModelReconciliation({

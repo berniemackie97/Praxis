@@ -12,6 +12,7 @@ import {
   type ThreadGroup,
   type ThreadId,
 } from "@t3tools/contracts";
+import { isBotChatThreadId, newBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { type AnyRouter, useRouter } from "@tanstack/react-router";
 import {
   composerDraftHasUserContent,
@@ -123,12 +124,13 @@ export function createNewThreadHandler(router: AnyRouter) {
        */
       group?: ThreadGroup;
       /**
-       * Opens the draft for this bot (or for a new bot, when `newBot`). It is never the project's
+       * Opens the draft for this bot. It is never the project's
        * ordinary draft, so a bot draft and a plain draft can wait side by side.
        */
       bot?: {
-        profileId?: AgentProfileId;
-        newBot?: boolean;
+        profileId: AgentProfileId;
+        /** The bot's direct chat in this project: resumed as it was left, text included. */
+        chat?: boolean;
         /** The bot's preferred model, copied into a draft that has no explicit pick. */
         modelSelection?: ModelSelection;
       };
@@ -292,7 +294,14 @@ export function createNewThreadHandler(router: AnyRouter) {
     const group = options?.group;
     const bot = options?.bot;
     // A bot draft is keyed apart from the project's ordinary draft and from other bots'.
-    const botId = bot === undefined ? undefined : (bot.profileId ?? "new");
+    const isChat = bot?.chat === true;
+    // A logical project can span environments; a direct chat belongs to one of its projects.
+    const botId =
+      bot === undefined
+        ? undefined
+        : isChat
+          ? `chat:${scopedProjectKey(projectRef)}:${bot.profileId}`
+          : bot.profileId;
     const routeDraft =
       currentRouteTarget?.kind === "draft" ? getComposerDraft(currentRouteTarget.draftId) : null;
     const routeBotId =
@@ -304,19 +313,23 @@ export function createNewThreadHandler(router: AnyRouter) {
       if (bot.modelSelection !== undefined && !hasExplicitComposerModelSelection(draft)) {
         setModelSelection(draftId, bot.modelSelection, { replaceOptions: true });
       }
-      if (bot.profileId !== undefined) {
-        if (draft?.agentProfileId !== bot.profileId) {
-          setDraftBot(draftId, { agentProfileId: bot.profileId });
-        }
-        return;
-      }
-      if (draft?.newBotName !== undefined || draft?.agentProfileId !== undefined) return;
-      setDraftBot(draftId, { newBotName: "" });
+      if (draft?.agentProfileId !== bot.profileId)
+        setDraftBot(draftId, { agentProfileId: bot.profileId });
     };
-    const storedDraftThread =
+    const mappedDraftThread =
       botId === undefined
         ? getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id)
         : getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id, botId);
+    // The composer can point a chat's draft at another project or bot; it is then ordinary work.
+    const storedDraftThread =
+      isChat &&
+      mappedDraftThread !== null &&
+      (!isBotChatThreadId(mappedDraftThread.threadId) ||
+        mappedDraftThread.environmentId !== projectRef.environmentId ||
+        mappedDraftThread.projectId !== projectRef.projectId ||
+        getComposerDraft(mappedDraftThread.draftId)?.agentProfileId !== bot.profileId)
+        ? null
+        : mappedDraftThread;
     const storedDraftThreadRef = storedDraftThread
       ? scopeThreadRef(storedDraftThread.environmentId, storedDraftThread.threadId)
       : null;
@@ -329,6 +342,16 @@ export function createNewThreadHandler(router: AnyRouter) {
         : null;
     if (storedDraftThreadRef && reusableStoredDraftThread === null) {
       markPromotedDraftThreadByRef(storedDraftThreadRef);
+    }
+    if (isChat && reusableStoredDraftThread && hasContent(reusableStoredDraftThread.draftId)) {
+      const { draftId, threadId } = reusableStoredDraftThread;
+      return router
+        .navigate({
+          to: "/draft/$draftId",
+          params: { draftId },
+          replace: options?.replace ?? false,
+        })
+        .then(() => ({ draftId, threadId }));
     }
     const emptyStoredDraftThread =
       reusableStoredDraftThread && !hasContent(reusableStoredDraftThread.draftId)
@@ -427,6 +450,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       // An open group draft stays that group's draft; an ordinary draft does not become one.
       latestActiveDraftThread.group?.id === group?.id &&
       routeBotId === botId &&
+      !isBotChatThreadId(latestActiveDraftThread.threadId) &&
       latestActiveDraftThread.promotedTo == null &&
       !hasContent(currentRouteTarget.draftId)
     ) {
@@ -455,7 +479,7 @@ export function createNewThreadHandler(router: AnyRouter) {
     }
 
     const draftId = newDraftId();
-    const threadId = newThreadId();
+    const threadId = isChat ? newBotChatThreadId(newThreadId()) : newThreadId();
     const createdAt = new Date().toISOString();
     return (async () => {
       const defaultEnvMode = options?.envMode === undefined ? resolveDefaultEnvMode() : null;

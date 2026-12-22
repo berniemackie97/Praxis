@@ -1,4 +1,5 @@
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
+import { botChatThread, isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -270,7 +271,14 @@ const inFlight = new Set<MessageId>();
  */
 type DeliveredChat = Pick<
   QueuedNewChat,
-  "environmentId" | "threadId" | "messageId" | "text" | "createdAt" | "failure"
+  | "environmentId"
+  | "threadId"
+  | "messageId"
+  | "text"
+  | "createdAt"
+  | "failure"
+  | "projectId"
+  | "agentProfileId"
 > & {
   readonly attachments: QueuedNewChat["attachments"] | ReadonlyArray<ChatAttachment>;
 };
@@ -278,6 +286,36 @@ const deliveredChatsAtom = Atom.make<ReadonlyArray<DeliveredChat>>([]).pipe(
   Atom.keepAlive,
   Atom.withLabel("nitro:thread-outbox:delivered"),
 );
+
+/** Finds a queued or freshly delivered first send for a bot's direct chat so reopening resumes it. */
+export function findQueuedBotChatThreadId(identity: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly profileId: AgentProfileId;
+}): ThreadId | null {
+  const candidates: ReadonlyArray<
+    Pick<QueuedNewChat, "environmentId" | "projectId" | "agentProfileId" | "threadId" | "createdAt">
+  > = [...appAtomRegistry.get(threadOutboxAtom), ...appAtomRegistry.get(deliveredChatsAtom)];
+  let newest: Pick<QueuedNewChat, "threadId" | "createdAt"> | null = null;
+  for (const chat of candidates) {
+    if (
+      chat.environmentId !== identity.environmentId ||
+      chat.projectId !== identity.projectId ||
+      chat.agentProfileId !== identity.profileId ||
+      !isBotChatThreadId(chat.threadId)
+    ) {
+      continue;
+    }
+    if (
+      newest === null ||
+      chat.createdAt > newest.createdAt ||
+      (chat.createdAt === newest.createdAt && chat.threadId > newest.threadId)
+    ) {
+      newest = chat;
+    }
+  }
+  return newest?.threadId ?? null;
+}
 
 export type PendingThreadMessage = DeliveredChat;
 
@@ -315,12 +353,25 @@ function pruneDelivered() {
   }
 }
 
-function finish(chat: QueuedNewChat, attachments: DeliveredChat["attachments"] = chat.attachments) {
+function finish(
+  chat: QueuedNewChat,
+  attachments: DeliveredChat["attachments"] = chat.attachments,
+  deliveredThreadId: ThreadId = chat.threadId,
+) {
   releaseSavedModelPick(chat, chat.modelSelection);
-  const { environmentId, threadId, messageId, text, createdAt } = chat;
+  const { environmentId, messageId, text, createdAt, projectId, agentProfileId } = chat;
   appAtomRegistry.set(deliveredChatsAtom, [
     ...appAtomRegistry.get(deliveredChatsAtom),
-    { environmentId, threadId, messageId, text, createdAt, attachments },
+    {
+      environmentId,
+      threadId: deliveredThreadId,
+      messageId,
+      text,
+      createdAt,
+      projectId,
+      ...(agentProfileId === undefined ? {} : { agentProfileId }),
+      attachments,
+    },
   ]);
   stopPruningDelivered ??= appAtomRegistry.subscribe(
     environmentThreadShells.threadShellsAtom,
@@ -373,6 +424,18 @@ async function deliver(chat: QueuedNewChat) {
       readAgentProfiles(chat.environmentId),
       readPreferences().botsEnabled,
     );
+    // If another client created this bot's DM while this first send waited offline, deliver into it.
+    const existingBotChat =
+      chat.agentProfileId !== undefined && isBotChatThreadId(chat.threadId)
+        ? botChatThread({
+            environmentId: chat.environmentId,
+            projectId: chat.projectId,
+            profileId: chat.agentProfileId,
+            threads: appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
+          })
+        : null;
+    const redirectThreadId =
+      existingBotChat !== null && existingBotChat.id !== chat.threadId ? existingBotChat.id : null;
     const result = await runAtomCommand(
       appAtomRegistry,
       threadEnvironment.startTurn,
@@ -381,7 +444,7 @@ async function deliver(chat: QueuedNewChat) {
         input: {
           commandId: chat.commandId,
           creationSource: "mobile",
-          threadId: chat.threadId,
+          threadId: redirectThreadId ?? chat.threadId,
           message: {
             messageId: chat.messageId,
             role: "user",
@@ -390,36 +453,42 @@ async function deliver(chat: QueuedNewChat) {
             ...(chat.context ? { context: chat.context } : {}),
           },
           modelSelection: chat.modelSelection,
-          titleSeed: chat.title,
+          ...(redirectThreadId !== null ? {} : { titleSeed: chat.title }),
           runtimeMode: chat.runtimeMode,
           interactionMode: chat.interactionMode,
-          ...(chat.agentProfileId === undefined ? {} : { agentProfileId: chat.agentProfileId }),
+          ...(redirectThreadId !== null || chat.agentProfileId === undefined
+            ? {}
+            : { agentProfileId: chat.agentProfileId }),
           ...callIns,
-          bootstrap: {
-            createThread: {
-              projectId: chat.projectId,
-              title: chat.title,
-              modelSelection: chat.modelSelection,
-              runtimeMode: chat.runtimeMode,
-              interactionMode: chat.interactionMode,
-              branch: workspace.branch,
-              worktreePath: workspace.worktreePath,
-              createdAt: chat.createdAt,
-            },
-            ...(isWorktree
-              ? {
-                  prepareWorktree: {
-                    projectCwd: chat.projectCwd,
-                    baseBranch: chat.branch ?? "HEAD",
-                    ...(chat.startFromOrigin ? { startFromOrigin: true } : {}),
-                    ...(chat.repositories === undefined
-                      ? {}
-                      : { repositories: chat.repositories.map((path) => ({ path })) }),
+          ...(redirectThreadId !== null
+            ? { dispatchMode: "queue" as const }
+            : {
+                bootstrap: {
+                  createThread: {
+                    projectId: chat.projectId,
+                    title: chat.title,
+                    modelSelection: chat.modelSelection,
+                    runtimeMode: chat.runtimeMode,
+                    interactionMode: chat.interactionMode,
+                    branch: workspace.branch,
+                    worktreePath: workspace.worktreePath,
+                    createdAt: chat.createdAt,
                   },
-                  runSetupScript: true,
-                }
-              : {}),
-          },
+                  ...(isWorktree
+                    ? {
+                        prepareWorktree: {
+                          projectCwd: chat.projectCwd,
+                          baseBranch: chat.branch ?? "HEAD",
+                          ...(chat.startFromOrigin ? { startFromOrigin: true } : {}),
+                          ...(chat.repositories === undefined
+                            ? {}
+                            : { repositories: chat.repositories.map((path) => ({ path })) }),
+                        },
+                        runSetupScript: true,
+                      }
+                    : {}),
+                },
+              }),
           createdAt: chat.createdAt,
         },
       },
@@ -427,7 +496,7 @@ async function deliver(chat: QueuedNewChat) {
     );
     if (signal.aborted) return;
     if (result._tag === "Success") {
-      await finish(chat, uploaded.references);
+      await finish(chat, uploaded.references, redirectThreadId ?? chat.threadId);
       return;
     }
     await retryOrFail(chat, result.cause, mNow(msg("The thread could not be started.")));

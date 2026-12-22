@@ -1,3 +1,4 @@
+import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
@@ -12,6 +13,7 @@ import { useRememberThreadProject } from "./useRememberThreadProject";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
+import { BotPortrait } from "../../components/BotPortrait";
 import { AppBar } from "../../components/ui/AppBar";
 import { ThreadId } from "@t3tools/contracts";
 
@@ -64,6 +66,7 @@ import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import {
   clearComposerDraftContent,
   getComposerDraftSnapshot,
+  reconcileBotChatDraftOnSend,
   updateComposerDraftSettings,
   scheduleUnusedComposerAttachmentCleanup,
 } from "../../state/use-composer-drafts";
@@ -78,7 +81,8 @@ import {
   isModelSelectionUnavailable,
   resolveSelectableModelSelection,
 } from "../../lib/modelOptions";
-import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
+import { enqueueThreadOutboxMessage, findQueuedBotChatThreadId } from "../../state/thread-outbox";
+import { botChats, environmentThreadShells } from "../../state/threads";
 import {
   useRemoteConnections,
   useRemoteEnvironmentRuntime,
@@ -745,6 +749,43 @@ export function NewTaskDraftScreen(props: {
       return null;
     }
 
+    // If another client or a queued send already started this bot's DM, reconcile before creating a duplicate.
+    if (draft.botChat === true && draft.agentProfileId !== undefined) {
+      const identity = {
+        environmentId: selectedProject.environmentId,
+        projectId: selectedProject.id,
+        profileId: draft.agentProfileId,
+      };
+      const lookup = appAtomRegistry.get(botChats.lookupAtom(identity));
+      const existingThreadId =
+        botChatThread({
+          ...identity,
+          threads: appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
+        })?.id ??
+        (lookup.status === "found" ? lookup.threadId : null) ??
+        findQueuedBotChatThreadId(identity);
+      if (existingThreadId !== null) {
+        const outcome = reconcileBotChatDraftOnSend(
+          draftKey,
+          existingThreadId,
+          selectedProject.environmentId,
+        );
+        if (outcome === "moved") {
+          promptInputRef.current?.blur();
+          abortComposerDraftOperations(draftKey);
+          navigation.dispatch(
+            CommonActions.setParams(
+              submittedThreadParams(
+                String(selectedProject.environmentId),
+                String(existingThreadId),
+              ),
+            ),
+          );
+          return null;
+        }
+      }
+    }
+
     const message = flow.buildPendingTaskMessage(creationMetadata, {
       currentCheckoutBranch: queuesInsteadOfStarting ? null : flow.currentCheckoutBranchName,
     });
@@ -842,19 +883,14 @@ export function NewTaskDraftScreen(props: {
   const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
   const botBadge =
     draftBot === null ? null : (
-      <View className="flex-row items-center gap-1.5">
-        <SymbolView
-          name="person.2"
-          size={14}
-          tintColorClassName="accent-icon-muted"
-          type="monochrome"
-        />
+      <View className="flex-row items-center gap-2">
+        <BotPortrait id={draftBot.id} appearance={draftBot.appearance} size={24} />
         <Text
           textRole="footnote"
           className="font-t3-medium text-foreground-muted"
           numberOfLines={1}
         >
-          {draftBot.name}
+          {flow.botChat ? gt`${{ name: draftBot.name }} · Direct chat` : draftBot.name}
         </Text>
       </View>
     );

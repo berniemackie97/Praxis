@@ -1,4 +1,5 @@
 import { ActiveNewTaskContext, ActiveNewTaskEnvironmentContext } from "../../state/active-new-task";
+import { newBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { mSource, msg, useMessages } from "gt-react-native";
@@ -177,6 +178,7 @@ type NewTaskFlowContextValue = {
   readonly pullRequestReference: string | undefined;
   readonly draftKey: string | null;
   readonly agentProfileId: AgentProfileId | undefined;
+  readonly botChat: boolean;
   readonly prompt: string;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly submitting: boolean;
@@ -862,7 +864,9 @@ export function NewTaskFlowProvider(
     const mode = workspaceSelection.mode;
     return {
       environmentId: selectedProject.environmentId,
-      threadId: ThreadId.make(metadata.threadId),
+      threadId: draft.botChat
+        ? newBotChatThreadId(metadata.threadId)
+        : ThreadId.make(metadata.threadId),
       messageId: MessageId.make(metadata.messageId),
       commandId: CommandId.make(metadata.commandId),
       text,
@@ -1009,6 +1013,7 @@ export function NewTaskFlowProvider(
     startFromOrigin,
     draftKey: selectedProjectDraftKey,
     agentProfileId: selectedProjectDraft.agentProfileId,
+    botChat: selectedProjectDraft.botChat === true,
     pullRequestReference: selectedProjectDraft.workspaceSelection?.pullRequestReference,
     prompt,
     attachments,

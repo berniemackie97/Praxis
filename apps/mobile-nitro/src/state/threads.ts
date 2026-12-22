@@ -1,4 +1,5 @@
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
+import { createBotChatAtoms } from "@t3tools/client-runtime/state/bot-chats";
 import {
   type ActiveTurnComposerAction,
   resolveComposerDispatchMode,
@@ -53,6 +54,11 @@ export const environmentThreads = createEnvironmentThreadStateAtoms(connectionAt
 export const olderSettledThreads = createOlderSettledThreadAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,
+);
+export const botChats = createBotChatAtoms(
+  environmentShell.stateAtom,
+  olderSettledThreads.pagesAtom,
+  olderSettledThreads.retryPages,
 );
 
 /** Threads of these projects the shell left out (older settled threads), for a removal confirm. */

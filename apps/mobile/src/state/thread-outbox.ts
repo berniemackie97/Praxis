@@ -1,6 +1,9 @@
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import type { AgentProfileId, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+
 import { appAtomRegistry } from "./atom-registry";
 import { createThreadOutboxManager } from "./thread-outbox-manager";
-import type { QueuedThreadMessage } from "./thread-outbox-model";
+import { flattenQueuedThreadMessages, type QueuedThreadMessage } from "./thread-outbox-model";
 import { expoThreadOutboxStorage, flushThreadOutboxWrites } from "./thread-outbox-storage";
 
 export * from "./thread-outbox-model";
@@ -42,6 +45,37 @@ export function modifyThreadOutboxMessage(
 
 export function threadOutboxRevision(messageId: QueuedThreadMessage["messageId"]): number {
   return threadOutboxManager.revisionOf(messageId);
+}
+
+/** Finds a queued offline first send for a bot's direct chat so reopening resumes it. */
+export function findQueuedBotChatThreadId(identity: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly profileId: AgentProfileId;
+}): ThreadId | null {
+  const queued = flattenQueuedThreadMessages(
+    appAtomRegistry.get(threadOutboxManager.queuedMessagesByThreadKeyAtom),
+  );
+  let newest: QueuedThreadMessage | null = null;
+  for (const message of queued) {
+    if (
+      message.environmentId !== identity.environmentId ||
+      message.creation === undefined ||
+      message.creation.projectId !== identity.projectId ||
+      message.creation.agentProfileId !== identity.profileId ||
+      !isBotChatThreadId(message.threadId)
+    ) {
+      continue;
+    }
+    if (
+      newest === null ||
+      message.createdAt > newest.createdAt ||
+      (message.createdAt === newest.createdAt && message.threadId > newest.threadId)
+    ) {
+      newest = message;
+    }
+  }
+  return newest?.threadId ?? null;
 }
 
 // Removal needs draft-state ownership to release files; keep that dependency outside this module.

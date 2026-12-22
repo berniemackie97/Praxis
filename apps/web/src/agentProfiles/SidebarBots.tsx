@@ -1,4 +1,3 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   botActivity,
   botRowMeta,
@@ -19,20 +18,16 @@ function BotRow(props: {
   readonly bot: AgentProfileSummary;
   readonly profiles: ReadonlyArray<AgentProfileSummary>;
   readonly environmentId: EnvironmentId;
-  readonly projectIds: ReadonlySet<ProjectId> | undefined;
-  readonly groupProjectId: ProjectId | null;
+  readonly projectId: ProjectId | null;
+  readonly chatProject: string | undefined;
   readonly activeThreadKey: string | null;
-  readonly onOpenBot: (
-    bot: AgentProfileSummary,
-    conversation: EnvironmentThreadShell | null,
-    groupProjectId: ProjectId | null,
-  ) => void;
+  readonly onOpenBot: (bot: AgentProfileSummary, projectId: ProjectId) => void;
 }) {
   const gt = useGT();
   const conversation = useBotConversation({
     environmentId: props.environmentId,
     profileId: props.bot.id,
-    projectIds: props.projectIds,
+    projectId: props.projectId,
   });
   const meta = botRowMeta({
     profile: props.bot,
@@ -46,8 +41,7 @@ function BotRow(props: {
       : scopedThreadKey(scopeThreadRef(conversation.thread.environmentId, conversation.thread.id));
   const preview =
     meta.lastMessage === null
-      ? (meta.title ??
-        (conversation.pending ? gt`Looking for its conversation…` : gt`No messages yet`))
+      ? (meta.title ?? (conversation.pending ? gt`Looking for its conversation…` : gt`Direct chat`))
       : meta.lastMessage.role === "user"
         ? gt`You: ${{ message: meta.lastMessage.text }}`
         : meta.lastMessage.text;
@@ -59,7 +53,11 @@ function BotRow(props: {
         data-bot-row={props.bot.id}
         data-bot-activity={activity}
         data-bot-orchestration={props.bot.orchestration}
-        onClick={() => props.onOpenBot(props.bot, conversation.thread, props.groupProjectId)}
+        title={gt`Message ${{ name: props.bot.name }}`}
+        disabled={props.projectId === null}
+        onClick={() => {
+          if (props.projectId !== null) props.onOpenBot(props.bot, props.projectId);
+        }}
         className="h-auto min-w-0 flex-1 items-center"
       >
         <BotAvatar profile={props.bot} activity={activity} size="lg" />
@@ -81,7 +79,10 @@ function BotRow(props: {
             )}
           </span>
           <span className="flex min-w-0 items-center gap-1.5 text-2xs text-sidebar-muted-foreground">
-            <span className="min-w-0 truncate">{preview}</span>
+            <span className="min-w-0 truncate">
+              {props.chatProject ? <>{props.chatProject} · </> : null}
+              {preview}
+            </span>
             {meta.helperCount === 0 ? null : (
               <span className="shrink-0">
                 {gt`${plural(
@@ -110,11 +111,8 @@ export function SidebarBots(props: {
   readonly profiles: ReadonlyArray<AgentProfileSummary>;
   readonly projectIds: ReadonlySet<ProjectId> | undefined;
   readonly activeThreadKey: string | null;
-  readonly onOpenBot: (
-    bot: AgentProfileSummary,
-    conversation: EnvironmentThreadShell | null,
-    groupProjectId: ProjectId | null,
-  ) => void;
+  readonly onOpenBot: (bot: AgentProfileSummary, projectId: ProjectId) => void;
+  readonly defaultProjectId: ProjectId | null;
   readonly onNewBot: () => void;
 }) {
   const gt = useGT();
@@ -150,8 +148,12 @@ export function SidebarBots(props: {
                 bot={bot}
                 profiles={props.profiles}
                 environmentId={environmentId}
-                projectIds={props.projectIds}
-                groupProjectId={group.projectId}
+                projectId={group.projectId ?? props.defaultProjectId}
+                chatProject={
+                  group.projectId === null && props.defaultProjectId
+                    ? projectNames.get(props.defaultProjectId)
+                    : undefined
+                }
                 activeThreadKey={props.activeThreadKey}
                 onOpenBot={props.onOpenBot}
               />

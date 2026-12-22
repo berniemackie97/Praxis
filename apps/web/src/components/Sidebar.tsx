@@ -1,3 +1,6 @@
+import { botDefaultProjectRef } from "@t3tools/client-runtime/state/bot-conversations";
+import { useBotDirectMessage } from "../agentProfiles/useBotDirectMessage";
+import { openCreateBot } from "../agentProfiles/CreateBotDialog";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -171,7 +174,6 @@ import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/pro
 import { threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
 import { useAgentProfilesList } from "../agentProfiles/useAgentProfilesList";
-import { botLaunchProjectId } from "@t3tools/client-runtime/state/bot-conversations";
 import { useBotRoster, useBotsEnabled } from "../agentProfiles/botPreferences";
 import { SidebarBotAttention } from "../agentProfiles/SidebarBotAttention";
 import { SidebarBots } from "../agentProfiles/SidebarBots";
@@ -1357,11 +1359,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             .filter((ref) => ref.environmentId === primaryEnvironmentId)
             .map((ref) => ref.projectId),
         );
-  const botProjectRef =
-    newThreadContext.defaultProjectRef !== null &&
-    newThreadContext.defaultProjectRef.environmentId === primaryEnvironmentId
-      ? newThreadContext.defaultProjectRef
-      : (scopedProjectRefs.find((ref) => ref.environmentId === primaryEnvironmentId) ?? null);
+  const botProjectRef = botDefaultProjectRef(
+    primaryEnvironmentId,
+    newThreadContext.defaultProjectRef,
+    scopedProjectRefs,
+    projects,
+  );
   const searchEnvironmentLabels =
     environmentLabelById.size > 1
       ? Object.fromEntries(
@@ -1713,36 +1716,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     });
   };
 
-  const openBot = (
-    bot: AgentProfileSummary,
-    conversation: EnvironmentThreadShell | null,
-    groupProjectId: ProjectId | null,
-  ) => {
+  const messageBot = useBotDirectMessage();
+  const openBot = (bot: AgentProfileSummary, projectId: ProjectId) => {
     if (isMobile) setOpenMobile(false);
-    if (conversation !== null) {
-      void navigateToThread(scopeThreadRef(conversation.environmentId, conversation.id));
-      return;
-    }
-    if (primaryEnvironmentId === null) return;
-    const launchProjectId = botLaunchProjectId({
-      environmentId: primaryEnvironmentId,
-      projects,
-      threads: listedThreads,
-      preferredProjectId: groupProjectId ?? botProjectRef?.projectId ?? null,
-      eligibleProjectIds: bot.projectIds,
-    });
-    if (launchProjectId === null) return;
-    void handleNewThread(scopeProjectRef(primaryEnvironmentId, launchProjectId), {
-      bot: {
-        profileId: bot.id,
-        ...(bot.modelPreference === undefined ? {} : { modelSelection: bot.modelPreference }),
-      },
-    });
+    if (primaryEnvironmentId !== null)
+      void messageBot(bot, scopeProjectRef(primaryEnvironmentId, projectId));
   };
   const newBot = () => {
     if (isMobile) setOpenMobile(false);
-    if (botProjectRef === null) return;
-    void handleNewThread(botProjectRef, { bot: { newBot: true } });
+    if (primaryEnvironmentId === null) return;
+    openCreateBot({
+      environmentId: primaryEnvironmentId,
+      projectId: botProjectRef?.projectId ?? null,
+    });
   };
 
   const handleFileDrop = async (target: ScopedThreadRef | DraftId, files: File[]) => {
@@ -4101,6 +4087,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
           {showThreadList && showBotRoster ? (
             <SidebarBots
+              defaultProjectId={botProjectRef?.projectId ?? null}
               environmentId={primaryEnvironmentId}
               profiles={agentProfiles}
               projectIds={botProjectIds}

@@ -39,6 +39,7 @@ import type {
 import { draftModelPickMatchesThread } from "@t3tools/shared/model";
 
 import { writeFileAtomically } from "../lib/atomic-file";
+import { scopedThreadKey } from "../lib/scopedEntities";
 import { createComposerContextHistory, referencedComposerContext } from "../lib/composerContext";
 import { isQueuedEditDraftKey } from "./queued-edit-draft-key";
 import {
@@ -519,6 +520,8 @@ export interface ComposerDraft {
   readonly project?: ComposerDraftProject;
   /** An Argos agent profile a new-task draft launches as; local to `project.environmentId`. */
   readonly agentProfileId?: AgentProfileId;
+  /** True when this draft opens a bot's one stable direct chat in `project`. */
+  readonly botChat?: boolean;
 }
 
 export interface ComposerDraftProject {
@@ -562,6 +565,7 @@ export type ComposerDraftSettingsUpdate = Pick<
   | "workspaceSelection"
   | "project"
   | "agentProfileId"
+  | "botChat"
 >;
 
 const ComposerDraftWorkspaceSelectionSchema = Schema.Struct({
@@ -598,6 +602,7 @@ const ComposerDraftSchema = Schema.Struct({
   workspaceSelection: Schema.optional(ComposerDraftWorkspaceSelectionSchema),
   project: Schema.optional(ComposerDraftProjectSchema),
   agentProfileId: Schema.optional(AgentProfileIdSchema),
+  botChat: Schema.optional(Schema.Boolean),
 });
 
 const PersistedComposerDraftsSchema = Schema.Struct({
@@ -785,7 +790,8 @@ function isEmptyDraft(draft: ComposerDraft): boolean {
     draft.interactionMode === undefined &&
     draft.freshContext !== true &&
     draft.workspaceSelection === undefined &&
-    draft.agentProfileId === undefined
+    draft.agentProfileId === undefined &&
+    draft.botChat !== true
   );
 }
 
@@ -1865,6 +1871,7 @@ export function clearComposerDraftContentState(
     modelSelection,
     workspaceSelection,
     project: _project,
+    botChat: _botChat,
     ...retained
   } = existing;
   const draft = {
@@ -2202,7 +2209,12 @@ export function retargetNewTaskDraft(
     ) {
       return current;
     }
-    const { workspaceSelection, agentProfileId, ...retained } = normalizeDraft(existing);
+    const {
+      workspaceSelection,
+      agentProfileId,
+      botChat: _botChat,
+      ...retained
+    } = normalizeDraft(existing);
     const sameEnvironment = stamp === undefined || stamp.environmentId === project.environmentId;
     // The PR checkout is recreated on the target machine, so only the old local path is dropped.
     const base = options?.keepWorktreeBase ? newWorktreeBase(workspaceSelection) : null;
@@ -2255,6 +2267,104 @@ export async function retargetSavedNewTaskDraft(
     return false;
   retargetNewTaskDraft(draftKey, project);
   return true;
+}
+
+export function findBotChatDraftKeys(input: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly profileId: AgentProfileId;
+}): ReadonlyArray<string> {
+  const drafts = appAtomRegistry.get(composerDraftsAtom);
+  const matches: Array<{
+    readonly key: string;
+    readonly hasContent: boolean;
+    readonly createdAt: string;
+  }> = [];
+  for (const [draftKey, draft] of Object.entries(drafts)) {
+    if (
+      isNewTaskDraftKey(draftKey) &&
+      draft.botChat === true &&
+      draft.agentProfileId === input.profileId &&
+      draft.project?.environmentId === input.environmentId &&
+      draft.project?.projectId === input.projectId
+    ) {
+      matches.push({
+        key: draftKey,
+        hasContent: draft.text.trim().length > 0 || draft.attachments.length > 0,
+        createdAt: draft.project.createdAt,
+      });
+    }
+  }
+  matches.sort(
+    (left, right) =>
+      Number(right.hasContent) - Number(left.hasContent) ||
+      right.createdAt.localeCompare(left.createdAt) ||
+      left.key.localeCompare(right.key),
+  );
+  return matches.map((entry) => entry.key);
+}
+
+export function findBotChatDraftKey(input: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly profileId: AgentProfileId;
+}): string | null {
+  return findBotChatDraftKeys(input)[0] ?? null;
+}
+
+/**
+ * Reconciles any unsent local `botChat` drafts once a direct-chat thread already exists:
+ * - empty local drafts are removed,
+ * - typed content moves to the destination thread's composer when it is empty,
+ * - otherwise the local draft is demoted to an ordinary task so nothing is overwritten or duplicated.
+ */
+export function reconcileBotChatDraftsWithThread(
+  identity: {
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId;
+    readonly profileId: AgentProfileId;
+  },
+  threadId: ThreadId,
+): void {
+  const draftKeys = findBotChatDraftKeys(identity);
+  if (draftKeys.length === 0) return;
+  const destinationKey = scopedThreadKey(identity.environmentId, threadId);
+  for (const draftKey of draftKeys) {
+    const source = getComposerDraftSnapshot(draftKey);
+    const hasContent = source.text.trim().length > 0 || source.attachments.length > 0;
+    if (!hasContent) {
+      clearComposerDraft(draftKey);
+      continue;
+    }
+    const destination = getComposerDraftSnapshot(destinationKey);
+    const destinationEmpty =
+      destination.text.trim().length === 0 && destination.attachments.length === 0;
+    if (destinationEmpty) {
+      moveComposerDraftContent(draftKey, destinationKey);
+      clearComposerDraft(draftKey, { deferAttachmentCleanup: true });
+    } else {
+      updateComposerDraftSettings(draftKey, { botChat: undefined });
+    }
+  }
+}
+
+/** Reconciles an open `botChat` draft at send time when the bot's DM already exists. */
+export function reconcileBotChatDraftOnSend(
+  draftKey: string,
+  existingThreadId: ThreadId,
+  environmentId: EnvironmentId,
+): "moved" | "demoted" {
+  const destinationKey = scopedThreadKey(environmentId, existingThreadId);
+  const destination = getComposerDraftSnapshot(destinationKey);
+  const destinationEmpty =
+    destination.text.trim().length === 0 && destination.attachments.length === 0;
+  if (destinationEmpty) {
+    moveComposerDraftContent(draftKey, destinationKey);
+    clearComposerDraft(draftKey, { deferAttachmentCleanup: true });
+    return "moved";
+  }
+  updateComposerDraftSettings(draftKey, { botChat: undefined });
+  return "demoted";
 }
 
 export function findNewTaskDraftKeys(

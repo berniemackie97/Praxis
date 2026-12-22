@@ -61,13 +61,10 @@ import { type SetStateAction, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
-  runAtomCommand,
   settlePromise,
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
-import * as Cause from "effect/Cause";
 import {
   type ComposerSubmissionIntent,
   collapseExpandedComposerCursor,
@@ -115,11 +112,10 @@ import {
   responseContextReference,
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
-import { agentProfilesCreateCommand } from "../../state/agentProfiles";
 import { useAgentProfilesList } from "~/agentProfiles/useAgentProfilesList";
 import { useBotsEnabled } from "~/agentProfiles/botPreferences";
+import { isBotChatThreadId, newBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
-import { botLaunchAfterCreate, planBotSend } from "../../agentProfiles/botDraftSend";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { startComposerTurn, threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
@@ -1101,6 +1097,10 @@ export function useComposerSend(input: ComposerSendInput) {
     const botDraft = isLocalDraftThread
       ? useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)
       : null;
+    if (botDraft?.newBotName !== undefined && botDraft.agentProfileId === undefined) {
+      setThreadError(threadIdForSend, m(msg("Finish creating your bot before sending.")));
+      return;
+    }
     let projectIsGitRepo = knownIsGitRepo;
     if (
       knownIsGitRepo === undefined &&
@@ -1689,52 +1689,6 @@ export function useComposerSend(input: ComposerSendInput) {
       }
     }
 
-    // A new bot exists before its thread: the first message is both its job and its first turn.
-    const botPlan = planBotSend({ draft: botDraft, message: outgoingMessageText });
-    if (failure === null && botPlan.kind === "invalid" && draftId !== null) {
-      const message = m(msg("Name the bot before sending."));
-      useComposerDraftStore.getState().setDraftBot(draftId, {
-        newBotName: botDraft?.newBotName ?? "",
-        botError: message,
-      });
-      failure = AsyncResult.failure(Cause.fail(new Error(message)));
-    } else if (failure === null && botPlan.kind === "create" && draftId !== null) {
-      const created = await runAtomCommand(
-        appAtomRegistry,
-        agentProfilesCreateCommand,
-        {
-          environmentId,
-          input: {
-            name: botPlan.name,
-            instructions: botPlan.instructions,
-            spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
-          },
-        },
-        { reportFailure: false, reportDefect: false },
-      );
-      if (created._tag === "Failure") {
-        const resolution = botLaunchAfterCreate({
-          name: botPlan.name,
-          outcome: {
-            ok: false,
-            error:
-              thrownErrorMessage(squashAtomCommandFailure(created)) ??
-              m(msg("Could not create the bot.")),
-          },
-        });
-        useComposerDraftStore.getState().setDraftBot(draftId, resolution.draft);
-        failure = created;
-      } else {
-        const resolution = botLaunchAfterCreate({
-          name: botPlan.name,
-          outcome: { ok: true, profileId: created.value.id },
-        });
-        // Keep the name field until the draft becomes the thread, so a failed launch retries
-        // with this bot instead of creating a second one.
-        useComposerDraftStore.getState().setDraftBot(draftId, resolution.draft);
-      }
-    }
-
     let backgroundDraftOpened = false;
     let turnStartSucceeded = false;
     if (failure === null && turnAttachmentsResult._tag === "Success") {
@@ -1790,10 +1744,7 @@ export function useComposerSend(input: ComposerSendInput) {
         : null;
       if (backgroundThreadRef) beginBackgroundDraftSubmissionByRef(backgroundThreadRef);
       // Only a send that creates the thread may name a profile; a running thread keeps its own.
-      const agentProfileId =
-        isLocalDraftThread && draftId !== null
-          ? (useComposerDraftStore.getState().getComposerDraft(draftId)?.agentProfileId ?? null)
-          : null;
+      const agentProfileId = botDraft?.agentProfileId ?? null;
       const finishProjectCheck =
         baseBranchForWorktree === undefined && !sendQueuesBehindSetup && isCurrentRouteThread()
           ? beginWorktreeSetup({ environmentId, threadId: threadIdForSend }, true)
@@ -1917,7 +1868,9 @@ export function useComposerSend(input: ComposerSendInput) {
           draftId,
           draftThread,
           wasBootstrapThreadDeleted(failureError) || wasLaunchThreadIdTaken(failureError)
-            ? newThreadId()
+            ? isBotChatThreadId(threadIdForSend)
+              ? newBotChatThreadId(newThreadId())
+              : newThreadId()
             : threadIdForSend,
         );
         clearBackgroundDraftSubmissionByRef(scopeThreadRef(environmentId, threadIdForSend));

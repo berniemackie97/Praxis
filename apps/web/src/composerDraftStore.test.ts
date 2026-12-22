@@ -9,6 +9,8 @@ import {
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
 import { makeThreadProjectionFixture } from "./test-fixtures";
+import { newBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import {
@@ -19,6 +21,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 import {
+  AgentProfileId,
   defaultInstanceIdForDriver,
   DEFAULT_MODEL_BY_PROVIDER,
   EnvironmentId,
@@ -1413,7 +1416,12 @@ function draftPromotionHarness() {
     return atom;
   };
   onTestFinished(
-    subscribeDraftThreadPromotion({ registry, threadRefsAtom, threadShellAtom: shellAtom }),
+    subscribeDraftThreadPromotion({
+      registry,
+      threadRefsAtom,
+      threadShellAtom: shellAtom,
+      botChatShellAtom: (ref) => shellAtom(ref) as Atom.Atom<EnvironmentThreadShell | null>,
+    }),
   );
   flush();
   return {
@@ -1462,6 +1470,46 @@ it("takes an unsent draft along when its thread moves to another machine", () =>
 
   expect(store.getComposerDraft(there)?.prompt).toBe("Half-written message");
   expect(store.getComposerDraft(here)).toBeNull();
+});
+
+it("moves an unsent bot chat draft into the chat another client started", async () => {
+  resetComposerDraftStore();
+  const promotion = draftPromotionHarness();
+  const projectRef = scopeProjectRef(TEST_ENVIRONMENT_ID, ProjectId.make("project-chat"));
+  const draftId = DraftId.make("draft-chat");
+  const iris = AgentProfileId.make("profile:iris");
+  const store = useComposerDraftStore.getState();
+  store.setProjectDraftThreadId(projectRef, draftId, { threadId: newBotChatThreadId("mine") });
+  store.setDraftBot(draftId, { agentProfileId: iris });
+  store.setPrompt(draftId, "Half-written message");
+  const shell = (id: ThreadId) =>
+    ({
+      environmentId: TEST_ENVIRONMENT_ID,
+      id,
+      latestRun: null,
+      latestUserMessageAt: "2026-03-29T00:00:00.000Z",
+      source: {
+        id,
+        projectId: projectRef.projectId,
+        agentProfile: { profileId: iris },
+        createdBy: "user",
+        lineage: { relationshipToParent: null },
+        archivedAt: null,
+        deletedAt: null,
+        createdAt: DateTime.makeUnsafe("2026-03-29T00:00:00.000Z"),
+      },
+    }) as unknown as EnvironmentThreadShell;
+
+  // Other work the same bot does in the project is not the chat.
+  const task = ThreadId.make("thread-task");
+  promotion.arrive(scopeThreadRef(TEST_ENVIRONMENT_ID, task), shell(task));
+  expect(store.getDraftSession(draftId)?.promotedTo).toBeNull();
+
+  const chat = scopeThreadRef(TEST_ENVIRONMENT_ID, newBotChatThreadId("theirs"));
+  promotion.arrive(chat, shell(chat.threadId));
+  await waitForDraftHeroTransition();
+  expect(store.getPromotedDraftRedirect(draftId)).toEqual(chat);
+  expect(store.getComposerDraft(chat)?.prompt).toBe("Half-written message");
 });
 
 describe("composerDraftStore draft promotion", () => {

@@ -1,10 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { botAppearance, type BotStarter } from "@t3tools/client-runtime/state/bot-appearance";
 import {
   botCallInProfileIds,
   matchComposerBotItems,
 } from "@t3tools/client-runtime/state/bot-call-ins";
-import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { botLaunchProjectId, botRole } from "@t3tools/client-runtime/state/bot-conversations";
 import { botRequestDraft } from "@t3tools/client-runtime/state/bot-reviews";
 import {
   BOT_CALL_IN_MAX,
@@ -13,6 +14,7 @@ import {
   type EnvironmentId,
   type ProjectId,
   type RuntimeMode,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react-native";
 import { useState } from "react";
@@ -23,34 +25,34 @@ import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { Sheet } from "../../components/ui/Sheet";
 import { cn } from "../../lib/cn";
-import {
-  agentProfilesCreateCommand,
-  agentProfilesUpdateCommand,
-  useProjectBots,
-} from "../../state/agentProfiles";
+import { agentProfilesUpdateCommand, useProjectBots } from "../../state/agentProfiles";
+import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
 import { getComposerDraftSnapshot } from "../../state/use-composer-drafts";
 import { insertBotDraft } from "../threads/insertBotDraft";
 import { BotReviewForm, useBotDetail } from "./BotReviewForm";
 import { BotSheetBody } from "./BotSheetBody";
 import { BotStage } from "./BotStage";
-import { BotCreateForm, BotStudio } from "./BotStudio";
+import { BotCreateForm, BotStudio, StarterBots, useCanCreateBot } from "./BotStudio";
+import { useOpenBotChat } from "./useOpenBotChat";
 import { useStartBotThread } from "./useStartBotThread";
 
 type BotsView =
   | { readonly name: "bots" }
-  | { readonly name: "create" }
+  | { readonly name: "create"; readonly starter?: BotStarter }
   | { readonly name: "review"; readonly reviewer?: AgentProfileId }
   | { readonly name: "edit"; readonly profileId: AgentProfileId };
 
 export type BotsSheetEntry = "bots" | "review";
 
-/** Picks a bot for this thread, changes it, or asks for a review, all in one sheet. */
+/** Picks a bot for this thread, messages it directly, changes it, or asks for a review. */
 export function BotsSheet(props: {
   readonly entry: BotsSheetEntry;
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId | null;
   readonly runtimeMode: RuntimeMode;
   readonly draftKey: string;
+  readonly currentThreadId?: ThreadId;
+  readonly currentThreadProfileId?: AgentProfileId | null;
   readonly fileCount?: number;
   readonly files?: readonly string[];
   /** The draft holds a new request. */
@@ -60,6 +62,10 @@ export function BotsSheet(props: {
   const { environmentId, projectId, draftKey, onClose } = props;
   const gt = useGT();
   const profiles = useProjectBots(environmentId, projectId);
+  const projects = useProjects();
+  const threads = useThreadShells();
+  const serverConfigs = useServerConfigs();
+  const openBotChat = useOpenBotChat();
   const startThread = useStartBotThread();
   const [view, setView] = useState<BotsView>(
     props.entry === "bots" ? { name: "bots" } : { name: "review" },
@@ -72,13 +78,27 @@ export function BotsSheet(props: {
     onClose();
     props.onInserted?.();
   };
-  const start =
-    projectId === null
-      ? null
-      : (bot: AgentProfileSummary, prompt?: string) => {
-          onClose();
-          startThread({ environmentId, projectId }, bot, prompt);
-        };
+  const targetProjectFor = (bot: Pick<AgentProfileSummary, "projectIds">): ProjectId | null =>
+    projectId ??
+    botLaunchProjectId({
+      environmentId,
+      projects,
+      threads,
+      eligibleProjectIds: bot.projectIds,
+      scratchWorkspaceRoot: serverConfigs.get(environmentId)?.scratchWorkspaceRoot,
+    });
+  const start = (bot: AgentProfileSummary, prompt?: string) => {
+    const targetProjectId = targetProjectFor(bot);
+    if (targetProjectId === null) return;
+    onClose();
+    startThread({ environmentId, projectId: targetProjectId }, bot, prompt);
+  };
+  const message = (bot: AgentProfileSummary) => {
+    const targetProjectId = targetProjectFor(bot);
+    if (targetProjectId === null) return;
+    onClose();
+    void openBotChat(bot, { environmentId, projectId: targetProjectId });
+  };
   const title =
     view.name === "create"
       ? gt`Create bot`
@@ -93,9 +113,19 @@ export function BotsSheet(props: {
         <BotCreateForm
           projectId={projectId}
           environmentId={environmentId}
-          onCreated={(profileId) => {
-            setSelected(profileId);
-            setView({ name: "bots" });
+          {...(view.starter === undefined ? {} : { initialStarter: view.starter })}
+          onCancel={() => setView({ name: "bots" })}
+          onCreated={(profile, createdProjectId) => {
+            if (createdProjectId === null || createdProjectId === projectId) {
+              setSelected(profile.id);
+              setView({ name: "bots" });
+            } else {
+              onClose();
+            }
+          }}
+          onCreatedAndChat={(profile, chatProjectId) => {
+            onClose();
+            void openBotChat(profile, { environmentId, projectId: chatProjectId });
           }}
         />
       ) : view.name === "review" ? (
@@ -113,7 +143,9 @@ export function BotsSheet(props: {
           profile={editing}
           environmentId={environmentId}
           onClose={() => setView({ name: "bots" })}
-          {...(start === null ? {} : { onAskBot: (prompt: string) => start(editing, prompt) })}
+          {...(targetProjectFor(editing) === null
+            ? {}
+            : { onAskBot: (prompt: string) => start(editing, prompt) })}
         />
       ) : (
         <Picker
@@ -121,10 +153,15 @@ export function BotsSheet(props: {
           environmentId={environmentId}
           runtimeMode={props.runtimeMode}
           invited={botCallInProfileIds(getComposerDraftSnapshot(draftKey).text)}
+          currentThreadId={props.currentThreadId}
+          currentThreadProfileId={props.currentThreadProfileId ?? null}
+          canTargetProject={(bot) => targetProjectFor(bot) !== null}
           selected={selected}
           onSelect={setSelected}
           onOpen={setView}
+          onClose={onClose}
           onAsk={(bot) => insert(botRequestDraft(bot.id))}
+          onMessage={message}
           onStart={start}
         />
       )}
@@ -139,24 +176,49 @@ function Picker(props: {
   readonly environmentId: EnvironmentId;
   readonly runtimeMode: RuntimeMode;
   readonly invited: ReadonlyArray<AgentProfileId>;
+  readonly currentThreadId?: ThreadId;
+  readonly currentThreadProfileId: AgentProfileId | null;
+  readonly canTargetProject: (bot: AgentProfileSummary) => boolean;
   readonly selected: AgentProfileId | undefined;
   readonly onSelect: (profileId: AgentProfileId) => void;
   readonly onOpen: (view: BotsView) => void;
+  readonly onClose: () => void;
   readonly onAsk: (bot: AgentProfileSummary) => void;
-  readonly onStart: ((bot: AgentProfileSummary) => void) | null;
+  readonly onMessage: (bot: AgentProfileSummary) => void;
+  readonly onStart: (bot: AgentProfileSummary) => void;
 }) {
-  const { profiles, environmentId, invited, onOpen, onStart } = props;
+  const { profiles, environmentId, invited, onOpen } = props;
   const gt = useGT();
   const detail = useBotDetail(props.runtimeMode);
   const canEdit = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
-  const canCreate = useAtomValue(agentProfilesCreateCommand.permissionAtom(environmentId));
+  const canCreate = useCanCreateBot(environmentId);
   const [query, setQuery] = useState("");
+  const [exploring, setExploring] = useState(false);
+
+  if (profiles.length === 0 || exploring) {
+    return (
+      <StarterBots
+        canCreate={canCreate}
+        {...(profiles.length > 0 ? { onBack: () => setExploring(false) } : {})}
+        onConfigure={(starter) =>
+          onOpen(starter === undefined ? { name: "create" } : { name: "create", starter })
+        }
+      />
+    );
+  }
+
   const byId = new Map(profiles.map((profile) => [profile.id, profile]));
   const matches = matchComposerBotItems({ profiles, query, limit: profiles.length }).flatMap(
     (item) => byId.get(item.profileId) ?? [],
   );
   const bot = matches.find((profile) => profile.id === props.selected) ?? matches[0];
   const { role, about } = botRole(bot?.description);
+  const inOwnChat =
+    bot !== undefined &&
+    props.currentThreadProfileId === bot.id &&
+    props.currentThreadId !== undefined &&
+    isBotChatThreadId(props.currentThreadId);
+  const hasProject = bot !== undefined && props.canTargetProject(bot);
   const create = canCreate ? (
     <Button
       size="compact"
@@ -171,21 +233,9 @@ function Picker(props: {
       footer={
         bot === undefined ? (
           create
-        ) : (
+        ) : inOwnChat ? (
           <>
-            <Button
-              tone="primary"
-              fullWidth
-              disabled={invited.includes(bot.id) || invited.length >= BOT_CALL_IN_MAX}
-              label={
-                invited.includes(bot.id)
-                  ? gt`In draft`
-                  : invited.length > 0
-                    ? gt`Add another bot`
-                    : gt`Ask here`
-              }
-              onPress={() => props.onAsk(bot)}
-            />
+            <Button tone="primary" fullWidth label={gt`Back to chat`} onPress={props.onClose} />
             <View className="flex-row justify-center">
               <Button
                 size="compact"
@@ -193,14 +243,62 @@ function Picker(props: {
                 label={gt`Review changes`}
                 onPress={() => onOpen({ name: "review", reviewer: bot.id })}
               />
-              {onStart === null ? null : (
+              {hasProject ? (
                 <Button
                   size="compact"
                   tone="text"
-                  label={gt`New thread`}
-                  onPress={() => onStart(bot)}
+                  label={gt`New task`}
+                  onPress={() => props.onStart(bot)}
                 />
-              )}
+              ) : null}
+            </View>
+          </>
+        ) : (
+          <>
+            <View className="flex-row gap-2">
+              <View className="min-w-0 flex-1">
+                <Button
+                  tone="primary"
+                  fullWidth
+                  disabled={invited.includes(bot.id) || invited.length >= BOT_CALL_IN_MAX}
+                  label={
+                    invited.includes(bot.id)
+                      ? gt`In draft`
+                      : invited.length > 0
+                        ? gt`Add another bot`
+                        : gt`Ask here`
+                  }
+                  onPress={() => props.onAsk(bot)}
+                />
+              </View>
+              {hasProject ? (
+                <View className="min-w-0 flex-1">
+                  <Button
+                    tone="secondary"
+                    fullWidth
+                    icon="bubble.left"
+                    accessibilityLabel={gt`Message ${{ name: bot.name }}`}
+                    label={gt`Message`}
+                    onPress={() => props.onMessage(bot)}
+                  />
+                </View>
+              ) : null}
+            </View>
+            <View className="flex-row justify-center">
+              <Button
+                size="compact"
+                tone="text"
+                label={gt`Review changes`}
+                onPress={() => onOpen({ name: "review", reviewer: bot.id })}
+              />
+              {hasProject ? (
+                <Button
+                  size="compact"
+                  tone="text"
+                  label={gt`New task`}
+                  onPress={() => props.onStart(bot)}
+                />
+              ) : null}
             </View>
           </>
         )
@@ -217,7 +315,7 @@ function Picker(props: {
       ) : null}
       {bot === undefined ? (
         <Text className="py-10 text-center text-sm text-foreground-muted">
-          {profiles.length === 0 ? <T>No bots yet</T> : <T>No matching bots</T>}
+          <T>No matching bots</T>
         </Text>
       ) : (
         <>
@@ -282,12 +380,17 @@ function Picker(props: {
               />
             ) : null}
             {create}
+            {canCreate ? (
+              <Button
+                size="compact"
+                tone="text"
+                label={gt`Explore starters`}
+                onPress={() => setExploring(true)}
+              />
+            ) : null}
           </View>
           <Text className="text-xs text-foreground-muted">
-            <T>
-              Ask here shares this thread for one turn, and your current agent also runs. You can
-              edit before sending. New thread starts without this history.
-            </T>
+            <T>Ask here also runs your current agent.</T>
           </Text>
         </>
       )}

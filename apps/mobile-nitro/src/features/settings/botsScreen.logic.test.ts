@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { botChatThread, newBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   AgentProfileId,
@@ -12,11 +13,7 @@ import {
 import * as DateTime from "effect/DateTime";
 
 import { m } from "../../i18n/messages.ts";
-import {
-  botRowPresentation,
-  botRowPressAction,
-  visibleEnvironmentBots,
-} from "./botsScreen.logic.ts";
+import { botRowPresentation, visibleEnvironmentBots } from "./botsScreen.logic.ts";
 
 const envId = EnvironmentId.make("env:laptop");
 const projectA = ProjectId.make("project:a");
@@ -107,27 +104,8 @@ describe("Nitro BotsScreen logic", () => {
     });
   });
 
-  it("opens an existing thread or starts a new bot conversation with its model preference", () => {
+  it("shows the direct chat and excludes unrelated work by the same bot", () => {
     const modelPreference = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" };
-    const bot = summary(iris, "Iris", { modelPreference });
-    const projects = [{ environmentId: envId, id: projectA, workspaceRoot: "/repo/a" }];
-
-    expect(
-      botRowPressAction({
-        environmentId: envId,
-        bot,
-        thread: null,
-        projects,
-        threads: [],
-      }),
-    ).toEqual({
-      kind: "start-new",
-      environmentId: envId,
-      projectId: projectA,
-      agentProfileId: iris,
-      modelPreference,
-    });
-
     const threadId = ThreadId.make("thread:iris");
     const shell: OrchestrationV2ThreadShell = {
       id: threadId,
@@ -169,17 +147,9 @@ describe("Nitro BotsScreen logic", () => {
       },
     };
     const existing = presentThreadShell(envId, shell);
-    expect(
-      botRowPressAction({
-        environmentId: envId,
-        bot,
-        thread: existing,
-        projects,
-        threads: [existing],
-      }),
-    ).toEqual({
-      kind: "open-thread",
-      thread: existing,
-    });
+    const identity = { environmentId: envId, projectId: projectA, profileId: iris };
+    expect(botChatThread({ ...identity, threads: [existing] })).toBeNull();
+    const chat = presentThreadShell(envId, { ...shell, id: newBotChatThreadId("iris") });
+    expect(botChatThread({ ...identity, threads: [existing, chat] })).toBe(chat);
   });
 });

@@ -1,3 +1,5 @@
+import { useComposerDraftStore } from "../../composerDraftStore";
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import {
   AuthOrchestrationOperateScope,
   type AgentProfileIdentity,
@@ -97,7 +99,7 @@ function resolveRenameCommit(input: {
 export const ChatHeader = memo(function ChatHeader({
   activeThreadEnvironmentId,
   activeThreadId,
-  activeThreadTitle,
+  activeThreadTitle: threadTitle,
   activeThreadLinkOrigin,
   isServerThread,
   activeProject,
@@ -121,8 +123,19 @@ export const ChatHeader = memo(function ChatHeader({
     !threadCapabilities.terminal;
   const iconFallbacks = useProjectIconFallbacks(activeProject, projectGroupingSettings);
   const [botsEnabled] = useBotsEnabled();
+  const directDraft = botsEnabled && !isServerThread && isBotChatThreadId(activeThreadId);
+  const draftProfile = useComposerDraftStore((store) => {
+    if (!directDraft) return null;
+    const id = store.getDraftIdByRef(scopeThreadRef(activeThreadEnvironmentId, activeThreadId));
+    return id ? store.getComposerDraft(id)?.agentProfileId : null;
+  });
   const bot = botsEnabled ? threadBot : null;
-  const botProfiles = useAgentProfilesList(bot == null ? null : activeThreadEnvironmentId);
+  const botProfiles = useAgentProfilesList(
+    bot == null && !draftProfile ? null : activeThreadEnvironmentId,
+  );
+  const activeThreadTitle = directDraft
+    ? (botProfiles.find((p) => p.id === draftProfile)?.name ?? gt`Direct chat`)
+    : threadTitle;
   const botChildCount =
     bot == null
       ? 0
@@ -425,6 +438,9 @@ export const ChatHeader = memo(function ChatHeader({
                 <PopoverTrigger className="min-w-0 cursor-pointer">
                   <span className="flex min-w-0 items-center gap-1 font-medium">
                     <span className="truncate">{bot.name}</span>
+                    {isBotChatThreadId(activeThreadId) ? (
+                      <Badge variant="secondary" size="sm">{gt`Direct chat`}</Badge>
+                    ) : null}
                     <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" />
                   </span>
                 </PopoverTrigger>
@@ -532,7 +548,14 @@ export const ChatHeader = memo(function ChatHeader({
               }
               label={<div dir={textDirection(activeThreadTitle)}>{activeThreadTitle}</div>}
             >
-              <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
+              {directDraft && draftProfile ? (
+                <span className="flex min-w-0 items-center gap-2">
+                  <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
+                  <Badge variant="secondary" size="sm">{gt`Direct chat`}</Badge>
+                </span>
+              ) : (
+                <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
+              )}
             </SharedTooltipTrigger>
           )}
           {renamingTitle === null && isRestrictedWorkspace ? (

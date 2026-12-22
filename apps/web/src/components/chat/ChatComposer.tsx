@@ -1452,6 +1452,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const botProfiles = liveBotProfiles.filter((profile) =>
     isAgentProfileEligibleInProject(profile, activeProjectId),
   );
+  const draftBotId = useComposerDraftStore((store) =>
+    draftId ? store.getComposerDraft(draftId)?.agentProfileId : undefined,
+  );
+  const draftBot =
+    botShortcuts && draftBotId ? botProfiles.find((p) => p.id === draftBotId) : undefined;
   const isMobileViewport = useMediaQuery("max-sm");
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const hasSoftwareKeyboard = useHasSoftwareKeyboard();
@@ -5380,7 +5385,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             ? gt`Choose a project above to start a thread`
                             : showProviderUnavailable
                               ? gt`Enable a provider in Settings to send a message`
-                              : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                              : (offeredPromptSuggestion ??
+                                (draftBot
+                                  ? gt`Message ${{ name: draftBot.name }}…`
+                                  : m(DEFAULT_COMPOSER_PLACEHOLDER)))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (
@@ -5488,6 +5496,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 !activePendingApproval &&
                 !isLiteralPendingAnswer ? (
                   <BotPicker
+                    threadRef={routeThreadRef}
+                    draftBotId={draftBotId}
                     target={scopedThreadKey(routeThreadRef)}
                     runtimeMode={runtimeMode}
                     key={draftId ?? activeThreadId}

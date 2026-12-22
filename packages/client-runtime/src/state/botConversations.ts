@@ -6,7 +6,10 @@ import {
   type AgentProfile,
   type AgentProfileId,
   type AgentProfileSummary,
+  type AgentProfilesCreateInput,
+  AGENT_PROFILE_DESCRIPTION_MAX_LENGTH,
   type EnvironmentId,
+  type ScopedProjectRef,
   type ProjectId,
 } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
@@ -249,6 +252,45 @@ export const EMPTY_BOT_ROLE_DRAFT: BotRoleDraft = {
 
 export const BOT_ROLE_MAX_CHARS = ROLE_MAX_CHARS;
 
+export const BOT_RESPONSIBILITY_MAX_CHARS =
+  AGENT_PROFILE_DESCRIPTION_MAX_LENGTH - BOT_ROLE_MAX_CHARS - 2;
+
+export function botCreation(input: {
+  readonly fromStarter: boolean;
+  readonly draft: BotRoleDraft;
+  readonly projectId: ProjectId | null;
+  readonly projects: readonly { readonly id: ProjectId }[];
+  readonly profiles: readonly AgentProfileSummary[];
+  readonly created: AgentProfileSummary | null;
+}) {
+  const { draft, projectId, projects, profiles, created } = input;
+  const name = draft.name.trim();
+  const role = draft.role.trim();
+  const job = draft.instructions.trim();
+  const duplicate =
+    created === null &&
+    name !== "" &&
+    profiles.some(
+      (profile) => profile.archivedAt === null && profile.name.toLowerCase() === name.toLowerCase(),
+    );
+  const valid =
+    !!name &&
+    !!role &&
+    !!job &&
+    !duplicate &&
+    (projectId === null || projects.some((project) => project.id === projectId));
+  const profile: AgentProfilesCreateInput = {
+    name,
+    description: botDescriptionOf(role, job),
+    instructions: job,
+    projectIds: projectId === null ? [] : [projectId],
+    spawnPolicy: input.fromStarter
+      ? { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 }
+      : { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+  };
+  return { name, role, duplicate, valid, profile };
+}
+
 export function botRoleDraftOf(
   profile: Pick<AgentProfile, "name" | "description" | "instructions">,
 ): BotRoleDraft {
@@ -379,6 +421,37 @@ export function groupedSidebarBots(
     : groups.filter((group) => group.projectId === null || filterProjectIds.has(group.projectId));
 }
 
+export function botDefaultProjectRef(
+  environmentId: EnvironmentId | null,
+  preferred: ScopedProjectRef | null,
+  scope: readonly ScopedProjectRef[],
+  projects: readonly Pick<EnvironmentProject, "id" | "environmentId" | "archivedAt">[],
+): ScopedProjectRef | null {
+  if (environmentId === null) return null;
+  const active = projects.filter(
+    (project) => project.environmentId === environmentId && project.archivedAt == null,
+  );
+  const scoped = scope.filter(
+    (ref) => ref.environmentId === environmentId && active.some((p) => p.id === ref.projectId),
+  );
+  if (scoped.length > 0) {
+    return (
+      scoped.find(
+        (ref) =>
+          preferred?.environmentId === environmentId && preferred.projectId === ref.projectId,
+      ) ??
+      scoped[0] ??
+      null
+    );
+  }
+  if (
+    preferred?.environmentId === environmentId &&
+    active.some((p) => p.id === preferred.projectId)
+  )
+    return preferred;
+  return active[0] ? { environmentId, projectId: active[0].id } : null;
+}
+
 /**
  * Project to start a new bot conversation in: the preferred project when it belongs to this
  * environment, else the project of this environment's most recently active thread, else its
@@ -388,7 +461,8 @@ export function groupedSidebarBots(
 export function botLaunchProjectId(input: {
   readonly environmentId: EnvironmentId;
   readonly projects: ReadonlyArray<
-    Pick<EnvironmentProject, "environmentId" | "id" | "workspaceRoot">
+    Pick<EnvironmentProject, "environmentId" | "id" | "workspaceRoot"> &
+      Partial<Pick<EnvironmentProject, "archivedAt">>
   >;
   readonly threads: ReadonlyArray<
     Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "archivedAt" | "updatedAt">
@@ -404,6 +478,7 @@ export function botLaunchProjectId(input: {
   const envProjects = input.projects.filter(
     (project) =>
       project.environmentId === input.environmentId &&
+      project.archivedAt == null &&
       (eligible === null || eligible.has(project.id)),
   );
   if (envProjects.length === 0) return null;

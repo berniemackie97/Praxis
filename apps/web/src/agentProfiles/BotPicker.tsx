@@ -1,17 +1,33 @@
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { useQuietThreadShell } from "../state/entities";
+import { useBotDirectMessage } from "./useBotDirectMessage";
+import { openCreateBot } from "./CreateBotDialog";
 import { runtimeModeConfig } from "../components/chat/runtimeModeConfig";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { botAppearance, botTint } from "@t3tools/client-runtime/state/bot-appearance";
+import {
+  botAppearance,
+  botTint,
+  type BotStarter,
+} from "@t3tools/client-runtime/state/bot-appearance";
 import { botRole, type BotRoleDraft } from "@t3tools/client-runtime/state/bot-conversations";
 import {
   BOT_CALL_IN_MAX,
   narrowRuntimeMode,
   type RuntimeMode,
+  type ScopedThreadRef,
   type AgentProfileSummary,
   type EnvironmentId,
   type ProjectId,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { AtSignIcon, BotIcon, PlusIcon, ScanSearchIcon, SquarePenIcon } from "lucide-react";
+import {
+  AtSignIcon,
+  BotIcon,
+  MessageCircleIcon,
+  PlusIcon,
+  ScanSearchIcon,
+  SquarePenIcon,
+} from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
 import {
   botCallInProfileIds,
@@ -38,9 +54,11 @@ import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { BotAvatar } from "./BotAvatar";
 import { BotReviewDialog } from "./BotReviewDialog";
 import { BotStage } from "./BotStage";
-import { BotStudio, BotStudioEditor, StarterBots } from "./BotStudio";
+import { BotStudio, BotStudioEditor, StarterBots, useCanCreateBot } from "./BotStudio";
 
 interface Props {
+  readonly threadRef: ScopedThreadRef;
+  readonly draftBotId: AgentProfileSummary["id"] | undefined;
   readonly target: string;
   readonly profiles: readonly AgentProfileSummary[];
   readonly environmentId: EnvironmentId;
@@ -203,6 +221,9 @@ export function InvitedBots({
 const SEARCH_FROM = 5;
 
 function PickerContent({
+  target: propsTarget,
+  threadRef,
+  draftBotId,
   initial,
   edit,
   profiles,
@@ -222,7 +243,12 @@ function PickerContent({
   const gt = useGT();
   const m = useMessages();
   const start = useNewThreadHandler();
-  const [configuring, setConfiguring] = useState(false);
+  const message = useBotDirectMessage();
+  const canCreate = useCanCreateBot(environmentId);
+  const configure = (starter?: BotStarter) => {
+    close();
+    openCreateBot({ environmentId, projectId, starter, returnTarget: propsTarget });
+  };
   const [starters, setStarters] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<AgentProfileSummary["id"] | undefined>(initial);
@@ -232,6 +258,11 @@ function PickerContent({
   const selectedId =
     matches.find((item) => item.profileId === selected)?.profileId ?? matches[0]?.profileId;
   const profile = selectedId === undefined ? undefined : byId.get(selectedId);
+  const shell = useQuietThreadShell(threadRef);
+  const ownChat =
+    profile &&
+    isBotChatThreadId(threadRef.threadId) &&
+    (draftBotId ?? shell?.source.agentProfile?.profileId) === profile.id;
   const invited = botCallInProfileIds(prompt);
   const project = projectId === null ? null : scopeProjectRef(environmentId, projectId);
   const { role, about } = botRole(profile?.description);
@@ -252,7 +283,7 @@ function PickerContent({
         <PopoverTitle className="flex-1">
           <T>Bots</T>
         </PopoverTitle>
-        {!configuring && profiles.length > 0 ? (
+        {profiles.length > 0 ? (
           <Button
             type="button"
             size="compact"
@@ -262,16 +293,8 @@ function PickerContent({
             {starters ? <T>Back</T> : <T>Explore bots</T>}
           </Button>
         ) : null}
-        {!configuring && project ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              close();
-              void start(project, { bot: { newBot: true } });
-            }}
-          >
+        {canCreate ? (
+          <Button type="button" size="sm" variant="ghost" onClick={() => configure()}>
             <PlusIcon />
             <T>Create bot</T>
           </Button>
@@ -285,16 +308,7 @@ function PickerContent({
         </PopoverClose>
       </div>
       {profiles.length === 0 || starters ? (
-        <StarterBots
-          onConfigure={setConfiguring}
-          environmentId={environmentId}
-          projectId={projectId}
-          onCreated={(created) => {
-            setSelected(created.id);
-            setQuery("");
-            setStarters(false);
-          }}
-        />
+        <StarterBots canCreate={canCreate} onConfigure={configure} />
       ) : (
         <>
           <div className="grid min-w-0 gap-2.5">
@@ -393,9 +407,28 @@ function PickerContent({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-1">
-                  <span className="text-xs text-muted-foreground">
-                    <T>Your current agent also runs.</T>
-                  </span>
+                  {project ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="compact"
+                      onClick={() => {
+                        departBot(profile.id, stage.current?.element() ?? null);
+                        close();
+                        void start(project, {
+                          bot: {
+                            profileId: profile.id,
+                            ...(profile.modelPreference
+                              ? { modelSelection: profile.modelPreference }
+                              : {}),
+                          },
+                        });
+                      }}
+                    >
+                      <SquarePenIcon />
+                      <T>New task</T>
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="ghost"
@@ -413,7 +446,12 @@ function PickerContent({
               </p>
             )}
           </div>
-          {profile ? (
+          {ownChat ? (
+            <Button onClick={close}>
+              <MessageCircleIcon />
+              <T>Back to chat</T>
+            </Button>
+          ) : profile ? (
             <div className="flex min-w-0 flex-wrap gap-2">
               <button
                 type="button"
@@ -452,29 +490,25 @@ function PickerContent({
                 <button
                   type="button"
                   className="flex min-h-13 min-w-32 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-2 py-1 text-left text-sm font-semibold hover:bg-accent"
-                  aria-label={gt`New thread`}
+                  aria-label={gt`Message ${{ name: profile.name }}`}
                   onClick={() => {
                     departBot(profile.id, stage.current?.element() ?? null);
                     close();
-                    void start(project, {
-                      bot: {
-                        profileId: profile.id,
-                        ...(profile.modelPreference
-                          ? { modelSelection: profile.modelPreference }
-                          : {}),
-                      },
-                    });
+                    void message(profile, project);
                   }}
                 >
-                  <SquarePenIcon className="size-4" />
+                  <MessageCircleIcon className="size-4 shrink-0" />
                   <span>
-                    <T>New thread</T>
+                    <T>Message</T>
                     <span className="block text-xs font-normal text-muted-foreground">
-                      <T>No chat history</T>
+                      <T>Direct chat</T>
                     </span>
                   </span>
                 </button>
               ) : null}
+              <span className="w-full text-xs text-muted-foreground">
+                <T>Ask here also runs your current agent.</T>
+              </span>
             </div>
           ) : null}
         </>

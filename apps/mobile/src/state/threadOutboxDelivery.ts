@@ -50,6 +50,7 @@ import {
   forgetAcknowledgedThreadMessage,
 } from "./acknowledged-thread-messages";
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
+import { botChatThread, isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { readAgentProfiles } from "./agentProfiles";
 import { readBotsEnabled } from "./botPreferences";
 import { appAtomRegistry } from "./atom-registry";
@@ -1242,43 +1243,84 @@ export function createThreadOutboxDelivery(): {
       readAgentProfiles(queuedMessage.environmentId),
       readBotsEnabled(),
     );
+    // If another client created this bot's DM while this first send waited offline, deliver into it.
+    const existingBotChat =
+      creation.agentProfileId !== undefined && isBotChatThreadId(queuedMessage.threadId)
+        ? botChatThread({
+            environmentId: queuedMessage.environmentId,
+            projectId: creation.projectId,
+            profileId: creation.agentProfileId,
+            threads: appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
+          })
+        : null;
+    const redirectThreadId =
+      existingBotChat !== null && existingBotChat.id !== queuedMessage.threadId
+        ? existingBotChat.id
+        : null;
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
-      input: buildProjectThreadStartTurnInput(
-        {
-          projectId: creation.projectId,
-          projectCwd,
-          threadId: queuedMessage.threadId,
-          commandId: queuedMessage.commandId,
-          messageId: queuedMessage.messageId,
-          createdAt: queuedMessage.createdAt,
-          titleText: text,
-          ...callIns,
-          ...serializeComposerMessageForServer(
-            text,
-            uploadedComposerContext(
-              queuedMessage.context,
-              queuedMessage.attachments,
-              prepared.attachments,
+      input:
+        redirectThreadId !== null
+          ? {
+              commandId: queuedMessage.commandId,
+              creationSource: "mobile",
+              threadId: redirectThreadId,
+              message: {
+                messageId: queuedMessage.messageId,
+                role: "user",
+                ...serializeComposerMessageForServer(
+                  text,
+                  uploadedComposerContext(
+                    queuedMessage.context,
+                    queuedMessage.attachments,
+                    prepared.attachments,
+                  ),
+                ),
+                attachments: prepared.attachments,
+              },
+              modelSelection: sendSettings.modelSelection,
+              runtimeMode: sendSettings.runtimeMode,
+              interactionMode: sendSettings.interactionMode,
+              ...callIns,
+              createdAt: queuedMessage.createdAt,
+              dispatchMode: "queue",
+              resendAfterSocketLoss: false,
+            }
+          : buildProjectThreadStartTurnInput(
+              {
+                projectId: creation.projectId,
+                projectCwd,
+                threadId: queuedMessage.threadId,
+                commandId: queuedMessage.commandId,
+                messageId: queuedMessage.messageId,
+                createdAt: queuedMessage.createdAt,
+                titleText: text,
+                ...callIns,
+                ...serializeComposerMessageForServer(
+                  text,
+                  uploadedComposerContext(
+                    queuedMessage.context,
+                    queuedMessage.attachments,
+                    prepared.attachments,
+                  ),
+                ),
+                uploadedAttachments: prepared.attachments,
+                modelSelection: sendSettings.modelSelection,
+                runtimeMode: sendSettings.runtimeMode,
+                interactionMode: sendSettings.interactionMode,
+                workspaceMode: workspace.workspaceMode,
+                branch: workspace.branch,
+                worktreePath: workspace.worktreePath,
+                startFromOrigin: workspace.startFromOrigin ?? false,
+                ...(workspace.repositories === undefined
+                  ? {}
+                  : { worktreeRepositories: workspace.repositories }),
+                ...(creation.agentProfileId === undefined
+                  ? {}
+                  : { agentProfileId: creation.agentProfileId }),
+              },
+              m,
             ),
-          ),
-          uploadedAttachments: prepared.attachments,
-          modelSelection: sendSettings.modelSelection,
-          runtimeMode: sendSettings.runtimeMode,
-          interactionMode: sendSettings.interactionMode,
-          workspaceMode: workspace.workspaceMode,
-          branch: workspace.branch,
-          worktreePath: workspace.worktreePath,
-          startFromOrigin: workspace.startFromOrigin ?? false,
-          ...(workspace.repositories === undefined
-            ? {}
-            : { worktreeRepositories: workspace.repositories }),
-          ...(creation.agentProfileId === undefined
-            ? {}
-            : { agentProfileId: creation.agentProfileId }),
-        },
-        m,
-      ),
     });
     if (AsyncResult.isFailure(deliveryResult) && !hasAccess()) return;
     const failure = reportCommandFailure(queuedMessage, deliveryResult, "start-turn", m);

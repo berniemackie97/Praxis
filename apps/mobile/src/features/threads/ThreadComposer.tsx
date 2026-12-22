@@ -1160,6 +1160,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   projectId={props.selectedThread.projectId}
                   runtimeMode={props.selectedThread.runtimeMode}
                   draftKey={composerDraftKey}
+                  currentThreadId={props.selectedThread.id}
+                  currentThreadProfileId={
+                    props.selectedThread.source.agentProfile?.profileId ?? null
+                  }
                   onInserted={() => inputRef.current?.focus()}
                   onClose={() => setBotsEntry(null)}
                 />

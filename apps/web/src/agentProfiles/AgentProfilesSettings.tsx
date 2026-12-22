@@ -1,3 +1,4 @@
+import { CreateBotButton } from "./CreateBotDialog";
 import {
   botOrchestrationLabel,
   botProjectChoices,
@@ -124,7 +125,12 @@ export function AgentProfilesSettings() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection title={<T>Bots</T>}>
+      <SettingsSection
+        title={<T>Bots</T>}
+        headerAction={
+          bots && environmentId ? <CreateBotButton environmentId={environmentId} /> : null
+        }
+      >
         <SettingsRow
           title={<T>Use bots</T>}
           description={

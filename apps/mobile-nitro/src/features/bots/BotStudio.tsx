@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import {
   botAppearance,
   BOT_STARTERS,
@@ -15,6 +17,9 @@ import {
 } from "@t3tools/client-runtime/state/bot-appearance";
 import {
   BOT_ROLE_MAX_CHARS,
+  botCreation,
+  BOT_RESPONSIBILITY_MAX_CHARS,
+  botLaunchProjectId,
   botRoleDraftOf,
   botRoleInput,
   EMPTY_BOT_ROLE_DRAFT,
@@ -35,10 +40,10 @@ import {
   BOT_CHARACTERS,
   BOT_COLORS,
   BOT_GESTURES,
-  type AgentProfileId,
   type AgentProfileSummary,
   type BotAppearance,
   type EnvironmentId,
+  type ProjectId,
 } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
@@ -47,18 +52,23 @@ import { type ReactNode, useRef, useState } from "react";
 import { useMessages } from "../../i18n/messages.ts";
 import { copyText } from "../../platform/native.ts";
 import {
+  agentProfileAtoms,
   agentProfilesCreateCommand,
   agentProfilesGetCommand,
   agentProfilesUpdateCommand,
 } from "../../state/agentProfiles.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { serverEnvironment } from "../../state/server.ts";
+import { environmentProjects, environmentThreadShells } from "../../state/threads.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
+import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { Chip } from "../thread/AgentRequestCards.tsx";
-import { BotNote, BotPage, BotTextField } from "./BotPage.tsx";
+import { confirmAlert } from "../../ui/uikit.ts";
+import { BotBackRow, BotNote, BotPage, BotTextField } from "./BotPage.tsx";
 import { BotImage, BotStage, type BotStageHandle } from "./BotStage.tsx";
 
 type Tab = "customize" | "design" | "role";
@@ -279,100 +289,514 @@ export function BotStudio(props: {
   );
 }
 
-/** Makes a bot from its job alone; its look comes from the server until someone changes it. */
-export function BotCreateForm(props: {
-  readonly environmentId: EnvironmentId;
-  readonly projectId?: import("@t3tools/contracts").ProjectId | null;
-  readonly back: ReactNode;
-  readonly onCreated: (profileId: AgentProfileId) => void;
+/** Creating a bot with a chosen look performs create then update appearance. */
+export function useCanCreateBot(environmentId: EnvironmentId): boolean {
+  const canCreate = useAtomValue(agentProfilesCreateCommand.permissionAtom(environmentId));
+  const canUpdate = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
+  return canCreate && canUpdate;
+}
+
+/** Preview the four starter bots on a live stage before entering full creation. */
+export function StarterBots(props: {
+  readonly canCreate: boolean;
+  readonly back?: ReactNode;
+  readonly onBack?: () => void;
+  readonly onConfigure: (starter?: BotStarter) => void;
 }) {
   const m = useMessages();
   const theme = useTheme();
-  const [starter, setStarter] = useState<BotStarter | null>(null);
-  const [draft, setDraft] = useState(EMPTY_BOT_ROLE_DRAFT);
-  const selectStarter = (item: BotStarter) => {
-    if (busy) return;
-    const next = starter === item ? null : item;
-    setStarter(next);
-    setDraft(next ? starterDraft(next, m) : EMPTY_BOT_ROLE_DRAFT);
-  };
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const save = async () => {
-    const { description, ...role } = botRoleInput(draft);
-    setBusy(true);
-    setError(null);
-    const result = await runAtomCommand(
-      appAtomRegistry,
-      agentProfilesCreateCommand,
-      {
-        environmentId: props.environmentId,
-        input: {
-          ...role,
-          ...(starter && props.projectId ? { projectIds: [props.projectId] } : {}),
-          ...(description === null ? {} : { description }),
-          spawnPolicy: starter
-            ? { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 }
-            : { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
-        },
-      },
-      quiet,
-    );
-    if (starter && result._tag === "Success")
-      await runAtomCommand(
-        appAtomRegistry,
-        agentProfilesUpdateCommand,
-        {
-          environmentId: props.environmentId,
-          input: { profileId: result.value.id, appearance: starter.look },
-        },
-        { reportFailure: true },
-      );
-    setBusy(false);
-    if (result._tag === "Success") props.onCreated(result.value.id);
-    else setError(failureOf(result, m(msg("Couldn’t create the bot."))));
-  };
+  const [selected, setSelected] = useState<BotStarter>(BOT_STARTERS[0]);
   return (
     <BotPage
       footer={
-        <Button
-          tone="primary"
-          fullWidth
-          disabled={busy || draft.name.trim() === ""}
-          label={m(msg("Create bot"))}
-          onPress={() => void save()}
-        />
+        props.canCreate || props.onBack !== undefined ? (
+          <>
+            {props.canCreate ? (
+              <Button
+                tone="primary"
+                fullWidth
+                label={m(msg`Set up ${{ name: selected.name }}`)}
+                onPress={() => props.onConfigure(selected)}
+              />
+            ) : null}
+            <View layout={{ flexDirection: "row", justifyContent: "center" }}>
+              {props.onBack !== undefined ? (
+                <Button
+                  compact
+                  tone="text"
+                  icon="arrow.left"
+                  label={m(msg("Back"))}
+                  onPress={props.onBack}
+                />
+              ) : null}
+              {props.canCreate ? (
+                <Button
+                  compact
+                  tone="text"
+                  icon="plus"
+                  label={m(msg("Create custom bot"))}
+                  onPress={() => props.onConfigure(undefined)}
+                />
+              ) : null}
+            </View>
+          </>
+        ) : undefined
       }
     >
       {props.back}
-      {sameBotRoleDraft(draft, starter ? starterDraft(starter, m) : EMPTY_BOT_ROLE_DRAFT) ? (
-        <View key="starters" layout={{ flexDirection: "row", gap: 4 }}>
+      <View key="starters" layout={{ flexDirection: "row", gap: 4 }}>
+        {BOT_STARTERS.map((item) => (
+          <Pressable
+            key={item.name}
+            layout={{ flex: 1, alignItems: "center", gap: 4, paddingTop: 8, paddingBottom: 8 }}
+            style={{ cornerRadius: 16, background: selected === item ? theme.subtle : undefined }}
+            onPress={() => setSelected(item)}
+          >
+            <BotImage svg={botPortrait(item.look)} size={40} />
+            <Text color={theme.foreground} fontSize={12} numberOfLines={1}>
+              {item.name}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <BotStage key="stage" look={selected.look} />
+      <View key="about" layout={{ gap: 4 }}>
+        <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text
+            fontSize={18}
+            fontWeight="bold"
+            color={theme.foreground}
+            numberOfLines={1}
+            layout={{ flexShrink: 1 }}
+          >
+            {selected.name}
+          </Text>
+          <View
+            layout={{
+              flexShrink: 1,
+              paddingLeft: 10,
+              paddingRight: 10,
+              paddingTop: 4,
+              paddingBottom: 4,
+            }}
+            style={{ background: theme.subtle, cornerRadius: 12 }}
+          >
+            <Text fontSize={12} color={theme.muted} numberOfLines={1}>
+              {m(selected.role)}
+            </Text>
+          </View>
+        </View>
+        <Text fontSize={14} color={theme.foreground} numberOfLines={0}>
+          {m(selected.about)}
+        </Text>
+      </View>
+    </BotPage>
+  );
+}
+
+/**
+ * Native bot creation: pick a starter or start custom, edit the live portrait right in place,
+ * define ongoing responsibility separately from your first chat message, and either create or
+ * create and jump straight into its direct chat.
+ */
+export function BotCreateForm(props: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId?: ProjectId | null;
+  readonly initialStarter?: BotStarter;
+  readonly onCancel?: () => void;
+  readonly onCreated: (profile: AgentProfileSummary, projectId: ProjectId | null) => void;
+  readonly onCreatedAndChat?: (profile: AgentProfileSummary, projectId: ProjectId) => void;
+}) {
+  const { environmentId, initialStarter } = props;
+  const m = useMessages();
+  const theme = useTheme();
+  const stage = useRef<BotStageHandle>(null);
+  const allowed = useCanCreateBot(environmentId);
+  const liveProfiles = useAtomValue(agentProfileAtoms.profiles(environmentId));
+  const profiles = agentProfileSummariesOf(liveProfiles);
+  const allProjects = useAtomValue(environmentProjects.projectsAtom);
+  const projects = allProjects
+    .filter((project) => project.environmentId === environmentId && project.archivedAt == null)
+    .sort((left, right) => left.title.localeCompare(right.title));
+  const threads = useAtomValue(environmentThreadShells.threadShellsAtom);
+
+  const [starter, setStarter] = useState<BotStarter | null>(initialStarter ?? null);
+  const [presetVersion, setPresetVersion] = useState(0);
+  const [draft, setDraft] = useState<BotRoleDraft>(() =>
+    initialStarter ? starterDraft(initialStarter, m) : EMPTY_BOT_ROLE_DRAFT,
+  );
+  const [look, setLook] = useState<BotAppearance>(initialStarter?.look ?? BOT_STARTERS[0].look);
+  const [projectId, setProjectId] = useState<ProjectId | null>(props.projectId ?? null);
+  const [customizing, setCustomizing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState<AgentProfileSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const creation = botCreation({
+    draft,
+    projectId,
+    projects,
+    profiles,
+    created,
+    fromStarter: starter !== null,
+  });
+  const { name, role, duplicate } = creation;
+  const valid = allowed && creation.valid;
+  const [chatId, setChatId] = useState<ProjectId | null>(props.projectId ?? null);
+  const chatProjectId =
+    projectId ??
+    projects.find((p) => p.id === chatId)?.id ??
+    botLaunchProjectId({
+      environmentId,
+      projects,
+      threads,
+      eligibleProjectIds: [],
+      scratchWorkspaceRoot: appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId))
+        ?.scratchWorkspaceRoot,
+    });
+  const selectedProjectLabel =
+    projectId === null
+      ? m(msg("All projects"))
+      : (projects.find((project) => project.id === projectId)?.title ?? m(msg("All projects")));
+
+  const chooseLook = (next: BotAppearance) => {
+    setLook(next);
+    stage.current?.play();
+  };
+
+  const [edits, setEdits] = useState<Record<string, { draft: BotRoleDraft; look: BotAppearance }>>(
+    {},
+  );
+  const selectPreset = (next: BotStarter | null) => {
+    if (busy || created !== null || next === starter) return;
+    setError(null);
+    const currentKey = starter?.name ?? "";
+    setEdits({ ...edits, [currentKey]: { draft, look } });
+    const cached = edits[next?.name ?? ""];
+    setStarter(next);
+    setDraft(cached?.draft ?? (next ? starterDraft(next, m) : EMPTY_BOT_ROLE_DRAFT));
+    setLook(cached?.look ?? next?.look ?? BOT_STARTERS[0].look);
+    setPresetVersion((v) => v + 1);
+  };
+
+  const goBack = () => {
+    if (busy || !props.onCancel) return;
+    const initial = initialStarter ? starterDraft(initialStarter, m) : EMPTY_BOT_ROLE_DRAFT;
+    if (
+      created ||
+      (!Object.keys(edits).length &&
+        sameBotRoleDraft(draft, initial) &&
+        sameBotLook(look, initialStarter?.look ?? BOT_STARTERS[0].look))
+    ) {
+      props.onCancel();
+      return;
+    }
+    void confirmAlert({
+      title: m(msg("Discard this bot draft?")),
+      message: "",
+      confirmTitle: m(msg("Discard")),
+      destructive: true,
+    }).then((ok) => {
+      if (ok) props.onCancel?.();
+    });
+  };
+
+  const [chatAfterSave, setChatAfterSave] = useState(false);
+  const save = async (chat: boolean) => {
+    if (!valid || busy) return;
+    setBusy(true);
+    setChatAfterSave(chat);
+    setError(null);
+    let bot = created;
+    if (bot === null) {
+      const result = await runAtomCommand(
+        appAtomRegistry,
+        agentProfilesCreateCommand,
+        {
+          environmentId,
+          input: creation.profile,
+        },
+        quiet,
+      );
+      if (result._tag === "Failure") {
+        setBusy(false);
+        setError(failureOf(result, m(msg("Couldn’t create the bot."))));
+        return;
+      }
+      bot = result.value;
+      // The profile exists now; retrying only updates appearance so it never clones the bot.
+      setCreated(bot);
+    }
+    const styled = await runAtomCommand(
+      appAtomRegistry,
+      agentProfilesUpdateCommand,
+      {
+        environmentId,
+        input: { profileId: bot.id, appearance: look },
+      },
+      quiet,
+    );
+    setBusy(false);
+    if (styled._tag === "Failure") {
+      setError(
+        failureOf(styled, m(msg("Couldn’t save the look. Retry or edit the bot to try again."))),
+      );
+      return;
+    }
+    if (chat && chatProjectId !== null && props.onCreatedAndChat !== undefined) {
+      props.onCreatedAndChat(styled.value, chatProjectId);
+    } else {
+      props.onCreated(styled.value, projectId);
+    }
+  };
+
+  const canChat =
+    created === null && chatProjectId !== null && props.onCreatedAndChat !== undefined;
+  return (
+    <BotPage
+      footer={
+        customizing ? (
+          <Button
+            tone="primary"
+            fullWidth
+            label={m(msg("Done"))}
+            onPress={() => setCustomizing(false)}
+          />
+        ) : canChat ? (
+          <>
+            <Button
+              tone="primary"
+              fullWidth
+              icon="bubble.left"
+              disabled={!valid || busy}
+              label={m(msg("Create and chat"))}
+              onPress={() => void save(true)}
+            />
+            <View layout={{ flexDirection: "row", justifyContent: "center" }}>
+              <Button
+                compact
+                tone="text"
+                disabled={!valid || busy}
+                label={m(msg("Create bot"))}
+                onPress={() => void save(chatAfterSave && created !== null)}
+              />
+            </View>
+          </>
+        ) : (
+          <Button
+            tone="primary"
+            fullWidth
+            disabled={!valid || busy}
+            label={created !== null ? m(msg("Retry")) : m(msg("Create bot"))}
+            onPress={() => void save(chatAfterSave && created !== null)}
+          />
+        )
+      }
+    >
+      {props.onCancel ? (
+        <BotBackRow key="back" title={m(msg("Create bot"))} onPress={goBack} />
+      ) : null}
+      {created === null ? (
+        <View key="presets" layout={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
+          <Pressable
+            onPress={() => selectPreset(null)}
+            layout={{
+              width: 64,
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 4,
+              paddingTop: 6,
+              paddingBottom: 6,
+            }}
+            style={{ cornerRadius: 14, background: starter === null ? theme.subtle : undefined }}
+          >
+            <View
+              layout={{
+                width: 40,
+                height: 40,
+                alignItems: "center",
+                justifyContent: "center",
+                borderWidth: 1,
+              }}
+              style={{ borderColor: theme.border, cornerRadius: 20 }}
+            >
+              <Icon name="plus" size={16} color={theme.muted} />
+            </View>
+            <Text color={theme.foreground} fontSize={12} numberOfLines={1}>
+              {m(msg("Custom"))}
+            </Text>
+          </Pressable>
           {BOT_STARTERS.map((item) => (
             <Pressable
               key={item.name}
-              layout={{ flex: 1, alignItems: "center", paddingTop: 6, paddingBottom: 6 }}
-              style={{ cornerRadius: 12, background: starter === item ? theme.subtle : undefined }}
-              onPress={() => selectStarter(item)}
+              layout={{
+                width: 64,
+                alignItems: "center",
+                gap: 4,
+                paddingTop: 6,
+                paddingBottom: 6,
+              }}
+              style={{ cornerRadius: 14, background: starter === item ? theme.subtle : undefined }}
+              onPress={() => selectPreset(item)}
             >
               <BotImage svg={botPortrait(item.look)} size={40} />
-              <Text color={theme.foreground} fontSize={12}>
+              <Text color={theme.foreground} fontSize={12} numberOfLines={1}>
                 {item.name}
               </Text>
             </Pressable>
           ))}
         </View>
       ) : null}
-      {starter ? <BotStage key="starter" look={starter.look} /> : null}
-      <BotRoleFields
-        key={starter?.name ?? "role"}
-        draft={draft}
-        change={(patch) => setDraft((latest) => ({ ...latest, ...patch }))}
-      />
-      {error === null ? null : (
-        <BotNote key="error" tone="danger">
-          {error}
-        </BotNote>
+      <BotStage key="stage" ref={stage} look={look} />
+      {name ? (
+        <Text key="identity" fontSize={16} color={theme.foreground} numberOfLines={1}>
+          {[name, role].filter(Boolean).join(" · ")}
+        </Text>
+      ) : null}
+      <View
+        key="look-controls"
+        layout={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+      >
+        <Button
+          compact
+          tone="text"
+          icon={customizing ? "arrow.left" : "paintbrush"}
+          label={customizing ? m(msg("Back to details")) : m(msg("Customize look"))}
+          onPress={() => setCustomizing(!customizing)}
+        />
+        <Button
+          compact
+          tone="text"
+          icon="play"
+          label={m(msg({ context: "play an animation" })`Play`)}
+          onPress={() => stage.current?.play()}
+        />
+      </View>
+      <CharacterGrid key="characters" look={look} choose={chooseLook} />
+      {customizing ? (
+        <Customize key="customize" look={look} choose={chooseLook} hideCharacters />
+      ) : created !== null ? (
+        <View
+          key="created-summary"
+          layout={{ gap: 6, paddingLeft: 14, paddingRight: 14, paddingTop: 12, paddingBottom: 12 }}
+          style={{ background: theme.subtle, cornerRadius: 16 }}
+        >
+          <Text fontSize={16} fontWeight="medium" color={theme.foreground}>
+            {`${name} · ${role}`}
+          </Text>
+          <Text fontSize={14} color={theme.muted} numberOfLines={0}>
+            {creation.profile.instructions}
+          </Text>
+          <BotNote>{selectedProjectLabel}</BotNote>
+        </View>
+      ) : (
+        <View key={`fields:${presetVersion}`} layout={{ gap: 16 }}>
+          <Field label={m(msg("Name"))}>
+            <BotTextField
+              defaultValue={draft.name}
+              placeholder={m(msg("Nova"))}
+              maxLength={AGENT_PROFILE_NAME_MAX_LENGTH}
+              onChange={(nextName) => setDraft((latest) => ({ ...latest, name: nextName }))}
+            />
+            {duplicate ? (
+              <BotNote tone="danger">{m(msg("Choose a different name."))}</BotNote>
+            ) : null}
+          </Field>
+          <Field label={m(msg("Role"))}>
+            <BotTextField
+              defaultValue={draft.role}
+              maxLength={BOT_ROLE_MAX_CHARS}
+              placeholder={m(msg("Reviewer"))}
+              onChange={(nextRole) => setDraft((latest) => ({ ...latest, role: nextRole }))}
+            />
+          </Field>
+          <Field label={m(msg("Ongoing responsibility"))}>
+            <BotTextField
+              defaultValue={draft.instructions}
+              maxLength={BOT_RESPONSIBILITY_MAX_CHARS}
+              minHeight={96}
+              placeholder={m(msg("Looks for edge cases and missing tests."))}
+              onChange={(instructions) =>
+                setDraft((latest) => ({ ...latest, about: instructions, instructions }))
+              }
+            />
+            <BotNote>
+              {m(msg("This guides every new chat. Give it a task when you’re ready."))}
+            </BotNote>
+          </Field>
+          {([false, true] as const).map((chat) => {
+            if (chat && (projectId !== null || !canChat)) return null;
+            const selectedId = chat ? chatProjectId : projectId;
+            const selectedLabel = chat
+              ? (projects.find((p) => p.id === chatProjectId)?.title ?? selectedProjectLabel)
+              : selectedProjectLabel;
+            const fieldLabel = chat ? m(msg("Chat in")) : m(msg("Project"));
+            return (
+              <Field key={chat ? "chat" : "access"} label={fieldLabel} value={selectedLabel}>
+                {projects.length > 0 ? (
+                  <View
+                    layout={{
+                      minHeight: 44,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      paddingLeft: 14,
+                      paddingRight: 14,
+                      borderWidth: 1,
+                    }}
+                    style={{
+                      background: theme.inputBackground,
+                      borderColor: theme.inputBorder,
+                      cornerRadius: 16,
+                    }}
+                  >
+                    <Text
+                      fontSize={14}
+                      color={theme.foreground}
+                      numberOfLines={1}
+                      layout={{ flex: 1 }}
+                    >
+                      {selectedLabel}
+                    </Text>
+                    <Icon name="chevron.down" size={12} color={theme.muted} />
+                    <MenuOverlay
+                      accessibilityTitle={fieldLabel}
+                      items={[
+                        ...(chat
+                          ? []
+                          : [
+                              {
+                                id: "",
+                                title: m(msg("All projects")),
+                                group: "",
+                                on: projectId === null,
+                              },
+                            ]),
+                        ...projects.map((project) => ({
+                          id: project.id,
+                          title: project.title,
+                          group: "",
+                          on: project.id === selectedId,
+                        })),
+                      ]}
+                      onSelect={(id) => {
+                        const picked = projects.find((project) => project.id === id);
+                        if (chat) setChatId(picked?.id ?? null);
+                        else setProjectId(picked?.id ?? null);
+                      }}
+                    />
+                  </View>
+                ) : null}
+              </Field>
+            );
+          })}
+        </View>
       )}
+      {error !== null || !allowed ? (
+        <BotNote key="error" tone="danger">
+          {error ?? m(msg("You don’t have permission to create bots."))}
+        </BotNote>
+      ) : null}
     </BotPage>
   );
 }
@@ -434,7 +858,7 @@ function Field(props: {
 
 const WRAP = { flexDirection: "row", flexWrap: "wrap", gap: 8 } as const;
 
-function Customize(props: {
+export function CharacterGrid(props: {
   readonly look: BotAppearance;
   readonly choose: (look: BotAppearance) => void;
 }) {
@@ -442,31 +866,44 @@ function Customize(props: {
   const theme = useTheme();
   const m = useMessages();
   return (
+    <Field label={m(msg("Character"))} value={look.character}>
+      <View layout={WRAP}>
+        {BOT_CHARACTERS.map((character) => (
+          <Pressable
+            key={character}
+            onPress={() => choose(botCharacterPreview(look, character))}
+            layout={{
+              width: 48,
+              height: 48,
+              alignItems: "center",
+              justifyContent: "center",
+              borderWidth: 2,
+            }}
+            style={{
+              background: theme.subtle,
+              cornerRadius: 12,
+              borderColor: look.character === character ? theme.primary : "transparent",
+            }}
+          >
+            <BotImage svg={botPortrait(botCharacterPreview(look, character))} size={36} />
+          </Pressable>
+        ))}
+      </View>
+    </Field>
+  );
+}
+
+function Customize(props: {
+  readonly look: BotAppearance;
+  readonly choose: (look: BotAppearance) => void;
+  readonly hideCharacters?: boolean;
+}) {
+  const { look, choose, hideCharacters = false } = props;
+  const theme = useTheme();
+  const m = useMessages();
+  return (
     <View layout={{ gap: 20 }}>
-      <Field label={m(msg("Character"))} value={look.character}>
-        <View layout={WRAP}>
-          {BOT_CHARACTERS.map((character) => (
-            <Pressable
-              key={character}
-              onPress={() => choose({ ...look, character })}
-              layout={{
-                width: 48,
-                height: 48,
-                alignItems: "center",
-                justifyContent: "center",
-                borderWidth: 2,
-              }}
-              style={{
-                background: theme.subtle,
-                cornerRadius: 12,
-                borderColor: look.character === character ? theme.primary : "transparent",
-              }}
-            >
-              <BotImage svg={botPortrait(botCharacterPreview(look, character))} size={36} />
-            </Pressable>
-          ))}
-        </View>
-      </Field>
+      {hideCharacters ? null : <CharacterGrid look={look} choose={choose} />}
       <Field label={m(msg("Color"))} value={look.color}>
         <View layout={WRAP}>
           {BOT_COLORS.map((color) => (

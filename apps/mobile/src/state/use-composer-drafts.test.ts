@@ -15,6 +15,7 @@ import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import {
+  AgentProfileId,
   CommandId,
   ComposerContextId,
   EnvironmentId,
@@ -194,6 +195,8 @@ import {
   composerDraftsAtom,
   composerCloudDraftsAtom,
   createNewTaskDraft,
+  findBotChatDraftKey,
+  reconcileBotChatDraftsWithThread,
   createComposerDraftContextHistory,
   findLocalComposerClipboardAttachment,
   setComposerDraftContext,
@@ -1885,6 +1888,32 @@ describe("mobile composer drafts", () => {
       },
     });
     expect(composerAttachmentCleanupMocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("moves an unsent DM into a chat started elsewhere and keeps both drafts on conflict", () => {
+    const identity = {
+      environmentId: EnvironmentId.make("env"),
+      projectId: ProjectId.make("project"),
+      profileId: AgentProfileId.make("profile:iris"),
+    };
+    const chat = ThreadId.make("bot-chat-remote");
+    const target = `${identity.environmentId}:${chat}`;
+    const compose = (text: string) => {
+      const key = createNewTaskDraft(identity);
+      updateComposerDraftSettings(key, { agentProfileId: identity.profileId, botChat: true });
+      setComposerDraftText(key, text);
+      expect(findBotChatDraftKey(identity)).toBe(key);
+      return key;
+    };
+    const first = compose("My question");
+    reconcileBotChatDraftsWithThread(identity, chat);
+    expect(getComposerDraftSnapshot(target).text).toBe("My question");
+    expect(getComposerDraftSnapshot(first).text).toBe("");
+    const second = compose("Another question");
+    reconcileBotChatDraftsWithThread(identity, chat);
+    expect(getComposerDraftSnapshot(target).text).toBe("My question");
+    expect(getComposerDraftSnapshot(second).text).toBe("Another question");
+    expect(findBotChatDraftKey(identity)).toBeNull();
   });
 
   it("keeps agentProfileId across same-environment project changes and drops it across environments", async () => {

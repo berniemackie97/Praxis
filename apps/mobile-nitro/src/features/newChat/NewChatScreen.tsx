@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
+import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -28,14 +29,20 @@ import { agentProfileAtoms } from "../../state/agentProfiles.ts";
 import {
   type DraftAttachment,
   draftAttachmentsAtom,
+  readDraftAttachments,
+  restoreDraftAttachments,
   useDraftImportsPending,
 } from "../../state/composerAttachments.ts";
 import {
   composerDraftsAtom,
+  demoteBotChatDraftTarget,
   forgetNewChatTarget,
+  isEmptyComposerDraft,
+  readComposerDraft,
+  restoreComposerDraft,
   setNewChatTarget,
 } from "../../state/composerDrafts.ts";
-import { readEnvironmentReady } from "../../state/threadOutbox.ts";
+import { findQueuedBotChatThreadId, readEnvironmentReady } from "../../state/threadOutbox.ts";
 import {
   type NewChatDraft,
   newChatDraftAtom,
@@ -49,7 +56,13 @@ import { projectCloneAtom } from "../../state/projectClones.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { useEnvironmentScope } from "../../state/server.ts";
-import { type ComposerSettings, composerSettingsAtom } from "../../state/threads.ts";
+import {
+  botChats,
+  type ComposerSettings,
+  composerSettingsAtom,
+  environmentThreadShells,
+} from "../../state/threads.ts";
+import { BotPortrait } from "../../ui/BotPortrait.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { KeyboardInset } from "../../ui/KeyboardInset.tsx";
@@ -342,8 +355,59 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     setSubmitting(true);
     // An incoming share waits for this, so it never lands on the thread being sent.
     return sendNewChat(draft.threadId, async () => {
+      let draftForSend = effective;
+      if (
+        effective.botChat === true &&
+        environmentId !== null &&
+        project !== null &&
+        effective.agentProfileId !== undefined
+      ) {
+        const identity = {
+          environmentId,
+          projectId: project.id,
+          profileId: effective.agentProfileId,
+        };
+        const lookup = appAtomRegistry.get(botChats.lookupAtom(identity));
+        const existingThreadId =
+          botChatThread({
+            ...identity,
+            threads: appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
+          })?.id ??
+          (lookup.status === "found" ? lookup.threadId : null) ??
+          findQueuedBotChatThreadId(identity);
+        if (existingThreadId !== null) {
+          const destinationKey = `${environmentId}:${existingThreadId}`;
+          const destinationEmpty =
+            isEmptyComposerDraft(readComposerDraft(destinationKey)) &&
+            readDraftAttachments(destinationKey).length === 0;
+          if (destinationEmpty) {
+            restoreComposerDraft(destinationKey, text, mentions?.records ?? []);
+            if (attachments.length > 0) {
+              restoreDraftAttachments(destinationKey, environmentId, attachments);
+            }
+            const existingShell = appAtomRegistry.get(
+              environmentThreadShells.threadShellAtom({
+                environmentId,
+                threadId: existingThreadId,
+              }),
+            );
+            dismissKeyboard();
+            navigation.replace("Thread", {
+              environmentId,
+              threadId: existingThreadId,
+              title: existingShell?.title ?? "",
+              subtitle: isScratchDraft ? mNow(msg("No project")) : (project.title ?? ""),
+            });
+            resetNewChat(effective);
+            return null;
+          }
+          demoteBotChatDraftTarget(draftKey);
+          const { botChat: _botChat, ...ordinary } = effective;
+          draftForSend = ordinary;
+        }
+      }
       const result = await startNewChat({
-        draft: effective,
+        draft: draftForSend,
         text,
         attachments,
         mentions,
@@ -366,7 +430,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
         dismissKeyboard();
         navigation.replace("Thread", {
           environmentId,
-          threadId: draft.threadId,
+          threadId: result.threadId,
           title: truncate(text.split("\n")[0]!, 60) || mNow(msg("New thread")),
           subtitle: isScratchDraft ? mNow(msg("No project")) : (project?.title ?? ""),
         });
@@ -455,10 +519,12 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
 
   const botBadge =
     draftBot === null ? null : (
-      <View layout={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Icon name="robot" size={14} color={theme.iconMuted} />
+      <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <BotPortrait id={draftBot.id} appearance={draftBot.appearance} size={24} />
         <Text fontSize={14} fontWeight="medium" color={theme.muted} numberOfLines={1}>
-          {draftBot.name}
+          {draft.botChat === true
+            ? m(msg`${{ name: draftBot.name }} · Direct chat`)
+            : draftBot.name}
         </Text>
       </View>
     );

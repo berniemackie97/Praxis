@@ -42,6 +42,7 @@ const NewChat = Schema.Struct({
   repositories: Schema.NullOr(Schema.Array(Schema.String)),
   pullRequestReference: Schema.optionalKey(Schema.String),
   agentProfileId: Schema.optionalKey(AgentProfileId),
+  botChat: Schema.optionalKey(Schema.Boolean),
 });
 
 // What a new chat's composer holds only in memory: its model and permission picks and its files,
@@ -228,6 +229,28 @@ export function forgetNewChatTarget(key: string): void {
   const { newChat, newChatPicks } = readComposerDraft(key);
   if (newChat === undefined && newChatPicks === undefined) return;
   update(key, ({ text, records }) => ({ text, records }));
+}
+
+/** Demotes a persisted bot-chat draft target to an ordinary task while keeping its content. */
+export function demoteBotChatDraftTarget(key: string): void {
+  const { newChat } = readComposerDraft(key);
+  if (newChat?.botChat !== true) return;
+  const { botChat: _botChat, ...ordinary } = newChat;
+  update(key, (draft) => ({ ...draft, newChat: ordinary }));
+}
+
+/** Moves only `from`'s text and context records onto `to` (never `newChat` metadata), then clears `from`. */
+export function moveDraftTextAndRecords(from: string, to: string): void {
+  const source = readComposerDraft(from);
+  if (!isEmptyComposerDraft(source) || source.records.length > 0) {
+    update(to, (destination) => ({
+      ...destination,
+      text: source.text,
+      records: source.records,
+    }));
+  }
+  forgetNewChatTarget(from);
+  clearComposerDraft(from);
 }
 
 export function setComposerDraftText(key: string, text: string): void {

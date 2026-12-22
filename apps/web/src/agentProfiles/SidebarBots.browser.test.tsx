@@ -98,6 +98,7 @@ function LiveSidebarBots() {
   return (
     <SidebarProvider>
       <SidebarBots
+        defaultProjectId={projectA}
         environmentId={environmentId}
         profiles={profiles}
         projectIds={undefined}
@@ -109,7 +110,7 @@ function LiveSidebarBots() {
   );
 }
 
-it("opens a bot's conversation, or starts its draft, and never hijacks a plain draft", async () => {
+it("opens the bot's direct chat in the active project even when it already has a task", async () => {
   state.threads = [botThread("thread:iris")];
   state.projects = [];
   const onOpenBot = vi.fn();
@@ -117,6 +118,7 @@ it("opens a bot's conversation, or starts its draft, and never hijacks a plain d
   await using screen = await render(
     <SidebarProvider>
       <SidebarBots
+        defaultProjectId={projectA}
         environmentId={environmentId}
         profiles={[profile(iris, "Iris"), profile(helper, "Helper", { depth: 1 })]}
         projectIds={undefined}
@@ -134,7 +136,7 @@ it("opens a bot's conversation, or starts its draft, and never hijacks a plain d
   await screen.getByRole("button", { name: /^Iris/ }).click();
   expect(onOpenBot).toHaveBeenCalledTimes(1);
   expect(onOpenBot.mock.calls[0]![0]).toMatchObject({ id: iris });
-  expect(onOpenBot.mock.calls[0]![1]).toMatchObject({ id: "thread:iris" });
+  expect(onOpenBot.mock.calls[0]![1]).toBe(projectA);
 
   await screen.getByRole("button", { name: /New bot/ }).click();
   expect(onNewBot).toHaveBeenCalledTimes(1);
@@ -147,6 +149,7 @@ it("offers a draft for a bot whose conversation this client does not list", asyn
   await using screen = await render(
     <SidebarProvider>
       <SidebarBots
+        defaultProjectId={projectA}
         environmentId={environmentId}
         profiles={[profile(iris, "Iris")]}
         projectIds={undefined}
@@ -158,7 +161,7 @@ it("offers a draft for a bot whose conversation this client does not list", asyn
   );
 
   await userEvent.click(screen.getByRole("button", { name: /^Iris/ }));
-  expect(onOpenBot).toHaveBeenCalledWith(expect.objectContaining({ id: iris }), null, null);
+  expect(onOpenBot).toHaveBeenCalledWith(expect.objectContaining({ id: iris }), projectA);
 });
 
 it("groups bots by project with unassigned first, scopes by environment/filter, and passes group project on click", async () => {
@@ -172,6 +175,7 @@ it("groups bots by project with unassigned first, scopes by environment/filter, 
   await using screen = await render(
     <SidebarProvider>
       <SidebarBots
+        defaultProjectId={projectA}
         environmentId={environmentId}
         profiles={[
           profile(iris, "Iris", { projectIds: [projectB], orchestration: "preferred" }),
@@ -194,12 +198,13 @@ it("groups bots by project with unassigned first, scopes by environment/filter, 
   await expect.element(screen.getByLabelText("Prefers orchestration")).toBeVisible();
 
   await userEvent.click(screen.getByRole("button", { name: /^Iris/ }));
-  expect(onOpenBot).toHaveBeenCalledWith(expect.objectContaining({ id: iris }), null, projectB);
+  expect(onOpenBot).toHaveBeenCalledWith(expect.objectContaining({ id: iris }), projectB);
 
   // Filtering the sidebar to Project A hides Project B and Iris (who only belongs to Project B).
   await screen.rerender(
     <SidebarProvider>
       <SidebarBots
+        defaultProjectId={projectA}
         environmentId={environmentId}
         profiles={[
           profile(iris, "Iris", { projectIds: [projectB], orchestration: "preferred" }),

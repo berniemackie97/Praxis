@@ -14,6 +14,7 @@ export function BotStage({
   name,
   identity = "",
   tall = false,
+  compact = false,
   landing,
   ref,
 }: {
@@ -21,6 +22,7 @@ export function BotStage({
   readonly name: string;
   readonly identity?: string;
   readonly tall?: boolean;
+  readonly compact?: boolean;
   readonly landing?: AgentProfileId;
   readonly ref?: Ref<BotCharacterHandle>;
 }) {
@@ -29,7 +31,7 @@ export function BotStage({
       data-bot-stage=""
       className={cn(
         "relative isolate grid place-items-center overflow-hidden rounded-xl bg-muted",
-        tall ? "h-44 sm:h-72" : "h-40",
+        tall ? "h-44 sm:h-72" : compact ? "h-32 sm:h-40" : "h-40",
       )}
       style={{
         backgroundImage: `radial-gradient(ellipse at 50% 104%, ${botTint(look.color)}77, transparent 86%)`,
@@ -43,7 +45,7 @@ export function BotStage({
         identity={identity || name}
         landing={landing}
         size={tall ? "hero" : "stage"}
-        className={tall ? "sm:mt-10" : "mt-2"}
+        className={tall ? "sm:mt-10" : compact ? "max-sm:size-24 -mt-3" : "mt-2"}
       />
     </div>
   );

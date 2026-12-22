@@ -1,3 +1,5 @@
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
 import { BotCharacter } from "../../agentProfiles/BotCharacter";
 import { useOfferedBots } from "../../agentProfiles/useAgentProfilesList";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
@@ -6,7 +8,6 @@ import type { DraftId } from "~/composerDraftStore";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import {
   resolveEnvironmentMachineKind,
-  AGENT_PROFILE_NAME_MAX_LENGTH,
   type EnvironmentId,
   type EnvironmentMachineKind,
   type ResolvedKeybindingsConfig,
@@ -61,7 +62,8 @@ import {
 import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { InlineButton } from "../ui/button";
-import { Input } from "../ui/input";
+import { Button } from "../ui/button";
+import { openCreateBot } from "../../agentProfiles/CreateBotDialog";
 import { DraftProjectName } from "./DraftProjectName";
 import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 import { TriageDraftHero } from "./TriageDraftHero";
@@ -104,11 +106,12 @@ export function DraftHeroHeadline({
   const bot = useOfferedBots(profileId ? (activeProjectRef?.environmentId ?? null) : null).find(
     (p) => p.id === profileId,
   );
+  const direct = useComposerDraftStore((store) => {
+    const id = draftId ? store.getDraftSession(draftId)?.threadId : null;
+    return !!id && isBotChatThreadId(id);
+  });
   const newBotName = useComposerDraftStore((store) =>
     draftId ? store.getComposerDraft(draftId)?.newBotName : undefined,
-  );
-  const botError = useComposerDraftStore((store) =>
-    draftId ? store.getComposerDraft(draftId)?.botError : undefined,
   );
   // A machine with Thread groups off starts the thread ungrouped, so the draft names no group.
   const sendsToGroup =
@@ -265,6 +268,33 @@ export function DraftHeroHeadline({
     );
   }
 
+  if (bot && direct) {
+    const { role, about } = botRole(bot.description);
+    return (
+      <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-2 text-center">
+        <BotCharacter
+          name={bot.name}
+          size="xl"
+          className="[@media(max-height:38rem)]:size-12"
+          identity={bot.id}
+          landing={bot.id}
+          look={botAppearance(bot)}
+          watchComposer
+        />
+        <h1 className="max-w-full truncate text-2xl font-semibold tracking-tight">{bot.name}</h1>
+        <p className="text-sm text-muted-foreground">
+          <T>Direct chat</T>
+          {resolvedProjectTitle ? <> · {resolvedProjectTitle}</> : null}
+        </p>
+        {about || role ? (
+          <p className="line-clamp-3 text-sm break-words text-foreground/85">{about || role}</p>
+        ) : null}
+        <p className="text-xs text-muted-foreground">
+          <T>Other tasks keep running in their own threads.</T>
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
       {bot ? (
@@ -311,28 +341,23 @@ export function DraftHeroHeadline({
           <span className="min-w-0 truncate">{gt`In group ${{ name: groupName }}`}</span>
         </p>
       )}
-      {newBotName === undefined || draftId === null ? null : (
-        <div className="mt-3 flex w-full max-w-sm flex-col gap-1">
-          <Input
-            autoFocus
-            aria-label={gt`Bot name`}
-            placeholder={gt`Name your bot`}
-            maxLength={AGENT_PROFILE_NAME_MAX_LENGTH}
-            value={newBotName}
-            onChange={(event) => {
-              useComposerDraftStore
-                .getState()
-                .setDraftBot(draftId, { newBotName: event.target.value });
-            }}
-          />
-          {botError === undefined ? null : (
-            <p role="alert" className="text-destructive text-xs">
-              {botError}
-            </p>
-          )}
-          <p className="text-muted-foreground text-xs">{gt`Its first message becomes its job.`}</p>
+      {newBotName !== undefined && !profileId && draftId && activeProjectRef ? (
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
+          <Button
+            variant="ghost"
+            onClick={() => useComposerDraftStore.getState().setDraftBot(draftId, null)}
+          >
+            <T>Continue without a bot</T>
+          </Button>
+          <Button
+            onClick={() =>
+              openCreateBot({ ...activeProjectRef, legacy: { draftId, name: newBotName } })
+            }
+          >
+            <T>Create bot</T>
+          </Button>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

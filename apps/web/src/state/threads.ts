@@ -1,3 +1,4 @@
+import { createBotChatAtoms } from "@t3tools/client-runtime/state/bot-chats";
 import { createChildThreadApprovalsAtom } from "@t3tools/client-runtime/state/thread-requests";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -40,6 +41,11 @@ export const threadFamilies = createThreadFamilyAtoms(
 export const olderSettledThreads = createOlderSettledThreadAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,
+);
+export const botChats = createBotChatAtoms(
+  environmentShell.stateAtom,
+  olderSettledThreads.pagesAtom,
+  olderSettledThreads.retryPages,
 );
 export const threadEnvironment = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
