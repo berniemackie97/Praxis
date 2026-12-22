@@ -9,6 +9,8 @@ export type NewTaskDraftRouteParams = {
   readonly draftId?: string | string[];
   readonly incomingShareId?: string | string[];
   readonly agentProfileId?: string | string[];
+  /** The draft becomes the bot's direct chat once a project is picked. */
+  readonly botChat?: boolean;
 };
 
 export function isDraftThreadRoute(

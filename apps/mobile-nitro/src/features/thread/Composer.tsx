@@ -513,7 +513,7 @@ function ModelChip(props: { readonly threadRef: ScopedThreadRef; readonly compac
       }}
     >
       {summary.driver === null ? null : <ProviderIcon driver={summary.driver} size={16} />}
-      {props.compact ? null : (
+      {props.compact && !summary.botUnavailable ? null : (
         <Text
           fontSize={13}
           color={theme.foreground}
@@ -525,7 +525,9 @@ function ModelChip(props: { readonly threadRef: ScopedThreadRef; readonly compac
           {summary.effortLabel ? `${summary.label} · ${summary.effortLabel}` : summary.label}
         </Text>
       )}
-      <Icon name="chevron.down" size={10} color={theme.secondary} />
+      {summary.pinnedByBot === null && !summary.botUnavailable ? (
+        <Icon name="chevron.down" size={10} color={theme.secondary} />
+      ) : null}
     </Pressable>
   );
 }

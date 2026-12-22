@@ -3,7 +3,11 @@ import type { AgentProfileSummary, EnvironmentId, ProjectId, ThreadId } from "@t
 import { msg } from "gt-i18n";
 
 import { m as mNow } from "../../i18n/messages.ts";
-import { openAppLink, openNewChatWithDraft } from "../../navigation/rootNavigation.ts";
+import {
+  currentRouteKey,
+  openAppLink,
+  openNewChatWithDraft,
+} from "../../navigation/rootNavigation.ts";
 import { waitForComposerDraftsLoaded } from "../../state/composerDrafts.ts";
 import {
   beginNewChatWithBot,
@@ -69,15 +73,21 @@ function openResolvedThread(
  * local draft without losing typed content, and resumes an existing local draft even offline.
  */
 export async function openBotChat(
-  bot: Pick<AgentProfileSummary, "id" | "modelPreference">,
+  bot: Pick<AgentProfileSummary, "id">,
   project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
   navigator?: OpenBotChatNavigator,
 ): Promise<OpenBotChatResult> {
   const request = ++latestOpen;
+  const startedOn = currentRouteKey();
+  const superseded = () => request !== latestOpen || currentRouteKey() !== startedOn;
   const identity = { ...project, profileId: bot.id };
   // Ensure cold-start drafts, cached new-chat picks, and persisted outbox sends are loaded first.
-  await Promise.all([restoreUnsentNewChats(), waitForComposerDraftsLoaded(), startThreadOutbox()]);
-  if (request !== latestOpen) return { status: "superseded" };
+  const [outboxLoaded] = await Promise.all([
+    startThreadOutbox(),
+    restoreUnsentNewChats(),
+    waitForComposerDraftsLoaded(),
+  ]);
+  if (superseded()) return { status: "superseded" };
 
   const loadedThreads = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
   const liveChat = botChatThread({ ...identity, threads: loadedThreads });
@@ -91,14 +101,15 @@ export async function openBotChat(
   }
 
   const lookup = await botChats.resolve(appAtomRegistry, identity, loadedThreads);
-  if (lookup.status === "superseded" || request !== latestOpen) return { status: "superseded" };
+  if (superseded()) return { status: "superseded" };
   if (lookup.status === "found") {
     reconcileBotChatDraftsWithThread(identity, lookup.threadId);
     openResolvedThread(project, lookup.threadId, navigator);
     return { status: "opened" };
   }
 
-  if (lookup.status === "pending" || lookup.status === "unavailable") {
+  // An unread outbox may hold this chat's first message, so it cannot rule one out either.
+  if (lookup.status !== "none" || !outboxLoaded) {
     // Offline: resume an already-existing local bot-chat draft, but never speculate a new one.
     const existingDraft = findBotChatDraft(identity);
     if (existingDraft !== null) {
@@ -106,7 +117,6 @@ export async function openBotChat(
         environmentId: project.environmentId,
         projectId: project.projectId,
         agentProfileId: bot.id,
-        modelPreference: bot.modelPreference,
         botChat: true,
       });
       if (navigator !== undefined) navigator.openDraft();
@@ -124,7 +134,6 @@ export async function openBotChat(
     environmentId: project.environmentId,
     projectId: project.projectId,
     agentProfileId: bot.id,
-    modelPreference: bot.modelPreference,
     botChat: true,
   });
   if (navigator !== undefined) {

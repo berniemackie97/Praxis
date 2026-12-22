@@ -1,3 +1,4 @@
+import { BotModelField } from "./BotModelField";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { requestConfirmDialog } from "../confirmDialog";
 import { departBot } from "./botFlights";
@@ -9,6 +10,7 @@ import {
 } from "@t3tools/client-runtime/state/bot-appearance";
 import {
   BOT_ROLE_MAX_CHARS,
+  type BotRoleDraft,
   botCreation,
   BOT_RESPONSIBILITY_MAX_CHARS,
   EMPTY_BOT_ROLE_DRAFT,
@@ -87,7 +89,9 @@ export function CreateBotButton({ environmentId }: { readonly environmentId: Env
 export function CreateBotDialogHost() {
   const request = useCreation((s) => s.request);
   if (!request) return null;
-  const close = () => useCreation.setState({ request: null });
+  // A save that outlives its closed window must not close the editor opened after it.
+  const close = () =>
+    useCreation.setState((state) => (state.request === request ? { request: null } : state));
   return (
     <DialogWindow onWindowClosed={close}>
       <CreateBotDialog request={request} close={close} />
@@ -114,7 +118,7 @@ function CreateBotDialog({
   const [projectId, setProjectId] = useState(request.projectId);
   const [chatId, setChatId] = useState(request.projectId ?? projects[0]?.id ?? null);
   const chatProjectId = request.legacy ? null : (projectId ?? chatId);
-  const initial = starter
+  const initial: BotRoleDraft = starter
     ? starterDraft(starter, m)
     : { ...EMPTY_BOT_ROLE_DRAFT, name: request.legacy?.name ?? "" };
   const [preset, setPreset] = useState<string>(starter?.name ?? "");
@@ -170,12 +174,13 @@ function CreateBotDialog({
     const item = BOT_STARTERS.find((s) => s.name === next);
     setEdits({ ...edits, [preset]: { draft, look } });
     setPreset(next);
-    setDraft(
-      edits[next]?.draft ??
+    setDraft({
+      ...(edits[next]?.draft ??
         (item
           ? starterDraft(item, m)
-          : { ...EMPTY_BOT_ROLE_DRAFT, name: request.legacy?.name ?? "" }),
-    );
+          : { ...EMPTY_BOT_ROLE_DRAFT, name: request.legacy?.name ?? "" })),
+      modelPreference: draft.modelPreference ?? null,
+    });
     choose(edits[next]?.look ?? item?.look ?? BOT_STARTERS[0].look);
   };
   const [chatAfterSave, setChatAfterSave] = useState(false);
@@ -393,6 +398,13 @@ function CreateBotDialog({
                         </SelectPopup>
                       </Select>
                     </div>
+                    <BotModelField
+                      environmentId={environmentId}
+                      projectId={projectId}
+                      value={draft.modelPreference}
+                      onChange={(modelPreference) => setDraft({ ...draft, modelPreference })}
+                      disabled={!!created || busy}
+                    />
                     {!projectId && projects.length > 0 ? (
                       <div className="grid min-w-0 gap-1.5">
                         <Label htmlFor="new-bot-chat">

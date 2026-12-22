@@ -2027,8 +2027,16 @@ function removeDraftThreadReferences(
         }
       }
     }
+    // Once the bot chat exists its actual launch model wins over a pick made before the bot was pinned.
     restDraftsByThreadKey[destinationKey] = clearStaleFileUploadMetadata(
-      removedComposerDraft,
+      removedComposerDraft.agentProfileId && removedComposerDraft.modelSelectionExplicit
+        ? {
+            ...removedComposerDraft,
+            modelSelectionExplicit: false,
+            activeProvider: null,
+            modelSelectionByProvider: EMPTY_MODEL_SELECTION_BY_PROVIDER,
+          }
+        : removedComposerDraft,
       composerDestination.environmentId,
     );
   } else {
@@ -3490,7 +3498,20 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             if (!existing?.promotedTo) {
               return state;
             }
-            movePendingKeys(threadKey, composerTargetKey(existing.promotedTo));
+            const destinationKey = composerTargetKey(existing.promotedTo);
+            // Another client started this bot chat, and text typed there since must survive.
+            if (
+              existing.promotedTo.threadId !== existing.threadId &&
+              composerDraftHasUserContent(state.draftsByThreadKey[destinationKey])
+            ) {
+              return {
+                draftThreadsByThreadKey: {
+                  ...state.draftThreadsByThreadKey,
+                  [threadKey]: { ...existing, promotedTo: null },
+                },
+              };
+            }
+            movePendingKeys(threadKey, destinationKey);
             return {
               ...removeDraftThreadReferences(state, threadKey, existing.promotedTo),
               promotedDraftRedirects: {

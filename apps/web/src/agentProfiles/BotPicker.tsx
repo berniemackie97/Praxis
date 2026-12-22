@@ -1,3 +1,4 @@
+import { useBotModelName } from "./BotModelField";
 import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { useQuietThreadShell } from "../state/entities";
 import { useBotDirectMessage } from "./useBotDirectMessage";
@@ -137,6 +138,7 @@ export function BotPicker(props: Props) {
       ) : null}
       {request?.review ? (
         <BotReviewDialog
+          environmentId={props.environmentId}
           profiles={props.profiles}
           {...(request.profileId ? { reviewer: request.profileId } : {})}
           runtimeMode={props.runtimeMode}
@@ -149,14 +151,16 @@ export function BotPicker(props: Props) {
 }
 
 export function InvitedBots({
+  environmentId,
   profiles,
   prompt,
   target,
   remove,
-}: Pick<Props, "profiles" | "prompt" | "target"> & {
+}: Pick<Props, "profiles" | "prompt" | "target" | "environmentId"> & {
   readonly remove: (start: number, end: number) => void;
 }) {
   const gt = useGT();
+  const modelName = useBotModelName(environmentId);
   const mentions = botCallInMentions(prompt);
   const invited = invitedBots(prompt, profiles);
   if (!invited.length) return null;
@@ -188,6 +192,11 @@ export function InvitedBots({
               >
                 <span className="flex items-center gap-1 text-sm font-medium">
                   <span className="truncate">@{profile.name}</span>
+                  {profile.modelPreference && (
+                    <span className="truncate text-xs font-normal text-muted-foreground">
+                      {modelName(profile.modelPreference)}
+                    </span>
+                  )}
                   <ChevronDownIcon className="size-3" />
                 </span>
                 {invited.length === 1 ? (
@@ -259,6 +268,7 @@ function PickerContent({
     matches.find((item) => item.profileId === selected)?.profileId ?? matches[0]?.profileId;
   const profile = selectedId === undefined ? undefined : byId.get(selectedId);
   const shell = useQuietThreadShell(threadRef);
+  const modelName = useBotModelName(environmentId);
   const ownChat =
     profile &&
     isBotChatThreadId(threadRef.threadId) &&
@@ -397,7 +407,14 @@ function PickerContent({
                   )}
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span>
-                      {profile.modelPreference?.model ?? gt`Thread model`} ·{" "}
+                      {profile.modelPreference ? (
+                        <>
+                          <T>Bot model</T> · {modelName(profile.modelPreference)}
+                        </>
+                      ) : (
+                        gt`Automatic`
+                      )}{" "}
+                      ·{" "}
                       {m(
                         runtimeModeConfig[
                           narrowRuntimeMode(runtimeMode, profile.runtimeModeCeiling)
@@ -418,9 +435,6 @@ function PickerContent({
                         void start(project, {
                           bot: {
                             profileId: profile.id,
-                            ...(profile.modelPreference
-                              ? { modelSelection: profile.modelPreference }
-                              : {}),
                           },
                         });
                       }}

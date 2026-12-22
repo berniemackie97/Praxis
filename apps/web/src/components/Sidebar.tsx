@@ -1718,6 +1718,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const messageBot = useBotDirectMessage();
   const openBot = (bot: AgentProfileSummary, projectId: ProjectId) => {
+    clearSelection();
     if (isMobile) setOpenMobile(false);
     if (primaryEnvironmentId !== null)
       void messageBot(bot, scopeProjectRef(primaryEnvironmentId, projectId));

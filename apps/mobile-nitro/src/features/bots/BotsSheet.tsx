@@ -28,7 +28,7 @@ import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { openNewChatWithDraft } from "../../navigation/rootNavigation.ts";
 import { agentProfileAtoms, agentProfilesUpdateCommand } from "../../state/agentProfiles.ts";
 import { setComposerDraftText } from "../../state/composerDrafts.ts";
-import { beginNewChatWithBot } from "../../state/newChat.ts";
+import { beginNewChatWithBot, newChatDraftAtom } from "../../state/newChat.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { environmentProjects, environmentThreadShells } from "../../state/threads.ts";
@@ -137,10 +137,17 @@ function SheetContent(props: { readonly target: SheetTarget }) {
   const toPicker = () => setView(first.name === "bots" ? first : { name: "bots" });
   const backRow = (title: string) =>
     nested ? <BotBackRow key="back" title={title} onPress={toPicker} /> : null;
-  const currentThreadShell =
-    thread === undefined
-      ? null
-      : appAtomRegistry.get(environmentThreadShells.threadShellAtom(thread.ref));
+  const newChatDraft = useAtomValue(newChatDraftAtom);
+  const ownChatProfileId = ((): AgentProfileId | null => {
+    if (thread === undefined || !isBotChatThreadId(thread.ref.threadId)) return null;
+    const shell = appAtomRegistry.get(environmentThreadShells.threadShellAtom(thread.ref));
+    if (shell !== null) return shell.source.agentProfile?.profileId ?? null;
+    return newChatDraft?.botChat === true &&
+      newChatDraft.threadId === thread.ref.threadId &&
+      newChatDraft.environmentId === thread.ref.environmentId
+      ? (newChatDraft.agentProfileId ?? null)
+      : null;
+  })();
   const targetProjectFor = (bot: Pick<AgentProfileSummary, "projectIds">): ProjectId | null =>
     projectId ??
     botLaunchProjectId({
@@ -161,7 +168,6 @@ function SheetContent(props: { readonly target: SheetTarget }) {
       environmentId,
       projectId: targetProjectFor(bot),
       agentProfileId: bot.id,
-      modelPreference: bot.modelPreference,
     });
     if (prompt !== "") setComposerDraftText(`${environmentId}:${draft.threadId}`, prompt);
     openNewChatWithDraft();
@@ -228,8 +234,7 @@ function SheetContent(props: { readonly target: SheetTarget }) {
       environmentId={environmentId}
       runtimeMode={runtimeMode}
       invited={botCallInProfileIds(thread.draft)}
-      currentThreadId={thread.ref.threadId}
-      currentThreadProfileId={currentThreadShell?.source.agentProfile?.profileId ?? null}
+      ownChatProfileId={ownChatProfileId}
       canTargetProject={(bot) => targetProjectFor(bot) !== null}
       selected={selected}
       onSelect={setSelected}
@@ -249,8 +254,8 @@ function Picker(props: {
   readonly environmentId: EnvironmentId;
   readonly runtimeMode: RuntimeMode;
   readonly invited: ReadonlyArray<AgentProfileId>;
-  readonly currentThreadId: ScopedThreadRef["threadId"];
-  readonly currentThreadProfileId: AgentProfileId | null;
+  /** The bot whose direct chat, sent or still a draft, this picker opened from. */
+  readonly ownChatProfileId: AgentProfileId | null;
   readonly canTargetProject: (bot: AgentProfileSummary) => boolean;
   readonly selected: AgentProfileId | undefined;
   readonly onSelect: (profileId: AgentProfileId) => void;
@@ -287,10 +292,7 @@ function Picker(props: {
   );
   const bot = matches.find((profile) => profile.id === props.selected) ?? matches[0];
   const { role, about } = botRole(bot?.description);
-  const inOwnChat =
-    bot !== undefined &&
-    props.currentThreadProfileId === bot.id &&
-    isBotChatThreadId(props.currentThreadId);
+  const inOwnChat = bot !== undefined && props.ownChatProfileId === bot.id;
   const hasProject = bot !== undefined && props.canTargetProject(bot);
   const create = canCreate ? (
     <Button

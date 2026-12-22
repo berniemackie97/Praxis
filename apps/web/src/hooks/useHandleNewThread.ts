@@ -6,7 +6,6 @@ import {
 import {
   DEFAULT_SERVER_SETTINGS,
   type AgentProfileId,
-  type ModelSelection,
   type ScopedProjectRef,
   type T3ProjectFile,
   type ThreadGroup,
@@ -131,8 +130,6 @@ export function createNewThreadHandler(router: AnyRouter) {
         profileId: AgentProfileId;
         /** The bot's direct chat in this project: resumed as it was left, text included. */
         chat?: boolean;
-        /** The bot's preferred model, copied into a draft that has no explicit pick. */
-        modelSelection?: ModelSelection;
       };
     },
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
@@ -309,10 +306,6 @@ export function createNewThreadHandler(router: AnyRouter) {
     const bindBot = (draftId: DraftId) => {
       if (bot === undefined) return;
       const draft = getComposerDraft(draftId);
-      // The bot's own model shows before the launch, which applies it server-side anyway.
-      if (bot.modelSelection !== undefined && !hasExplicitComposerModelSelection(draft)) {
-        setModelSelection(draftId, bot.modelSelection, { replaceOptions: true });
-      }
       if (draft?.agentProfileId !== bot.profileId)
         setDraftBot(draftId, { agentProfileId: bot.profileId });
     };

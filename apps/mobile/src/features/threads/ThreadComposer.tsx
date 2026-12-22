@@ -239,6 +239,9 @@ export interface ThreadComposerProps {
   ) => Promise<MessageId | null>;
   readonly onShowUsageLimits: (report: UsageLimitsReport | null) => void;
   readonly canSwitchProvider: boolean;
+  /** When set, the bot profile pins the model on first send so the composer does not offer switching. */
+  readonly modelLockedByBot?: string | null;
+  readonly botModelUnavailable?: boolean;
   readonly onHeightChange?: (height: number) => void;
   readonly onEditorFocusChange?: (focused: boolean) => void;
 }
@@ -536,6 +539,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onUsageLimits:
       usageLimitsOffered && draftAttachments.length === 0 ? openUsageLimits : undefined,
     onOpenModelPicker: settingsSheetPresentation.open,
+    offersModelPicker: !props.modelLockedByBot && props.botModelUnavailable !== true,
     modelOptions: mentionModelOptions,
     modelProviders: props.serverConfig?.providers,
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
@@ -944,17 +948,27 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const modelControl = (
     // Only the expanded label can truncate; shrinking the icon-only control clips the icon.
     <View className={compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
-      <ComposerModelControl
-        size={usesLargeControls ? "large" : "regular"}
-        modelOption={currentModelOption}
-        selection={currentModelSelection}
-        provider={selectedProviderStatus?.driver}
-        reportedSelection={props.reportedModelSelection}
-        prompt={draftMessage}
-        surfaceColor={composerPanel}
-        iconOnly={!compactEditor.isExpanded}
-        onPress={openSettings}
-      />
+      {props.botModelUnavailable ? (
+        <ComposerInlineControl
+          size={usesLargeControls ? "large" : "regular"}
+          label={gt`Bot unavailable`}
+          showChevron={false}
+          maxWidth="100%"
+          onPress={openSettings}
+        />
+      ) : (
+        <ComposerModelControl
+          size={usesLargeControls ? "large" : "regular"}
+          modelOption={currentModelOption}
+          selection={currentModelSelection}
+          provider={selectedProviderStatus?.driver}
+          reportedSelection={props.reportedModelSelection}
+          prompt={draftMessage}
+          surfaceColor={composerPanel}
+          iconOnly={!compactEditor.isExpanded}
+          onPress={openSettings}
+        />
+      )}
     </View>
   );
 

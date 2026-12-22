@@ -18,7 +18,6 @@ export function useStartBotThread() {
     const draftKey = createNewTaskDraft(project);
     updateComposerDraftSettings(draftKey, {
       agentProfileId: bot.id,
-      ...(bot.modelPreference === undefined ? {} : { modelSelection: bot.modelPreference }),
     });
     if (prompt !== "") setComposerDraftText(draftKey, prompt);
     selectDetail({

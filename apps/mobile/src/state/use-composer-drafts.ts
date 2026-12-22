@@ -1840,7 +1840,7 @@ export function moveComposerDraftContent(from: string, to: string): void {
   updateComposerDrafts((current) => {
     const source = current[from];
     const destination = normalizeDraft(current[to]);
-    if (!source || destination.text.length > 0 || destination.attachments.length > 0) {
+    if (!source || destination.text.trim().length > 0 || destination.attachments.length > 0) {
       return current;
     }
     const moved = withComposerDraft(current, to, {

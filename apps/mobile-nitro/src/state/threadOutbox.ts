@@ -1,5 +1,5 @@
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
-import { botChatThread, isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -48,6 +48,7 @@ import { environmentSession, sessionHasScope } from "./server.ts";
 import { workspaceConnections } from "./threadList.ts";
 import {
   environmentThreadShells,
+  botChats,
   releaseSavedModelPick,
   threadEnvironment,
   undeliveredThreadKeysAtom,
@@ -317,6 +318,12 @@ export function findQueuedBotChatThreadId(identity: {
   return newest?.threadId ?? null;
 }
 
+/** Where a queued first message went instead of its own thread, for a screen still open on it. */
+export const redirectedChatsAtom = Atom.make<Readonly<Record<string, ThreadId>>>({}).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("nitro:thread-outbox:redirected"),
+);
+
 export type PendingThreadMessage = DeliveredChat;
 
 /**
@@ -424,18 +431,28 @@ async function deliver(chat: QueuedNewChat) {
       readAgentProfiles(chat.environmentId),
       readPreferences().botsEnabled,
     );
-    // If another client created this bot's DM while this first send waited offline, deliver into it.
-    const existingBotChat =
-      chat.agentProfileId !== undefined && isBotChatThreadId(chat.threadId)
-        ? botChatThread({
-            environmentId: chat.environmentId,
-            projectId: chat.projectId,
-            profileId: chat.agentProfileId,
-            threads: appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
-          })
-        : null;
-    const redirectThreadId =
-      existingBotChat !== null && existingBotChat.id !== chat.threadId ? existingBotChat.id : null;
+    // Another client may have started this bot's chat while the message waited, and may have
+    // settled it since, which leaves it out of the shell. Deliver there instead of starting a second.
+    let redirectThreadId: ThreadId | null = null;
+    if (chat.agentProfileId !== undefined && isBotChatThreadId(chat.threadId)) {
+      const existing = await botChats.resolve(
+        appAtomRegistry,
+        {
+          environmentId: chat.environmentId,
+          projectId: chat.projectId,
+          profileId: chat.agentProfileId,
+        },
+        appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
+      );
+      if (signal.aborted) return;
+      if (existing.status === "pending" || existing.status === "unavailable") {
+        scheduleRetry(chat);
+        return;
+      }
+      if (existing.status === "found" && existing.threadId !== chat.threadId) {
+        redirectThreadId = existing.threadId;
+      }
+    }
     const result = await runAtomCommand(
       appAtomRegistry,
       threadEnvironment.startTurn,
@@ -452,8 +469,10 @@ async function deliver(chat: QueuedNewChat) {
             attachments: uploaded.references,
             ...(chat.context ? { context: chat.context } : {}),
           },
-          modelSelection: chat.modelSelection,
-          ...(redirectThreadId !== null ? {} : { titleSeed: chat.title }),
+          // An existing chat keeps its own model and title.
+          ...(redirectThreadId !== null
+            ? {}
+            : { modelSelection: chat.modelSelection, titleSeed: chat.title }),
           runtimeMode: chat.runtimeMode,
           interactionMode: chat.interactionMode,
           ...(redirectThreadId !== null || chat.agentProfileId === undefined
@@ -496,6 +515,12 @@ async function deliver(chat: QueuedNewChat) {
     );
     if (signal.aborted) return;
     if (result._tag === "Success") {
+      if (redirectThreadId !== null) {
+        appAtomRegistry.set(redirectedChatsAtom, {
+          ...appAtomRegistry.get(redirectedChatsAtom),
+          [chatThreadKey(chat)]: redirectThreadId,
+        });
+      }
       await finish(chat, uploaded.references, redirectThreadId ?? chat.threadId);
       return;
     }

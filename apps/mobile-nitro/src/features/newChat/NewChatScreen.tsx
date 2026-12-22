@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -25,7 +24,7 @@ import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { useIsFocused } from "../../lib/screenState.ts";
 import { onAppStateChange } from "../../platform/deviceSignals.ts";
 import type { DetailRoutes } from "../../routes.ts";
-import { agentProfileAtoms } from "../../state/agentProfiles.ts";
+import { useBotProfile } from "../../state/agentProfiles.ts";
 import {
   type DraftAttachment,
   draftAttachmentsAtom,
@@ -197,15 +196,14 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   const clone = useAtomValue(projectCloneAtom(environmentId, project?.id ?? null));
   const cloning = clone !== null && clone !== "pending" && clone.phase !== "done";
   const environmentReady = environmentId !== null && readEnvironmentReady(environmentId);
-  const liveProfiles = useAtomValue(
-    agentProfileAtoms.profiles(draft.agentProfileId === undefined ? null : environmentId),
+  const botMatchesEnvironment =
+    environmentId !== null &&
+    (draft.environmentId === null || draft.environmentId === environmentId);
+  const draftBot = useBotProfile(
+    botMatchesEnvironment ? environmentId : null,
+    draft.agentProfileId,
   );
-  const draftBot =
-    draft.agentProfileId === undefined
-      ? null
-      : (agentProfileSummariesOf(liveProfiles).find(
-          (profile) => profile.id === draft.agentProfileId,
-        ) ?? null);
+  const botUnavailable = draft.agentProfileId !== undefined && draftBot === null;
   const gitMenu = useDraftGitMenu(isScratchDraft ? null : project, navigation);
   const screenFocused = useIsFocused();
   // The model chip and picker read the draft's project for its default model. A pushed picker may
@@ -349,6 +347,9 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   ) => {
     if (submitting) return m(msg("Starting the thread…"));
     if (cloning) return m(msg("Wait for the project clone to finish."));
+    if (effective.agentProfileId !== undefined && draftBot === null) {
+      return m(msg("Bot unavailable"));
+    }
     const ready = environmentId !== null && readEnvironmentReady(environmentId);
     if (ready && branchesResult._tag === "Initial" && project !== null && !isScratchDraft)
       return m(msg("Still reading the project's branches."));
@@ -517,17 +518,36 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     </Pressable>
   );
 
+  const botModelNote =
+    draftBot === null
+      ? null
+      : draftBot.modelPreference !== undefined
+        ? m(msg`Uses ${{ name: draftBot.name }}’s model`)
+        : draft.botChat === true
+          ? m(msg("Automatic"))
+          : null;
   const botBadge =
-    draftBot === null ? null : (
-      <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <BotPortrait id={draftBot.id} appearance={draftBot.appearance} size={24} />
-        <Text fontSize={14} fontWeight="medium" color={theme.muted} numberOfLines={1}>
-          {draft.botChat === true
-            ? m(msg`${{ name: draftBot.name }} · Direct chat`)
-            : draftBot.name}
-        </Text>
+    draftBot !== null ? (
+      <View layout={{ alignItems: "center", gap: 2 }}>
+        <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <BotPortrait id={draftBot.id} appearance={draftBot.appearance} size={24} />
+          <Text fontSize={14} fontWeight="medium" color={theme.muted} numberOfLines={1}>
+            {draft.botChat === true
+              ? m(msg`${{ name: draftBot.name }} · Direct chat`)
+              : draftBot.name}
+          </Text>
+        </View>
+        {botModelNote === null ? null : (
+          <Text fontSize={12} color={theme.muted} numberOfLines={1}>
+            {botModelNote}
+          </Text>
+        )}
       </View>
-    );
+    ) : botUnavailable ? (
+      <Text fontSize={14} fontWeight="medium" color={theme.muted} numberOfLines={1}>
+        {m(msg("Bot unavailable"))}
+      </Text>
+    ) : null;
 
   const contextControls = (
     <View layout={{ flexDirection: "row", alignItems: "center", gap: 4 }}>

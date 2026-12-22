@@ -1,3 +1,4 @@
+import { BotModelField } from "./BotModelField";
 import { CreateBotButton } from "./CreateBotDialog";
 import {
   botOrchestrationLabel,
@@ -338,6 +339,15 @@ export function AgentProfilesSettings() {
                 onChange={(event) => updateDraft({ name: event.target.value })}
               />
             </div>
+            {environmentId && (
+              <BotModelField
+                environmentId={environmentId}
+                projectId={draft.projectIds[0] ?? null}
+                value={draft.modelPreference}
+                onChange={(modelPreference) => updateDraft({ modelPreference })}
+                disabled={saving}
+              />
+            )}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="agent-profile-description">
                 <T>Description</T>

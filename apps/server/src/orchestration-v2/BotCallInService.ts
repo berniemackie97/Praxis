@@ -4,6 +4,7 @@ import {
   AgentProfileNotFoundError,
   AgentProfileStoreError,
   type AgentAuthority,
+  type OrchestrationV2ConversationMessage,
   CommandId,
   MessageId,
   NodeId,
@@ -55,6 +56,19 @@ export class BotCallInFailedError extends Schema.TaggedError<BotCallInFailedErro
   }
 }
 
+/**
+ * Whether the owner wrote the mention. The server stamps `createdBy`; anything relayed, scheduled
+ * or written by a guest, and any message that cannot be read, keeps the thread's model pin.
+ */
+const isOwnerMention = (message: OrchestrationV2ConversationMessage | undefined): boolean =>
+  message !== undefined &&
+  message.role === "user" &&
+  message.createdBy === "user" &&
+  message.senderThreadId === undefined &&
+  message.linkedSender === undefined &&
+  message.scheduledTaskId === undefined &&
+  message.context?.guest === undefined;
+
 interface BotCallInInput {
   readonly threadId: ThreadId;
   /** The user message whose turn the bot is called into. */
@@ -97,8 +111,8 @@ const make = Effect.gen(function* () {
   const ids = yield* IdAllocator.IdAllocatorV2;
 
   /**
-   * The bot disappeared between the send's check and this effect. Nothing can retry it into
-   * existence, so the caller gets a typed notice in its thread instead of a silent log line.
+   * The bot disappeared between the send's check and this effect, or its provider is off. Trying
+   * again cannot help, so the caller gets a typed notice in its thread instead of a silent log line.
    */
   const announceSkipped = Effect.fn("BotCallInService.announceSkipped")(function* (input: {
     readonly threadId: ThreadId;
@@ -110,7 +124,7 @@ const make = Effect.gen(function* () {
     };
     readonly messageId: MessageId;
     readonly profileId: AgentProfileId;
-    readonly reason: "archived" | "not-found" | "project-scope";
+    readonly reason: "archived" | "not-found" | "project-scope" | "provider-disabled";
     readonly message: string;
   }) {
     const now = yield* DateTime.now;
@@ -208,12 +222,13 @@ const make = Effect.gen(function* () {
       }
 
       const parentBinding = thread.agentProfile;
+      const modelPin = parentBinding?.modelPreference;
+      // The pin limits what an agent may pick. The owner naming a bot picks that bot's own model.
+      const ownerMention = isOwnerMention(message);
       const authority: AgentAuthority = {
         runtimeMode: thread.runtimeMode,
         spawnPolicy: parentBinding?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY,
-        ...(parentBinding?.modelPreference === undefined
-          ? {}
-          : { modelPreference: parentBinding.modelPreference }),
+        ...(modelPin === undefined || ownerMention ? {} : { modelPreference: modelPin }),
         ...(parentBinding?.toolAccess === undefined
           ? {}
           : { toolAccess: parentBinding.toolAccess }),
@@ -266,13 +281,19 @@ const make = Effect.gen(function* () {
           }),
         );
       if (resolved === null) return null;
-      const binding = resolved.binding;
-      if (binding === null) {
+      if (resolved.binding === null) {
         return yield* new BotCallInDeniedError({
           profileId: input.profileId,
           detail: `Agent profile ${input.profileId} could not be resolved.`,
         });
       }
+
+      // A bot called from a pinned thread stays pinned to the model it runs, so its own helpers
+      // cannot pick another.
+      const binding =
+        modelPin !== undefined && resolved.binding.modelPreference === undefined
+          ? { ...resolved.binding, modelPreference: thread.modelSelection }
+          : resolved.binding;
 
       const prompt = stripBotMentions(message?.text ?? "");
       const result = yield* threads
@@ -295,7 +316,22 @@ const make = Effect.gen(function* () {
           // The answer must reach the thread even when the mentioned message's turn is over.
           completionWake: "always",
         })
-        .pipe(Effect.mapError(failed));
+        .pipe(
+          // Only this refusal is the owner's to fix. Any other failure stays one, and is retried.
+          Effect.catchTags({
+            ThreadManagementProviderInstanceDisabledError: (error) =>
+              announceSkipped({
+                threadId: input.threadId,
+                run: parentRun,
+                messageId: input.messageId,
+                profileId: input.profileId,
+                reason: "provider-disabled",
+                message: `${binding.name} was not called in because the provider "${error.instanceId}" is off or no longer set up for this project. Turn it on or choose another model for the bot, then mention it again.`,
+              }),
+          }),
+          Effect.mapError(failed),
+        );
+      if (result === null) return null;
       const taskEvent = result.storedEvents.find(
         (stored) =>
           stored.event.type === "subagent.updated" &&

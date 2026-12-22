@@ -60,6 +60,12 @@ export function BotsSheet(props: {
   readonly onClose: () => void;
 }) {
   const { environmentId, projectId, draftKey, onClose } = props;
+  const composerDraft = getComposerDraftSnapshot(draftKey);
+  const ownChatProfileId = composerDraft.botChat
+    ? composerDraft.agentProfileId
+    : props.currentThreadId !== undefined && isBotChatThreadId(props.currentThreadId)
+      ? props.currentThreadProfileId
+      : null;
   const gt = useGT();
   const profiles = useProjectBots(environmentId, projectId);
   const projects = useProjects();
@@ -152,9 +158,8 @@ export function BotsSheet(props: {
           profiles={profiles}
           environmentId={environmentId}
           runtimeMode={props.runtimeMode}
-          invited={botCallInProfileIds(getComposerDraftSnapshot(draftKey).text)}
-          currentThreadId={props.currentThreadId}
-          currentThreadProfileId={props.currentThreadProfileId ?? null}
+          invited={botCallInProfileIds(composerDraft.text)}
+          ownChatProfileId={ownChatProfileId ?? null}
           canTargetProject={(bot) => targetProjectFor(bot) !== null}
           selected={selected}
           onSelect={setSelected}
@@ -176,8 +181,8 @@ function Picker(props: {
   readonly environmentId: EnvironmentId;
   readonly runtimeMode: RuntimeMode;
   readonly invited: ReadonlyArray<AgentProfileId>;
-  readonly currentThreadId?: ThreadId;
-  readonly currentThreadProfileId: AgentProfileId | null;
+  /** The bot whose direct chat, sent or still a draft, this picker opened from. */
+  readonly ownChatProfileId: AgentProfileId | null;
   readonly canTargetProject: (bot: AgentProfileSummary) => boolean;
   readonly selected: AgentProfileId | undefined;
   readonly onSelect: (profileId: AgentProfileId) => void;
@@ -213,11 +218,7 @@ function Picker(props: {
   );
   const bot = matches.find((profile) => profile.id === props.selected) ?? matches[0];
   const { role, about } = botRole(bot?.description);
-  const inOwnChat =
-    bot !== undefined &&
-    props.currentThreadProfileId === bot.id &&
-    props.currentThreadId !== undefined &&
-    isBotChatThreadId(props.currentThreadId);
+  const inOwnChat = bot !== undefined && props.ownChatProfileId === bot.id;
   const hasProject = bot !== undefined && props.canTargetProject(bot);
   const create = canCreate ? (
     <Button

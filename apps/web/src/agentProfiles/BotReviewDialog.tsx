@@ -1,3 +1,4 @@
+import { useBotModelName } from "./BotModelField";
 import {
   BOT_ALL_CHANGES,
   botReviewRequest,
@@ -6,6 +7,7 @@ import {
 } from "@t3tools/client-runtime/state/bot-reviews";
 import {
   narrowRuntimeMode,
+  type EnvironmentId,
   type AgentProfileId,
   type AgentProfileSummary,
   type RuntimeMode,
@@ -33,6 +35,7 @@ import { BotAvatar } from "./BotAvatar";
 
 /** One reviewer, or two whose answers sit side by side. It drafts the request; it never sends. */
 export function BotReviewDialog(props: {
+  readonly environmentId: EnvironmentId;
   readonly profiles: ReadonlyArray<AgentProfileSummary>;
   readonly reviewer?: AgentProfileId;
   readonly runtimeMode: RuntimeMode;
@@ -43,6 +46,7 @@ export function BotReviewDialog(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  const modelName = useBotModelName(props.environmentId);
   const ranked = suggestedReviewers(props.profiles);
   const [firstId, setFirstId] = useState(props.reviewer);
   const [secondId, setSecondId] = useState<AgentProfileId>();
@@ -57,7 +61,7 @@ export function BotReviewDialog(props: {
   const second = others.find((profile) => profile.id === secondId) ?? others[0];
   const reviewers = compare && second !== undefined ? [first, second] : [first];
   const detail = (profile: AgentProfileSummary) =>
-    `${profile.modelPreference?.model ?? gt`Thread model`} · ${m(
+    `${profile.modelPreference ? modelName(profile.modelPreference) : gt`Thread model`} · ${m(
       runtimeModeConfig[narrowRuntimeMode(props.runtimeMode, profile.runtimeModeCeiling)].label,
     )}`;
   return (

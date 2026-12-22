@@ -24,6 +24,7 @@ import {
   botRoleDraftOf,
   botRoleInput,
   EMPTY_BOT_ROLE_DRAFT,
+  sameBotModel,
   sameBotRoleDraft,
   type BotRoleDraft,
 } from "@t3tools/client-runtime/state/bot-conversations";
@@ -43,6 +44,7 @@ import {
   type AgentProfileSummary,
   type BotAppearance,
   type EnvironmentId,
+  type ModelSelection,
   type ProjectId,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react-native";
@@ -50,6 +52,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SvgXml } from "react-native-svg";
 
+import { ProviderIcon } from "../../components/ProviderIcon";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -58,13 +61,19 @@ import { Menu } from "../../components/ui/Menu";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { cn } from "../../lib/cn";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
 import {
   agentProfileAtoms,
   agentProfilesCreateCommand,
   agentProfilesGetCommand,
   agentProfilesUpdateCommand,
 } from "../../state/agentProfiles";
-import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
+import {
+  useEnvironmentServerConfig,
+  useProjects,
+  useServerConfigs,
+  useThreadShells,
+} from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { BotSheetBody } from "./BotSheetBody";
 import { BotStage, type BotStageHandle } from "./BotStage";
@@ -97,6 +106,7 @@ export function BotStudio(props: {
   const [tab, setTab] = useState<Tab>("customize");
   const [saved, setSaved] = useState<BotRoleDraft | null>(null);
   const [draft, setDraft] = useState<BotRoleDraft | null>(null);
+  const [pickingModel, setPickingModel] = useState(false);
   const [previous, setPrevious] = useState<BotAppearance | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +119,7 @@ export function BotStudio(props: {
     setLook(next);
   };
   const openTab = async (next: Tab) => {
+    setPickingModel(false);
     setTab(next);
     if (next !== "role" || draft !== null) return;
     setError(null);
@@ -129,7 +140,7 @@ export function BotStudio(props: {
       input: {
         profileId: profile.id,
         ...(lookChanged ? { appearance: look } : {}),
-        ...(roleChanged ? botRoleInput(draft) : {}),
+        ...(roleChanged ? botRoleInput(draft, saved) : {}),
       },
     });
     setBusy(false);
@@ -165,102 +176,131 @@ export function BotStudio(props: {
   return (
     <BotSheetBody
       footer={
-        <View className="flex-row items-center gap-2">
-          {changed ? (
-            <>
+        pickingModel ? (
+          <Button
+            tone="primary"
+            fullWidth
+            label={gt`Done`}
+            onPress={() => setPickingModel(false)}
+          />
+        ) : (
+          <View className="flex-row items-center gap-2">
+            {changed ? (
+              <>
+                <View className="min-w-0 flex-1">
+                  <Button
+                    tone="primary"
+                    fullWidth
+                    loading={busy}
+                    disabled={roleChanged && draft.name.trim() === ""}
+                    label={roleChanged ? gt`Save changes` : gt`Apply look`}
+                    onPress={() => void save()}
+                  />
+                </View>
+                {lookChanged ? (
+                  <Button
+                    tone="text"
+                    disabled={busy}
+                    label={gt`Reset look`}
+                    onPress={() => choose(current)}
+                  />
+                ) : null}
+              </>
+            ) : previous === undefined ? (
               <View className="min-w-0 flex-1">
-                <Button
-                  tone="primary"
-                  fullWidth
-                  loading={busy}
-                  disabled={roleChanged && draft.name.trim() === ""}
-                  label={roleChanged ? gt`Save changes` : gt`Apply look`}
-                  onPress={() => void save()}
-                />
+                <Button fullWidth label={gt`Done`} onPress={props.onClose} />
               </View>
-              {lookChanged ? (
-                <Button
-                  tone="text"
-                  disabled={busy}
-                  label={gt`Reset look`}
-                  onPress={() => choose(current)}
-                />
-              ) : null}
-            </>
-          ) : previous === undefined ? (
-            <View className="min-w-0 flex-1">
-              <Button fullWidth label={gt`Done`} onPress={props.onClose} />
-            </View>
-          ) : (
-            <>
-              <Text
-                accessibilityLiveRegion="polite"
-                className="min-w-0 flex-1 text-sm text-foreground-muted"
-                numberOfLines={2}
-              >
-                {gt`${{ name: profile.name }} has a new look`}
-              </Text>
-              <Button tone="text" disabled={busy} label={gt`Undo`} onPress={() => void undo()} />
-              <Button label={gt`Done`} onPress={props.onClose} />
-            </>
-          )}
-        </View>
+            ) : (
+              <>
+                <Text
+                  accessibilityLiveRegion="polite"
+                  className="min-w-0 flex-1 text-sm text-foreground-muted"
+                  numberOfLines={2}
+                >
+                  {gt`${{ name: profile.name }} has a new look`}
+                </Text>
+                <Button tone="text" disabled={busy} label={gt`Undo`} onPress={() => void undo()} />
+                <Button label={gt`Done`} onPress={props.onClose} />
+              </>
+            )}
+          </View>
+        )
       }
     >
-      <BotStage ref={stage} look={comparing ? current : look} name={profile.name} />
-      <View className="flex-row items-center gap-1">
-        <CompareButton look={current} selected={comparing} onPress={() => setComparing(true)}>
-          <T context="the look a bot has now, next to a preview of a new one">Current</T>
-        </CompareButton>
-        <SymbolView
-          name="arrow.right"
-          size={12}
-          tintColorClassName="accent-foreground-muted"
-          type="monochrome"
+      {pickingModel && draft !== null ? (
+        <BotModelPickerView
+          environmentId={environmentId}
+          projectId={profile.projectIds[0] ?? null}
+          value={draft.modelPreference ?? null}
+          onSelect={(modelPreference) => {
+            setDraft({ ...draft, modelPreference });
+            setPickingModel(false);
+          }}
         />
-        <CompareButton look={look} selected={!comparing} onPress={() => setComparing(false)}>
-          <T>Preview</T>
-        </CompareButton>
-        <View className="flex-1" />
-        <Button
-          size="compact"
-          tone="text"
-          icon="play"
-          label={gt({ context: "play an animation" })`Play`}
-          onPress={() => stage.current?.play()}
-        />
-      </View>
-      <SegmentedControl
-        selected={tab}
-        onSelect={(next) => void openTab(next)}
-        options={[
-          { value: "customize", label: gt`Customize` },
-          {
-            value: "design",
-            label: gt`Design`,
-            accessibilityLabel: gt`Design with ${{ name: profile.name }}`,
-          },
-          { value: "role", label: gt`Role` },
-        ]}
-      />
-      {tab === "customize" ? (
-        <Customize look={look} choose={choose} />
-      ) : tab === "design" ? (
-        <Design
-          profile={profile}
-          current={current}
-          look={look}
-          choose={choose}
-          onAskBot={props.onAskBot}
-        />
-      ) : draft === null ? (
-        error === null ? (
-          <Text className="py-6 text-center text-sm text-foreground-muted">
-            <T>Loading…</T>
-          </Text>
-        ) : null
       ) : (
-        <BotRoleFields draft={draft} change={(patch) => setDraft({ ...draft, ...patch })} />
+        <>
+          <BotStage ref={stage} look={comparing ? current : look} name={profile.name} />
+          <View className="flex-row items-center gap-1">
+            <CompareButton look={current} selected={comparing} onPress={() => setComparing(true)}>
+              <T context="the look a bot has now, next to a preview of a new one">Current</T>
+            </CompareButton>
+            <SymbolView
+              name="arrow.right"
+              size={12}
+              tintColorClassName="accent-foreground-muted"
+              type="monochrome"
+            />
+            <CompareButton look={look} selected={!comparing} onPress={() => setComparing(false)}>
+              <T>Preview</T>
+            </CompareButton>
+            <View className="flex-1" />
+            <Button
+              size="compact"
+              tone="text"
+              icon="play"
+              label={gt({ context: "play an animation" })`Play`}
+              onPress={() => stage.current?.play()}
+            />
+          </View>
+          <SegmentedControl
+            selected={tab}
+            onSelect={(next) => void openTab(next)}
+            options={[
+              { value: "customize", label: gt`Customize` },
+              {
+                value: "design",
+                label: gt`Design`,
+                accessibilityLabel: gt`Design with ${{ name: profile.name }}`,
+              },
+              { value: "role", label: gt`Role` },
+            ]}
+          />
+          {tab === "customize" ? (
+            <Customize look={look} choose={choose} />
+          ) : tab === "design" ? (
+            <Design
+              profile={profile}
+              current={current}
+              look={look}
+              choose={choose}
+              onAskBot={props.onAskBot}
+            />
+          ) : draft === null ? (
+            error === null ? (
+              <Text className="py-6 text-center text-sm text-foreground-muted">
+                <T>Loading…</T>
+              </Text>
+            ) : null
+          ) : (
+            <BotRoleFields
+              environmentId={environmentId}
+              projectId={profile.projectIds[0] ?? null}
+              draft={draft}
+              change={(patch) => setDraft({ ...draft, ...patch })}
+              onPickModel={() => setPickingModel(true)}
+            />
+          )}
+        </>
       )}
       <Failure message={error} />
     </BotSheetBody>
@@ -400,6 +440,7 @@ export function BotCreateForm(props: {
   const [look, setLook] = useState<BotAppearance>(initialStarter?.look ?? BOT_STARTERS[0].look);
   const [projectId, setProjectId] = useState<ProjectId | null>(props.projectId ?? null);
   const [customizing, setCustomizing] = useState(false);
+  const [pickingModel, setPickingModel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<AgentProfileSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -431,6 +472,7 @@ export function BotCreateForm(props: {
       : (projects.find((project) => project.id === projectId)?.title ?? gt`All projects`);
 
   const chooseLook = (next: BotAppearance) => {
+    if (busy) return;
     setLook(next);
     stage.current?.play();
   };
@@ -445,7 +487,10 @@ export function BotCreateForm(props: {
     setEdits({ ...edits, [currentKey]: { draft, look } });
     const cached = edits[next?.name ?? ""];
     setStarter(next);
-    setDraft(cached?.draft ?? (next ? starterDraft(next, m) : EMPTY_BOT_ROLE_DRAFT));
+    setDraft({
+      ...(cached?.draft ?? (next ? starterDraft(next, m) : EMPTY_BOT_ROLE_DRAFT)),
+      modelPreference: draft.modelPreference ?? null,
+    });
     setLook(cached?.look ?? next?.look ?? BOT_STARTERS[0].look);
   };
 
@@ -511,8 +556,16 @@ export function BotCreateForm(props: {
   return (
     <BotSheetBody
       footer={
-        customizing ? (
-          <Button tone="primary" fullWidth label={gt`Done`} onPress={() => setCustomizing(false)} />
+        customizing || pickingModel ? (
+          <Button
+            tone="primary"
+            fullWidth
+            label={gt`Done`}
+            onPress={() => {
+              setCustomizing(false);
+              setPickingModel(false);
+            }}
+          />
         ) : canChat ? (
           <>
             <Button
@@ -568,175 +621,202 @@ export function BotCreateForm(props: {
         )
       }
     >
-      {created === null ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerClassName="gap-1.5"
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: starter === null }}
-            className={cn(
-              "w-20 items-center justify-center gap-1 rounded-2xl px-1 py-2 active:opacity-60",
-              starter === null && "bg-subtle",
-            )}
-            onPress={() => selectPreset(null)}
-          >
-            <View className="size-10 items-center justify-center rounded-full border border-dashed border-border">
-              <SymbolView
-                name="plus"
-                size={18}
-                tintColorClassName="accent-foreground-muted"
-                type="monochrome"
-              />
-            </View>
-            <Text className="text-xs text-foreground" numberOfLines={1}>
-              <T>Custom</T>
-            </Text>
-          </Pressable>
-          {BOT_STARTERS.map((item) => (
-            <Pressable
-              key={item.name}
-              accessibilityRole="button"
-              accessibilityState={{ selected: starter === item }}
-              className={cn(
-                "w-20 items-center gap-1 rounded-2xl px-1 py-2 active:opacity-60",
-                starter === item && "bg-subtle",
-              )}
-              onPress={() => selectPreset(item)}
-            >
-              <SvgXml xml={botPortrait(item.look)} width={40} height={40} />
-              <Text className="text-xs text-foreground" numberOfLines={1}>
-                {item.name}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      ) : null}
-      <BotStage ref={stage} look={look} name={name || look.character} identity="create-bot" />
-      {name ? (
-        <Text numberOfLines={1} className="text-center font-semibold text-foreground">
-          {[name, role].filter(Boolean).join(" · ")}
-        </Text>
-      ) : null}
-      <View className="flex-row items-center justify-between gap-2">
-        <Button
-          size="compact"
-          tone="text"
-          icon={customizing ? "arrow.left" : "paintbrush"}
-          label={customizing ? gt`Back to details` : gt`Customize look`}
-          onPress={() => setCustomizing(!customizing)}
+      {pickingModel ? (
+        <BotModelPickerView
+          environmentId={environmentId}
+          projectId={projectId}
+          value={draft.modelPreference ?? null}
+          onSelect={(modelPreference) => {
+            setDraft({ ...draft, modelPreference });
+            setPickingModel(false);
+          }}
         />
-        <Button
-          size="compact"
-          tone="text"
-          icon="play"
-          label={gt({ context: "play an animation" })`Play`}
-          onPress={() => stage.current?.play()}
-        />
-      </View>
-      <CharacterGrid look={look} choose={chooseLook} />
-      {customizing ? (
-        <Customize look={look} choose={chooseLook} hideCharacters />
       ) : (
         <>
-          <Field label={gt`Name`}>
-            <AppTextInput
-              accessibilityLabel={gt`Name`}
-              editable={created === null && !busy}
-              placeholder={gt`Nova`}
-              value={draft.name}
-              maxLength={AGENT_PROFILE_NAME_MAX_LENGTH}
-              onChangeText={(nextName) => setDraft({ ...draft, name: nextName })}
-            />
-            {duplicate ? <Failure message={gt`Choose a different name.`} /> : null}
-          </Field>
-          <Field label={gt`Role`}>
-            <AppTextInput
-              accessibilityLabel={gt`Role`}
-              editable={created === null && !busy}
-              value={draft.role}
-              maxLength={BOT_ROLE_MAX_CHARS}
-              placeholder={gt`Reviewer`}
-              onChangeText={(nextRole) => setDraft({ ...draft, role: nextRole })}
-            />
-          </Field>
-          <Field label={gt`Ongoing responsibility`}>
-            <AppTextInput
-              multiline
-              className="min-h-24"
-              textAlignVertical="top"
-              accessibilityLabel={gt`Ongoing responsibility`}
-              editable={created === null && !busy}
-              value={draft.instructions}
-              maxLength={BOT_RESPONSIBILITY_MAX_CHARS}
-              placeholder={gt`Looks for edge cases and missing tests.`}
-              onChangeText={(instructions) =>
-                setDraft({ ...draft, about: instructions, instructions })
-              }
-            />
-            <Text className="text-xs text-foreground-muted">
-              <T>This guides every new chat. Give it a task when you’re ready.</T>
+          {created === null ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerClassName="gap-1.5"
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: starter === null }}
+                className={cn(
+                  "w-20 items-center justify-center gap-1 rounded-2xl px-1 py-2 active:opacity-60",
+                  starter === null && "bg-subtle",
+                )}
+                onPress={() => selectPreset(null)}
+              >
+                <View className="size-10 items-center justify-center rounded-full border border-dashed border-border">
+                  <SymbolView
+                    name="plus"
+                    size={18}
+                    tintColorClassName="accent-foreground-muted"
+                    type="monochrome"
+                  />
+                </View>
+                <Text className="text-xs text-foreground" numberOfLines={1}>
+                  <T>Custom</T>
+                </Text>
+              </Pressable>
+              {BOT_STARTERS.map((item) => (
+                <Pressable
+                  key={item.name}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: starter === item }}
+                  className={cn(
+                    "w-20 items-center gap-1 rounded-2xl px-1 py-2 active:opacity-60",
+                    starter === item && "bg-subtle",
+                  )}
+                  onPress={() => selectPreset(item)}
+                >
+                  <SvgXml xml={botPortrait(item.look)} width={40} height={40} />
+                  <Text className="text-xs text-foreground" numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : null}
+          <BotStage ref={stage} look={look} name={name || look.character} identity="create-bot" />
+          {name ? (
+            <Text numberOfLines={1} className="text-center font-semibold text-foreground">
+              {[name, role].filter(Boolean).join(" · ")}
             </Text>
-          </Field>
-          {([false, true] as const).map((chat) => {
-            if (chat && (projectId !== null || !canChat)) return null;
-            const selectedId = chat ? chatProjectId : projectId;
-            const selectedLabel = chat
-              ? (projects.find((p) => p.id === chatProjectId)?.title ?? selectedProjectLabel)
-              : selectedProjectLabel;
-            const fieldLabel = chat ? gt`Chat in` : gt`Project`;
-            return (
-              <Field key={chat ? "chat" : "access"} label={fieldLabel} value={selectedLabel}>
-                {projects.length > 0 && created === null ? (
-                  <Menu
-                    accessible
-                    accessibilityLabel={fieldLabel}
-                    accessibilityRole="button"
-                    actions={[
-                      ...(chat
-                        ? []
-                        : [
-                            {
-                              id: "",
-                              title: gt`All projects`,
-                              state: projectId === null ? ("on" as const) : ("off" as const),
-                            },
-                          ]),
-                      ...projects.map((project) => ({
-                        id: project.id,
-                        title: project.title,
-                        state: project.id === selectedId ? ("on" as const) : ("off" as const),
-                      })),
-                    ]}
-                    onPressAction={({ nativeEvent }) => {
-                      const picked = projects.find((project) => project.id === nativeEvent.event);
-                      if (chat) setChatId(picked?.id ?? null);
-                      else setProjectId(picked?.id ?? null);
-                    }}
-                  >
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={selectedLabel}
-                      className="min-h-11 flex-row items-center justify-between rounded-2xl border border-input-border bg-input-background px-3.5 active:opacity-70"
-                    >
-                      <Text className="min-w-0 flex-1 text-sm text-foreground" numberOfLines={1}>
-                        {selectedLabel}
-                      </Text>
-                      <SymbolView
-                        name="chevron.down"
-                        size={12}
-                        tintColorClassName="accent-foreground-muted"
-                        type="monochrome"
-                      />
-                    </Pressable>
-                  </Menu>
-                ) : null}
+          ) : null}
+          <View className="flex-row items-center justify-between gap-2">
+            <Button
+              size="compact"
+              tone="text"
+              icon={customizing ? "arrow.left" : "paintbrush"}
+              label={customizing ? gt`Back to details` : gt`Customize look`}
+              onPress={() => setCustomizing(!customizing)}
+            />
+            <Button
+              size="compact"
+              tone="text"
+              icon="play"
+              label={gt({ context: "play an animation" })`Play`}
+              onPress={() => stage.current?.play()}
+            />
+          </View>
+          <CharacterGrid look={look} choose={chooseLook} />
+          {customizing ? (
+            <Customize look={look} choose={chooseLook} hideCharacters />
+          ) : (
+            <>
+              <Field label={gt`Name`}>
+                <AppTextInput
+                  accessibilityLabel={gt`Name`}
+                  editable={created === null && !busy}
+                  placeholder={gt`Nova`}
+                  value={draft.name}
+                  maxLength={AGENT_PROFILE_NAME_MAX_LENGTH}
+                  onChangeText={(nextName) => setDraft({ ...draft, name: nextName })}
+                />
+                {duplicate ? <Failure message={gt`Choose a different name.`} /> : null}
               </Field>
-            );
-          })}
+              <Field label={gt`Role`}>
+                <AppTextInput
+                  accessibilityLabel={gt`Role`}
+                  editable={created === null && !busy}
+                  value={draft.role}
+                  maxLength={BOT_ROLE_MAX_CHARS}
+                  placeholder={gt`Reviewer`}
+                  onChangeText={(nextRole) => setDraft({ ...draft, role: nextRole })}
+                />
+              </Field>
+              <Field label={gt`Ongoing responsibility`}>
+                <AppTextInput
+                  multiline
+                  className="min-h-24"
+                  textAlignVertical="top"
+                  accessibilityLabel={gt`Ongoing responsibility`}
+                  editable={created === null && !busy}
+                  value={draft.instructions}
+                  maxLength={BOT_RESPONSIBILITY_MAX_CHARS}
+                  placeholder={gt`Looks for edge cases and missing tests.`}
+                  onChangeText={(instructions) =>
+                    setDraft({ ...draft, about: instructions, instructions })
+                  }
+                />
+                <Text className="text-xs text-foreground-muted">
+                  <T>This guides every new chat. Give it a task when you’re ready.</T>
+                </Text>
+              </Field>
+              <BotModelField
+                environmentId={environmentId}
+                projectId={projectId}
+                value={draft.modelPreference ?? null}
+                mode="create"
+                disabled={created !== null || busy}
+                onPress={() => setPickingModel(true)}
+              />
+              {([false, true] as const).map((chat) => {
+                if (chat && (projectId !== null || !canChat)) return null;
+                const selectedId = chat ? chatProjectId : projectId;
+                const selectedLabel = chat
+                  ? (projects.find((p) => p.id === chatProjectId)?.title ?? selectedProjectLabel)
+                  : selectedProjectLabel;
+                const fieldLabel = chat ? gt`Chat in` : gt`Project`;
+                return (
+                  <Field key={chat ? "chat" : "access"} label={fieldLabel} value={selectedLabel}>
+                    {projects.length > 0 && created === null && !busy ? (
+                      <Menu
+                        accessible
+                        accessibilityLabel={fieldLabel}
+                        accessibilityRole="button"
+                        actions={[
+                          ...(chat
+                            ? []
+                            : [
+                                {
+                                  id: "",
+                                  title: gt`All projects`,
+                                  state: projectId === null ? ("on" as const) : ("off" as const),
+                                },
+                              ]),
+                          ...projects.map((project) => ({
+                            id: project.id,
+                            title: project.title,
+                            state: project.id === selectedId ? ("on" as const) : ("off" as const),
+                          })),
+                        ]}
+                        onPressAction={({ nativeEvent }) => {
+                          const picked = projects.find(
+                            (project) => project.id === nativeEvent.event,
+                          );
+                          if (chat) setChatId(picked?.id ?? null);
+                          else setProjectId(picked?.id ?? null);
+                        }}
+                      >
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={selectedLabel}
+                          className="min-h-11 flex-row items-center justify-between rounded-2xl border border-input-border bg-input-background px-3.5 active:opacity-70"
+                        >
+                          <Text
+                            className="min-w-0 flex-1 text-sm text-foreground"
+                            numberOfLines={1}
+                          >
+                            {selectedLabel}
+                          </Text>
+                          <SymbolView
+                            name="chevron.down"
+                            size={12}
+                            tintColorClassName="accent-foreground-muted"
+                            type="monochrome"
+                          />
+                        </Pressable>
+                      </Menu>
+                    ) : null}
+                  </Field>
+                );
+              })}
+            </>
+          )}
         </>
       )}
       <Failure
@@ -1035,9 +1115,185 @@ function Design(props: {
   );
 }
 
+function BotModelField(props: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId | null;
+  readonly value: ModelSelection | null;
+  readonly mode: "create" | "edit";
+  readonly disabled?: boolean;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const serverConfig = useEnvironmentServerConfig(props.environmentId);
+  const options = buildModelOptions(serverConfig, props.value, undefined, props.projectId);
+  const selected =
+    props.value === null
+      ? null
+      : (options.find((option) => sameBotModel(option.selection, props.value)) ?? null);
+  const label = props.value === null ? gt`Automatic` : (selected?.label ?? props.value.model);
+  return (
+    <Field label={gt`Bot model`} value={label}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt`Model: ${{ model: label }}`}
+        disabled={props.disabled}
+        onPress={props.onPress}
+        className={cn(
+          "min-h-11 flex-row items-center gap-2 rounded-2xl border border-input-border bg-input-background px-3.5 active:opacity-70",
+          props.disabled && "opacity-50",
+        )}
+      >
+        {selected ? (
+          <ProviderIcon
+            provider={selected.providerDriver}
+            iconUrl={selected.providerIconUrl}
+            size={16}
+          />
+        ) : null}
+        <Text className="min-w-0 flex-1 text-sm text-foreground" numberOfLines={1}>
+          {label}
+        </Text>
+        <SymbolView
+          name="chevron.right"
+          size={12}
+          tintColorClassName="accent-foreground-muted"
+          type="monochrome"
+        />
+      </Pressable>
+      <Text className="text-xs text-foreground-muted">
+        {props.value === null ? (
+          <T>Uses the chat’s model or your default for new chats.</T>
+        ) : props.mode === "edit" ? (
+          <T>Existing chats keep their model.</T>
+        ) : (
+          <T>Used for new chats, tasks and mentions.</T>
+        )}
+      </Text>
+    </Field>
+  );
+}
+
+function BotModelPickerView(props: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId | null;
+  readonly value: ModelSelection | null;
+  readonly onSelect: (selection: ModelSelection | null) => void;
+}) {
+  const gt = useGT();
+  const serverConfig = useEnvironmentServerConfig(props.environmentId);
+  const options = buildModelOptions(serverConfig, props.value, undefined, props.projectId);
+  const [query, setQuery] = useState("");
+  const lowered = query.trim().toLowerCase();
+  const filtered =
+    lowered === ""
+      ? options
+      : options.filter(
+          (option) =>
+            option.label.toLowerCase().includes(lowered) ||
+            option.slug.toLowerCase().includes(lowered) ||
+            option.providerLabel.toLowerCase().includes(lowered),
+        );
+  const groups = groupByProvider(filtered);
+  return (
+    <View className="gap-3">
+      {options.length >= 6 ? (
+        <AppTextInput
+          accessibilityLabel={gt`Search models`}
+          placeholder={gt`Find a model`}
+          value={query}
+          autoCorrect={false}
+          onChangeText={setQuery}
+        />
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: props.value === null }}
+        onPress={() => props.onSelect(null)}
+        className={cn(
+          "flex-row items-center gap-3 rounded-2xl px-3.5 py-3 active:opacity-60",
+          props.value === null && "bg-subtle",
+        )}
+      >
+        <View className="min-w-0 flex-1 gap-0.5">
+          <Text className="font-t3-medium text-sm text-foreground">
+            <T>Automatic</T>
+          </Text>
+          <Text className="text-xs text-foreground-muted">
+            <T>Uses the chat’s model or your default for new chats.</T>
+          </Text>
+        </View>
+        {props.value === null ? (
+          <SymbolView
+            name="checkmark"
+            size={14}
+            tintColorClassName="accent-foreground"
+            type="monochrome"
+          />
+        ) : null}
+      </Pressable>
+      {groups.length === 0 ? (
+        <Text className="py-4 text-center text-sm text-foreground-muted">
+          {options.length === 0 ? (
+            <T>No models are available right now.</T>
+          ) : (
+            <T>No matching models</T>
+          )}
+        </Text>
+      ) : (
+        groups.map((group) => (
+          <View key={group.providerKey} className="gap-1">
+            <View className="flex-row items-center gap-1.5 px-1 pt-1">
+              {group.models[0] ? (
+                <ProviderIcon
+                  provider={group.models[0].providerDriver}
+                  iconUrl={group.models[0].providerIconUrl}
+                  size={14}
+                />
+              ) : null}
+              <Text className="font-t3-medium text-xs text-foreground-muted">
+                {group.providerLabel}
+              </Text>
+            </View>
+            {group.models.map((option) => {
+              const selected = sameBotModel(option.selection, props.value);
+              return (
+                <Pressable
+                  key={option.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => props.onSelect(option.selection)}
+                  className={cn(
+                    "min-h-11 flex-row items-center gap-3 rounded-2xl px-3.5 py-2.5 active:opacity-60",
+                    selected && "bg-subtle",
+                  )}
+                >
+                  <Text className="min-w-0 flex-1 text-sm text-foreground" numberOfLines={1}>
+                    {option.label}
+                  </Text>
+                  {selected ? (
+                    <SymbolView
+                      name="checkmark"
+                      size={14}
+                      tintColorClassName="accent-foreground"
+                      type="monochrome"
+                    />
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
+
 function BotRoleFields(props: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId | null;
   readonly draft: BotRoleDraft;
   readonly change: (patch: Partial<BotRoleDraft>) => void;
+  readonly onPickModel: () => void;
 }) {
   const gt = useGT();
   const { draft, change } = props;
@@ -1060,6 +1316,13 @@ function BotRoleFields(props: {
           onChangeText={(role) => change({ role })}
         />
       </Field>
+      <BotModelField
+        environmentId={props.environmentId}
+        projectId={props.projectId}
+        value={draft.modelPreference ?? null}
+        mode="edit"
+        onPress={props.onPickModel}
+      />
       <Field label={gt`About`}>
         <AppTextInput
           multiline

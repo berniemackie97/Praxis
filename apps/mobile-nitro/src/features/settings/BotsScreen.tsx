@@ -321,7 +321,6 @@ export function BotsScreen() {
       environmentId,
       projectId: null,
       agentProfileId: bot.id,
-      modelPreference: bot.modelPreference,
       botChat: true,
     });
     selectSplitDetail(navigation, role, "NewChat", undefined);

@@ -1472,7 +1472,10 @@ it("takes an unsent draft along when its thread moves to another machine", () =>
   expect(store.getComposerDraft(here)).toBeNull();
 });
 
-it("moves an unsent bot chat draft into the chat another client started", async () => {
+it.each([
+  { typedThere: null, title: "moves into" },
+  { typedThere: "Typed there meanwhile", title: "stays apart from text typed in" },
+])("an unsent bot chat draft $title the chat another client started", async ({ typedThere }) => {
   resetComposerDraftStore();
   const promotion = draftPromotionHarness();
   const projectRef = scopeProjectRef(TEST_ENVIRONMENT_ID, ProjectId.make("project-chat"));
@@ -1481,6 +1484,7 @@ it("moves an unsent bot chat draft into the chat another client started", async 
   const store = useComposerDraftStore.getState();
   store.setProjectDraftThreadId(projectRef, draftId, { threadId: newBotChatThreadId("mine") });
   store.setDraftBot(draftId, { agentProfileId: iris });
+  store.setModelSelection(draftId, modelSelection(CODEX_DRIVER, "gpt-5.4"), { explicit: true });
   store.setPrompt(draftId, "Half-written message");
   const shell = (id: ThreadId) =>
     ({
@@ -1507,9 +1511,18 @@ it("moves an unsent bot chat draft into the chat another client started", async 
 
   const chat = scopeThreadRef(TEST_ENVIRONMENT_ID, newBotChatThreadId("theirs"));
   promotion.arrive(chat, shell(chat.threadId));
+  if (typedThere !== null) store.setPrompt(chat, typedThere);
   await waitForDraftHeroTransition();
+  if (typedThere !== null) {
+    expect(store.getComposerDraft(chat)?.prompt).toBe(typedThere);
+    expect(store.getComposerDraft(draftId)?.prompt).toBe("Half-written message");
+    expect(store.getDraftSession(draftId)?.promotedTo).toBeNull();
+    return;
+  }
   expect(store.getPromotedDraftRedirect(draftId)).toEqual(chat);
   expect(store.getComposerDraft(chat)?.prompt).toBe("Half-written message");
+  expect(store.getComposerDraft(chat)?.modelSelectionExplicit).toBeFalsy();
+  expect(store.getComposerDraft(chat)?.activeProvider).toBeNull();
 });
 
 describe("composerDraftStore draft promotion", () => {

@@ -120,6 +120,11 @@ export function flushRootNavigation(): void {
   if (link !== null) openAppLink(link);
 }
 
+/** Identifies the page on screen, so slow work can tell whether the user has moved on. */
+export function currentRouteKey(): string | undefined {
+  return container?.getCurrentRoute()?.key;
+}
+
 function tabsState(): NavState | undefined {
   const tabs = container?.getRootState()?.routes[0]?.state;
   return tabs === undefined ? undefined : (tabs as NavState);

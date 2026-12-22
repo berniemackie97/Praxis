@@ -50,7 +50,7 @@ import {
   forgetAcknowledgedThreadMessage,
 } from "./acknowledged-thread-messages";
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
-import { botChatThread, isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { readAgentProfiles } from "./agentProfiles";
 import { readBotsEnabled } from "./botPreferences";
 import { appAtomRegistry } from "./atom-registry";
@@ -58,6 +58,7 @@ import { restoredNewTaskDraftKey } from "./new-task-draft-key";
 import {
   clearPendingThreadCreationOutcome,
   pendingThreadCreationOutcomesAtom,
+  recordRedirectedCreation,
   recordPendingThreadCreationOutcome,
 } from "./pending-thread-creation";
 import { orchestrationEnvironment } from "./orchestration";
@@ -86,7 +87,7 @@ import {
   type ThreadOutboxCommandStage,
   type ThreadOutboxFailureAction,
 } from "./thread-outbox-model";
-import { environmentThreadShells, threadEnvironment, threadFamilies } from "./threads";
+import { botChats, environmentThreadShells, threadEnvironment, threadFamilies } from "./threads";
 import {
   appendComposerDraftAttachments,
   composerDraftsAtom,
@@ -568,6 +569,7 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
               ...(queuedMessage.creation.agentProfileId !== undefined
                 ? { agentProfileId: queuedMessage.creation.agentProfileId }
                 : {}),
+              ...(isBotChatThreadId(queuedMessage.threadId) ? { botChat: true } : {}),
             }
           : {}),
       });
@@ -1237,26 +1239,39 @@ export function createThreadOutboxDelivery(): {
         startFromOrigin: false,
       };
     }
+    // Another client may have started this bot's chat while the message waited, and may have settled
+    // it since, which leaves it out of the shell. Deliver there instead of starting a second one.
+    let redirectThreadId: QueuedThreadMessage["threadId"] | null = null;
+    if (creation.agentProfileId !== undefined && isBotChatThreadId(queuedMessage.threadId)) {
+      const identity = {
+        environmentId: queuedMessage.environmentId,
+        projectId: creation.projectId,
+        profileId: creation.agentProfileId,
+      };
+      const chat = yield* Effect.promise(() =>
+        botChats.resolve(
+          appAtomRegistry,
+          identity,
+          appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
+        ),
+      );
+      if (!isQueuedMessagePayloadCurrent(persistedMessage, deliveryRevision) || !hasAccess())
+        return;
+      if (isEditingQueuedMessage(queuedMessage.messageId)) {
+        yield* preserveUploadedAttachmentsForEditor(queuedMessage, persistedMessage);
+        return;
+      }
+      if (chat.status === "pending" || chat.status === "unavailable") return yield* retryDelivery;
+      if (chat.status === "found" && chat.threadId !== queuedMessage.threadId) {
+        redirectThreadId = chat.threadId;
+      }
+    }
     launchedCreations.set(persistedMessage.messageId, { revision: deliveryRevision, workspace });
     const { text, ...callIns } = prepareBotCallIns(
       trimMessageText(queuedMessage.text),
       readAgentProfiles(queuedMessage.environmentId),
       readBotsEnabled(),
     );
-    // If another client created this bot's DM while this first send waited offline, deliver into it.
-    const existingBotChat =
-      creation.agentProfileId !== undefined && isBotChatThreadId(queuedMessage.threadId)
-        ? botChatThread({
-            environmentId: queuedMessage.environmentId,
-            projectId: creation.projectId,
-            profileId: creation.agentProfileId,
-            threads: appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
-          })
-        : null;
-    const redirectThreadId =
-      existingBotChat !== null && existingBotChat.id !== queuedMessage.threadId
-        ? existingBotChat.id
-        : null;
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
       input:
@@ -1278,7 +1293,7 @@ export function createThreadOutboxDelivery(): {
                 ),
                 attachments: prepared.attachments,
               },
-              modelSelection: sendSettings.modelSelection,
+              // No model: the existing chat keeps its own.
               runtimeMode: sendSettings.runtimeMode,
               interactionMode: sendSettings.interactionMode,
               ...callIns,
@@ -1330,7 +1345,12 @@ export function createThreadOutboxDelivery(): {
     if (failure?.action === "restore") {
       return yield* restoreQueuedMessage(persistedMessage, failure.message);
     }
-    recordPendingThreadCreationOutcome({ kind: "delivered", message: persistedMessage });
+    // Its own thread will never exist after a redirect, so nothing may wait for that thread.
+    if (redirectThreadId === null) {
+      recordPendingThreadCreationOutcome({ kind: "delivered", message: persistedMessage });
+    } else {
+      recordRedirectedCreation(persistedMessage, redirectThreadId);
+    }
     const outcome = yield* completeQueuedMessageDelivery(
       persistedMessage,
       deliveryRevision,

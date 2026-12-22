@@ -1,6 +1,7 @@
 import { botAppearance } from "./botAppearance.ts";
 import {
   AgentProfileId,
+  ProviderInstanceId,
   EnvironmentId,
   ProjectId,
   ThreadId,
@@ -16,6 +17,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   botActivity,
   botCreation,
+  botRoleInput,
+  botRoleDraftOf,
   botColorIndex,
   botConversationThread,
   botLaunchProjectId,
@@ -30,7 +33,7 @@ import {
   toggleBotProjectId,
 } from "./botConversations.ts";
 import { botChatThread, createBotChatAtoms, newBotChatThreadId } from "./botChats.ts";
-import { EMPTY_SHELL_STATE } from "./environmentShells.ts";
+import { EMPTY_SHELL_STATE, type EnvironmentShellState } from "./environmentShells.ts";
 import { presentThreadShell } from "./models.ts";
 import type { OlderSettledPages } from "./olderSettledThreads.ts";
 import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
@@ -136,7 +139,11 @@ describe("bot chats", () => {
         frontier: status === "ready" ? null : { settledAt: "2026-01-01T00:00:00.000Z" },
         status,
       }) as unknown as OlderSettledPages;
-    const lookup = (pages: OlderSettledPages, generation = 1) =>
+    const lookup = (
+      pages: OlderSettledPages,
+      generation = 1,
+      status: EnvironmentShellState["status"] = "live",
+    ) =>
       registry.get(
         createBotChatAtoms(
           () =>
@@ -144,6 +151,7 @@ describe("bot chats", () => {
               AsyncResult.success({
                 ...EMPTY_SHELL_STATE,
                 generation,
+                status,
                 snapshot: Option.some({ threads: [] } as unknown as OrchestrationV2ShellSnapshot),
               }),
             ),
@@ -156,7 +164,26 @@ describe("bot chats", () => {
     expect(lookup(page("pending"))).toEqual({ status: "pending" });
     expect(lookup(page("failed"))).toEqual({ status: "unavailable", failedPage: 1 });
     expect(lookup(page("ready"), 0)).toEqual({ status: "pending" });
+    expect(lookup(page("ready"), 1, "cached")).toEqual({ status: "pending" });
   });
+});
+
+it("saves model and effort independently of the role and clears the preference explicitly", () => {
+  const modelPreference = {
+    instanceId: ProviderInstanceId.make("codex_work"),
+    model: "gpt-5.5",
+    options: [{ id: "reasoningEffort", value: "high" }],
+  };
+  const saved = botRoleDraftOf({ ...profile(iris, "Iris"), modelPreference });
+  const draft = {
+    ...saved,
+    modelPreference: { ...modelPreference, options: [{ id: "reasoningEffort", value: "low" }] },
+  };
+  expect(botRoleInput(draft, saved)).toEqual({ modelPreference: draft.modelPreference });
+  expect(botRoleInput({ ...draft, modelPreference: null }, draft)).toEqual({
+    modelPreference: null,
+  });
+  expect(botRoleInput({ ...draft, name: "Fern" }, draft)).toEqual({ name: "Fern" });
 });
 
 it("saves a bot without a first message and preserves starter and custom helper limits", () => {

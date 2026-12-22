@@ -5,12 +5,14 @@ import type {
   AgentProfilesUpdateInput,
   AgentSpawnPolicy,
   ProjectId,
+  ModelSelection,
   RuntimeMode,
 } from "@t3tools/contracts";
 
 /** What the settings form holds while creating or editing one profile. */
 export interface AgentProfileDraft {
   readonly profileId?: AgentProfile["id"];
+  modelPreference?: ModelSelection | null;
   name: string;
   description: string;
   instructions: string;
@@ -33,6 +35,7 @@ export const emptyAgentProfileDraft = (): AgentProfileDraft => ({
 
 export const agentProfileDraftOf = (profile: AgentProfile): AgentProfileDraft => ({
   profileId: profile.id,
+  ...(profile.modelPreference && { modelPreference: profile.modelPreference }),
   name: profile.name,
   description: profile.description ?? "",
   instructions: profile.instructions,
@@ -61,6 +64,7 @@ export function agentProfileDraftSave(draft: AgentProfileDraft): AgentProfileSav
       kind: "create",
       input: {
         name,
+        ...(draft.modelPreference && { modelPreference: draft.modelPreference }),
         instructions: draft.instructions,
         spawnPolicy: draft.spawnPolicy,
         runtimeModeCeiling: draft.runtimeModeCeiling,
@@ -74,6 +78,7 @@ export function agentProfileDraftSave(draft: AgentProfileDraft): AgentProfileSav
     kind: "update",
     input: {
       profileId: draft.profileId,
+      ...(draft.modelPreference !== undefined && { modelPreference: draft.modelPreference }),
       name,
       description: description === "" ? null : description,
       instructions: draft.instructions,

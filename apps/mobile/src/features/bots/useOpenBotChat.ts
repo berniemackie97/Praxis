@@ -3,6 +3,7 @@ import type { AgentProfileSummary, EnvironmentId, ProjectId } from "@t3tools/con
 import { useGT } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
+import { rootNavigationRef } from "../../lib/rootNavigation";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { findQueuedBotChatThreadId, threadOutboxManager } from "../../state/thread-outbox";
 import { botChats, environmentThreadShells } from "../../state/threads";
@@ -24,6 +25,9 @@ function nextRequest() {
   return ++latestOpen;
 }
 
+const routeOnScreen = () =>
+  rootNavigationRef.isReady() ? rootNavigationRef.getCurrentRoute() : undefined;
+
 /**
  * Opens a bot's one stable direct chat in a project: reuses its existing chat thread (checking
  * older settled threads when needed) or queued offline first send, reconciles any matching unsent
@@ -33,14 +37,26 @@ export function useOpenBotChat() {
   const selectDetail = useSelectWorkspaceDetail();
   const gt = useGT();
   return async (
-    bot: Pick<AgentProfileSummary, "id" | "modelPreference">,
+    bot: Pick<AgentProfileSummary, "id">,
     project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
   ): Promise<OpenBotChatResult> => {
     const request = nextRequest();
+    const startedOn = routeOnScreen();
+    const superseded = () => {
+      const current = routeOnScreen();
+      return (
+        request !== latestOpen ||
+        current?.key !== startedOn?.key ||
+        current?.params !== startedOn?.params
+      );
+    };
     const identity = { ...project, profileId: bot.id };
     // Ensure cold-start drafts and persisted outbox sends are in memory before checking or creating.
-    await Promise.all([waitForComposerDraftsLoaded(), threadOutboxManager.load()]);
-    if (request !== latestOpen) return { status: "superseded" };
+    const [outboxLoaded] = await Promise.all([
+      threadOutboxManager.load(),
+      waitForComposerDraftsLoaded(),
+    ]);
+    if (superseded()) return { status: "superseded" };
 
     const loadedThreads = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
     const liveChat = botChatThread({ ...identity, threads: loadedThreads });
@@ -60,7 +76,7 @@ export function useOpenBotChat() {
     }
 
     const lookup = await botChats.resolve(appAtomRegistry, identity, loadedThreads);
-    if (request !== latestOpen || lookup.status === "superseded") return { status: "superseded" };
+    if (superseded()) return { status: "superseded" };
     if (lookup.status === "found") {
       const threadId = lookup.threadId;
       reconcileBotChatDraftsWithThread(identity, threadId);
@@ -75,7 +91,8 @@ export function useOpenBotChat() {
     }
 
     const existingDraftKey = findBotChatDraftKey(identity);
-    if (lookup.status === "pending" || lookup.status === "unavailable") {
+    // An unread outbox may hold this chat's first message, so it cannot rule one out either.
+    if (lookup.status !== "none" || !outboxLoaded) {
       // Offline: resume an already-existing local bot-chat draft, but never speculate a new one.
       if (existingDraftKey !== null) {
         selectDetail({
@@ -99,7 +116,6 @@ export function useOpenBotChat() {
       updateComposerDraftSettings(draftKey, {
         agentProfileId: bot.id,
         botChat: true,
-        ...(bot.modelPreference === undefined ? {} : { modelSelection: bot.modelPreference }),
       });
     }
     selectDetail({

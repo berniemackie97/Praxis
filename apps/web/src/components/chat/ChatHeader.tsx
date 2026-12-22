@@ -1,11 +1,15 @@
+import { useBotModelName } from "../../agentProfiles/BotModelField";
+import { BotStudio } from "../../agentProfiles/BotStudio";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import {
   AuthOrchestrationOperateScope,
   type AgentProfileIdentity,
+  sameModelSelection,
   type EnvironmentId,
   resolveProjectKind,
   type ScopedThreadRef,
+  type AgentProfileSummary,
   type ThreadCapabilities,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -37,7 +41,7 @@ import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { readLocalApi } from "~/localApi";
-import { useProjects } from "../../state/entities";
+import { useProjects, useQuietThreadShellSelector } from "../../state/entities";
 import { useProjectIconFallbacks } from "../../state/projects";
 import { threadEnvironment } from "../../state/threads";
 import { canShareWithGuestAtom } from "./guestShareAvailability";
@@ -217,7 +221,7 @@ export const ChatHeader = memo(function ChatHeader({
       stopObserving();
     };
   }, [
-    // Title, font and rename changes resize the breadcrumb text without resizing the list, so it re-measures.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Title, font and rename changes resize the breadcrumb text without resizing the observed list.
     activeProjectName,
     activeThreadTitle,
     parentThreadLink,
@@ -425,7 +429,7 @@ export const ChatHeader = memo(function ChatHeader({
           {bot == null ? null : (
             <span
               data-bot-identity
-              className="flex min-w-0 shrink items-center gap-1.5 text-foreground"
+              className="me-2 flex min-w-0 shrink items-center gap-1.5 text-foreground"
             >
               <BotCharacter
                 size="sm"
@@ -444,24 +448,37 @@ export const ChatHeader = memo(function ChatHeader({
                     <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" />
                   </span>
                 </PopoverTrigger>
-                <PopoverPopup align="start">
+                <PopoverPopup align="start" width="md">
                   <div className="grid min-w-0 gap-2">
                     <BotStage
                       look={botAppearance(activeBot ?? { id: bot.profileId })}
                       name={bot.name}
                     />
-                    <PopoverTitle>
-                      <span className="block truncate">{bot.name}</span>
-                    </PopoverTitle>
+                    <div className="flex min-w-0 items-center justify-between gap-2">
+                      <PopoverTitle>
+                        <span className="block truncate">{bot.name}</span>
+                      </PopoverTitle>
+                      {activeBot && (
+                        <BotStudio
+                          environmentId={activeThreadEnvironmentId}
+                          profile={activeBot}
+                          projectId={activeProject?.id ?? null}
+                          trigger="edit"
+                        />
+                      )}
+                    </div>
                     {activeBot?.description ? (
                       <p className="text-sm break-words text-muted-foreground">
                         {activeBot.description}
                       </p>
                     ) : null}
+                    {activeBot && <BotChatModels threadRef={activeThreadRef} profile={activeBot} />}
                     <div className="flex flex-wrap gap-1.5">
-                      <Badge variant="outline" size="sm">
-                        {gt`Depth ${{ number: bot.depth }}`}
-                      </Badge>
+                      {bot.depth > 0 && (
+                        <Badge variant="outline" size="sm">
+                          {gt`Depth ${{ number: bot.depth }}`}
+                        </Badge>
+                      )}
                       <span className="inline-flex">
                         <Badge variant="outline" size="sm">
                           {bot.toolAccess === undefined
@@ -475,17 +492,19 @@ export const ChatHeader = memo(function ChatHeader({
                               )}`}
                         </Badge>
                       </span>
-                      <span className="inline-flex">
-                        <Badge variant="outline" size="sm">
-                          {gt`${plural(
-                            { count: botChildCount },
-                            {
-                              one: part`${{ count: botChildCount }} child`,
-                              other: part`${{ count: botChildCount }} children`,
-                            },
-                          )}`}
-                        </Badge>
-                      </span>
+                      {botChildCount > 0 && (
+                        <span className="inline-flex">
+                          <Badge variant="outline" size="sm">
+                            {gt`${plural(
+                              { count: botChildCount },
+                              {
+                                one: part`${{ count: botChildCount }} child`,
+                                other: part`${{ count: botChildCount }} children`,
+                              },
+                            )}`}
+                          </Badge>
+                        </span>
+                      )}
                     </div>
                   </div>
                 </PopoverPopup>
@@ -610,3 +629,34 @@ export const ChatHeader = memo(function ChatHeader({
     </div>
   );
 });
+
+function BotChatModels({
+  threadRef,
+  profile,
+}: {
+  threadRef: ScopedThreadRef;
+  profile: AgentProfileSummary;
+}) {
+  const current = useQuietThreadShellSelector(threadRef, (shell) => shell?.modelSelection);
+  const display = useBotModelName(threadRef.environmentId);
+  const preference = profile.modelPreference;
+  if (!current) return null;
+  return (
+    <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 border-y py-2 text-xs">
+      {(!preference || !sameModelSelection(current, preference)) && (
+        <>
+          <dt className="text-muted-foreground">
+            <T>This chat</T>
+          </dt>
+          <dd className="text-end wrap-anywhere">{display(current, true)}</dd>
+        </>
+      )}
+      <dt className="text-muted-foreground">
+        <T>Bot model</T>
+      </dt>
+      <dd className="text-end wrap-anywhere">
+        {preference ? display(preference, true) : <T>Automatic</T>}
+      </dd>
+    </dl>
+  );
+}

@@ -12,6 +12,7 @@ import { AppBar, type AppBarMenu, type AppBarMenuItem } from "../../components/u
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import {
+  CommonActions,
   StackActions,
   useIsFocused,
   useNavigation,
@@ -55,7 +56,10 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useConnectionsReady, workspaceConnections } from "../../state/workspace";
 import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../state/shell";
 import { restoredNewTaskDraftKey } from "../../state/new-task-draft-key";
-import { clearPendingThreadCreationOutcome } from "../../state/pending-thread-creation";
+import {
+  clearPendingThreadCreationOutcome,
+  redirectedCreationsAtom,
+} from "../../state/pending-thread-creation";
 import { recoverFailedThreadDraft } from "../../state/recover-failed-thread-draft";
 import { useEnvironmentQuery } from "../../state/query";
 import { dismissGitActionResult, useGitActionProgress } from "../../state/use-vcs-action-state";
@@ -104,7 +108,7 @@ import {
 } from "../terminal/terminalLaunchContext";
 import type { ThreadDetailScreenProps } from "./ThreadDetailScreen";
 import { ThreadScreenBinding, ThreadScreenFallback, ThreadScreenHost } from "./ThreadScreenHost";
-import { draftRouteIdentity } from "./thread-route-state";
+import { draftRouteIdentity, submittedThreadParams } from "./thread-route-state";
 import { NewTaskDraftRouteScreen, type NewTaskDraftRouteParams } from "./NewTaskDraftRouteScreen";
 import { GitOverviewSheet } from "./git/GitOverviewSheet";
 import { ThreadAgentsSheet, useThreadHasSubagents } from "./ThreadAgentsSheet";
@@ -537,6 +541,14 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     setProvenReopening(reopening);
   }
   const reopenedUnproven = reopening !== null && provenReopening !== reopening;
+  const redirectedTo = useAtomValue(redirectedCreationsAtom)[routeThreadKey ?? ""];
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the outbox delivered this bot chat's first message into another thread, so this route's own thread will never exist
+  useEffect(() => {
+    if (redirectedTo === undefined || environmentId === null) return;
+    navigation.dispatch(
+      CommonActions.setParams(submittedThreadParams(environmentId, redirectedTo)),
+    );
+  }, [redirectedTo, environmentId, navigation]);
   const removedByShell = useShellRemovedThread(
     environmentId,
     threadIdRaw === null ? null : ThreadId.make(threadIdRaw),

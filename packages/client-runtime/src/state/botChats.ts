@@ -129,22 +129,22 @@ export function createBotChatAtoms<E>(
         if (settled !== null) return { status: "found", threadId: settled.id };
         if (pages.status === "pending") return { status: "pending" };
         if (pages.status === "failed") return { status: "unavailable", failedPage: count };
-        if (pages.frontier === null) return { status: "none" };
+        // Offline, the shell can miss a chat another device has started since.
+        if (pages.frontier === null)
+          return { status: state.status === "live" ? "none" : "pending" };
       }
     }).pipe(Atom.withLabel(`environment-bot-chat:${key}`));
   });
 
   const lookup = (identity: BotChatIdentity) =>
     lookupAtom(JSON.stringify([identity.environmentId, identity.projectId, identity.profileId]));
-  let latest = 0;
   return {
     lookupAtom: lookup,
     async resolve(
       registry: AtomRegistry.AtomRegistry,
       identity: BotChatIdentity,
       threads: ReadonlyArray<EnvironmentThreadShell>,
-    ): Promise<BotChatLookup | { readonly status: "superseded" }> {
-      const request = ++latest;
+    ): Promise<BotChatLookup> {
       const loaded = botChatThread({ ...identity, threads });
       if (loaded) return { status: "found", threadId: loaded.id };
       const atom = lookup(identity);
@@ -162,7 +162,7 @@ export function createBotChatAtoms<E>(
         current = registry.get(atom);
       }
       if (current.status !== "pending") return current;
-      const result = await Effect.runPromise(
+      return Effect.runPromise(
         AtomRegistry.toStream(registry, atom).pipe(
           Stream.filter((value) => value.status !== "pending"),
           Stream.runHead,
@@ -171,7 +171,6 @@ export function createBotChatAtoms<E>(
           Effect.map(Option.getOrElse(() => ({ status: "unavailable" }) as const)),
         ),
       );
-      return request === latest ? result : { status: "superseded" };
     },
   };
 }

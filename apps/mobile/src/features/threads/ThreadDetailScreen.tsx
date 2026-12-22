@@ -375,6 +375,9 @@ export interface ThreadDetailScreenProps {
   readonly onSendCommand: (text: string) => Promise<MessageId | null>;
   readonly onReconnectEnvironment: () => void;
   readonly canSwitchThreadProvider: boolean;
+  /** When set, the bot profile pins the model on first send so the draft picker cannot override it. */
+  readonly modelLockedByBot?: string | null;
+  readonly botModelUnavailable?: boolean;
   readonly onRespondToApproval: ApprovalResponder;
   readonly onSelectUserInputOption: (
     requestId: RuntimeRequestId,
@@ -2404,6 +2407,8 @@ function ThreadDetailBody(
                         onSendMessage={handleSendMessage}
                         onShowUsageLimits={showUsageLimits}
                         canSwitchProvider={props.canSwitchThreadProvider}
+                        modelLockedByBot={props.modelLockedByBot ?? null}
+                        botModelUnavailable={props.botModelUnavailable === true}
                         onHeightChange={handleComposerHeightChange}
                         onEditorFocusChange={handleOwnedInputFocusChange}
                       />

@@ -1,3 +1,4 @@
+import { BotStudio } from "../../agentProfiles/BotStudio";
 import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
 import { BotCharacter } from "../../agentProfiles/BotCharacter";
@@ -281,13 +282,16 @@ export function DraftHeroHeadline({
           look={botAppearance(bot)}
           watchComposer
         />
-        <h1 className="max-w-full truncate text-2xl font-semibold tracking-tight">{bot.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          <T>Direct chat</T>
+        <div className="flex max-w-full items-center gap-1">
+          <h1 className="truncate text-2xl font-semibold tracking-tight">{bot.name}</h1>
+          {activeProjectRef && <BotStudio trigger="edit" profile={bot} {...activeProjectRef} />}
+        </div>
+        <p className="max-w-full truncate text-sm text-muted-foreground">
+          {role || gt`Direct chat`}
           {resolvedProjectTitle ? <> · {resolvedProjectTitle}</> : null}
         </p>
-        {about || role ? (
-          <p className="line-clamp-3 text-sm break-words text-foreground/85">{about || role}</p>
+        {about ? (
+          <p className="line-clamp-3 text-sm break-words text-foreground/85">{about}</p>
         ) : null}
         <p className="text-xs text-muted-foreground">
           <T>Other tasks keep running in their own threads.</T>

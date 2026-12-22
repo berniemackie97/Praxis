@@ -354,6 +354,7 @@ export function SettingsBotsRouteScreen() {
           requestId: `bot:${bot.id}:${Date.now()}`,
           environmentId: String(environmentId),
           agentProfileId: String(bot.id),
+          botChat: true,
         },
       },
     });

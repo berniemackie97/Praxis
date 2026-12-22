@@ -1,3 +1,4 @@
+import { BotModelField } from "./BotModelField";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
@@ -172,7 +173,7 @@ export function BotStudioEditor({
     const input: AgentProfilesUpdateInput = {
       profileId: profile.id,
       ...(lookChanged ? { appearance: look } : {}),
-      ...(roleChanged ? botRoleInput(draft) : {}),
+      ...(roleChanged ? botRoleInput(draft, saved) : {}),
     };
     setBusy(true);
     const done = await update(input);
@@ -269,7 +270,16 @@ export function BotStudioEditor({
                   {error === null ? <T>Loading…</T> : null}
                 </p>
               ) : (
-                <Role draft={draft} change={(patch) => setDraft({ ...draft, ...patch })} />
+                <div className="grid min-w-0 content-start gap-3">
+                  <Role draft={draft} change={(patch) => setDraft({ ...draft, ...patch })} />
+                  <BotModelField
+                    environmentId={environmentId}
+                    projectId={projectId ?? profile.projectIds[0] ?? null}
+                    value={draft.modelPreference}
+                    onChange={(modelPreference) => setDraft({ ...draft, modelPreference })}
+                    disabled={busy}
+                  />
+                </div>
               )}
               {error ? (
                 <p role="alert" className="text-destructive">
@@ -516,7 +526,6 @@ function Design(props: {
               void start(scopeProjectRef(props.environmentId, projectId), {
                 bot: {
                   profileId: profile.id,
-                  ...(profile.modelPreference ? { modelSelection: profile.modelPreference } : {}),
                 },
                 prompt: gt`Design a look that suits you and set it.`,
               });
@@ -641,10 +650,7 @@ function Role(props: {
         />
 
         <p className="text-xs text-muted-foreground">
-          <T>
-            Threads that already started keep the instructions they began with. Projects, model and
-            permissions are in Settings → Agent profiles.
-          </T>
+          <T>Existing chats keep their model and instructions.</T>
         </p>
       </div>
     </div>

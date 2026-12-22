@@ -1,3 +1,6 @@
+import { useQuietThreadShellSelector } from "../../state/entities";
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { BotLaunchModel } from "~/agentProfiles/BotModelField";
 import { copySnapshot } from "./copySnapshot";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -153,6 +156,7 @@ import {
   composerDraftHasNonPromptContent,
   composerDraftHasUserContent,
   composerTargetKey,
+  isSameModel,
   readComposerDraftPrompt,
   resolveLiveComposerDraftTarget,
   useComposerDraftStore,
@@ -360,7 +364,7 @@ import { PastedSecretChips } from "./PastedSecretChips";
 import { AddSecretDialog } from "./AddSecretDialog";
 import { useAtomValue } from "@effect/atom-react";
 import { BotPicker, InvitedBots } from "~/agentProfiles/BotPicker";
-import { useBotShortcutsShown } from "~/agentProfiles/botPreferences";
+import { useBotsEnabled, useBotShortcutsShown } from "~/agentProfiles/botPreferences";
 import { useAgentProfilesList } from "~/agentProfiles/useAgentProfilesList";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -1278,6 +1282,25 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     supportsAttachmentUploads,
   ]);
 
+  const botShortcuts = useBotShortcutsShown();
+  const liveBotProfiles = useAgentProfilesList(environmentId);
+  // Only bots that may work in this project are offered; a project-less draft sees global bots
+  // only, and the server enforces the same rule.
+  const botProfiles = liveBotProfiles.filter((profile) =>
+    isAgentProfileEligibleInProject(profile, activeProjectId),
+  );
+  const draftBotId = useComposerDraftStore((store) =>
+    draftId ? store.getComposerDraft(draftId)?.agentProfileId : undefined,
+  );
+  const draftBot = draftBotId ? botProfiles.find((p) => p.id === draftBotId) : undefined;
+  const launchModel = draftBot?.modelPreference;
+  const [botsEnabled] = useBotsEnabled();
+  const directChat = botsEnabled && !!activeThreadId && isBotChatThreadId(activeThreadId);
+  const currentBotName = useQuietThreadShellSelector(
+    directChat && !draftId ? routeThreadRef : null,
+    (shell) => shell?.source.agentProfile?.name,
+  );
+  const recipient = botsEnabled ? (draftBot?.name ?? currentBotName) : undefined;
   const {
     providerInstanceEntries,
     selectedProviderEntry,
@@ -1290,6 +1313,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedModel,
     composerProviderState,
   } = useComposerProviderModel({
+    launchModel,
     providerStatuses,
     settings,
     activeProjectId,
@@ -1366,6 +1390,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const sendDisabledReason =
     externalSendDisabledReason ??
+    (draftBotId && !draftBot ? gt`Bot unavailable` : null) ??
+    (launchModel &&
+    !providerCatalogPending &&
+    (selectedInstanceId !== launchModel.instanceId ||
+      !isSameModel({ providers: providerStatuses, selectedProvider, settings }, launchModel, {
+        instanceId: selectedInstanceId,
+        model: selectedModel,
+      }))
+      ? gt`Bot model unavailable`
+      : null) ??
     (multipleModelSelections?.length === 0 ? gt`Select at least one model.` : null) ??
     (activePendingProgress
       ? attachmentBlockReason
@@ -1444,19 +1478,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const [isDragOverComposer, setIsDragOverComposer] = useState(false);
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
-  const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
-  const botShortcuts = useBotShortcutsShown();
-  const liveBotProfiles = useAgentProfilesList(environmentId);
-  // Only bots that may work in this project are offered; a project-less draft sees global bots
-  // only, and the server enforces the same rule.
-  const botProfiles = liveBotProfiles.filter((profile) =>
-    isAgentProfileEligibleInProject(profile, activeProjectId),
+  const [openPicker, setOpenPicker] = useState<"bot" | "chat" | null>(null);
+  const pickerTarget = launchModel ? "bot" : "chat";
+  const isComposerModelPickerOpen = openPicker === pickerTarget;
+  const setIsComposerModelPickerOpen = useStableCallback((open: boolean) =>
+    setOpenPicker(open ? pickerTarget : null),
   );
-  const draftBotId = useComposerDraftStore((store) =>
-    draftId ? store.getComposerDraft(draftId)?.agentProfileId : undefined,
-  );
-  const draftBot =
-    botShortcuts && draftBotId ? botProfiles.find((p) => p.id === draftBotId) : undefined;
   const isMobileViewport = useMediaQuery("max-sm");
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const hasSoftwareKeyboard = useHasSoftwareKeyboard();
@@ -3410,8 +3437,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerControlsHidden = showInlineRestingControls && !restingControlsVisible;
   // Popovers and menus stack above app modals, so one left open would cover Settings or Usage.
   const composerMenusClosed = composerControlsHidden || hiddenThread || speechInput.freezesEditor;
-  if (composerMenusClosed && isComposerModelPickerOpen) {
-    setIsComposerModelPickerOpen(false);
+  if (openPicker && (composerMenusClosed || !isComposerModelPickerOpen)) {
+    setOpenPicker(null);
   }
   const collapsedComposerImagePreviews =
     standaloneComposerImages.length > 0 ? (
@@ -3476,7 +3503,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onAddProvider={canAddProvider ? openAddProvider : undefined}
         providerCatalogPending={providerCatalogPending}
         isSendBusy={isSendBusy}
-        multipleModelsEnabled={routeKind === "draft" && supportsMultipleModels}
+        directChat={directChat}
+        botModelControl={
+          draftBotId && !draftBot ? (
+            <span className="truncate px-2 text-xs text-muted-foreground">{gt`Bot unavailable`}</span>
+          ) : launchModel && draftBot ? (
+            <BotLaunchModel
+              environmentId={environmentId}
+              projectId={activeProjectId}
+              profile={draftBot}
+              open={isComposerModelPickerOpen}
+              setOpen={setIsComposerModelPickerOpen}
+              disabled={isSendBusy}
+            />
+          ) : null
+        }
+        multipleModelsEnabled={routeKind === "draft" && !draftBotId && supportsMultipleModels}
         multipleModelSelections={multipleModelSelections}
         onMultipleModelSelectionsChange={handleMultipleModelSelectionsChangeStable}
         selectedModelSelection={selectedModelSelection}
@@ -5147,6 +5189,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             !isComposerCollapsedMobile &&
             prompt.includes("@") ? (
               <InvitedBots
+                environmentId={environmentId}
                 profiles={botProfiles}
                 prompt={prompt}
                 target={scopedThreadKey(routeThreadRef)}
@@ -5386,8 +5429,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             : showProviderUnavailable
                               ? gt`Enable a provider in Settings to send a message`
                               : (offeredPromptSuggestion ??
-                                (draftBot
-                                  ? gt`Message ${{ name: draftBot.name }}…`
+                                (recipient
+                                  ? gt`Message ${{ name: recipient }}…`
                                   : m(DEFAULT_COMPOSER_PLACEHOLDER)))
                     }
                     placeholderSuffix={

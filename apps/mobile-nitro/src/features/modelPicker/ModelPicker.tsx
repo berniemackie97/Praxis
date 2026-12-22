@@ -49,6 +49,7 @@ import {
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { useViewControllerSize } from "../../navigation/createSheetStackNavigator.tsx";
+import { useBotProfile } from "../../state/agentProfiles.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import {
   defaultNewThreadModel,
@@ -123,22 +124,33 @@ export function useThreadPicks(ref: ThreadRef | null) {
   const config = useAtomValue(serverEnvironment.configValueAtom(ref?.environmentId ?? null));
   // A new-thread draft has no shell yet: its project and defaults stand in.
   const draft = useAtomValue(newChatDraftAtom);
-  const draftProjectId =
-    shell === null && draft !== null && draft.threadId === ref?.threadId ? draft.projectId : null;
+  const isActiveDraft =
+    shell === null &&
+    draft !== null &&
+    ref !== null &&
+    draft.threadId === ref.threadId &&
+    draft.environmentId === ref.environmentId;
+  const draftProjectId = isActiveDraft ? draft.projectId : null;
+  const draftProfileId = isActiveDraft ? draft.agentProfileId : undefined;
+  const draftBot = useBotProfile(ref?.environmentId ?? null, draftProfileId);
+  const botUnavailable = draftProfileId !== undefined && draftBot === null;
+  const pinnedBotModel = draftBot?.modelPreference ?? null;
   const projectId = shell?.projectId ?? draftProjectId;
   const project = useAtomValue(
     ref && projectId
       ? environmentProjects.projectAtom({ environmentId: ref.environmentId, projectId })
       : NO_PROJECT,
   );
-  const selection: ModelSelection | null =
-    settings.modelSelection ??
-    (shell
-      ? resolveUnstartedThreadModelSelection(shell, config?.providers ?? [], () =>
-          defaultNewThreadModel(config, project),
-        )
-      : null) ??
-    (draftProjectId ? defaultNewThreadModel(config, project) : null);
+  const selection: ModelSelection | null = botUnavailable
+    ? null
+    : (pinnedBotModel ??
+      settings.modelSelection ??
+      (shell
+        ? resolveUnstartedThreadModelSelection(shell, config?.providers ?? [], () =>
+            defaultNewThreadModel(config, project),
+          )
+        : null) ??
+      (draftProjectId ? defaultNewThreadModel(config, project) : null));
   const options = buildModelOptions(config, selection, projectId);
   const current = findModelOption(config, options, selection);
   return {
@@ -147,6 +159,8 @@ export function useThreadPicks(ref: ThreadRef | null) {
     options,
     selection,
     current,
+    pinnedByBot: pinnedBotModel !== null ? (draftBot?.name ?? null) : null,
+    botUnavailable,
     runtimeMode:
       settings.runtimeMode ??
       shell?.runtimeMode ??
@@ -160,12 +174,23 @@ const NO_SETTINGS = Atom.make<ComposerSettings>({});
 /** What the composer chip shows: the model's short name and its reasoning effort. */
 export function useModelSummary(ref: ThreadRef) {
   const m = useMessages();
-  const { current, selection } = useThreadPicks(ref);
+  const { current, selection, pinnedByBot, botUnavailable } = useThreadPicks(ref);
+  if (botUnavailable) {
+    return {
+      driver: null,
+      label: m(msg("Bot unavailable")),
+      effortLabel: null,
+      pinnedByBot: null,
+      botUnavailable: true,
+    };
+  }
   const effort = optionDescriptors(current, selection).find(isReasoningSelect);
   return {
     driver: current?.driver ?? null,
     label: current?.shortName ?? selection?.model ?? m(msg("Model")),
     effortLabel: getProviderOptionCurrentLabel(effort, selection),
+    pinnedByBot,
+    botUnavailable: false,
   };
 }
 
@@ -646,6 +671,9 @@ function ModelPickerContent() {
   const selection = draftTarget ? draftTarget.selection : threadPicks.selection;
   const current = draftTarget ? draftCurrent : threadPicks.current;
   const runtimeMode = draftTarget ? draftTarget.runtimeMode : threadPicks.runtimeMode;
+  const pinnedByBot = draftTarget ? null : threadPicks.pinnedByBot;
+  const botUnavailable = draftTarget ? false : threadPicks.botUnavailable;
+  const modelLocked = pinnedByBot !== null || botUnavailable;
 
   const favorites = resolveModelPreferences(config?.settings ?? DEFAULT_SERVER_SETTINGS).favorites;
   const providers = config?.providers ?? [];
@@ -694,7 +722,7 @@ function ModelPickerContent() {
       }))
     : filtered;
 
-  const descriptors = optionDescriptors(current, selection);
+  const descriptors = modelLocked ? [] : optionDescriptors(current, selection);
   const runtimeModes = RUNTIME_MODE_CHOICES.filter(
     (choice) =>
       (current?.supportedRuntimeModes === undefined ||
@@ -724,6 +752,7 @@ function ModelPickerContent() {
     actionsRef.current = {
       selectRail: (id) => appAtomRegistry.set(railAtom, id),
       selectModel: (key) => {
+        if (modelLocked) return;
         const option = options.find((candidate) => candidate.key === key);
         if (!option || target === null) return;
         if (key !== current?.key) applySelection(option.selection);
@@ -754,6 +783,7 @@ function ModelPickerContent() {
         });
       },
       setOption: (id, value) => {
+        if (modelLocked) return;
         if (selection) applySelection(withOption(selection, id, value));
       },
       setRuntimeMode: (mode) => {
@@ -931,6 +961,60 @@ function ModelPickerContent() {
   }, [mainDataSource, mainItems]);
 
   if (target === null) return null;
+
+  if (modelLocked) {
+    const lockedOptionsState: OptionsState = {
+      ...optionsState,
+      showModelSubtitle: !botUnavailable && optionsState.currentModelLabel !== null,
+    };
+    return (
+      <ActionsContext.Provider value={actionsRef}>
+        <OptionsContext.Provider value={lockedOptionsState}>
+          <View
+            layout={{
+              flex: 1,
+              paddingTop: insets.top + 12,
+              paddingLeft: insets.left + 10,
+              paddingRight: insets.right + 10,
+              gap: 12,
+            }}
+            style={{ background: theme.screen }}
+          >
+            <View
+              layout={{
+                marginLeft: 10,
+                marginRight: 10,
+                paddingLeft: 14,
+                paddingRight: 14,
+                paddingTop: 12,
+                paddingBottom: 12,
+                gap: 4,
+              }}
+              style={{
+                background: theme.groupedCard,
+                cornerRadius: 16,
+                cornerCurve: "continuous",
+              }}
+            >
+              <Text fontSize={14} fontWeight="medium" color={theme.foreground}>
+                {botUnavailable
+                  ? m(msg("Bot unavailable"))
+                  : m(msg`Model set by ${{ name: pinnedByBot ?? "" }}`)}
+              </Text>
+              {pinnedByBot === null ? null : (
+                <Text fontSize={12} color={theme.muted} numberOfLines={0}>
+                  {m(
+                    msg`Edit ${{ name: pinnedByBot }} to change its model or switch it to Automatic.`,
+                  )}
+                </Text>
+              )}
+            </View>
+            <OptionsCardView state={lockedOptionsState} bottomInset={bottomInset} />
+          </View>
+        </OptionsContext.Provider>
+      </ActionsContext.Provider>
+    );
+  }
 
   const dividerColor = themeColorWithAlpha(
     theme.foreground,

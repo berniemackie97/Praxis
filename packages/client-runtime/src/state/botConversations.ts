@@ -9,6 +9,8 @@ import {
   type AgentProfilesCreateInput,
   AGENT_PROFILE_DESCRIPTION_MAX_LENGTH,
   type EnvironmentId,
+  type ModelSelection,
+  sameModelSelection,
   type ScopedProjectRef,
   type ProjectId,
 } from "@t3tools/contracts";
@@ -237,6 +239,7 @@ function botDescriptionOf(role: string, about: string): string {
 
 /** A bot's name, job and instructions while someone edits them. */
 export interface BotRoleDraft {
+  readonly modelPreference?: ModelSelection | null;
   readonly name: string;
   readonly role: string;
   readonly about: string;
@@ -283,6 +286,7 @@ export function botCreation(input: {
     name,
     description: botDescriptionOf(role, job),
     instructions: job,
+    ...(draft.modelPreference ? { modelPreference: draft.modelPreference } : {}),
     projectIds: projectId === null ? [] : [projectId],
     spawnPolicy: input.fromStarter
       ? { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 }
@@ -292,14 +296,28 @@ export function botCreation(input: {
 }
 
 export function botRoleDraftOf(
-  profile: Pick<AgentProfile, "name" | "description" | "instructions">,
+  profile: Pick<AgentProfile, "name" | "description" | "instructions" | "modelPreference">,
 ): BotRoleDraft {
   const { role, about } = botRole(profile.description);
-  return { name: profile.name, role: role ?? "", about, instructions: profile.instructions };
+  return {
+    modelPreference: profile.modelPreference ?? null,
+    name: profile.name,
+    role: role ?? "",
+    about,
+    instructions: profile.instructions,
+  };
+}
+
+export function sameBotModel(
+  left: ModelSelection | null | undefined,
+  right: ModelSelection | null | undefined,
+) {
+  return left && right ? sameModelSelection(left, right) : !left && !right;
 }
 
 export function sameBotRoleDraft(left: BotRoleDraft, right: BotRoleDraft): boolean {
   return (
+    sameBotModel(left.modelPreference, right.modelPreference) &&
     left.name === right.name &&
     left.role === right.role &&
     left.about === right.about &&
@@ -308,12 +326,17 @@ export function sameBotRoleDraft(left: BotRoleDraft, right: BotRoleDraft): boole
 }
 
 /** The part of a profile update that saves a role draft. */
-export function botRoleInput(draft: BotRoleDraft) {
+export function botRoleInput(draft: BotRoleDraft, saved: BotRoleDraft) {
   const description = botDescriptionOf(draft.role, draft.about);
   return {
-    name: draft.name.trim(),
-    description: description === "" ? null : description,
-    instructions: draft.instructions,
+    ...(sameBotModel(draft.modelPreference, saved.modelPreference)
+      ? {}
+      : { modelPreference: draft.modelPreference ?? null }),
+    ...(draft.name !== saved.name ? { name: draft.name.trim() } : {}),
+    ...(draft.role !== saved.role || draft.about !== saved.about
+      ? { description: description || null }
+      : {}),
+    ...(draft.instructions !== saved.instructions ? { instructions: draft.instructions } : {}),
   };
 }
 

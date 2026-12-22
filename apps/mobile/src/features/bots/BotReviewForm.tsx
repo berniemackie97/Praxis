@@ -30,7 +30,11 @@ export function useBotDetail(runtimeMode: RuntimeMode) {
   return (bot: AgentProfileSummary) => {
     const mode = narrowRuntimeMode(runtimeMode, bot.runtimeModeCeiling);
     const label = RUNTIME_MODE_CHOICES.find((choice) => choice.mode === mode)?.label;
-    return [bot.modelPreference?.model ?? gt`Thread model`, label === undefined ? "" : m(label)]
+    const modelLabel =
+      bot.modelPreference === undefined
+        ? gt`Thread model`
+        : gt`${{ model: bot.modelPreference.model }} · Bot model`;
+    return [modelLabel, label === undefined ? "" : m(label)]
       .filter((text) => text !== "")
       .join(" · ");
   };

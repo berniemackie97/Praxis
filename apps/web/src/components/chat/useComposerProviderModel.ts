@@ -37,6 +37,7 @@ export function useComposerProviderModel(
     readonly projectModelSelection: ModelSelection | null | undefined;
     readonly promptInjectionState: ReturnType<typeof getComposerPromptInjectionState>;
     readonly threadStarted: boolean;
+    readonly launchModel: ModelSelection | undefined;
   },
 ) {
   const {
@@ -52,7 +53,16 @@ export function useComposerProviderModel(
     lockedInstanceId,
     threadStarted,
   } = input;
-  const draftModelState = useComposerDraftModelState(threadRef);
+  const stored = useComposerDraftModelState(threadRef);
+  // Launch uses the live bot preference. Keep it out of the draft so clearing it restores the user's pick.
+  const pin = input.launchModel;
+  const draftModelState = pin
+    ? {
+        activeProvider: pin.instanceId,
+        modelSelectionByProvider: { [pin.instanceId]: pin },
+        modelSelectionExplicit: true,
+      }
+    : stored;
   const providerInstanceEntries: ReadonlyArray<ProviderInstanceEntry> = providerInstanceEntriesFor(
     providerStatuses,
     settings,

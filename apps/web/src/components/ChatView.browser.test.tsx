@@ -1505,6 +1505,7 @@ it("bot invitations keep the project thread, draft and open diff", async () => {
       profiles: [
         {
           id: "profile:fern",
+          modelPreference: { instanceId: "codex", model: "gpt-5.5" },
           name: "Fern",
           description: "Review the code.",
           depth: 0,
@@ -1569,6 +1570,7 @@ it("bot invitations keep the project thread, draft and open diff", async () => {
     ),
   );
   await click("Message Fern");
+  await expect.element(page.getByRole("button", { name: /Bot GPT-5.5/ })).toBeVisible();
   await expect
     .element(page.getByText("Other tasks keep running in their own threads."))
     .toBeVisible();
@@ -1583,6 +1585,7 @@ it("bot invitations keep the project thread, draft and open diff", async () => {
   expect(launch.calls[0]).toMatchObject({
     threadId: expect.stringMatching(/^bot-chat-/),
     agentProfileId: agentProfile.profileId,
+    modelSelection: { instanceId: "codex", model: "gpt-5.5" },
     initialMessage: { text: "How do you review changes?" },
   });
   expect(

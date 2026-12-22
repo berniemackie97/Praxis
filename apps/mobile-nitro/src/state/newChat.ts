@@ -19,7 +19,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 
 import { buildModelOptions, findModelOption } from "../features/modelPicker/modelOptions.ts";
@@ -45,6 +45,7 @@ import {
   waitForComposerDraftsLoaded,
 } from "./composerDrafts.ts";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { agentProfileAtoms, readAgentProfiles } from "./agentProfiles.ts";
 import { readPreferences, savePreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";
@@ -365,7 +366,6 @@ export function beginNewChatWithBot(input: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId | null;
   readonly agentProfileId: AgentProfileId;
-  readonly modelPreference?: ModelSelection | undefined;
   readonly botChat?: boolean | undefined;
 }): NewChatDraft {
   if (input.botChat === true && input.projectId !== null) {
@@ -388,12 +388,6 @@ export function beginNewChatWithBot(input: {
     projectId: input.projectId,
     agentProfileId: input.agentProfileId,
   };
-  if (input.modelPreference !== undefined) {
-    appAtomRegistry.set(
-      composerSettingsAtom({ environmentId: input.environmentId, threadId: draft.threadId }),
-      { modelSelection: input.modelPreference },
-    );
-  }
   appAtomRegistry.set(newChatDraftAtom, draft);
   return draft;
 }
@@ -407,11 +401,13 @@ export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): v
   // A pull request or direct bot chat belongs to the project it opened on; a bot belongs to its environment.
   const sameProject =
     sameEnvironment && (patch.projectId === undefined || patch.projectId === current.projectId);
+  // Settings can open a direct chat before it has a project; the first pick completes it.
+  const keepsBotChat = sameProject || (sameEnvironment && current.projectId === null);
   appAtomRegistry.set(newChatDraftAtom, {
     ...rest,
     ...(sameProject && pullRequestReference !== undefined ? { pullRequestReference } : {}),
     ...(sameEnvironment && agentProfileId !== undefined ? { agentProfileId } : {}),
-    ...(sameProject && botChat !== undefined ? { botChat } : {}),
+    ...(keepsBotChat && botChat !== undefined ? { botChat } : {}),
     ...patch,
   });
 }
@@ -504,7 +500,28 @@ export async function startNewChat(input: {
   const settings = appAtomRegistry.get(
     composerSettingsAtom({ environmentId, threadId: draft.threadId }),
   );
-  const modelSelection = settings.modelSelection ?? defaultNewThreadModel(config, project);
+  // A bot profile with a pinned model enforces that model at first send.
+  const liveProfiles =
+    draft.agentProfileId === undefined
+      ? null
+      : appAtomRegistry.get(agentProfileAtoms.profiles(environmentId));
+  const draftBot =
+    draft.agentProfileId === undefined
+      ? undefined
+      : readAgentProfiles(environmentId).find(
+          (profile) => profile.id === draft.agentProfileId && profile.archivedAt == null,
+        );
+  if (
+    draft.agentProfileId !== undefined &&
+    liveProfiles !== null &&
+    AsyncResult.isSuccess(liveProfiles) &&
+    draftBot === undefined
+  ) {
+    return { failure: mNow(msg("Bot unavailable")) };
+  }
+  const pinnedBotModel = draftBot?.modelPreference;
+  const modelSelection =
+    pinnedBotModel ?? settings.modelSelection ?? defaultNewThreadModel(config, project);
   if (modelSelection === null) {
     return { failure: mNow(msg("No model is available on this environment.")) };
   }
@@ -575,6 +592,19 @@ export async function startNewChat(input: {
       failure: mNow(msg("The task could not be saved to the outbox.")),
       discardDraft: outcome === "removed",
     };
+  }
+  // Drop any draft-level model override on pinned bot drafts so message two keeps the pinned model.
+  if (pinnedBotModel !== undefined) {
+    for (const targetThreadId of threadId === draft.threadId
+      ? [threadId]
+      : [draft.threadId, threadId]) {
+      const atom = composerSettingsAtom({ environmentId, threadId: targetThreadId });
+      const current = appAtomRegistry.get(atom);
+      if (current.modelSelection !== undefined) {
+        const { modelSelection: _staleModel, ...rest } = current;
+        appAtomRegistry.set(atom, rest);
+      }
+    }
   }
   if (!appAtomRegistry.get(unsentNewChatsReadyAtom)) void restoreUnsentNewChats();
   armLiveActivityForLocalWork({
