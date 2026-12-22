@@ -11,6 +11,10 @@ import {
   type AgentProfileSpawnError,
   AgentProfileStoreError,
   agentProfileNameKey,
+  BotOrganization,
+  BotOrganizationConflictError,
+  BotOrganizationInvalidError,
+  type BotOrganizeError,
   ProjectId,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -39,6 +43,10 @@ const encodeAuditEvent = (event: AgentProfileAuditEvent): string =>
   JSON.stringify(encodeAuditEventJson(event));
 const decodeAuditEvent = (payload: string): AgentProfileAuditEvent =>
   decodeAuditEventJson(JSON.parse(payload));
+
+const BotGroupsJson = Schema.fromJsonString(Schema.toCodecJson(BotOrganization.fields.groups));
+const encodeBotGroups = Schema.encodeSync(BotGroupsJson);
+const decodeBotGroups = Schema.decodeEffect(BotGroupsJson);
 
 const encodeTimestamp = DateTime.formatIso;
 
@@ -92,6 +100,64 @@ const toWriteError = (operation: AgentProfileOperation, profile: AgentProfile, c
 
 const archivedAtColumn = (profile: AgentProfile): string | null =>
   profile.archivedAt == null ? null : encodeTimestamp(profile.archivedAt);
+
+/** The first rule the teams break that the wire schema cannot express, or null. */
+const botOrganizationProblem = (
+  groups: BotOrganization["groups"],
+  knownBotIds: ReadonlySet<string>,
+): BotOrganizationInvalidError | null => {
+  const invalid = (reason: BotOrganizationInvalidError["reason"], detail: string) =>
+    new BotOrganizationInvalidError({ reason, detail });
+  const byId = new Map(groups.map((group) => [group.id, group]));
+  if (byId.size !== groups.length) {
+    return invalid("duplicate-group", "Two groups share one id.");
+  }
+  const names = new Map<string | null, Set<string>>();
+  const tierIds = new Set<string>();
+  const placedBotIds = new Set<string>();
+  for (const group of groups) {
+    if (group.parentId !== null && !byId.has(group.parentId)) {
+      return invalid("missing-parent", `The group above "${group.name}" does not exist.`);
+    }
+    const siblings = names.get(group.parentId) ?? new Set<string>();
+    const name = group.name.toLowerCase();
+    if (siblings.has(name))
+      return invalid(
+        "duplicate-group",
+        `Two groups would be named "${group.name}" at the same level. Rename one first.`,
+      );
+    siblings.add(name);
+    names.set(group.parentId, siblings);
+    const tierNames = new Set<string>();
+    for (const tier of group.tiers) {
+      const label = tier.name.toLowerCase();
+      if (tierNames.has(label))
+        return invalid("duplicate-tier", `Two tiers in "${group.name}" have the same name.`);
+      tierNames.add(label);
+      if (tierIds.has(tier.id)) return invalid("duplicate-tier", "Two tiers share one id.");
+      tierIds.add(tier.id);
+    }
+    for (const botId of [group.botIds, ...group.tiers.map((tier) => tier.botIds)].flat()) {
+      if (placedBotIds.has(botId)) {
+        return invalid("duplicate-bot", `Bot ${botId} is in more than one place.`);
+      }
+      if (!knownBotIds.has(botId)) return invalid("unknown-bot", `Bot ${botId} does not exist.`);
+      placedBotIds.add(botId);
+    }
+  }
+  const rooted = new Set<string>();
+  for (const group of groups) {
+    const path = new Set<string>();
+    let next: string | null = group.id;
+    while (next !== null && !rooted.has(next)) {
+      if (path.has(next)) return invalid("cycle", `"${group.name}" would be inside itself.`);
+      path.add(next);
+      next = byId.get(next)?.parentId ?? null;
+    }
+    for (const id of path) rooted.add(id);
+  }
+  return null;
+};
 
 /**
  * SQLite persistence for Argos agent profiles. The contract payload is stored whole, so a new
@@ -159,6 +225,12 @@ export class AgentProfileStore extends Context.Service<
     readonly auditEvents: (
       profileId: AgentProfileId,
     ) => Effect.Effect<ReadonlyArray<AgentProfileAuditEvent>, AgentProfileStoreError>;
+    readonly organization: Effect.Effect<BotOrganization, AgentProfileStoreError>;
+    /**
+     * Replaces the bot teams when `input.revision` is still current, and returns them at the next
+     * revision. A refused write changes nothing.
+     */
+    readonly organize: (input: BotOrganization) => Effect.Effect<BotOrganization, BotOrganizeError>;
   }
 >()("t3/argos/agentProfiles/AgentProfileStore") {}
 
@@ -533,6 +605,59 @@ const make = Effect.gen(function* () {
 
     auditEvents: Effect.fn("AgentProfileStore.auditEvents")(function* (profileId) {
       return yield* readAuditEvents(profileId);
+    }),
+
+    organization: Effect.gen(function* () {
+      const [row] = yield* sql<{ readonly revision: number; readonly groups_json: string }>`
+        SELECT revision, groups_json FROM bot_organization WHERE id = 1
+      `.pipe(at("list"));
+      if (row === undefined) return yield* failed("list", "The bot organization row is missing.");
+      const groups = yield* decodeBotGroups(row.groups_json).pipe(
+        Effect.mapError((cause) => failed("list", cause)),
+      );
+      return { revision: row.revision, groups };
+    }).pipe(Effect.withSpan("AgentProfileStore.organization")),
+
+    organize: Effect.fn("AgentProfileStore.organize")(function* (input) {
+      return yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const revision = input.revision + 1;
+            const claimed = yield* sql`
+              UPDATE bot_organization
+              SET revision = ${revision}, groups_json = ${encodeBotGroups(input.groups)}
+              WHERE id = 1 AND revision = ${input.revision}
+              RETURNING revision
+            `;
+            if (claimed.length === 0) {
+              const [current] = yield* sql<{ readonly revision: number }>`
+                SELECT revision FROM bot_organization WHERE id = 1
+              `;
+              if (current === undefined) {
+                return yield* failed("organize", "The bot organization row is missing.");
+              }
+              return yield* new BotOrganizationConflictError({
+                expectedRevision: input.revision,
+                currentRevision: current.revision,
+              });
+            }
+            // Archived bots count: they keep their place until restored.
+            const bots = yield* sql<{ readonly profile_id: string }>`
+              SELECT profile_id FROM agent_profiles
+            `;
+            const problem = botOrganizationProblem(
+              input.groups,
+              new Set(bots.map((bot) => bot.profile_id)),
+            );
+            if (problem !== null) return yield* problem;
+            return { revision, groups: input.groups };
+          }),
+        )
+        .pipe(
+          Effect.mapError((cause) =>
+            SqlError.isSqlError(cause) ? failed("organize", cause) : cause,
+          ),
+        );
     }),
   });
 });

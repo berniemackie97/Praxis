@@ -1188,6 +1188,8 @@
   "f0bfc2f4382b2a6c": "Supprimer ce brouillon ?",
   "06e55e9e27679d55": "Vos autres commentaires de revue seront conservés.",
   "dda0b75fc5854fda": "Supprimer",
+  "747f4dff1838019f": "Impossible de supprimer cette équipe.",
+  "61bd960a630967cc": "Créer l’équipe",
   "bac7725617e0f96f": "Modifier le commentaire de revue",
   "b0c86e4e8675d6f6": "Rédigez un retour sur cette ligne…",
   "04455cce34bd64d6": "Les commentaires enregistrés restent privés jusqu’à l’envoi de votre revue.",
@@ -2956,6 +2958,49 @@
   "57f61620a52a9a16": "connecteur",
   "6eefc4a4a2fea182": "Code",
   "ecba5df38e97ffdd": "Projets",
+  "004c84d37bf811a7": "Déplacer vers une équipe",
+  "c674c36fa4917330": "Enregistrer l’équipe",
+  "d2874a5b9203722e": "Supprimer l’équipe",
+  "e800714181c47f56": "Équipe parente",
+  "aba9d2a430a66a06": "Niveau racine",
+  "22c5792cd5fbc847": "Aucune équipe parente",
+  "6b449402abc79d0c": "Nom de l’équipe",
+  "a03f800153bf9de6": "Ingénierie",
+  "3055374e096ab10d": "Niveaux",
+  "3282b2ec8dd4e4c0": "Pairs au même niveau",
+  "2d08a01c7a051b02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " niveau"],
+        "other": [["count"], " niveaux"]
+      }
+    ]
+  ],
+  "87ec8d6bd41fd941": "Laissez vide pour des pairs au même niveau, ou ajoutez des niveaux nommés pour ordonner les bots de cette équipe.",
+  "4c18da7bc06fff2a": "Nom du niveau",
+  "ed88f7776bc3aed1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot dans ce niveau"],
+        "other": [["count"], " bots dans ce niveau"]
+      }
+    ]
+  ],
+  "936c9f9cdae5c3b3": "Ajouter un niveau",
+  "b9ebd8a5e2a0a695": "Les noms au même niveau doivent être uniques.",
+  "00c8022eef45ee69": "Recharger",
+  "6dcce6ebec1b776d": "Impossible de déplacer les bots.",
+  "bee2b3222e72ffed": "Rechercher des équipes",
+  "6e877b0f8c1cf78e": "Sans équipe",
+  "8423b64c16e61926": "Retirer de toutes les équipes",
+  "4ee069e44f82537c": "Créez d’abord une équipe pour organiser vos bots.",
+  "c922da0e45c7d130": "Aucune équipe correspondante",
+  "14ff27308a8b692c": "Pairs",
+  "2b2a020534388755": "Aucun niveau",
   "820956969bef9b61": "projet",
   "e893a8622cbc024f": "vue d’ensemble",
   "92163b55f329fb76": "checkouts",
@@ -14477,6 +14522,7 @@
   "dc50eafd1db0e7d3": "Demander ici",
   "239e02315a53e240": "Écrire",
   "956783a8f12c2707": "Rechercher par nom ou mission",
+  "cc61c0e08d01bcfe": "Tous",
   "e000613916a6a3ec": "Aucun bot trouvé",
   "d799a0d06ebbef55": "Voir les modèles",
   "898859bbb39bb89c": "« Demander ici » lance aussi votre agent actuel.",
@@ -14540,6 +14586,14 @@
   "2bf897115ab973a8": "terminé",
   "ba6df96fba37b6af": "présent",
   "850be5871b726e45": "Partout",
+  "bf1eaad21319e24e": "Équipe",
+  "394a951013b2c44a": "Équipes",
+  "697e18e34090e2fe": "Ajouter un sous-groupe",
+  "31b2ff2fd55d999b": "Sélectionner",
+  "0b3d8d4397efd6de": "Sous-groupes",
+  "f67ff6774dc4187d": "Aucun bot dans ce niveau",
+  "0310aaf0bb4f3255": "Aucun bot dans cette équipe pour l’instant. Déplacez des bots ici ou ajoutez un sous-groupe.",
+  "c5e6226412162d60": "Tous les bots",
   "744276ad953bc878": "Personnage",
   "42c550438a206e01": "Couleur",
   "bc8c7b1586dbb144": "Accessoire",
@@ -14564,6 +14618,11 @@
   "9158eae47c21b730": "Modèle du bot",
   "a08041ce01ad26cd": "Rechercher des modèles",
   "f5b5d9ac0d729778": "Aucun modèle disponible pour le moment.",
+  "784afc0037d4539b": "Nouvelle équipe",
+  "2d1be013da5a95b9": "Modifier l’équipe",
+  "fa07760498a764ff": "Impossible d’enregistrer cette équipe.",
+  "54cc409f4767ddae": ["Supprimer ", ["name"], " ?"],
+  "16a5e2bc1262f10e": "Les sous-groupes remontent d’un niveau et les bots de cette équipe ne sont plus rattachés à aucune équipe.",
   "00eddfb93a238634": "Les agents signalent aussi spontanément les problèmes qu'ils rencontrent dans Praxis.",
   "3300690582956aa2": "Sur Mac, clone les nouveaux worktrees depuis une copie en cache dans le dossier Praxis home au lieu d’écrire chaque fichier. Utilise le checkout Git normal quand ce n’est pas possible. La désactivation supprime le cache.",
   "6ee86ece6af5ba9f": "Nova",
@@ -14585,6 +14644,17 @@
   "98d3833884b18aff": "Aucun projet (global)",
   "513e3734f1686563": [["project"], " (supprimé)"],
   "17b7b8647d3576fa": "Orchestration",
+  "01c4c228140e4c4d": ["Déplacer ", ["name"]],
+  "8e08956ff01bdb18": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Déplacer ", ["count"], " bot"],
+        "other": ["Déplacer ", ["count"], " bots"]
+      }
+    ]
+  ],
   "5a247aa6e41f0c39": "Cherche les cas limites et les tests manquants.",
   "a664b4d2976d2779": "Ces consignes s’appliquent à chaque nouvelle discussion. Confiez-lui une tâche quand vous voulez.",
   "cb6c72fea30b0410": "Discuter dans",
@@ -14817,7 +14887,6 @@
   "cc3d010d1b665183": "Orchestrateur privilégié",
   "57751c18098ce5bc": "Impossible de joindre cet environnement via Praxis Connect avec ce compte.",
   "f305f4dfe68567b5": "Le serveur Praxis de cet environnement choisit les versions des outils d’appareil pour lui-même et ses hôtes SSH. Mettez à jour ce serveur pour recevoir des versions plus récentes ; mettre à jour uniquement votre navigateur ou l’app mobile ne met pas à jour un serveur distant.",
-  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "d66e68da7dc5818f": "Ces fils et tous les fils archivés sont supprimés de Praxis. Les sessions du fournisseur sont conservées.",
   "46ee801d8de4768b": "Tous les fils archivés sont supprimés de Praxis. Les sessions du fournisseur sont conservées.",
   "7315754d41a852ab": "Outils Praxis",
@@ -14835,8 +14904,19 @@
       }
     ]
   ],
+  "b5a2f471d3506083": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sous-groupe"],
+        "other": [["count"], " sous-groupes"]
+      }
+    ]
+  ],
   "eb1d69a88a5ee915": "Aucun bot",
   "a7fa3bb3284419c4": "Non attribué",
+  "31c5706225bec220": "Rechercher des bots et des équipes",
   "37fd58e0247d4c48": "Utiliser les bots",
   "8b64cd9f267a034b": "Désactivé, cela masque les bots, les relectures, les mentions et le compagnon. Vos fils, brouillons et bots restent tels quels.",
   "35b0c26048706eed": "Bot compagnon",
@@ -15093,6 +15173,9 @@
   "df30645d2736276a": "Aucun modèle disponible pour le moment.",
   "2839caaf91c11d1a": "Aucun modèle correspondant",
   "efa40ae28af1b45e": "Les fils déjà démarrés gardent leurs instructions d’origine.",
+  "237ce55be145894a": "Monter le niveau",
+  "7cb06f7312e2c3a0": "Descendre le niveau",
+  "09fa9d844be59e62": "Supprimer le niveau",
   "420495e182c8f41c": ["Écrire à ", ["name"]],
   "698df94cfb830a1c": "Rechercher des bots",
   "d662023a222797a9": "Choisir un bot",

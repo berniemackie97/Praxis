@@ -16,7 +16,9 @@ import {
   AgentProfileStoreError,
   AgentProfilesCreateInput,
   AgentProfilesUpdateInput,
-  type AgentProfileSummary,
+  type BotOrganization,
+  type BotOrganizeError,
+  type AgentProfilesSubscribeResult,
   type AgentSpawnPolicy,
   agentProfileSummaryOf,
   agentSpawnRefusal,
@@ -39,6 +41,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
@@ -142,11 +145,13 @@ export class AgentProfileService extends Context.Service<
       readonly includeArchived: boolean;
     }) => Effect.Effect<ReadonlyArray<AgentProfile>, AgentProfileStoreError>;
     /**
-     * Every profile list, live: the current summaries (archived included) first, then one
-     * snapshot after each change. Summaries, not full profiles: instructions stay on the bot's
+     * Every profile and the bot teams, live: the current summaries (archived included) first,
+     * then one snapshot after each change. Summaries, not full profiles: instructions stay on the bot's
      * own thread.
      */
-    readonly changes: Stream.Stream<ReadonlyArray<AgentProfileSummary>, AgentProfileStoreError>;
+    readonly changes: Stream.Stream<AgentProfilesSubscribeResult, AgentProfileStoreError>;
+    /** Replaces the bot teams. Refuses a stale revision and any invalid arrangement. */
+    readonly organize: (input: BotOrganization) => Effect.Effect<BotOrganization, BotOrganizeError>;
     readonly get: (
       profileId: AgentProfileId,
     ) => Effect.Effect<AgentProfile, AgentProfileNotFoundError | AgentProfileStoreError>;
@@ -248,17 +253,23 @@ export class AgentProfileService extends Context.Service<
 const make = Effect.gen(function* () {
   const store = yield* AgentProfileStore.AgentProfileStore;
   const random = yield* SecureRandom.SecureRandom;
-  const changes = yield* PubSub.unbounded<ReadonlyArray<AgentProfileSummary>>();
+  const changes = yield* PubSub.unbounded<AgentProfilesSubscribeResult>();
+  // Reads and publishes as one step, so an older snapshot never lands after a newer one.
+  const announceSemaphore = yield* Semaphore.make(1);
 
   const newAuditEventId = Effect.map(random.uuidV4(), (id) => `agent-profile-event:${id}`);
 
-  const summaries = store
-    .list({ includeArchived: true })
-    .pipe(Effect.map((profiles) => profiles.map(agentProfileSummaryOf)));
+  const snapshot = Effect.all({
+    profiles: store
+      .list({ includeArchived: true })
+      .pipe(Effect.map((profiles) => profiles.map(agentProfileSummaryOf))),
+    organization: store.organization,
+  });
 
   // A subscriber that misses this still lists on its next mount; never fail the write for it.
-  const announce = summaries.pipe(
-    Effect.flatMap((profiles) => PubSub.publish(changes, profiles)),
+  const announce = snapshot.pipe(
+    Effect.flatMap((current) => PubSub.publish(changes, current)),
+    announceSemaphore.withPermits(1),
     Effect.asVoid,
     Effect.catchCause((cause) =>
       Effect.logWarning("agent-profile.change-not-published", { cause }),
@@ -304,9 +315,9 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         // Subscribe before the snapshot, so a change between the two is queued, not lost.
         const subscription = yield* PubSub.subscribe(changes);
-        const initial = yield* summaries;
+        const initial = yield* snapshot;
         return Stream.concat(Stream.make(initial), Stream.fromSubscription(subscription));
-      }),
+      }).pipe(announceSemaphore.withPermits(1)),
     ),
 
     get: Effect.fn("AgentProfileService.get")(function* (profileId) {
@@ -404,6 +415,12 @@ const make = Effect.gen(function* () {
       });
       yield* announce;
       return restored;
+    }),
+
+    organize: Effect.fn("AgentProfileService.organize")(function* (input) {
+      const organization = yield* store.organize(input);
+      yield* announce;
+      return organization;
     }),
 
     resolve: Effect.fn("AgentProfileService.resolve")(function* (input) {

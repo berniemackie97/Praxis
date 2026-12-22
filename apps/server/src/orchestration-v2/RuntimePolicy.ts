@@ -74,7 +74,7 @@ export class RuntimePolicyCapabilityUnsupportedError extends Schema.TaggedError<
 ) {
   override get message(): string {
     const driverLabel = this.driver ?? this.providerInstanceId;
-    return `Provider '${driverLabel}' cannot enforce ${this.projectKind} workspace capability restrictions (no filesystem or terminal access). Restricted execution is unavailable for this provider until its boundary is verified; use Replay (dev) for deterministic local testing or a repository workspace.`;
+    return `Provider '${driverLabel}' cannot enforce ${this.projectKind} workspace capability restrictions (no filesystem or terminal access). Start a new thread in a project to use this provider.`;
   }
 }
 

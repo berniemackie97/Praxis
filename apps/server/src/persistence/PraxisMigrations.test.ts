@@ -67,6 +67,7 @@ describe("fork migration ledger", () => {
         "logos_memory_usage",
         "logos_memory_proposals",
         "workflow_step_attempts",
+        "bot_organization",
       ]) {
         assert.isTrue(tables.some((candidate) => candidate.name === table));
       }

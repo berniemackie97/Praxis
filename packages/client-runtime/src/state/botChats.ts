@@ -86,6 +86,23 @@ export function botChatThread(
   );
 }
 
+/** Index once for a roster rather than scanning every loaded thread per portrait. */
+export function botChatIndex(
+  threads: readonly EnvironmentThreadShell[],
+  environmentId: EnvironmentId,
+) {
+  const byBot = new Map<AgentProfileId, EnvironmentThreadShell[]>();
+  for (const thread of threads) {
+    const id = thread.source.agentProfile?.profileId;
+    if (!id || thread.environmentId !== environmentId || !isBotChatThreadId(thread.id)) continue;
+    const list = byBot.get(id) ?? [];
+    list.push(thread);
+    byBot.set(id, list);
+  }
+  return (profileId: AgentProfileId, projectId: ProjectId) =>
+    newestBotChat(byBot.get(profileId) ?? [], (thread) => thread.source, { profileId, projectId });
+}
+
 /** The direct chat whose first message still waits in a device's outbox. */
 export function queuedBotChatThreadId(
   identity: BotChatIdentity,

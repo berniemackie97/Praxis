@@ -1160,6 +1160,8 @@
   "f0bfc2f4382b2a6c": "Delete this draft?",
   "06e55e9e27679d55": "Your other review comments will be kept.",
   "dda0b75fc5854fda": "Delete",
+  "747f4dff1838019f": "Couldn’t delete this team.",
+  "61bd960a630967cc": "Create team",
   "bac7725617e0f96f": "Edit review comment",
   "b0c86e4e8675d6f6": "Write feedback on this line…",
   "04455cce34bd64d6": "Saved comments are private until you submit your review.",
@@ -2894,6 +2896,49 @@
   "57f61620a52a9a16": "connector",
   "6eefc4a4a2fea182": "Code",
   "ecba5df38e97ffdd": "Projects",
+  "004c84d37bf811a7": "Move to team",
+  "c674c36fa4917330": "Save team",
+  "d2874a5b9203722e": "Delete team",
+  "e800714181c47f56": "Parent team",
+  "aba9d2a430a66a06": "Top level",
+  "22c5792cd5fbc847": "No parent team",
+  "6b449402abc79d0c": "Team name",
+  "a03f800153bf9de6": "Engineering",
+  "3055374e096ab10d": "Tiers",
+  "3282b2ec8dd4e4c0": "Flat peers",
+  "2d08a01c7a051b02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tier"],
+        "other": [["count"], " tiers"]
+      }
+    ]
+  ],
+  "87ec8d6bd41fd941": "Leave empty for flat peers, or add named tiers to order bots inside this team.",
+  "4c18da7bc06fff2a": "Tier name",
+  "ed88f7776bc3aed1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot in this tier"],
+        "other": [["count"], " bots in this tier"]
+      }
+    ]
+  ],
+  "936c9f9cdae5c3b3": "Add tier",
+  "b9ebd8a5e2a0a695": "Names at the same level must be unique.",
+  "00c8022eef45ee69": "Reload latest",
+  "6dcce6ebec1b776d": "Couldn’t move bots.",
+  "bee2b3222e72ffed": "Search teams",
+  "6e877b0f8c1cf78e": "Ungrouped",
+  "8423b64c16e61926": "Remove from all teams",
+  "4ee069e44f82537c": "Create a team first to organize bots.",
+  "c922da0e45c7d130": "No matching teams",
+  "14ff27308a8b692c": "Peers",
+  "2b2a020534388755": "No tier",
   "820956969bef9b61": "project",
   "e893a8622cbc024f": "overview",
   "92163b55f329fb76": "checkouts",
@@ -14197,6 +14242,7 @@
   "dc50eafd1db0e7d3": "Ask here",
   "239e02315a53e240": "Message",
   "956783a8f12c2707": "Search names or responsibilities",
+  "cc61c0e08d01bcfe": "All",
   "e000613916a6a3ec": "No matching bots",
   "d799a0d06ebbef55": "Explore starters",
   "898859bbb39bb89c": "Ask here also runs your current agent.",
@@ -14259,6 +14305,14 @@
   "2bf897115ab973a8": "done",
   "ba6df96fba37b6af": "here",
   "850be5871b726e45": "Everywhere",
+  "bf1eaad21319e24e": "Team",
+  "394a951013b2c44a": "Teams",
+  "697e18e34090e2fe": "Add subgroup",
+  "31b2ff2fd55d999b": "Select",
+  "0b3d8d4397efd6de": "Subgroups",
+  "f67ff6774dc4187d": "No bots in this tier",
+  "0310aaf0bb4f3255": "No bots in this team yet. Move bots here or add a subgroup.",
+  "c5e6226412162d60": "All bots",
   "744276ad953bc878": "Character",
   "42c550438a206e01": "Color",
   "bc8c7b1586dbb144": "Accessory",
@@ -14283,6 +14337,11 @@
   "9158eae47c21b730": "Bot model",
   "a08041ce01ad26cd": "Search models",
   "f5b5d9ac0d729778": "No models are available right now.",
+  "784afc0037d4539b": "New team",
+  "2d1be013da5a95b9": "Edit team",
+  "fa07760498a764ff": "Couldn’t save this team.",
+  "54cc409f4767ddae": ["Delete ", ["name"], "?"],
+  "16a5e2bc1262f10e": "Subgroups move up a level and bots in this team become ungrouped.",
   "00eddfb93a238634": "Agents also report Praxis problems they hit on their own.",
   "3300690582956aa2": "On a Mac, clone new worktrees from a checkout cached in the Praxis home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "6ee86ece6af5ba9f": "Nova",
@@ -14304,6 +14363,17 @@
   "98d3833884b18aff": "No project (global)",
   "513e3734f1686563": [["project"], " (removed)"],
   "17b7b8647d3576fa": "Orchestration",
+  "01c4c228140e4c4d": ["Move ", ["name"]],
+  "8e08956ff01bdb18": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Move ", ["count"], " bot"],
+        "other": ["Move ", ["count"], " bots"]
+      }
+    ]
+  ],
   "5a247aa6e41f0c39": "Looks for edge cases and missing tests.",
   "a664b4d2976d2779": "This guides every new chat. Give it a task when you’re ready.",
   "cb6c72fea30b0410": "Chat in",
@@ -14532,7 +14602,6 @@
   "cc3d010d1b665183": "Preferred orchestrator",
   "57751c18098ce5bc": "Could not reach that environment through Praxis Connect with this account.",
   "f305f4dfe68567b5": "This environment's Praxis server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
-  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "d66e68da7dc5818f": "Those threads and any archived threads are deleted from Praxis. Provider sessions are kept.",
   "46ee801d8de4768b": "Any archived threads are deleted from Praxis. Provider sessions are kept.",
   "7315754d41a852ab": "Praxis tools",
@@ -14549,8 +14618,19 @@
       }
     ]
   ],
+  "b5a2f471d3506083": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " subgroup"],
+        "other": [["count"], " subgroups"]
+      }
+    ]
+  ],
   "eb1d69a88a5ee915": "No bots",
   "a7fa3bb3284419c4": "Unassigned",
+  "31c5706225bec220": "Search bots and teams",
   "37fd58e0247d4c48": "Use bots",
   "8b64cd9f267a034b": "Off hides bots, reviews, mentions and the companion. Your threads, drafts and bots stay as they are.",
   "35b0c26048706eed": "Bot companion",
@@ -14806,6 +14886,9 @@
   "df30645d2736276a": "No models are available right now.",
   "2839caaf91c11d1a": "No matching models",
   "efa40ae28af1b45e": "Threads that already started keep the instructions they began with.",
+  "237ce55be145894a": "Move tier up",
+  "7cb06f7312e2c3a0": "Move tier down",
+  "09fa9d844be59e62": "Remove tier",
   "420495e182c8f41c": ["Message ", ["name"]],
   "698df94cfb830a1c": "Search bots",
   "d662023a222797a9": "Choose a bot",

@@ -1,13 +1,17 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { botAppearance, type BotStarter } from "@t3tools/client-runtime/state/bot-appearance";
-import {
-  botCallInProfileIds,
-  matchComposerBotItems,
-} from "@t3tools/client-runtime/state/bot-call-ins";
+import { botCallInProfileIds } from "@t3tools/client-runtime/state/bot-call-ins";
 import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
-import { botLaunchProjectId, botRole } from "@t3tools/client-runtime/state/bot-conversations";
+import {
+  botLaunchProjectId,
+  botRole,
+  teamPicker,
+} from "@t3tools/client-runtime/state/bot-conversations";
 import { botRequestDraft } from "@t3tools/client-runtime/state/bot-reviews";
-import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
+import {
+  agentProfileSummariesOf,
+  botOrganizationOf,
+} from "@t3tools/client-runtime/state/agent-profiles";
 import {
   BOT_CALL_IN_MAX,
   isAgentProfileEligibleInProject,
@@ -34,6 +38,7 @@ import { serverEnvironment } from "../../state/server.ts";
 import { environmentProjects, environmentThreadShells } from "../../state/threads.ts";
 import { BotPortrait } from "../../ui/BotPortrait.tsx";
 import { Button } from "../../ui/Button.tsx";
+import { ButtonChip, ChipRow } from "../../ui/MenuChips.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { useThreadPicks } from "../modelPicker/ModelPicker.tsx";
@@ -269,9 +274,12 @@ function Picker(props: {
   const theme = useTheme();
   const m = useMessages();
   const detail = useBotDetail(props.runtimeMode);
+  const live = useAtomValue(agentProfileAtoms.profiles(environmentId));
+  const organization = botOrganizationOf(live);
   const canEdit = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
   const canCreate = useCanCreateBot(environmentId);
   const [query, setQuery] = useState("");
+  const [teamFilter, setTeamFilter] = useState<string | null>(null);
   const [exploring, setExploring] = useState(false);
 
   if (profiles.length === 0 || exploring) {
@@ -286,12 +294,15 @@ function Picker(props: {
     );
   }
 
-  const byId = new Map(profiles.map((profile) => [profile.id, profile]));
-  const matches = matchComposerBotItems({ profiles, query, limit: profiles.length }).flatMap(
-    (item) => byId.get(item.profileId) ?? [],
+  const { teamChips, activeFilter, ungrouped, membership, matches } = teamPicker(
+    organization?.groups ?? [],
+    profiles,
+    teamFilter,
+    query,
   );
   const bot = matches.find((profile) => profile.id === props.selected) ?? matches[0];
   const { role, about } = botRole(bot?.description);
+  const botTeamLabel = bot === undefined ? undefined : membership.get(bot.id)?.path;
   const inOwnChat = bot !== undefined && props.ownChatProfileId === bot.id;
   const hasProject = bot !== undefined && props.canTargetProject(bot);
   const create = canCreate ? (
@@ -392,6 +403,44 @@ function Picker(props: {
           onChange={setQuery}
         />
       ) : null}
+      {teamChips.length > 0 ? (
+        <ChipRow key="team-filter" inset={0}>
+          <ButtonChip
+            key="all"
+            chip={{
+              id: "all",
+              label: m(msg("All")),
+              active: activeFilter === null,
+              icon: "person.2",
+              onPress: () => setTeamFilter(null),
+            }}
+          />
+          {teamChips.map((entry) => (
+            <ButtonChip
+              key={entry.group.id}
+              chip={{
+                id: entry.group.id,
+                label: entry.depth > 0 ? entry.path : entry.group.name,
+                active: activeFilter === entry.group.id,
+                icon: "folder",
+                onPress: () => setTeamFilter(entry.group.id),
+              }}
+            />
+          ))}
+          {ungrouped > 0 ? (
+            <ButtonChip
+              key="ungrouped"
+              chip={{
+                id: "ungrouped",
+                label: m(msg("Ungrouped")),
+                active: activeFilter === "",
+                icon: "circle",
+                onPress: () => setTeamFilter(""),
+              }}
+            />
+          ) : null}
+        </ChipRow>
+      ) : null}
       {bot === undefined ? (
         <BotNote key="empty">{m(msg("No matching bots"))}</BotNote>
       ) : (
@@ -451,6 +500,7 @@ function Picker(props: {
                 </View>
               )}
             </View>
+            {botTeamLabel === undefined ? null : <BotNote>{botTeamLabel}</BotNote>}
             {about === "" ? null : (
               <Text fontSize={14} color={theme.foreground} numberOfLines={0}>
                 {about}

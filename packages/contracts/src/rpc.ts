@@ -578,6 +578,8 @@ import {
   AgentProfilesSubscribeResult,
   AgentProfilesUnarchiveInput,
   AgentProfilesUpdateInput,
+  BotOrganization,
+  BotOrganizeError,
 } from "./agentProfile.ts";
 
 export const WS_METHODS = {
@@ -740,6 +742,7 @@ export const WS_METHODS = {
   agentProfilesUpdate: "agentProfiles.update",
   agentProfilesArchive: "agentProfiles.archive",
   agentProfilesUnarchive: "agentProfiles.unarchive",
+  agentProfilesOrganize: "agentProfiles.organize",
   agentProfilesSubscribe: "agentProfiles.subscribe",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
   serverPrepareAcpRegistryAgent: "server.prepareAcpRegistryAgent",
@@ -1404,6 +1407,12 @@ const WsAgentProfilesUnarchiveRpc = Rpc.make(WS_METHODS.agentProfilesUnarchive, 
   payload: AgentProfilesUnarchiveInput,
   success: AgentProfile,
   error: AgentProfileRpcErrorUnion,
+});
+
+const WsAgentProfilesOrganizeRpc = Rpc.make(WS_METHODS.agentProfilesOrganize, {
+  payload: BotOrganization,
+  success: BotOrganization,
+  error: Schema.Union([EnvironmentAuthorizationError, BotOrganizeError]),
 });
 
 const WsAgentProfilesSubscribeRpc = Rpc.make(WS_METHODS.agentProfilesSubscribe, {
@@ -3085,6 +3094,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentProfilesUpdateRpc,
   WsAgentProfilesArchiveRpc,
   WsAgentProfilesUnarchiveRpc,
+  WsAgentProfilesOrganizeRpc,
   WsAgentProfilesSubscribeRpc,
   WsServerSearchAcpRegistryRpc,
   WsServerPrepareAcpRegistryAgentRpc,

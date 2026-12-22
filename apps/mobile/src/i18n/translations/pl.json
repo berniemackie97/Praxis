@@ -1253,6 +1253,8 @@
   "f0bfc2f4382b2a6c": "Usunąć ten szkic?",
   "06e55e9e27679d55": "Twoje pozostałe komentarze przeglądu zostaną zachowane.",
   "dda0b75fc5854fda": "Usuń",
+  "747f4dff1838019f": "Nie udało się usunąć tego zespołu.",
+  "61bd960a630967cc": "Utwórz zespół",
   "bac7725617e0f96f": "Edytuj komentarz przeglądu",
   "b0c86e4e8675d6f6": "Napisz opinię o tym wierszu…",
   "04455cce34bd64d6": "Zapisane komentarze są prywatne, dopóki nie wyślesz przeglądu.",
@@ -3036,6 +3038,53 @@
   "57f61620a52a9a16": "łącznik",
   "6eefc4a4a2fea182": "Kod",
   "ecba5df38e97ffdd": "Projekty",
+  "004c84d37bf811a7": "Przenieś do zespołu",
+  "c674c36fa4917330": "Zapisz zespół",
+  "d2874a5b9203722e": "Usuń zespół",
+  "e800714181c47f56": "Zespół nadrzędny",
+  "aba9d2a430a66a06": "Najwyższy poziom",
+  "22c5792cd5fbc847": "Brak zespołu nadrzędnego",
+  "6b449402abc79d0c": "Nazwa zespołu",
+  "a03f800153bf9de6": "Inżynieria",
+  "3055374e096ab10d": "Poziomy",
+  "3282b2ec8dd4e4c0": "Równorzędne",
+  "2d08a01c7a051b02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " poziom"],
+        "few": [["count"], " poziomy"],
+        "many": [["count"], " poziomów"],
+        "other": [["count"], " poziomu"]
+      }
+    ]
+  ],
+  "87ec8d6bd41fd941": "Pozostaw puste dla równorzędnych botów lub dodaj nazwane poziomy, aby uporządkować boty w tym zespole.",
+  "4c18da7bc06fff2a": "Nazwa poziomu",
+  "ed88f7776bc3aed1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot na tym poziomie"],
+        "few": [["count"], " boty na tym poziomie"],
+        "many": [["count"], " botów na tym poziomie"],
+        "other": [["count"], " bota na tym poziomie"]
+      }
+    ]
+  ],
+  "936c9f9cdae5c3b3": "Dodaj poziom",
+  "b9ebd8a5e2a0a695": "Nazwy na tym samym poziomie muszą być unikalne.",
+  "00c8022eef45ee69": "Wczytaj najnowsze",
+  "6dcce6ebec1b776d": "Nie udało się przenieść botów.",
+  "bee2b3222e72ffed": "Szukaj zespołów",
+  "6e877b0f8c1cf78e": "Bez zespołu",
+  "8423b64c16e61926": "Usuń ze wszystkich zespołów",
+  "4ee069e44f82537c": "Najpierw utwórz zespół, aby uporządkować boty.",
+  "c922da0e45c7d130": "Brak pasujących zespołów",
+  "14ff27308a8b692c": "Równorzędni",
+  "2b2a020534388755": "Bez poziomu",
   "820956969bef9b61": "projekt",
   "e893a8622cbc024f": "przegląd",
   "92163b55f329fb76": "checkouty",
@@ -15544,6 +15593,7 @@
   "dc50eafd1db0e7d3": "Zapytaj tutaj",
   "239e02315a53e240": "Napisz",
   "956783a8f12c2707": "Szukaj według nazwy lub zadań",
+  "cc61c0e08d01bcfe": "Wszystkie",
   "e000613916a6a3ec": "Brak pasujących botów",
   "d799a0d06ebbef55": "Przeglądaj szablony",
   "898859bbb39bb89c": "„Zapytaj tutaj” uruchamia również bieżącego agenta.",
@@ -15607,6 +15657,14 @@
   "2bf897115ab973a8": "gotowe",
   "ba6df96fba37b6af": "jest tutaj",
   "850be5871b726e45": "Wszędzie",
+  "bf1eaad21319e24e": "Zespół",
+  "394a951013b2c44a": "Zespoły",
+  "697e18e34090e2fe": "Dodaj podgrupę",
+  "31b2ff2fd55d999b": "Wybierz",
+  "0b3d8d4397efd6de": "Podgrupy",
+  "f67ff6774dc4187d": "Brak botów na tym poziomie",
+  "0310aaf0bb4f3255": "W tym zespole nie ma jeszcze botów. Przenieś tu boty lub dodaj podgrupę.",
+  "c5e6226412162d60": "Wszystkie boty",
   "744276ad953bc878": "Postać",
   "42c550438a206e01": "Kolor",
   "bc8c7b1586dbb144": "Dodatek",
@@ -15631,6 +15689,11 @@
   "9158eae47c21b730": "Model bota",
   "a08041ce01ad26cd": "Szukaj modeli",
   "f5b5d9ac0d729778": "Obecnie nie ma dostępnych modeli.",
+  "784afc0037d4539b": "Nowy zespół",
+  "2d1be013da5a95b9": "Edytuj zespół",
+  "fa07760498a764ff": "Nie udało się zapisać tego zespołu.",
+  "54cc409f4767ddae": ["Usunąć ", ["name"], "?"],
+  "16a5e2bc1262f10e": "Podgrupy przejdą poziom wyżej, a boty w tym zespole staną się nieprzypisane.",
   "00eddfb93a238634": "Agenci zgłaszają też samodzielnie problemy Praxis, na które trafiają.",
   "3300690582956aa2": "Na Macu klonuj nowe worktree z checkoutu zapisanego w pamięci podręcznej w folderze domowym Praxis zamiast zapisywać każdy plik. Używa normalnego checkoutu Gita, gdy się nie da. Wyłączenie usuwa pamięć podręczną.",
   "6ee86ece6af5ba9f": "Nova",
@@ -15652,6 +15715,19 @@
   "98d3833884b18aff": "Brak projektu (globalny)",
   "513e3734f1686563": [["project"], " (usunięto)"],
   "17b7b8647d3576fa": "Orkiestracja",
+  "01c4c228140e4c4d": ["Przenieś ", ["name"]],
+  "8e08956ff01bdb18": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Przenieś ", ["count"], " bota"],
+        "few": ["Przenieś ", ["count"], " boty"],
+        "many": ["Przenieś ", ["count"], " botów"],
+        "other": ["Przenieś ", ["count"], " bota"]
+      }
+    ]
+  ],
   "5a247aa6e41f0c39": "Szuka przypadków brzegowych i brakujących testów.",
   "a664b4d2976d2779": "Dotyczy to każdego nowego czatu. Zadanie możesz zlecić później.",
   "cb6c72fea30b0410": "Czatuj w",
@@ -15900,7 +15976,6 @@
   "cc3d010d1b665183": "Preferowany orkiestrator",
   "57751c18098ce5bc": "Nie udało się dotrzeć do tego środowiska przez Praxis Connect z tego konta.",
   "f305f4dfe68567b5": "Serwer Praxis tego środowiska wybiera wersje narzędzi urządzeń dla siebie i swoich hostów SSH. Zaktualizuj ten serwer, aby otrzymać nowsze wersje narzędzi; aktualizacja samej przeglądarki lub aplikacji mobilnej nie aktualizuje zdalnego serwera.",
-  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "d66e68da7dc5818f": "Te wątki i wszystkie zarchiwizowane wątki zostają usunięte z Praxis. Sesje dostawców są zachowane.",
   "46ee801d8de4768b": "Wszystkie zarchiwizowane wątki zostają usunięte z Praxis. Sesje dostawców są zachowane.",
   "7315754d41a852ab": "Narzędzia Praxis",
@@ -15919,8 +15994,21 @@
       }
     ]
   ],
+  "b5a2f471d3506083": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " podgrupa"],
+        "few": [["count"], " podgrupy"],
+        "many": [["count"], " podgrup"],
+        "other": [["count"], " podgrupy"]
+      }
+    ]
+  ],
   "eb1d69a88a5ee915": "Brak botów",
   "a7fa3bb3284419c4": "Nieprzypisane",
+  "31c5706225bec220": "Szukaj botów i zespołów",
   "37fd58e0247d4c48": "Używaj botów",
   "8b64cd9f267a034b": "Wyłączenie ukrywa boty, przeglądy, wzmianki i towarzysza. Twoje wątki, szkice i boty zostają bez zmian.",
   "35b0c26048706eed": "Bot towarzysz",
@@ -16178,6 +16266,9 @@
   "df30645d2736276a": "Obecnie nie ma dostępnych modeli.",
   "2839caaf91c11d1a": "Brak pasujących modeli",
   "efa40ae28af1b45e": "Rozpoczęte już wątki zachowują pierwotne instrukcje.",
+  "237ce55be145894a": "Przenieś poziom w górę",
+  "7cb06f7312e2c3a0": "Przenieś poziom w dół",
+  "09fa9d844be59e62": "Usuń poziom",
   "420495e182c8f41c": ["Napisz do ", ["name"]],
   "698df94cfb830a1c": "Szukaj botów",
   "d662023a222797a9": "Wybierz bota",

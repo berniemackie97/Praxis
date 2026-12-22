@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { NonNegativeInt, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { RuntimeMode, narrowRuntimeMode } from "./providerPolicy.ts";
 
@@ -568,6 +568,43 @@ export const agentProfileSummaryOf = (profile: AgentProfile): AgentProfileSummar
   updatedAt: profile.updatedAt,
 });
 
+export const BOT_GROUP_NAME_MAX_LENGTH = 120;
+export const BOT_ORGANIZATION_MAX_GROUPS = 256;
+export const BOT_GROUP_MAX_TIERS = 32;
+const BotOrganizationId = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
+const BotGroupName = TrimmedNonEmptyString.check(Schema.isMaxLength(BOT_GROUP_NAME_MAX_LENGTH));
+
+/** A named level inside one group. Array order is display order, highest first. */
+export const BotTier = Schema.Struct({
+  id: BotOrganizationId,
+  name: BotGroupName,
+  botIds: Schema.Array(AgentProfileId),
+});
+export type BotTier = typeof BotTier.Type;
+
+export const BotGroup = Schema.Struct({
+  id: BotOrganizationId,
+  name: BotGroupName,
+  /** `null` at the top level. */
+  parentId: Schema.NullOr(BotOrganizationId),
+  /** Peers: members of this group in no tier. */
+  botIds: Schema.Array(AgentProfileId),
+  tiers: Schema.Array(BotTier).check(Schema.isMaxLength(BOT_GROUP_MAX_TIERS)),
+});
+export type BotGroup = typeof BotGroup.Type;
+
+/**
+ * The environment's optional bot teams. Arrangement only: never spawn lineage, project scope or
+ * authority. A bot sits in at most one place, and one named nowhere is ungrouped. Siblings are
+ * ordered by their position in `groups`.
+ */
+export const BotOrganization = Schema.Struct({
+  /** On a write, the revision the edit was based on. */
+  revision: NonNegativeInt,
+  groups: Schema.Array(BotGroup).check(Schema.isMaxLength(BOT_ORGANIZATION_MAX_GROUPS)),
+});
+export type BotOrganization = typeof BotOrganization.Type;
+
 /** The audit types A2 writes; one row per profile lifecycle change. */
 export const AgentProfileAuditEventType = Schema.Literals([
   "profile.spawned",
@@ -665,6 +702,8 @@ export type AgentProfilesSubscribeInput = typeof AgentProfilesSubscribeInput.Typ
  */
 export const AgentProfilesSubscribeResult = Schema.Struct({
   profiles: Schema.Array(AgentProfileSummary),
+  /** Absent from a server that predates bot teams. */
+  organization: Schema.optional(BotOrganization),
 });
 export type AgentProfilesSubscribeResult = typeof AgentProfilesSubscribeResult.Type;
 
@@ -738,6 +777,7 @@ export const AgentProfileOperation = Schema.Literals([
   "spawn",
   "children",
   "audit",
+  "organize",
 ]);
 export type AgentProfileOperation = typeof AgentProfileOperation.Type;
 
@@ -770,6 +810,41 @@ export const AgentProfileRpcError = Schema.Union([
   AgentProfileStoreError,
 ]);
 export type AgentProfileRpcError = typeof AgentProfileRpcError.Type;
+
+export class BotOrganizationConflictError extends Schema.TaggedError<BotOrganizationConflictError>()(
+  "BotOrganizationConflictError",
+  { expectedRevision: Schema.Int, currentRevision: Schema.Int },
+) {
+  override get message(): string {
+    return "The bot teams changed since you opened them. Try again.";
+  }
+}
+
+export class BotOrganizationInvalidError extends Schema.TaggedError<BotOrganizationInvalidError>()(
+  "BotOrganizationInvalidError",
+  {
+    reason: Schema.Literals([
+      "duplicate-group",
+      "duplicate-tier",
+      "missing-parent",
+      "cycle",
+      "duplicate-bot",
+      "unknown-bot",
+    ]),
+    detail: Schema.String,
+  },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
+export const BotOrganizeError = Schema.Union([
+  BotOrganizationConflictError,
+  BotOrganizationInvalidError,
+  AgentProfileStoreError,
+]);
+export type BotOrganizeError = typeof BotOrganizeError.Type;
 
 export class AgentProfileSpawnConflictError extends Schema.TaggedError<AgentProfileSpawnConflictError>()(
   "AgentProfileSpawnConflictError",

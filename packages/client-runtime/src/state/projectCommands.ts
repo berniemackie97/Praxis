@@ -95,19 +95,6 @@ export class ScratchProjectNotLoadedError extends Schema.TaggedError<ScratchProj
   }
 }
 
-export class PersonalProjectNotLoadedError extends Schema.TaggedError<PersonalProjectNotLoadedError>()(
-  "PersonalProjectNotLoadedError",
-  { projectId: ProjectId },
-) {
-  override get message(): string {
-    return markedTextEnglish(this.i18nMessage);
-  }
-
-  get i18nMessage(): MarkedText {
-    return [msg("The personal workspace has not reached this device yet. Try again.")];
-  }
-}
-
 const FILE_CACHE_IDLE_TTL_MS = 5 * 60_000;
 
 // Kept alive so a swept node does not reset the count and fake a refresh. Only directories a
@@ -243,32 +230,6 @@ export function createProjectEnvironmentAtoms<R, E>(
                 Option.match({
                   onSome: Effect.succeed,
                   onNone: () => Effect.fail(new ScratchProjectNotLoadedError({ projectId })),
-                }),
-              ),
-            ),
-          ),
-        ),
-      scheduler: projectScheduler,
-      concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
-    }),
-    openPersonal: createEnvironmentCommand(runtime, {
-      label: "environment-data:projects:open-personal",
-      execute: (
-        input: EnvironmentRpcInput<typeof WS_METHODS.projectsEnsurePersonal>,
-        registry,
-        environmentId,
-      ) =>
-        request(WS_METHODS.projectsEnsurePersonal, input).pipe(
-          Effect.flatMap(({ projectId }) =>
-            AtomRegistry.toStream(registry, options.projectAtom({ environmentId, projectId })).pipe(
-              Stream.filter(Predicate.isNotNull),
-              Stream.runHead,
-              Effect.timeoutOption("10 seconds"),
-              Effect.map(Option.flatten),
-              Effect.flatMap(
-                Option.match({
-                  onSome: Effect.succeed,
-                  onNone: () => Effect.fail(new PersonalProjectNotLoadedError({ projectId })),
                 }),
               ),
             ),

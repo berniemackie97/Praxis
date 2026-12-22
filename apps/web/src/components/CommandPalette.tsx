@@ -65,6 +65,7 @@ import {
   AppWindowIcon,
   ArrowLeftIcon,
   BotIcon,
+  UsersIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
@@ -139,7 +140,6 @@ import { sourceControlEnvironment } from "../state/sourceControl";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
-import { usePersonalProject } from "../hooks/usePersonalProject";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
@@ -151,6 +151,7 @@ import {
   sidebarBots,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import { BotAvatar } from "../agentProfiles/BotAvatar";
+import { openTeams } from "../agentProfiles/BotDirectory";
 import { openCreateBot } from "../agentProfiles/CreateBotDialog";
 import { pickTriageEnvironment } from "../lib/triageTarget";
 import { useNewProject } from "../hooks/useNewProject";
@@ -578,7 +579,6 @@ function OpenCommandPaletteDialog(props: {
   const updateProject = useOrchestrationCommand(projectEnvironment.update, {
     label: "project unarchive",
   });
-  const { personalEnvironmentId, startPersonalThread } = usePersonalProject();
   const { scratchEnvironmentId, scratchWorkspaceRootFor, startScratchThread } = useScratchProject();
   const startTriage = useStartTriage();
   const lookupRepository = useAtomQueryRunner(sourceControlEnvironment.repository, {
@@ -988,7 +988,6 @@ function OpenCommandPaletteDialog(props: {
   const currentProjectEnvironmentId =
     activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null;
   const currentProjectId = activeThread?.projectId ?? activeDraftThread?.projectId ?? null;
-  const personalTargetEnvironmentId = personalEnvironmentId(currentProjectEnvironmentId);
   const scratchTargetEnvironmentId = scratchEnvironmentId(currentProjectEnvironmentId);
   const supportsTriage = (environmentId: EnvironmentId | null) =>
     environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
@@ -1684,6 +1683,20 @@ function OpenCommandPaletteDialog(props: {
     projects,
   );
 
+  if (botsEnabled && primaryEnvironmentId !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:teams",
+      searchTerms: ["bots", "teams", "groups", "tiers"],
+      title: gt`Teams`,
+      icon: <UsersIcon className={ITEM_ICON_CLASS} />,
+      run: async () =>
+        openTeams({
+          environmentId: primaryEnvironmentId,
+          defaultProjectId: botProjectRef?.projectId ?? null,
+        }),
+    });
+  }
   if (botsEnabled && primaryEnvironmentId !== null && botProjectRef !== null) {
     if (paletteBots.length > 0) {
       actionItems.push({
@@ -1734,25 +1747,6 @@ function OpenCommandPaletteDialog(props: {
       run: async () => {
         openCreateBot(botProjectRef);
       },
-    });
-  }
-
-  if (personalTargetEnvironmentId !== null) {
-    actionItems.push({
-      kind: "action",
-      value: "action:new-personal-conversation",
-      searchTerms: [
-        "personal",
-        "assistant",
-        "chat",
-        "conversation",
-        "general",
-        "new thread",
-        "no git",
-      ],
-      title: gt`New personal conversation`,
-      icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
-      run: () => startPersonalThread(personalTargetEnvironmentId),
     });
   }
 

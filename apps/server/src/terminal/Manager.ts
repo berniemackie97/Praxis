@@ -286,6 +286,10 @@ export class TerminalManager extends Context.Service<
       registerCleanup?: (stop: () => void) => void,
     ) => Effect.Effect<() => void>;
 
+    readonly sessionCwds: (
+      threadId: string,
+      terminalId?: string,
+    ) => Effect.Effect<readonly string[]>;
     readonly listMetadata: Effect.Effect<ReadonlyArray<TerminalSummary>>;
 
     readonly subscribeMetadata: (
@@ -5178,6 +5182,15 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     closeOnSettle,
     hasActiveSubprocess,
     subscribe,
+    sessionCwds: Effect.fn("TerminalManager.sessionCwds")((threadId, terminalId) =>
+      terminalId === undefined
+        ? sessionsForThread(threadId).pipe(
+            Effect.map((sessions) => sessions.map((session) => session.cwd)),
+          )
+        : getSession(threadId, terminalId).pipe(
+            Effect.map((session) => (Option.isSome(session) ? [session.value.cwd] : [])),
+          ),
+    ),
     listMetadata,
     subscribeMetadata,
   });

@@ -3401,15 +3401,66 @@ export const layerTerminalWsRpc = TerminalWsRpcGroup.toLayer(
   Effect.gen(function* () {
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const terminalManager = yield* TerminalManager.TerminalManager;
+    const events = yield* OrchestrationEventStore.OrchestrationEventStore;
+    const projects = yield* ProjectStore.ProjectStoreV2;
+    const capabilities = yield* threadCapabilitiesForWs();
     const random = yield* SecureRandom.SecureRandom;
     // RPC client ids are only unique within one socket; terminals share viewers across sockets.
     const terminalViewerPrefix = yield* random.uuidV4();
     const terminalViewerId = (metadata: { readonly client: { readonly id: number } }) =>
       `${terminalViewerPrefix}:${metadata.client.id}`;
     const prepareTerminalLaunch = yield* makePrepareTerminalLaunch(threadManagement.getThreadShell);
+    // A New thread draft has no server thread until its first send, so its folder decides.
+    const requireTerminalCapability = Effect.fn("ws.requireTerminalCapability")(function* (input: {
+      readonly threadId: string;
+      readonly terminalId?: string | undefined;
+      readonly cwd?: string | undefined;
+      readonly worktreePath?: string | null | undefined;
+    }) {
+      const threadId = ThreadId.make(input.threadId);
+      const denied = () =>
+        new EnvironmentAuthorizationError({
+          message: "Could not verify the terminal workspace.",
+          requiredScope: AuthTerminalOperateScope,
+          requiredPermission: "capability:terminal",
+        });
+      const thread = yield* threadManagement.getThreadShell(threadId).pipe(Effect.mapError(denied));
+      if (thread !== null) {
+        return yield* capabilities
+          .assertProjectCapability(thread.projectId, "terminal", {
+            runtimeMode: thread.runtimeMode,
+          })
+          .pipe(Effect.mapError(ThreadCapabilitiesService.toRpcCapabilityError));
+      }
+      // Deleted threads retain their stream. Never treat them as drafts.
+      if ((yield* events.latestAgentSequence(threadId).pipe(Effect.mapError(denied))) !== 0)
+        return yield* denied();
+      const cwds = new Set(yield* terminalManager.sessionCwds(threadId, input.terminalId));
+      if (input.cwd !== undefined) cwds.add(input.cwd);
+      if (!cwds.size) return yield* denied();
+      if (input.worktreePath) cwds.add(input.worktreePath);
+      for (const cwd of cwds) {
+        // Launch checks all overlapping roots. For input to a running checkout, recheck
+        // its project directly so a keystroke needn't resolve every folder on disk.
+        if (input.cwd === undefined && !input.worktreePath) {
+          const project = yield* projects
+            .findActiveByWorkspaceRoot(cwd)
+            .pipe(Effect.mapError(denied));
+          if (Option.isSome(project)) {
+            yield* capabilities
+              .assertProjectCapability(project.value.projectId, "terminal")
+              .pipe(Effect.mapError(ThreadCapabilitiesService.toRpcCapabilityError));
+            continue;
+          }
+        }
+        yield* capabilities
+          .assertWorkspaceCapability(cwd, "terminal", { requireProject: true })
+          .pipe(Effect.mapError(ThreadCapabilitiesService.toRpcCapabilityError));
+      }
+    });
     return TerminalWsRpcGroup.of({
       [WS_METHODS.terminalOpen]: (input) =>
-        requireThreadCapability(input.threadId, "terminal").pipe(
+        requireTerminalCapability(input).pipe(
           Effect.andThen(prepareTerminalLaunch(input)),
           Effect.flatMap((launch) =>
             terminalManager
@@ -3419,7 +3470,7 @@ export const layerTerminalWsRpc = TerminalWsRpcGroup.toLayer(
         ),
       [WS_METHODS.terminalAttach]: (input, metadata) =>
         Stream.unwrap(
-          requireThreadCapability(input.threadId, "terminal").pipe(
+          requireTerminalCapability(input).pipe(
             Effect.andThen(prepareTerminalLaunch(input)),
             Effect.map((launch) =>
               terminalManager
@@ -3429,24 +3480,20 @@ export const layerTerminalWsRpc = TerminalWsRpcGroup.toLayer(
           ),
         ),
       [WS_METHODS.terminalWrite]: (input, metadata) =>
-        requireThreadCapability(input.threadId, "terminal").pipe(
+        requireTerminalCapability(input).pipe(
           Effect.andThen(terminalManager.write(input, terminalViewerId(metadata))),
         ),
       [WS_METHODS.terminalResize]: (input, metadata) =>
-        requireThreadCapability(input.threadId, "terminal").pipe(
+        requireTerminalCapability(input).pipe(
           Effect.andThen(terminalManager.resize(input, terminalViewerId(metadata))),
         ),
       [WS_METHODS.terminalClear]: (input) =>
-        requireThreadCapability(input.threadId, "terminal").pipe(
-          Effect.andThen(terminalManager.clear(input)),
-        ),
+        requireTerminalCapability(input).pipe(Effect.andThen(terminalManager.clear(input))),
       [WS_METHODS.terminalClose]: (input) =>
-        requireThreadCapability(input.threadId, "terminal").pipe(
-          Effect.andThen(terminalManager.close(input)),
-        ),
+        requireTerminalCapability(input).pipe(Effect.andThen(terminalManager.close(input))),
       [WS_METHODS.terminalObserve]: (input) =>
         Stream.unwrap(
-          requireThreadCapability(input.threadId, "terminal").pipe(
+          requireTerminalCapability(input).pipe(
             Effect.as(
               terminalOutputStream(
                 (listener, registerCleanup) =>
@@ -4629,8 +4676,8 @@ const layerWsRpc = (
           [WS_METHODS.agentProfilesArchive]: ({ profileId }) => agentProfiles.archive(profileId),
           [WS_METHODS.agentProfilesUnarchive]: ({ profileId }) =>
             agentProfiles.unarchive(profileId),
-          [WS_METHODS.agentProfilesSubscribe]: (_input) =>
-            agentProfiles.changes.pipe(Stream.map((profiles) => ({ profiles }))),
+          [WS_METHODS.agentProfilesOrganize]: (input) => agentProfiles.organize(input),
+          [WS_METHODS.agentProfilesSubscribe]: (_input) => agentProfiles.changes,
           [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
             TraceDiagnostics.readTraceDiagnostics({
               traceFilePath: config.serverTracePath,

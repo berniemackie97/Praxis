@@ -1,11 +1,6 @@
-import {
-  botActivity,
-  botRowMeta,
-  groupedSidebarBots,
-  type BotProjectGroup,
-} from "@t3tools/client-runtime/state/bot-conversations";
+import { botActivity, botRowMeta } from "@t3tools/client-runtime/state/bot-conversations";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { AgentProfileSummary, ProjectId } from "@t3tools/contracts";
+import type { AgentProfileSummary } from "@t3tools/contracts";
 import { msg, part, plural } from "gt-i18n";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
@@ -13,18 +8,6 @@ import type { MessageResolver } from "../../i18n/messages.ts";
 export interface BotRowPresentation {
   readonly subtitle: string;
   readonly detail: string | undefined;
-}
-
-/** Active root bots for one environment, grouped by project with unassigned first. */
-export function visibleEnvironmentBots(
-  profiles: ReadonlyArray<AgentProfileSummary>,
-  projects: ReadonlyArray<{ readonly id: ProjectId; readonly name: string }>,
-): {
-  readonly active: ReadonlyArray<AgentProfileSummary>;
-  readonly groups: ReadonlyArray<BotProjectGroup>;
-} {
-  const active = profiles.filter((profile) => profile.archivedAt == null);
-  return { active, groups: groupedSidebarBots(active, projects) };
 }
 
 /** Subtitle and helper-count detail for one bot row in the Nitro Settings → Bots list. */
@@ -65,4 +48,36 @@ export function botRowPresentation(
         ),
   ].filter((detail): detail is string => detail !== undefined);
   return { subtitle, detail: details.length === 0 ? undefined : details.join(" · ") };
+}
+
+export function groupSummarySubtitle(
+  subgroupCount: number,
+  tierCount: number,
+  resolve: MessageResolver,
+): string | undefined {
+  const parts = [
+    subgroupCount > 0
+      ? resolve(
+          msg`${plural(
+            { count: subgroupCount },
+            {
+              one: part`${{ count: subgroupCount }} subgroup`,
+              other: part`${{ count: subgroupCount }} subgroups`,
+            },
+          )}`,
+        )
+      : undefined,
+    tierCount > 0
+      ? resolve(
+          msg`${plural(
+            { count: tierCount },
+            {
+              one: part`${{ count: tierCount }} tier`,
+              other: part`${{ count: tierCount }} tiers`,
+            },
+          )}`,
+        )
+      : undefined,
+  ].filter((label): label is string => label !== undefined);
+  return parts.length === 0 ? undefined : parts.join(" · ");
 }

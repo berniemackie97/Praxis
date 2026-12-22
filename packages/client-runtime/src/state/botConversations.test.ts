@@ -17,6 +17,16 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   botActivity,
   botCreation,
+  moveBots,
+  removeGroup,
+  removeTier,
+  reorderTier,
+  parentChoices,
+  teamTree,
+  teamPicker,
+  teamView,
+  groupDraft,
+  botDefaultProjectRef,
   botRoleInput,
   botRoleDraftOf,
   botColorIndex,
@@ -32,7 +42,7 @@ import {
   sidebarBots,
   toggleBotProjectId,
 } from "./botConversations.ts";
-import { botChatThread, createBotChatAtoms, newBotChatThreadId } from "./botChats.ts";
+import { botChatIndex, botChatThread, createBotChatAtoms, newBotChatThreadId } from "./botChats.ts";
 import { EMPTY_SHELL_STATE, type EnvironmentShellState } from "./environmentShells.ts";
 import { presentThreadShell } from "./models.ts";
 import type { OlderSettledPages } from "./olderSettledThreads.ts";
@@ -97,6 +107,65 @@ const botThread = (
   });
 
 describe("sidebarBots", () => {
+  it("keeps tiers independent and promotes subgroups without losing their members", () => {
+    const design = {
+      id: "a",
+      name: "Design",
+      parentId: null,
+      botIds: [iris],
+      tiers: [
+        { id: "lead", name: "Lead", botIds: [] },
+        { id: "ic", name: "Individual", botIds: [] },
+      ],
+    };
+    const tools = { ...design, id: "b", name: "Tools", parentId: "a", botIds: [], tiers: [] };
+    const moved = moveBots([design, tools], [iris], "a", "lead");
+    const bots = Array.from({ length: 55 }, (_, i) =>
+      profile(AgentProfileId.make("reviewer" + i), "Bot " + i, {
+        projectIds: [projectA, projectB],
+      }),
+    );
+    const placed = moveBots(
+      moved,
+      bots.map((b) => b.id),
+      "b",
+    );
+    const view = teamView(placed, bots, "a", "bot 54");
+    expect(view.buckets.get(null)).toEqual([bots[54]]);
+    expect(view.totals.get("a")).toBe(55);
+    const picker = teamPicker(placed, [...bots, profile(moss, "Tools")], "a", "tools");
+    expect(picker.matches).toHaveLength(55);
+    expect(picker.ungrouped).toBe(1);
+    expect(teamPicker([], bots, "b", "").activeFilter).toBeNull();
+    expect(groupDraft(placed, { ...tools, name: " Design ", parentId: null }).conflict).toBe(true);
+    const reordered = reorderTier(moved[0]!, "lead", 1);
+    expect(reordered.tiers[1]?.botIds).toEqual([iris]);
+    expect(removeTier(reordered, "lead").botIds).toEqual([iris]);
+    expect(parentChoices(moved, "a")).toEqual([]);
+    expect(teamTree(moved).map((row) => row.path)).toEqual(["Design", "Design / Tools"]);
+    expect(removeGroup(moveBots(moved, [iris], "b"), "a")).toEqual([
+      { ...tools, parentId: null, botIds: [iris] },
+    ]);
+  });
+
+  it("never defaults a global bot to Personal or escapes an explicit project filter", () => {
+    const personal = { environmentId, projectId: projectA };
+    const projects = [
+      {
+        environmentId,
+        id: projectA,
+        workspaceRoot: "/personal",
+        kind: "personal" as const,
+        archivedAt: null,
+      },
+      { environmentId, id: projectB, workspaceRoot: "/repo", archivedAt: null },
+    ];
+    expect(botDefaultProjectRef(environmentId, personal, [personal], projects)).toBeNull();
+    expect(
+      botLaunchProjectId({ environmentId, projects, threads: [], preferredProjectId: projectA }),
+    ).toBe(projectB);
+  });
+
   it("lists only root bots that are not archived, by name", () => {
     const profiles = [
       profile(moss, "Moss"),
@@ -119,6 +188,7 @@ describe("bot chats", () => {
   it("resumes only the live chat, never the bot's other or newer work", () => {
     const work = botThread("thread:work", iris, "2026-05-01T00:00:00Z");
     expect(botChatThread({ ...identity, threads: [work, chat] })).toBe(chat);
+    expect(botChatIndex([work, chat], environmentId)(iris, projectA)).toBe(chat);
     for (const other of [
       work,
       botThread(chatId, moss, "2026-01-01T00:00:00Z"),

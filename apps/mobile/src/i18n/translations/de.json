@@ -1190,6 +1190,8 @@
   "f0bfc2f4382b2a6c": "Diesen Entwurf löschen?",
   "06e55e9e27679d55": "Deine anderen Review-Kommentare bleiben erhalten.",
   "dda0b75fc5854fda": "Löschen",
+  "747f4dff1838019f": "Dieses Team konnte nicht gelöscht werden.",
+  "61bd960a630967cc": "Team erstellen",
   "bac7725617e0f96f": "Review-Kommentar bearbeiten",
   "b0c86e4e8675d6f6": "Schreib Feedback zu dieser Zeile…",
   "04455cce34bd64d6": "Gespeicherte Kommentare sind privat, bis du dein Review absendest.",
@@ -2908,6 +2910,49 @@
   "57f61620a52a9a16": "Connector",
   "6eefc4a4a2fea182": "Code",
   "ecba5df38e97ffdd": "Projekte",
+  "004c84d37bf811a7": "In Team verschieben",
+  "c674c36fa4917330": "Team speichern",
+  "d2874a5b9203722e": "Team löschen",
+  "e800714181c47f56": "Übergeordnetes Team",
+  "aba9d2a430a66a06": "Oberste Ebene",
+  "22c5792cd5fbc847": "Kein übergeordnetes Team",
+  "6b449402abc79d0c": "Teamname",
+  "a03f800153bf9de6": "Engineering",
+  "3055374e096ab10d": "Ebenen",
+  "3282b2ec8dd4e4c0": "Gleichrangig",
+  "2d08a01c7a051b02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Ebene"],
+        "other": [["count"], " Ebenen"]
+      }
+    ]
+  ],
+  "87ec8d6bd41fd941": "Leer lassen für gleichrangige Bots oder benannte Ebenen hinzufügen, um Bots in diesem Team zu ordnen.",
+  "4c18da7bc06fff2a": "Ebenenname",
+  "ed88f7776bc3aed1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Bot in dieser Ebene"],
+        "other": [["count"], " Bots in dieser Ebene"]
+      }
+    ]
+  ],
+  "936c9f9cdae5c3b3": "Ebene hinzufügen",
+  "b9ebd8a5e2a0a695": "Namen auf derselben Ebene müssen eindeutig sein.",
+  "00c8022eef45ee69": "Aktuellste laden",
+  "6dcce6ebec1b776d": "Bots konnten nicht verschoben werden.",
+  "bee2b3222e72ffed": "Teams suchen",
+  "6e877b0f8c1cf78e": "Ohne Team",
+  "8423b64c16e61926": "Aus allen Teams entfernen",
+  "4ee069e44f82537c": "Erstelle zuerst ein Team, um Bots zu organisieren.",
+  "c922da0e45c7d130": "Keine passenden Teams",
+  "14ff27308a8b692c": "Mitglieder",
+  "2b2a020534388755": "Keine Ebene",
   "820956969bef9b61": "projekt",
   "e893a8622cbc024f": "übersicht",
   "92163b55f329fb76": "checkouts",
@@ -14458,6 +14503,7 @@
   "dc50eafd1db0e7d3": "Hier fragen",
   "239e02315a53e240": "Nachricht",
   "956783a8f12c2707": "Nach Namen oder Aufgaben suchen",
+  "cc61c0e08d01bcfe": "Alle",
   "e000613916a6a3ec": "Keine passenden Bots",
   "d799a0d06ebbef55": "Vorlagen ansehen",
   "898859bbb39bb89c": "„Hier fragen“ startet auch deinen aktuellen Agenten.",
@@ -14521,6 +14567,14 @@
   "2bf897115ab973a8": "fertig",
   "ba6df96fba37b6af": "da",
   "850be5871b726e45": "Überall",
+  "bf1eaad21319e24e": "Team",
+  "394a951013b2c44a": "Teams",
+  "697e18e34090e2fe": "Untergruppe hinzufügen",
+  "31b2ff2fd55d999b": "Auswählen",
+  "0b3d8d4397efd6de": "Untergruppen",
+  "f67ff6774dc4187d": "Keine Bots in dieser Ebene",
+  "0310aaf0bb4f3255": "Noch keine Bots in diesem Team. Verschiebe Bots hierher oder füge eine Untergruppe hinzu.",
+  "c5e6226412162d60": "Alle Bots",
   "744276ad953bc878": "Figur",
   "42c550438a206e01": "Farbe",
   "bc8c7b1586dbb144": "Accessoire",
@@ -14545,6 +14599,11 @@
   "9158eae47c21b730": "Bot-Modell",
   "a08041ce01ad26cd": "Modelle suchen",
   "f5b5d9ac0d729778": "Derzeit sind keine Modelle verfügbar.",
+  "784afc0037d4539b": "Neues Team",
+  "2d1be013da5a95b9": "Team bearbeiten",
+  "fa07760498a764ff": "Dieses Team konnte nicht gespeichert werden.",
+  "54cc409f4767ddae": [["name"], " löschen?"],
+  "16a5e2bc1262f10e": "Untergruppen rücken eine Ebene höher und Bots in diesem Team werden keinem Team mehr zugeordnet.",
   "00eddfb93a238634": "Agenten melden auch selbstständig Probleme mit Praxis, auf die sie stoßen.",
   "3300690582956aa2": "Auf einem Mac neue Worktrees aus einem im Praxis-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "6ee86ece6af5ba9f": "Nova",
@@ -14566,6 +14625,17 @@
   "98d3833884b18aff": "Kein Projekt (global)",
   "513e3734f1686563": [["project"], " (entfernt)"],
   "17b7b8647d3576fa": "Orchestrierung",
+  "01c4c228140e4c4d": [["name"], " verschieben"],
+  "8e08956ff01bdb18": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Bot verschieben"],
+        "other": [["count"], " Bots verschieben"]
+      }
+    ]
+  ],
   "5a247aa6e41f0c39": "Sucht nach Grenzfällen und fehlenden Tests.",
   "a664b4d2976d2779": "Das gilt für jeden neuen Chat. Du kannst später eine Aufgabe stellen.",
   "cb6c72fea30b0410": "Chat in",
@@ -14806,7 +14876,6 @@
   "cc3d010d1b665183": "Bevorzugter Orchestrator",
   "57751c18098ce5bc": "Diese Umgebung war mit diesem Konto über Praxis Connect nicht erreichbar.",
   "f305f4dfe68567b5": "Der Praxis-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
-  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "d66e68da7dc5818f": "Diese Threads und alle archivierten Threads werden aus Praxis gelöscht. Anbietersitzungen bleiben erhalten.",
   "46ee801d8de4768b": "Alle archivierten Threads werden aus Praxis gelöscht. Anbietersitzungen bleiben erhalten.",
   "7315754d41a852ab": "Praxis-Tools",
@@ -14823,8 +14892,19 @@
       }
     ]
   ],
+  "b5a2f471d3506083": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Untergruppe"],
+        "other": [["count"], " Untergruppen"]
+      }
+    ]
+  ],
   "eb1d69a88a5ee915": "Keine Bots",
   "a7fa3bb3284419c4": "Nicht zugewiesen",
+  "31c5706225bec220": "Bots und Teams suchen",
   "37fd58e0247d4c48": "Bots verwenden",
   "8b64cd9f267a034b": "Aus blendet Bots, Prüfungen, Erwähnungen und den Begleiter aus. Deine Threads, Entwürfe und Bots bleiben, wie sie sind.",
   "35b0c26048706eed": "Bot-Begleiter",
@@ -15080,6 +15160,9 @@
   "df30645d2736276a": "Derzeit sind keine Modelle verfügbar.",
   "2839caaf91c11d1a": "Keine passenden Modelle",
   "efa40ae28af1b45e": "Bereits gestartete Threads behalten ihre ursprünglichen Anweisungen.",
+  "237ce55be145894a": "Ebene nach oben verschieben",
+  "7cb06f7312e2c3a0": "Ebene nach unten verschieben",
+  "09fa9d844be59e62": "Ebene entfernen",
   "420495e182c8f41c": [["name"], " schreiben"],
   "698df94cfb830a1c": "Bots suchen",
   "d662023a222797a9": "Bot auswählen",

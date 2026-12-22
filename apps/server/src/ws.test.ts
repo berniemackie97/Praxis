@@ -17,6 +17,7 @@ import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   AuthSessionId,
+  AuthTerminalOperateScope,
   CALM_HOST_PRESSURE,
   CheckpointId,
   CheckpointRef,
@@ -65,6 +66,7 @@ import {
   type OrchestrationProjectShell,
   type ProviderOptionDescriptor,
   type ServerProvider,
+  type TerminalSummary,
   UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
@@ -79,8 +81,10 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Cause from "effect/Cause";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
@@ -136,6 +140,7 @@ import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
+import * as TerminalManager from "./terminal/Manager.ts";
 import { makeMcpTestBaseLayer } from "../testkit/McpToolkitSupport.ts";
 import {
   sameProvidersIgnoringCheckedAt,
@@ -5284,4 +5289,130 @@ it.effect(
         assert.strictEqual(omittedVisibleCheckpointItem.filesOmitted, true);
       }
     }).pipe(Effect.provide(Layer.fresh(ReplayTestLayer)), Effect.scoped),
+);
+
+it.effect("authorizes a New thread draft's terminals by folder and fails closed otherwise", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const projects = yield* ProjectStore.ProjectStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "draft-terminal-" });
+    const folder = (name: string) => path.join(root, name);
+    const kinds = { repo: "repository", personal: "personal" } as const;
+    for (const name of ["repo", "personal", "unregistered"]) {
+      yield* fs.makeDirectory(folder(name));
+    }
+    yield* fs.symlink(folder("personal"), path.join(folder("repo"), "link"));
+    for (const [index, name] of (["repo", "personal"] as const).entries()) {
+      const projectId = ProjectId.make(`project:draft-terminal:${name}`);
+      yield* projects.apply({
+        sequence: index + 1,
+        eventId: EventId.make(`event:${projectId}`),
+        aggregateKind: "project",
+        aggregateId: projectId,
+        occurredAt: TEST_DEFAULT_ISO,
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.created",
+        payload: {
+          projectId,
+          title: name,
+          workspaceRoot: folder(name),
+          kind: kinds[name],
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: TEST_DEFAULT_ISO,
+          updatedAt: TEST_DEFAULT_ISO,
+        },
+      });
+    }
+    // A deleted thread has no shell, but its events remain.
+    yield* sql`
+      INSERT INTO orchestration_events (
+        event_id, aggregate_kind, stream_id, stream_version, event_type,
+        occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+      ) VALUES (
+        'event:deleted-thread', 'thread', 'thread:deleted', 0, 'thread.deleted',
+        ${TEST_DEFAULT_ISO}, 'server', '{}', '{}', 2
+      )
+    `;
+
+    const sessions: Array<TerminalSummary> = [];
+    const writes: Array<string> = [];
+    const client = yield* RpcTest.makeClient(Ws.TerminalWsRpcGroup).pipe(
+      Effect.provide(
+        Ws.layerTerminalWsRpc.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              overrideService(TerminalManager.TerminalManager, {
+                open: ({ threadId, terminalId, cwd }) =>
+                  Effect.sync(() => {
+                    const session = {
+                      threadId,
+                      terminalId,
+                      cwd,
+                      worktreePath: null,
+                      status: "running" as const,
+                      pid: 1,
+                      exitCode: null,
+                      exitSignal: null,
+                      label: terminalId,
+                      updatedAt: TEST_DEFAULT_ISO,
+                    };
+                    sessions.push({ ...session, hasRunningSubprocess: false });
+                    return { ...session, history: "" };
+                  }),
+                write: ({ data }) => Effect.sync(() => void writes.push(data)),
+                sessionCwds: (threadId, terminalId) =>
+                  Effect.succeed(
+                    sessions
+                      .filter(
+                        (session) =>
+                          session.threadId === threadId && session.terminalId === terminalId,
+                      )
+                      .map((session) => session.cwd),
+                  ),
+              }),
+            ),
+          ),
+          Layer.merge(RpcAuthorization.layer([AuthTerminalOperateScope])),
+          Layer.merge(
+            RpcInstrumentation.makeRpcInstrumentationLayer({
+              userAgent: undefined,
+              surface: undefined,
+            }),
+          ),
+        ),
+      ),
+    );
+    const open = (threadId: string, cwd: string) =>
+      client[WS_METHODS.terminalOpen]({ threadId, terminalId: "term-1", cwd });
+    const write = (threadId: string) =>
+      client[WS_METHODS.terminalWrite]({ threadId, terminalId: "term-1", data: "ls" });
+
+    yield* open("thread:draft", folder("repo"));
+    yield* write("thread:draft");
+    assert.deepEqual(writes, ["ls"]);
+
+    for (const denied of [
+      open("thread:draft-personal", folder("personal")),
+      open("thread:draft-link", path.join(folder("repo"), "link")),
+      open("thread:draft-unregistered", folder("unregistered")),
+      client[WS_METHODS.terminalOpen]({
+        threadId: "thread:draft-lease",
+        terminalId: "term-1",
+        cwd: folder("repo"),
+        worktreePath: folder("personal"),
+      }),
+      open("thread:deleted", folder("repo")),
+      write("thread:no-session"),
+    ]) {
+      assert.equal((yield* Effect.flip(denied))._tag, "EnvironmentAuthorizationError");
+    }
+    assert.lengthOf(sessions, 1);
+    assert.lengthOf(writes, 1);
+  }).pipe(Effect.scoped, Effect.provide(Layer.fresh(ReplayTestLayer))),
 );

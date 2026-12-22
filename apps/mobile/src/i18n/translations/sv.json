@@ -1167,6 +1167,8 @@
   "f0bfc2f4382b2a6c": "Ta bort det här utkastet?",
   "06e55e9e27679d55": "Dina andra granskningskommentarer behålls.",
   "dda0b75fc5854fda": "Ta bort",
+  "747f4dff1838019f": "Det gick inte att ta bort det här teamet.",
+  "61bd960a630967cc": "Skapa team",
   "bac7725617e0f96f": "Redigera granskningskommentar",
   "b0c86e4e8675d6f6": "Skriv feedback på den här raden…",
   "04455cce34bd64d6": "Sparade kommentarer är privata tills du skickar din granskning.",
@@ -2914,6 +2916,49 @@
   "57f61620a52a9a16": "anslutning",
   "6eefc4a4a2fea182": "Kod",
   "ecba5df38e97ffdd": "Projekt",
+  "004c84d37bf811a7": "Flytta till team",
+  "c674c36fa4917330": "Spara team",
+  "d2874a5b9203722e": "Ta bort team",
+  "e800714181c47f56": "Överordnat team",
+  "aba9d2a430a66a06": "Översta nivån",
+  "22c5792cd5fbc847": "Inget överordnat team",
+  "6b449402abc79d0c": "Teamnamn",
+  "a03f800153bf9de6": "Utveckling",
+  "3055374e096ab10d": "Nivåer",
+  "3282b2ec8dd4e4c0": "Jämbördiga",
+  "2d08a01c7a051b02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nivå"],
+        "other": [["count"], " nivåer"]
+      }
+    ]
+  ],
+  "87ec8d6bd41fd941": "Lämna tomt för jämbördiga bottar, eller lägg till namngivna nivåer för att ordna bottar i teamet.",
+  "4c18da7bc06fff2a": "Nivånamn",
+  "ed88f7776bc3aed1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot på denna nivå"],
+        "other": [["count"], " bottar på denna nivå"]
+      }
+    ]
+  ],
+  "936c9f9cdae5c3b3": "Lägg till nivå",
+  "b9ebd8a5e2a0a695": "Namn på samma nivå måste vara unika.",
+  "00c8022eef45ee69": "Läs in senaste",
+  "6dcce6ebec1b776d": "Det gick inte att flytta bottar.",
+  "bee2b3222e72ffed": "Sök team",
+  "6e877b0f8c1cf78e": "Ogrupperade",
+  "8423b64c16e61926": "Ta bort från alla team",
+  "4ee069e44f82537c": "Skapa ett team först för att organisera bottar.",
+  "c922da0e45c7d130": "Inga matchande team",
+  "14ff27308a8b692c": "Medlemmar",
+  "2b2a020534388755": "Ingen nivå",
   "820956969bef9b61": "projekt",
   "e893a8622cbc024f": "översikt",
   "92163b55f329fb76": "utcheckningar",
@@ -14279,6 +14324,7 @@
   "dc50eafd1db0e7d3": "Fråga här",
   "239e02315a53e240": "Skriv",
   "956783a8f12c2707": "Sök efter namn eller ansvarsområde",
+  "cc61c0e08d01bcfe": "Alla",
   "e000613916a6a3ec": "Inga matchande botar",
   "d799a0d06ebbef55": "Utforska mallar",
   "898859bbb39bb89c": "”Fråga här” kör även din nuvarande agent.",
@@ -14342,6 +14388,14 @@
   "2bf897115ab973a8": "klar",
   "ba6df96fba37b6af": "här",
   "850be5871b726e45": "Överallt",
+  "bf1eaad21319e24e": "Team",
+  "394a951013b2c44a": "Team",
+  "697e18e34090e2fe": "Lägg till undergrupp",
+  "31b2ff2fd55d999b": "Välj",
+  "0b3d8d4397efd6de": "Undergrupper",
+  "f67ff6774dc4187d": "Inga bottar på denna nivå",
+  "0310aaf0bb4f3255": "Inga bottar i det här teamet ännu. Flytta bottar hit eller lägg till en undergrupp.",
+  "c5e6226412162d60": "Alla bottar",
   "744276ad953bc878": "Figur",
   "42c550438a206e01": "Färg",
   "bc8c7b1586dbb144": "Tillbehör",
@@ -14366,6 +14420,11 @@
   "9158eae47c21b730": "Botmodell",
   "a08041ce01ad26cd": "Sök modeller",
   "f5b5d9ac0d729778": "Inga modeller är tillgängliga just nu.",
+  "784afc0037d4539b": "Nytt team",
+  "2d1be013da5a95b9": "Redigera team",
+  "fa07760498a764ff": "Det gick inte att spara det här teamet.",
+  "54cc409f4767ddae": ["Ta bort ", ["name"], "?"],
+  "16a5e2bc1262f10e": "Undergrupper flyttas upp en nivå och bottar i det här teamet blir ogrupperade.",
   "00eddfb93a238634": "Agenter rapporterar även problem med Praxis som de själva stöter på.",
   "3300690582956aa2": "På en Mac klonas nya worktrees från en utcheckning som cachas i Praxis-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "6ee86ece6af5ba9f": "Nova",
@@ -14387,6 +14446,17 @@
   "98d3833884b18aff": "Inget projekt (global)",
   "513e3734f1686563": [["project"], " (borttaget)"],
   "17b7b8647d3576fa": "Orkestrering",
+  "01c4c228140e4c4d": ["Flytta ", ["name"]],
+  "8e08956ff01bdb18": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Flytta ", ["count"], " bot"],
+        "other": ["Flytta ", ["count"], " bottar"]
+      }
+    ]
+  ],
   "5a247aa6e41f0c39": "Letar efter gränsfall och tester som saknas.",
   "a664b4d2976d2779": "Detta gäller för varje ny chatt. Ge boten en uppgift när du vill.",
   "cb6c72fea30b0410": "Chatta i",
@@ -14619,7 +14689,6 @@
   "cc3d010d1b665183": "Föredragen orkestrerare",
   "57751c18098ce5bc": "Kunde inte nå den miljön via Praxis Connect med det här kontot.",
   "f305f4dfe68567b5": "Den här miljöns Praxis-server väljer versioner av enhetsverktygen för sig själv och sina SSH-värdar. Uppdatera den servern för att få nyare verktygsversioner; att bara uppdatera webbläsaren eller mobilappen uppdaterar inte en fjärrserver.",
-  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "d66e68da7dc5818f": "De trådarna och eventuella arkiverade trådar tas bort från Praxis. Leverantörssessioner behålls.",
   "46ee801d8de4768b": "Eventuella arkiverade trådar tas bort från Praxis. Leverantörssessioner behålls.",
   "7315754d41a852ab": "Praxis-verktyg",
@@ -14636,8 +14705,19 @@
       }
     ]
   ],
+  "b5a2f471d3506083": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " undergrupp"],
+        "other": [["count"], " undergrupper"]
+      }
+    ]
+  ],
   "eb1d69a88a5ee915": "Inga botar",
   "a7fa3bb3284419c4": "Otilldelad",
+  "31c5706225bec220": "Sök bottar och team",
   "37fd58e0247d4c48": "Använd botar",
   "8b64cd9f267a034b": "Av döljer botar, granskningar, omnämnanden och kompisen. Dina trådar, utkast och botar förblir som de är.",
   "35b0c26048706eed": "Botkompis",
@@ -14893,6 +14973,9 @@
   "df30645d2736276a": "Inga modeller är tillgängliga just nu.",
   "2839caaf91c11d1a": "Inga matchande modeller",
   "efa40ae28af1b45e": "Trådar som redan har startat behåller sina ursprungliga instruktioner.",
+  "237ce55be145894a": "Flytta nivå uppåt",
+  "7cb06f7312e2c3a0": "Flytta nivå nedåt",
+  "09fa9d844be59e62": "Ta bort nivå",
   "420495e182c8f41c": ["Skriv till ", ["name"]],
   "698df94cfb830a1c": "Sök botar",
   "d662023a222797a9": "Välj en bot",

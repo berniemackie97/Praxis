@@ -81,19 +81,27 @@ A bot can sit over the open conversation and show whether the thread is working,
 Drag it anywhere, and click or tap it to play its reaction. It is off until you turn on **Bot
 companion** in **Settings → Agent profiles**, or in **Settings → Agents → Bots** on mobile.
 
-## Bots in the sidebar
+## Teams and sidebar shortcuts
 
-Bot conversations are listed with the other threads in their project. To also show your bots above
-the thread lists, turn on **Show bots in the sidebar** in **Settings → Agent profiles**. Select a bot
-to open its direct chat in the project shown, or select **New bot** to make another.
-Bots are grouped by the projects they work in, with unassigned bots first; there is no single lead
-bot.
+Open **Teams** from the command palette or **Settings → Agent profiles**. Turn on **Show bots in the sidebar** for
+a shortcut above your threads. Small rosters also show direct chats. Search by bot name,
+role, group or tier. Select a bot to open its chat and choose a project if prompted.
 
-Both settings apply to the browser or desktop app you change them in.
+Choose **New group**, name it and choose its parent. Pick **Top level** to start a new branch.
+Leave tiers empty to keep everyone equal, or add named tiers from highest to lowest.
+Use **Edit group** to rename or reparent the group and reorder its tiers.
 
-On mobile, **Settings → Agents → Bots** lists each bot of every connected environment, grouped the
-same way. Expand a bot's projects to assign or unassign it, and tap its orchestration line to cycle
-the hint.
+Choose **Add bots** in a group or beside a tier to move several bots together. You can also
+drag a bot onto a group or tier, or use the arrows on its card to choose a destination.
+Choose **Ungrouped** to take a bot out of a group. **Undo** reverses the last change
+while the panel is open, until another edit is saved.
+
+Groups can be empty. Removing a tier keeps its bots in the group. Deleting a group sends
+its bots to **Ungrouped** and moves its subgroups up one level. These changes sync across
+devices connected to the same environment. They leave chats, projects, helpers and permissions
+alone.
+
+On mobile, open **Settings → Agents → Bots** to manage teams.
 
 Mention a bot in a message with `@` and its name to call it into the current turn as a delegated
 helper. The helper runs with the same limits as the thread that called it.

@@ -78,6 +78,7 @@ vi.mock(import("../state/agentProfiles"), async (original) => {
   return {
     ...actual,
     agentProfileAtoms: {
+      ...actual.agentProfileAtoms,
       profiles: () => state.profilesAtom!,
     },
     agentProfilesGetCommand: {

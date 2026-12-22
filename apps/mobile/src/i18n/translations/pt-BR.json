@@ -1172,6 +1172,8 @@
   "f0bfc2f4382b2a6c": "Excluir este rascunho?",
   "06e55e9e27679d55": "Seus outros comentários de revisão serão mantidos.",
   "dda0b75fc5854fda": "Excluir",
+  "747f4dff1838019f": "Não foi possível excluir esta equipe.",
+  "61bd960a630967cc": "Criar equipe",
   "bac7725617e0f96f": "Editar comentário de revisão",
   "b0c86e4e8675d6f6": "Escreva um feedback sobre esta linha…",
   "04455cce34bd64d6": "Os comentários salvos são privados até você enviar sua revisão.",
@@ -2936,6 +2938,49 @@
   "57f61620a52a9a16": "conector",
   "6eefc4a4a2fea182": "Código",
   "ecba5df38e97ffdd": "Projetos",
+  "004c84d37bf811a7": "Mover para equipe",
+  "c674c36fa4917330": "Salvar equipe",
+  "d2874a5b9203722e": "Excluir equipe",
+  "e800714181c47f56": "Equipe pai",
+  "aba9d2a430a66a06": "Nível superior",
+  "22c5792cd5fbc847": "Sem equipe pai",
+  "6b449402abc79d0c": "Nome da equipe",
+  "a03f800153bf9de6": "Engenharia",
+  "3055374e096ab10d": "Níveis",
+  "3282b2ec8dd4e4c0": "Mesmo nível",
+  "2d08a01c7a051b02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nível"],
+        "other": [["count"], " níveis"]
+      }
+    ]
+  ],
+  "87ec8d6bd41fd941": "Deixe vazio para manter no mesmo nível ou adicione níveis nomeados para ordenar os bots nesta equipe.",
+  "4c18da7bc06fff2a": "Nome do nível",
+  "ed88f7776bc3aed1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot neste nível"],
+        "other": [["count"], " bots neste nível"]
+      }
+    ]
+  ],
+  "936c9f9cdae5c3b3": "Adicionar nível",
+  "b9ebd8a5e2a0a695": "Os nomes no mesmo nível devem ser únicos.",
+  "00c8022eef45ee69": "Recarregar",
+  "6dcce6ebec1b776d": "Não foi possível mover os bots.",
+  "bee2b3222e72ffed": "Buscar equipes",
+  "6e877b0f8c1cf78e": "Sem equipe",
+  "8423b64c16e61926": "Remover de todas as equipes",
+  "4ee069e44f82537c": "Crie uma equipe primeiro para organizar os bots.",
+  "c922da0e45c7d130": "Nenhuma equipe correspondente",
+  "14ff27308a8b692c": "Membros",
+  "2b2a020534388755": "Sem nível",
   "820956969bef9b61": "projeto",
   "e893a8622cbc024f": "visão geral",
   "92163b55f329fb76": "checkouts",
@@ -14420,6 +14465,7 @@
   "dc50eafd1db0e7d3": "Perguntar aqui",
   "239e02315a53e240": "Enviar mensagem",
   "956783a8f12c2707": "Buscar por nome ou responsabilidade",
+  "cc61c0e08d01bcfe": "Todos",
   "e000613916a6a3ec": "Nenhum bot encontrado",
   "d799a0d06ebbef55": "Explorar modelos",
   "898859bbb39bb89c": "“Perguntar aqui” também executa o agente atual.",
@@ -14483,6 +14529,14 @@
   "2bf897115ab973a8": "concluído",
   "ba6df96fba37b6af": "aqui",
   "850be5871b726e45": "Em todos os lugares",
+  "bf1eaad21319e24e": "Equipe",
+  "394a951013b2c44a": "Equipes",
+  "697e18e34090e2fe": "Adicionar subgrupo",
+  "31b2ff2fd55d999b": "Selecionar",
+  "0b3d8d4397efd6de": "Subgrupos",
+  "f67ff6774dc4187d": "Nenhum bot neste nível",
+  "0310aaf0bb4f3255": "Ainda não há bots nesta equipe. Mova bots para cá ou adicione um subgrupo.",
+  "c5e6226412162d60": "Todos os bots",
   "744276ad953bc878": "Personagem",
   "42c550438a206e01": "Cor",
   "bc8c7b1586dbb144": "Acessório",
@@ -14507,6 +14561,11 @@
   "9158eae47c21b730": "Modelo do bot",
   "a08041ce01ad26cd": "Pesquisar modelos",
   "f5b5d9ac0d729778": "Nenhum modelo disponível no momento.",
+  "784afc0037d4539b": "Nova equipe",
+  "2d1be013da5a95b9": "Editar equipe",
+  "fa07760498a764ff": "Não foi possível salvar esta equipe.",
+  "54cc409f4767ddae": ["Excluir ", ["name"], "?"],
+  "16a5e2bc1262f10e": "Os subgrupos sobem um nível e os bots desta equipe ficam sem equipe.",
   "00eddfb93a238634": "Os agentes também relatam por conta própria os problemas que encontram no Praxis.",
   "3300690582956aa2": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta Praxis home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
   "6ee86ece6af5ba9f": "Nova",
@@ -14528,6 +14587,17 @@
   "98d3833884b18aff": "Nenhum projeto (global)",
   "513e3734f1686563": [["project"], " (removido)"],
   "17b7b8647d3576fa": "Orquestração",
+  "01c4c228140e4c4d": ["Mover ", ["name"]],
+  "8e08956ff01bdb18": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mover ", ["count"], " bot"],
+        "other": ["Mover ", ["count"], " bots"]
+      }
+    ]
+  ],
   "5a247aa6e41f0c39": "Procura casos extremos e testes que faltam.",
   "a664b4d2976d2779": "Isso orienta cada novo chat. Atribua uma tarefa quando quiser.",
   "cb6c72fea30b0410": "Conversar em",
@@ -14760,7 +14830,6 @@
   "cc3d010d1b665183": "Orquestrador preferido",
   "57751c18098ce5bc": "Não foi possível acessar esse ambiente pelo Praxis Connect com esta conta.",
   "f305f4dfe68567b5": "O servidor Praxis deste ambiente escolhe as versões das ferramentas de dispositivo para si e para seus hosts SSH. Atualize esse servidor para receber versões mais novas; atualizar só o navegador ou o app móvel não atualiza um servidor remoto.",
-  "5db8d1a405209ceb": "The personal workspace has not reached this device yet. Try again.",
   "d66e68da7dc5818f": "Essas threads e as threads arquivadas são excluídas do Praxis. As sessões do provedor são mantidas.",
   "46ee801d8de4768b": "As threads arquivadas são excluídas do Praxis. As sessões do provedor são mantidas.",
   "7315754d41a852ab": "Ferramentas do Praxis",
@@ -14778,8 +14847,19 @@
       }
     ]
   ],
+  "b5a2f471d3506083": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " subgrupo"],
+        "other": [["count"], " subgrupos"]
+      }
+    ]
+  ],
   "eb1d69a88a5ee915": "Nenhum bot",
   "a7fa3bb3284419c4": "Sem projeto",
+  "31c5706225bec220": "Buscar bots e equipes",
   "37fd58e0247d4c48": "Usar bots",
   "8b64cd9f267a034b": "Desativado, oculta bots, revisões, menções e o companheiro. Suas threads, rascunhos e bots ficam como estão.",
   "35b0c26048706eed": "Bot companheiro",
@@ -15036,6 +15116,9 @@
   "df30645d2736276a": "Nenhum modelo disponível no momento.",
   "2839caaf91c11d1a": "Nenhum modelo correspondente",
   "efa40ae28af1b45e": "Threads já iniciadas mantêm as instruções originais.",
+  "237ce55be145894a": "Mover nível para cima",
+  "7cb06f7312e2c3a0": "Mover nível para baixo",
+  "09fa9d844be59e62": "Remover nível",
   "420495e182c8f41c": ["Escrever para ", ["name"]],
   "698df94cfb830a1c": "Buscar bots",
   "d662023a222797a9": "Escolher um bot",
