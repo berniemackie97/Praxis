@@ -360,7 +360,7 @@ import { PastedSecretChips } from "./PastedSecretChips";
 import { AddSecretDialog } from "./AddSecretDialog";
 import { useAtomValue } from "@effect/atom-react";
 import { BotPicker } from "~/agentProfiles/BotPicker";
-import { useBotShortcuts } from "~/agentProfiles/botPreferences";
+import { useBotShortcutsShown } from "~/agentProfiles/botPreferences";
 import { useAgentProfilesList } from "~/agentProfiles/useAgentProfilesList";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -455,6 +455,8 @@ export interface ChatComposerHandle {
     text: string,
     options?: { ensureLeadingBoundary?: boolean; clipboardPaste?: PastedComposerClipboard },
   ) => boolean;
+  /** Swaps the whole unsent message for `text`; false while the composer takes no text. */
+  replacePrompt: (text: string) => boolean;
   pasteTextAtEnd: (
     clipboardData: DataTransfer,
     options: { bypassAutoAttachment: boolean; trusted: boolean },
@@ -1443,7 +1445,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isDragOverComposer, setIsDragOverComposer] = useState(false);
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
-  const [botShortcuts] = useBotShortcuts();
+  const botShortcuts = useBotShortcutsShown();
   const liveBotProfiles = useAgentProfilesList(environmentId);
   // Only bots that may work in this project are offered; a project-less draft sees global bots
   // only, and the server enforces the same rule.
@@ -4614,6 +4616,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         countPreparingComposerImages(attachmentTargetKey) > 0 ||
         pendingDraftWork.has(attachmentTargetKey),
       insertTextAtEnd: insertComposerTextAtEndStable,
+      replacePrompt: (text) => {
+        if (!canInsertComposerText || pendingUserInputs.length > 0) return false;
+        if (isComposerCollapsedMobile) expandMobileComposer();
+        return applyPromptReplacementStable(0, promptRef.current.length, text);
+      },
       pasteTextAtEnd: (clipboardData, options) => {
         if (!canInsertComposerText) return false;
         const shortcutArmed = consumePasteAsTextShortcut(pasteAsTextShortcutUntilRef);

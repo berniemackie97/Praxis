@@ -108,13 +108,18 @@ export function matchComposerBotItems(input: {
     }));
 }
 
-/** What a message sends: the text the thread's agent reads, and the bots the server calls in. */
+/**
+ * What a message sends: the text the thread's agent reads, and the bots the server calls in.
+ * With Bots off a mention left in a draft is only a name.
+ */
 export function prepareBotCallIns(
   text: string,
   profiles: ReadonlyArray<Pick<AgentProfileSummary, "id" | "name">>,
+  enabled = true,
 ): { readonly text: string; readonly botCallIns?: ReadonlyArray<AgentProfileId> } {
   const botCallIns = botCallInProfileIds(text).slice(0, BOT_CALL_IN_MAX);
   if (botCallIns.length === 0) return { text };
   const names = new Map(profiles.map((profile) => [profile.id, profile.name]));
-  return { text: parentTextForBotCallIns(text, (id) => names.get(id)), botCallIns };
+  const parentText = parentTextForBotCallIns(text, (id) => names.get(id));
+  return enabled ? { text: parentText, botCallIns } : { text: parentText };
 }

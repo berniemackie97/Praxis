@@ -1,10 +1,19 @@
 # Optional bots in Praxis
 
-The workspace keeps its existing projects, threads, composer, and panels. In web and desktop,
-use Settings → Agent profiles to manage bots, their appearance, the chat picker, and the optional
-sidebar shortcuts. A profile must be available in the current project to appear in the picker.
-Choosing **Ask here** inserts an editable mention. Sending the message starts a call-in with
-thread context alongside the thread’s agent. **New thread** opens a separate draft.
+The workspace keeps its existing projects, threads, composer, and panels. Bots add to it in four
+places: the picker, the review strip above the composer, the studio, and the line above the thread
+list that says a bot is waiting. One setting, **Use bots**, hides all of them. What each does is
+described in [Bots and agent profiles](../../../user/bots.md).
+
+Three boundaries shaped the design:
+
+- **A review is a call-in, not a sandbox.** The server runs a reviewer with the thread's permissions,
+  capped by the bot's own ceiling, and the thread's agent runs in the same turn. The interface shows
+  those permissions and never calls a review read-only.
+- **Ready-made looks are combined on the device.** They are labelled that way. A look designed by a
+  model comes from asking the bot in a thread, or from pasting JSON, which is checked against the
+  listed names.
+- **Nothing sends itself.** Asking, fixing, rechecking and retrying all draft a message.
 
 ## Interactive design study
 
@@ -12,8 +21,7 @@ Download [the standalone study](./optional-bots.html) and open it locally. The s
 resets on reload. It is independent of the clients and uses simulated responses. Try the picker,
 a second opinion from **Review changes**, or **Try returning to work** in Settings.
 
-The finding-to-recheck flow, project memory rule, project attention counts and draggable companion
-also ship in the product, described in [Bots and agent profiles](../../../user/bots.md). The study cannot run models, modify files, or store memories.
+The study cannot run models, modify files, or store memories.
 The [original checkpoint](https://github.com/berniemackie97/Praxis/blob/321662eaa5835bcf41bca26bc80dd7959043764c/docs/praxis/designs/bot-ui/optional-bots.html)
 remains available.
 

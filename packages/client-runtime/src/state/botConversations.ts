@@ -3,6 +3,7 @@ import {
   agentOrchestrationRank,
   isListedThreadLineage,
   type AgentOrchestrationHint,
+  type AgentProfile,
   type AgentProfileId,
   type AgentProfileSummary,
   type EnvironmentId,
@@ -203,6 +204,74 @@ export function botRowMeta(input: {
     updatedAt: input.thread?.updatedAt ?? null,
     title: input.thread?.title ?? null,
     lastMessage: last === null ? null : { role: last.role, text: last.text },
+  };
+}
+
+const ROLE_MAX_CHARS = 32;
+
+/**
+ * A description that opens with a short sentence reads as a role and the rest about it, so a bot
+ * needs no separate role field: "Reviewer. Looks for edge cases."
+ */
+export function botRole(description: string | undefined): {
+  readonly role: string | null;
+  readonly about: string;
+} {
+  const text = (description ?? "").trim();
+  const end = text.search(/[.。]/u);
+  const role = (end === -1 ? text : text.slice(0, end)).trim();
+  if (role === "" || role.length > ROLE_MAX_CHARS || role.includes("\n")) {
+    return { role: null, about: text };
+  }
+  return { role, about: end === -1 ? "" : text.slice(end + 1).trim() };
+}
+
+function botDescriptionOf(role: string, about: string): string {
+  const title = role.trim().replace(/[.。]+$/u, "");
+  const rest = about.trim();
+  return title === "" ? rest : rest === "" ? title : `${title}. ${rest}`;
+}
+
+/** A bot's name, job and instructions while someone edits them. */
+export interface BotRoleDraft {
+  readonly name: string;
+  readonly role: string;
+  readonly about: string;
+  readonly instructions: string;
+}
+
+export const EMPTY_BOT_ROLE_DRAFT: BotRoleDraft = {
+  name: "",
+  role: "",
+  about: "",
+  instructions: "",
+};
+
+export const BOT_ROLE_MAX_CHARS = ROLE_MAX_CHARS;
+
+export function botRoleDraftOf(
+  profile: Pick<AgentProfile, "name" | "description" | "instructions">,
+): BotRoleDraft {
+  const { role, about } = botRole(profile.description);
+  return { name: profile.name, role: role ?? "", about, instructions: profile.instructions };
+}
+
+export function sameBotRoleDraft(left: BotRoleDraft, right: BotRoleDraft): boolean {
+  return (
+    left.name === right.name &&
+    left.role === right.role &&
+    left.about === right.about &&
+    left.instructions === right.instructions
+  );
+}
+
+/** The part of a profile update that saves a role draft. */
+export function botRoleInput(draft: BotRoleDraft) {
+  const description = botDescriptionOf(draft.role, draft.about);
+  return {
+    name: draft.name.trim(),
+    description: description === "" ? null : description,
+    instructions: draft.instructions,
   };
 }
 

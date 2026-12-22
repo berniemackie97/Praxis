@@ -890,6 +890,13 @@ export default function ChatView(props: ChatViewProps) {
     (text: string) =>
       composerRef.current?.insertTextAtEnd(text, { ensureLeadingBoundary: true }) ?? false,
   );
+  const replaceBotDraftStable = useStableCallback(
+    (text: string) => composerRef.current?.replacePrompt(text) ?? false,
+  );
+  const readBotDraftStable = useStableCallback(() => {
+    const snapshot = composerRef.current?.readSnapshot();
+    return snapshot === undefined || snapshot.contextIds.length > 0 ? null : snapshot.value;
+  });
   const [isWorkspaceFileDragActive, setIsWorkspaceFileDragActive] = useState(false);
   const [knowledgeDialogOpen, setKnowledgeDialogOpen] = useState(false);
   const [optimisticBlobPreviews] = useState(createOptimisticBlobPreviews);
@@ -4513,8 +4520,20 @@ export default function ChatView(props: ChatViewProps) {
                       threadId={threadId}
                       projectId={activeThread.projectId}
                       projectTitle={activeProject?.title ?? null}
-                      canSend={canOperateThread}
-                      insert={insertBotRequestStable}
+                      threadKey={routeThreadKey}
+                      runtimeMode={runtimeMode}
+                      working={isWorking}
+                      canOperate={canOperateThread}
+                      canSend={
+                        canOperateThread &&
+                        activePendingApproval === null &&
+                        activePendingUserInput === null
+                      }
+                      composer={{
+                        insert: insertBotRequestStable,
+                        read: readBotDraftStable,
+                        replace: replaceBotDraftStable,
+                      }}
                       openThread={onOpenRelatedThreadStable}
                     />
                     <div className="relative">

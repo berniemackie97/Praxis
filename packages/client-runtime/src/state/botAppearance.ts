@@ -4,8 +4,12 @@ import {
   BOT_GESTURES,
   BOT_ACCESSORIES,
   type BotAppearance,
+  BotAppearance as BotAppearanceSchema,
   type AgentProfileSummary,
 } from "@t3tools/contracts";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { msg, type Msg } from "gt-i18n";
 import { botColorIndex } from "./botConversations.ts";
 
 export function botAppearance(
@@ -19,22 +23,6 @@ export function botAppearance(
       gesture: ["Hop"],
     }
   );
-}
-
-function next<A>(items: readonly A[], value: A) {
-  return items[(items.indexOf(value) + 1) % items.length]!;
-}
-export function cycleBotAppearance(look: BotAppearance, key: keyof BotAppearance): BotAppearance {
-  switch (key) {
-    case "character":
-      return { ...look, character: next(BOT_CHARACTERS, look.character) };
-    case "color":
-      return { ...look, color: next(BOT_COLORS, look.color) };
-    case "accessory":
-      return { ...look, accessory: next(BOT_ACCESSORIES, look.accessory) };
-    case "gesture":
-      return { ...look, gesture: [next(BOT_GESTURES, look.gesture[0]!)] };
-  }
 }
 
 export interface BotPose {
@@ -104,7 +92,10 @@ const palette = {
 export function botTint(color: BotAppearance["color"]) {
   return palette[color][1];
 }
-export function botPortrait(look: BotAppearance, happy = false) {
+/** Eyes come apart from the body so a client can move them toward the pointer. */
+export type BotPortraitLayer = "all" | "body" | "eyes";
+
+export function botPortrait(look: BotAppearance, happy = false, layer: BotPortraitLayer = "all") {
   const k = BOT_CHARACTERS.indexOf(look.character);
   const [light, base, shade, cap] = palette[look.color];
   const paint = "url(#body)",
@@ -312,5 +303,186 @@ export function botPortrait(look: BotAppearance, happy = false) {
     happy
       ? stroke(`M${x - 5} ${yy + 2}q5 -11 10 0`, ink, 4)
       : oval(x, yy, 4.5, 8.1, ink) + oval(x - 1, yy - 3.6, 1.2, 1.5, "#ffffffce");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><defs><radialGradient id="body" cx="37%" cy="17%" r="87%"><stop stop-color="${light}"/><stop offset=".7" stop-color="${base}"/><stop offset="1" stop-color="${shade}"/></radialGradient></defs>${parts}${front}${eye(xl)}${eye(xr)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><defs><radialGradient id="body" cx="37%" cy="17%" r="87%"><stop stop-color="${light}"/><stop offset=".7" stop-color="${base}"/><stop offset="1" stop-color="${shade}"/></radialGradient></defs>${layer === "eyes" ? "" : parts + front}${layer === "body" ? "" : eye(xl) + eye(xr)}</svg>`;
+}
+
+/** How long a tapped bot stays delighted when its motion is off or shorter. */
+export const BOT_JOY_MS = 720;
+
+/** A bot settling onto its stage, played once when it is chosen or its look changes. */
+export const BOT_ARRIVAL: { readonly poses: ReadonlyArray<BotPose>; readonly duration: number } = {
+  poses: [pose(0, 14, 0, 0.72, 0.72), pose(0, -7, 0, 1.07, 1.07), pose(0, 1, 0, 1.02, 0.97), REST],
+  duration: 380,
+};
+
+export interface BotSpark {
+  /** Where the spark ends, as a fraction of the portrait's size from its centre. */
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
+  readonly duration: number;
+}
+export const BOT_SPARKS: ReadonlyArray<BotSpark> = Array.from({ length: 8 }, (_, index) => {
+  const angle = (index / 8) * Math.PI * 2 - Math.PI / 2;
+  return {
+    x: Math.cos(angle) * 0.62,
+    y: Math.sin(angle) * 0.5,
+    size: index % 2 === 0 ? 9 : 6,
+    duration: 490 + index * 18,
+  };
+});
+
+export interface BotGaze {
+  /** Eye offset as a fraction of the portrait's size. */
+  readonly x: number;
+  readonly y: number;
+  /** Degrees the whole bot leans. */
+  readonly lean: number;
+}
+export const BOT_GAZE_REST: BotGaze = { x: 0, y: 0, lean: 0 };
+
+/** Where a bot looks for a pointer at (`dx`, `dy`), each -1 to 1 across the stage. */
+export function botGaze(dx: number, dy: number): BotGaze {
+  "worklet";
+  const x = Math.max(-1, Math.min(1, dx));
+  const y = Math.max(-1, Math.min(1, dy));
+  return { x: (x * 6) / 120, y: (y * 4) / 120, lean: x * 5 };
+}
+
+const SPARKLE = "M0 -7Q1 -1 6 0Q1 1 0 7Q-1 1 -6 0Q-1 -1 0 -7";
+/** The night the stage is set in: drawn as components on web, as one image on native. */
+export const BOT_SCENE = {
+  width: 340,
+  height: 145,
+  sparkle: SPARKLE,
+  far: "M0 89L19 84L43 91L83 72L107 84L120 81L180 108L257 86L281 91L319 71L340 82V145H0Z",
+  near: "M0 77Q24 75 54 100T127 112L232 116L289 91L300 94L340 76V145H0Z",
+  ground: "M0 86Q41 91 69 109T195 126Q224 115 271 114T340 93V145H0Z",
+  stars: Array.from({ length: 36 }, (_, index) => ({
+    x: 5 + ((index * 79) % 332),
+    y: 8 + ((index * 47) % 109),
+    radius: (index % 3) * 0.33 + 0.48,
+    opacity: 0.3 + (index % 5) * 0.12,
+    sparkle: index % 6 === 0,
+  })),
+} as const;
+
+/** The whole stage as one image; `ground` is the surface colour the hills fade into. */
+export function botScene(color: BotAppearance["color"], ground: string): string {
+  const tint = botTint(color);
+  const stars = BOT_SCENE.stars
+    .map((star) =>
+      star.sparkle
+        ? `<path d="${SPARKLE}" transform="translate(${star.x} ${star.y}) scale(.66)" opacity="${star.opacity}"/>`
+        : `<circle cx="${star.x}" cy="${star.y}" r="${star.radius}" opacity="${star.opacity}"/>`,
+    )
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${BOT_SCENE.width} ${BOT_SCENE.height}" width="${BOT_SCENE.width}" height="${BOT_SCENE.height}" preserveAspectRatio="xMidYMax slice"><defs><radialGradient id="glow" cx="50%" cy="104%" r="86%"><stop stop-color="${tint}" stop-opacity=".46"/><stop offset="1" stop-color="${tint}" stop-opacity="0"/></radialGradient></defs><path d="M0 0H340V145H0Z" fill="url(#glow)"/><g fill="${tint}">${stars}<path d="${BOT_SCENE.far}" opacity=".13"/><path d="${BOT_SCENE.near}" opacity=".17"/></g><path d="${BOT_SCENE.ground}" fill="${ground}" opacity=".55"/><ellipse cx="170" cy="131" rx="46" ry="4" opacity=".2"/></svg>`;
+}
+
+/** One of the sparks that fly off a delighted bot, for clients that draw images. */
+export function botSpark(color: BotAppearance["color"]): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-7 -7 14 14" width="14" height="14"><path d="${SPARKLE}" fill="${botTint(color)}"/></svg>`;
+}
+
+const GESTURES_MAX = 3;
+/** Adds a gesture to the end of a bot's routine, or takes it out; one always remains. */
+export function toggleBotGesture(
+  gestures: BotAppearance["gesture"],
+  gesture: BotAppearance["gesture"][number],
+): BotAppearance["gesture"] {
+  if (gestures.includes(gesture)) {
+    return gestures.length === 1 ? gestures : gestures.filter((name) => name !== gesture);
+  }
+  return [...gestures, gesture].slice(-GESTURES_MAX);
+}
+
+const decodeLook = Schema.decodeUnknownOption(BotAppearanceSchema);
+
+/** A look a model wrote, or null unless it uses only the listed names. */
+export function parseBotLook(text: string): BotAppearance | null {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end < start) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+  return Option.getOrNull(decodeLook(value, { onExcessProperty: "error" }));
+}
+
+export function sameBotLook(left: BotAppearance, right: BotAppearance): boolean {
+  return (
+    left.character === right.character &&
+    left.color === right.color &&
+    left.accessory === right.accessory &&
+    left.gesture.join() === right.gesture.join()
+  );
+}
+
+/** One line naming everything a look is made of. */
+export function botLookSummary(look: BotAppearance): string {
+  return [
+    look.color,
+    look.character,
+    ...(look.accessory === "None" ? [] : [look.accessory]),
+    look.gesture.join(" + "),
+  ].join(" · ");
+}
+
+/** Asks a model for a look in the one shape `parseBotLook` reads. Model-facing, so not translated. */
+export function botLookBrief(profile: Pick<AgentProfileSummary, "name" | "description">): string {
+  const job = profile.description === undefined ? "" : `, whose role is: ${profile.description}`;
+  return [
+    `Design a look for a bot named ${profile.name}${job}.`,
+    "Reply with one JSON object only, using these exact names:",
+    `"character": ${BOT_CHARACTERS.join(", ")}`,
+    `"color": ${BOT_COLORS.join(", ")}`,
+    `"accessory": ${BOT_ACCESSORIES.join(", ")}`,
+    `"gesture": an array of one to three of ${BOT_GESTURES.join(", ")}`,
+  ].join("\n");
+}
+
+export interface BotLookIdea {
+  readonly name: string | Msg;
+  readonly look: BotAppearance;
+}
+const IDEAS = [
+  {
+    name: msg({ context: "name of a bot look" })`Trail guide`,
+    character: 4,
+    color: 2,
+    accessory: "Scarf",
+    gesture: ["Bow", "Wiggle"],
+  },
+  {
+    name: msg({ context: "name of a bot look" })`Night shift`,
+    character: 11,
+    color: 1,
+    accessory: "Star",
+    gesture: ["Glide", "Twirl"],
+  },
+  {
+    name: msg({ context: "name of a bot look" })`Daydream`,
+    character: 6,
+    color: 6,
+    accessory: "Glasses",
+    gesture: ["Hop", "Tilt"],
+  },
+] as const;
+
+/** Three ready-made looks, different on every `round`, none of them the one it has. */
+export function botLookIdeas(current: BotAppearance, round = 0): ReadonlyArray<BotLookIdea> {
+  return IDEAS.map((idea) => {
+    const at = (offset: number): BotAppearance => ({
+      character: BOT_CHARACTERS[(idea.character + offset * 5) % BOT_CHARACTERS.length]!,
+      color: BOT_COLORS[(idea.color + offset * 3) % BOT_COLORS.length]!,
+      accessory: idea.accessory,
+      gesture: [...idea.gesture],
+    });
+    const look = at(round);
+    return { name: idea.name, look: sameBotLook(look, current) ? at(round + 1) : look };
+  });
 }

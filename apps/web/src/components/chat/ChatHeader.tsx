@@ -55,6 +55,7 @@ import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
+import { useBotsEnabled } from "../../agentProfiles/botPreferences";
 import { useAgentProfilesList } from "../../agentProfiles/useAgentProfilesList";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import { BotReaction } from "../../agentProfiles/BotAvatar";
@@ -99,7 +100,7 @@ export const ChatHeader = memo(function ChatHeader({
   isServerThread,
   activeProject,
   threadCapabilities,
-  bot,
+  bot: threadBot,
   parentThreadLink,
   onOpenThread,
   rightPanelOpen,
@@ -117,6 +118,8 @@ export const ChatHeader = memo(function ChatHeader({
     !threadCapabilities.filesystem &&
     !threadCapabilities.terminal;
   const iconFallbacks = useProjectIconFallbacks(activeProject, projectGroupingSettings);
+  const [botsEnabled] = useBotsEnabled();
+  const bot = botsEnabled ? threadBot : null;
   // A bot's helpers are the profiles whose parent it is; only a bot thread reads them.
   const botProfiles = useAgentProfilesList(bot == null ? null : activeThreadEnvironmentId);
   const botChildCount =

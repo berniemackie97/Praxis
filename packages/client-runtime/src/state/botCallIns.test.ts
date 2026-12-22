@@ -6,6 +6,7 @@ import {
   botCallInProfileIds,
   matchComposerBotItems,
   parentTextForBotCallIns,
+  prepareBotCallIns,
 } from "./botCallIns.ts";
 
 const profile = (id: string, name: string, description = "Help out."): AgentProfileSummary => ({
@@ -84,5 +85,11 @@ describe("parent text after bot mentions", () => {
         id === iris ? "Iris" : undefined,
       ),
     ).toBe("Ask @Iris and");
+  });
+
+  it("asks nobody while bots are off, and still names them in the message", () => {
+    const text = `Ask ${botMentionSource(iris)}`;
+    expect(prepareBotCallIns(text, profiles)).toEqual({ text: "Ask @Iris", botCallIns: [iris] });
+    expect(prepareBotCallIns(text, profiles, false)).toEqual({ text: "Ask @Iris" });
   });
 });

@@ -1,11 +1,3 @@
-import {
-  botAppearance,
-  botPortrait,
-  cycleBotAppearance,
-} from "@t3tools/client-runtime/state/bot-appearance";
-import type { BotAppearance } from "@t3tools/contracts";
-import { Image } from "nitro-ui-renderer";
-import { svgImageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { useAtomValue } from "@effect/atom-react";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import {
@@ -32,7 +24,11 @@ import { useMessages } from "../../i18n/messages.ts";
 import { selectSplitDetail } from "../../navigation/splitView.logic.ts";
 import { useSplitRole } from "../../navigation/splitView.ts";
 import type { DetailRoutes, SettingsRoutes } from "../../routes.ts";
-import { agentProfileAtoms, agentProfilesUpdateCommand } from "../../state/agentProfiles.ts";
+import {
+  agentProfileAtoms,
+  agentProfilesCreateCommand,
+  agentProfilesUpdateCommand,
+} from "../../state/agentProfiles.ts";
 import { beginNewChatWithBot } from "../../state/newChat.ts";
 import { preferencesAtom, savePreferences, readPreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -43,7 +39,9 @@ import {
   olderSettledThreads,
   threadFamilies,
 } from "../../state/threads.ts";
+import { BotPortrait } from "../../ui/BotPortrait.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
+import { openBotsSheet } from "../bots/BotsSheet.tsx";
 import { SettingsPage, ToggleRow } from "./controls.tsx";
 import { useSettingsScopeFilter } from "./EnvironmentPicker.tsx";
 import {
@@ -102,9 +100,6 @@ function BotRow(props: {
     { bot: props.bot, profiles: props.profiles, thread },
     m,
   );
-  const [preview, setPreview] = useState<BotAppearance | null>(null);
-  const look = preview ?? botAppearance(props.bot);
-  const cycle = (field: keyof BotAppearance) => setPreview(cycleBotAppearance(look, field));
   const projectLabel =
     props.bot.projectIds.length === 0
       ? m(msg("Everywhere"))
@@ -124,15 +119,7 @@ function BotRow(props: {
   return (
     <>
       <GroupedRow
-        accessory={
-          <Image
-            image={svgImageLoaderFor(
-              "data:image/svg+xml," + encodeURIComponent(botPortrait(look)),
-              102,
-            )}
-            layout={{ width: 34, height: 34 }}
-          />
-        }
+        accessory={<BotPortrait id={props.bot.id} appearance={props.bot.appearance} size={34} />}
         title={props.bot.name}
         subtitle={subtitle}
         {...(detail === undefined ? {} : { detail })}
@@ -140,60 +127,17 @@ function BotRow(props: {
         onPress={() => props.onPressBot(props.bot, thread)}
       />
       {props.canUpdate ? (
-        <>
-          <GroupedRow
-            title={m(msg("Appearance"))}
-            detail={preview ? "▾" : "▸"}
-            onPress={() => {
-              setPreview(preview ? null : botAppearance(props.bot));
-            }}
-          />
-          {preview ? (
-            <>
-              <GroupedRow
-                title={m(msg("Character"))}
-                detail={look.character}
-                onPress={() => {
-                  cycle("character");
-                }}
-              />
-              <GroupedRow
-                title={m(msg("Color"))}
-                detail={look.color}
-                onPress={() => {
-                  cycle("color");
-                }}
-              />
-              <GroupedRow
-                title={m(msg("Accessory"))}
-                detail={look.accessory}
-                onPress={() => {
-                  cycle("accessory");
-                }}
-              />
-              <GroupedRow
-                title={m(msg("Reaction"))}
-                detail={look.gesture.join(" + ")}
-                onPress={() => {
-                  cycle("gesture");
-                }}
-              />
-              <GroupedRow
-                title={m(msg("Apply look"))}
-                onPress={() => {
-                  update({ appearance: preview });
-                  setPreview(null);
-                }}
-              />
-              <GroupedRow
-                title={m(msg("Cancel"))}
-                onPress={() => {
-                  setPreview(null);
-                }}
-              />
-            </>
-          ) : null}
-        </>
+        <GroupedRow
+          title={m(msg("Edit bot"))}
+          chevron
+          onPress={() =>
+            openBotsSheet({
+              view: { name: "edit", profileId: props.bot.id },
+              environmentId: props.environmentId,
+              projectId: props.bot.projectIds[0] ?? null,
+            })
+          }
+        />
       ) : null}
       <GroupedRow
         title={m(msg("Projects"))}
@@ -244,19 +188,34 @@ function EnvironmentBotSections(props: {
   const m = useMessages();
   const live = useAtomValue(agentProfileAtoms.profiles(props.environmentId));
   const canUpdate = useAtomValue(agentProfilesUpdateCommand.permissionAtom(props.environmentId));
+  const canCreate = useAtomValue(agentProfilesCreateCommand.permissionAtom(props.environmentId));
   const projectNames = new Map(
     props.projects.map((project) => [project.id, project.name] as const),
   );
   const { active, groups } = visibleEnvironmentBots(agentProfileSummariesOf(live), props.projects);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const create = canCreate ? (
+    <GroupedRow
+      icon="plus"
+      title={m(msg("Create bot"))}
+      onPress={() =>
+        openBotsSheet({
+          view: { name: "create" },
+          environmentId: props.environmentId,
+          projectId: null,
+        })
+      }
+    />
+  ) : null;
   if (groups.length === 0) {
     return (
       <GroupedSection title={props.environmentLabel}>
         <GroupedRow title={m(msg("No bots"))} disabled />
+        {create}
       </GroupedSection>
     );
   }
-  return groups.map((group) => {
+  const sections = groups.map((group) => {
     const groupTitle =
       group.projectId === null
         ? m(msg("Unassigned"))
@@ -289,6 +248,12 @@ function EnvironmentBotSections(props: {
       </GroupedSection>
     );
   });
+  return (
+    <>
+      {sections}
+      {create === null ? null : <GroupedSection>{create}</GroupedSection>}
+    </>
+  );
 }
 
 /**
@@ -302,7 +267,7 @@ export function BotsScreen() {
   const { selectedTargets } = useSettingsScopeFilter();
   const projects = useAtomValue(environmentProjects.projectsAtom);
   const m = useMessages();
-  const companionEnabled = useAtomValue(preferencesAtom).botCompanionEnabled;
+  const { botsEnabled, botCompanionEnabled } = useAtomValue(preferencesAtom);
 
   const openBot = (
     environmentId: EnvironmentId,
@@ -342,29 +307,45 @@ export function BotsScreen() {
 
   return (
     <SettingsPage>
-      <GroupedSection title={m(msg("Bot companion"))}>
+      <GroupedSection>
         <ToggleRow
-          title={m(msg("Show in threads"))}
+          title={m(msg("Use bots"))}
           description={m(
-            msg("Keep a bot over the conversation. Drag it anywhere, and tap it to play."),
+            msg(
+              "Off hides bots, reviews, mentions and the companion. Your threads, drafts and bots stay as they are.",
+            ),
           )}
-          value={companionEnabled}
-          onChange={(botCompanionEnabled) => void savePreferences({ botCompanionEnabled })}
+          value={botsEnabled}
+          onChange={(next) => void savePreferences({ botsEnabled: next })}
         />
       </GroupedSection>
-      {selectedTargets.map((target) => (
-        <EnvironmentBotSections
-          key={target.environmentId}
-          environmentId={target.environmentId}
-          environmentLabel={target.label}
-          prefixEnvironmentLabel={selectedTargets.length > 1}
-          projects={projects
-            .filter((project) => project.environmentId === target.environmentId)
-            .map((project) => ({ id: project.id, name: project.title }))
-            .toSorted((left, right) => left.name.localeCompare(right.name))}
-          onPressBot={(bot, thread) => openBot(target.environmentId, bot, thread)}
-        />
-      ))}
+      {botsEnabled ? (
+        <>
+          <GroupedSection title={m(msg("Bot companion"))}>
+            <ToggleRow
+              title={m(msg("Show in threads"))}
+              description={m(
+                msg("Keep a bot over the conversation. Drag it anywhere, and tap it to play."),
+              )}
+              value={botCompanionEnabled}
+              onChange={(next) => void savePreferences({ botCompanionEnabled: next })}
+            />
+          </GroupedSection>
+          {selectedTargets.map((target) => (
+            <EnvironmentBotSections
+              key={target.environmentId}
+              environmentId={target.environmentId}
+              environmentLabel={target.label}
+              prefixEnvironmentLabel={selectedTargets.length > 1}
+              projects={projects
+                .filter((project) => project.environmentId === target.environmentId)
+                .map((project) => ({ id: project.id, name: project.title }))
+                .toSorted((left, right) => left.name.localeCompare(right.name))}
+              onPressBot={(bot, thread) => openBot(target.environmentId, bot, thread)}
+            />
+          ))}
+        </>
+      ) : null}
     </SettingsPage>
   );
 }

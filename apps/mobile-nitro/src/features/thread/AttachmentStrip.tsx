@@ -1,4 +1,3 @@
-import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts";
 import { wholeUploadPercent } from "@t3tools/client-runtime/upload-progress";
 import type { ChatAttachment, EnvironmentId } from "@t3tools/contracts";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -29,9 +28,6 @@ const OVERLAY = "rgba(0, 0, 0, 0.55)";
 const BADGE = "rgba(0, 0, 0, 0.7)";
 const ON_OVERLAY = "#ffffff";
 
-/** The native menu is flat, so each section stays short; typing @ reaches every bot. */
-const BOT_MENU_LIMIT = 4;
-
 const MEDIA_MENU = [
   { id: "camera", title: msg("Take Photo"), group: "", on: false, systemImage: "camera" },
   { id: "media", title: msg("Photo Library"), group: "", on: false, systemImage: "photo" },
@@ -51,6 +47,17 @@ const SECRET_MENU_ITEM = {
   systemImage: "lock",
 } as const;
 
+const BOT_MENU_ITEMS = [
+  { id: "bots", title: msg("Bots"), group: "", on: false, systemImage: "text.bubble" },
+  {
+    id: "review",
+    title: msg("Review changes"),
+    group: "",
+    on: false,
+    systemImage: "checkmark.circle",
+  },
+] as const;
+
 /** apps/mobile's ComposerAttachmentButton: Camera / Photo Library / Choose Files / Add Secret. */
 export function AttachButton(props: {
   readonly size: number;
@@ -60,24 +67,22 @@ export function AttachButton(props: {
   readonly onPick: (source: "media" | "camera" | "files") => void;
   /** Present when the environment can keep a key out of chat. */
   readonly onAddSecret?: () => void;
-  readonly bots: ReadonlyArray<AgentProfileSummary>;
-  readonly onAskBot: (profileId: AgentProfileId, review: boolean) => void;
+  /** Present while bots are on; a review needs a bot to ask. */
+  readonly bots?: {
+    readonly canReview: boolean;
+    readonly onOpen: (entry: "bots" | "review") => void;
+  };
 }) {
   const theme = useTheme();
   const m = useMessages();
-  const botItems = (kind: "ask" | "review", group: string) =>
-    props.bots.slice(0, BOT_MENU_LIMIT).map((bot) => ({
-      id: `${kind}:${bot.id}`,
-      title: bot.name,
-      group,
-      on: false,
-      systemImage: kind === "ask" ? "text.bubble" : "checkmark.circle",
-    }));
   const items = [
     ...MEDIA_MENU,
     ...(props.supportsFiles ? [FILES_MENU_ITEM] : []),
     ...(props.onAddSecret ? [SECRET_MENU_ITEM] : []),
   ];
+  const botItems = BOT_MENU_ITEMS.filter(
+    (item) => props.bots !== undefined && (item.id === "bots" || props.bots.canReview),
+  );
   return (
     <View
       layout={{
@@ -100,15 +105,12 @@ export function AttachButton(props: {
                   : item.title,
               ),
             })),
-            ...botItems("ask", m(msg("Ask a bot"))),
-            ...botItems("review", m(msg("Ask for a review"))),
+            ...botItems.map((item) => ({ ...item, title: m(item.title) })),
           ]}
           onSelect={(id) => {
-            const bot = props.bots.find(
-              (entry) => id === `ask:${entry.id}` || id === `review:${entry.id}`,
-            );
-            if (bot !== undefined) {
-              props.onAskBot(bot.id, id.startsWith("review:"));
+            const botItem = botItems.find((candidate) => candidate.id === id);
+            if (botItem !== undefined) {
+              props.bots?.onOpen(botItem.id);
               return;
             }
             const item = items.find((candidate) => candidate.id === id);

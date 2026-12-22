@@ -1,6 +1,6 @@
-import { BOT_REVIEW_REQUEST, botRequestDraft } from "@t3tools/client-runtime/state/bot-reviews";
 import { useProjectBots } from "../../state/agentProfiles";
-import { insertBotDraft } from "./insertBotDraft";
+import { useBotsEnabled } from "../../state/botPreferences";
+import { BotsSheet, type BotsSheetEntry } from "../bots/BotsSheet";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
@@ -307,7 +307,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const messages = useMessages();
   const project = useProject(scopeProjectRef(props.environmentId, props.selectedThread.projectId));
   const projects = useProjects();
+  const botsEnabled = useBotsEnabled();
   const bots = useProjectBots(props.environmentId, props.selectedThread.projectId);
+  const [botsEntry, setBotsEntry] = useState<BotsSheetEntry | null>(null);
   const { themeVariables: materialTheme } = useAppearancePreferences();
   const composerPanel = materialTheme["--color-composer-panel"];
   const navigation = useNavigation();
@@ -1125,14 +1127,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 }
                 onPickMedia={props.onPickDraftMedia}
                 onPickFiles={props.onPickDraftFiles}
-                bots={bots}
-                onAskBot={(profileId, review) => {
-                  insertBotDraft(
-                    composerDraftKey,
-                    botRequestDraft(profileId, review ? messages(BOT_REVIEW_REQUEST) : ""),
-                  );
-                  inputRef.current?.focus();
-                }}
+                {...(botsEnabled
+                  ? { bots: { canReview: bots.length > 0, onOpen: setBotsEntry } }
+                  : {})}
                 {...(canAddSecret
                   ? {
                       onAddSecret: () =>
@@ -1140,6 +1137,17 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     }
                   : {})}
               />
+              {botsEntry === null ? null : (
+                <BotsSheet
+                  entry={botsEntry}
+                  environmentId={props.environmentId}
+                  projectId={props.selectedThread.projectId}
+                  runtimeMode={props.selectedThread.runtimeMode}
+                  draftKey={composerDraftKey}
+                  onInserted={() => inputRef.current?.focus()}
+                  onClose={() => setBotsEntry(null)}
+                />
+              )}
               {addingSecret ? (
                 <ComposerAddSecretSheet
                   environmentId={props.environmentId}

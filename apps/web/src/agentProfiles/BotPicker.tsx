@@ -1,6 +1,7 @@
 import { runtimeModeConfig } from "../components/chat/runtimeModeConfig";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
 import {
   BOT_CALL_IN_MAX,
   narrowRuntimeMode,
@@ -10,14 +11,14 @@ import {
   type ProjectId,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { BotIcon, PlusIcon, SquarePenIcon, AtSignIcon } from "lucide-react";
-import { useState } from "react";
+import { AtSignIcon, BotIcon, PlusIcon, ScanSearchIcon, SquarePenIcon } from "lucide-react";
+import { useState, type KeyboardEvent } from "react";
 import {
   botCallInProfileIds,
   matchComposerBotItems,
 } from "@t3tools/client-runtime/state/bot-call-ins";
-import { BOT_REVIEW_REQUEST, botRequestDraft } from "@t3tools/client-runtime/state/bot-reviews";
-import { Checkbox } from "../components/ui/checkbox";
+import { botRequestDraft } from "@t3tools/client-runtime/state/bot-reviews";
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import {
@@ -29,7 +30,9 @@ import {
   DialogFooter,
 } from "../components/ui/dialog";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
-import { BotAvatar, BotPortrait } from "./BotAvatar";
+import { BotAvatar } from "./BotAvatar";
+import { BotReviewDialog } from "./BotReviewDialog";
+import { BotStage } from "./BotStage";
 import { BotStudio } from "./BotStudio";
 
 interface Props {
@@ -43,7 +46,7 @@ interface Props {
 
 export function BotPicker(props: Props) {
   const gt = useGT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"bots" | AgentProfileSummary["id"] | null>(null);
   return (
     <>
       <Button
@@ -52,14 +55,27 @@ export function BotPicker(props: Props) {
         variant="ghost"
         aria-label={gt`Bots`}
         title={gt`Bots`}
-        onClick={() => setOpen(true)}
+        onClick={() => setOpen("bots")}
       >
         <BotIcon />
       </Button>
-      {open ? <PickerContent {...props} close={() => setOpen(false)} /> : null}
+      {open === null ? null : open === "bots" ? (
+        <PickerContent {...props} review={setOpen} close={() => setOpen(null)} />
+      ) : (
+        <BotReviewDialog
+          profiles={props.profiles}
+          reviewer={open}
+          runtimeMode={props.runtimeMode}
+          insert={props.insert}
+          close={() => setOpen(null)}
+        />
+      )}
     </>
   );
 }
+
+const SEARCH_FROM = 5;
+
 function PickerContent({
   profiles,
   environmentId,
@@ -67,14 +83,17 @@ function PickerContent({
   runtimeMode,
   prompt,
   insert,
+  review,
   close,
-}: Props & { readonly close: () => void }) {
+}: Props & {
+  readonly review: (reviewer: AgentProfileSummary["id"]) => void;
+  readonly close: () => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const start = useNewThreadHandler();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<AgentProfileSummary["id"]>();
-  const [review, setReview] = useState(false);
   const byId = new Map(profiles.map((p) => [p.id, p]));
   const matches = matchComposerBotItems({ profiles, query, limit: profiles.length });
   const selectedId =
@@ -82,6 +101,18 @@ function PickerContent({
   const profile = selectedId === undefined ? undefined : byId.get(selectedId);
   const invited = botCallInProfileIds(prompt);
   const project = projectId === null ? null : scopeProjectRef(environmentId, projectId);
+  const { role, about } = botRole(profile?.description);
+
+  const step = (event: KeyboardEvent<HTMLDivElement>) => {
+    const by = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    const index = matches.findIndex((item) => item.profileId === selectedId);
+    if (by === 0 || index === -1) return;
+    event.preventDefault();
+    const next = (index + by + matches.length) % matches.length;
+    setSelected(matches[next]!.profileId);
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+  };
+
   return (
     <Dialog
       open
@@ -89,79 +120,12 @@ function PickerContent({
         if (!value) close();
       }}
     >
-      <DialogPopup className="max-w-sm">
+      <DialogPopup className="max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            <T>Bots</T>
-          </DialogTitle>
-        </DialogHeader>
-        <DialogPanel>
-          <div className="grid min-w-0 gap-3">
-            {profiles.length > 4 ? (
-              <Input
-                autoFocus
-                placeholder={gt`Search names or responsibilities`}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            ) : null}
-            {profile ? (
-              <>
-                <div className="flex min-w-0 gap-1 overflow-x-auto pb-1">
-                  {matches.map((item) => {
-                    const p = byId.get(item.profileId);
-                    return p ? (
-                      <button
-                        key={p.id}
-                        type="button"
-                        aria-pressed={p.id === selectedId}
-                        className="flex w-18 shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-xs hover:bg-accent aria-pressed:bg-accent aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary/40"
-                        onClick={() => setSelected(p.id)}
-                      >
-                        <BotAvatar profile={p} size="xl" />
-                        <span className="w-full truncate">{p.name}</span>
-                      </button>
-                    ) : null;
-                  })}
-                </div>
-                <div className="min-w-0">
-                  <BotPortrait key={profile.id} look={botAppearance(profile)} name={profile.name} />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <strong className="truncate">{profile.name}</strong>
-                    <BotStudio profile={profile} environmentId={environmentId} />
-                  </div>
-                  {profile.description ? (
-                    <p className="mt-1 text-sm break-words">{profile.description}</p>
-                  ) : null}
-                  <div className="mt-2 text-xs text-muted-foreground">
-                    {profile.modelPreference?.model ?? gt`Thread model`} ·{" "}
-                    {m(
-                      runtimeModeConfig[narrowRuntimeMode(runtimeMode, profile.runtimeModeCeiling)]
-                        .label,
-                    )}
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  <T>
-                    Ask here shares this thread for one turn. Your current agent also runs. You can
-                    edit before sending.
-                  </T>
-                </p>
-                <label className="flex cursor-pointer items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={review}
-                    onCheckedChange={(value) => setReview(value === true)}
-                  />
-                  <T>Include a request to review changes</T>
-                </label>
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                <T>No matching bots</T>
-              </p>
-            )}
+          <div className="flex items-center gap-1 pe-8">
+            <DialogTitle className="flex-1">
+              <T>Bots</T>
+            </DialogTitle>
             {project ? (
               <Button
                 type="button"
@@ -173,13 +137,110 @@ function PickerContent({
                 }}
               >
                 <PlusIcon />
-                <T>New bot</T>
+                <T>Create bot</T>
               </Button>
             ) : null}
+          </div>
+        </DialogHeader>
+        <DialogPanel>
+          <div className="grid min-w-0 gap-4">
+            {profiles.length >= SEARCH_FROM ? (
+              <Input
+                autoFocus
+                aria-label={gt`Search bots`}
+                placeholder={gt`Search names or responsibilities`}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            ) : null}
+            {profile ? (
+              <>
+                <BotStage look={botAppearance(profile)} name={profile.name} identity={profile.id} />
+                {matches.length > 1 ? (
+                  <div
+                    role="radiogroup"
+                    aria-label={gt`Choose a bot`}
+                    className="-my-1 flex min-w-0 gap-1 overflow-x-auto py-1"
+                    onKeyDown={step}
+                  >
+                    {matches.map((item) => {
+                      const p = byId.get(item.profileId);
+                      return p ? (
+                        <button
+                          key={p.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={p.id === selectedId}
+                          tabIndex={p.id === selectedId ? 0 : -1}
+                          className="flex w-18 shrink-0 cursor-pointer flex-col items-center gap-1 rounded-xl px-1 py-2 text-xs text-muted-foreground transition-colors -outline-offset-2 hover:bg-accent hover:text-foreground aria-checked:bg-accent aria-checked:text-foreground"
+                          onClick={() => setSelected(p.id)}
+                        >
+                          <BotAvatar profile={p} size="xl" />
+                          <span className="w-full truncate">{p.name}</span>
+                        </button>
+                      ) : null;
+                    })}
+                  </div>
+                ) : null}
+                <div className="min-w-0">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <strong className="min-w-0 truncate text-base font-semibold">
+                      {profile.name}
+                    </strong>
+                    {role === null ? null : (
+                      <Badge variant="secondary" className="min-w-0 shrink">
+                        <span className="truncate">{role}</span>
+                      </Badge>
+                    )}
+                    <span className="ms-auto">
+                      <BotStudio
+                        profile={profile}
+                        environmentId={environmentId}
+                        projectId={projectId}
+                        trigger="edit"
+                        onLeave={close}
+                      />
+                    </span>
+                  </div>
+                  {about === "" ? null : (
+                    <p className="mt-1 text-sm break-words text-foreground/80">{about}</p>
+                  )}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span>
+                      {profile.modelPreference?.model ?? gt`Thread model`} ·{" "}
+                      {m(
+                        runtimeModeConfig[
+                          narrowRuntimeMode(runtimeMode, profile.runtimeModeCeiling)
+                        ].label,
+                      )}
+                    </span>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  <T>
+                    Ask here shares this thread for one turn, and your current agent also runs. You
+                    can edit before sending. New thread starts without this history.
+                  </T>
+                </p>
+              </>
+            ) : (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                <T>No matching bots</T>
+              </p>
+            )}
           </div>
         </DialogPanel>
         {profile ? (
           <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              className="sm:me-auto"
+              onClick={() => review(profile.id)}
+            >
+              <ScanSearchIcon />
+              <T>Review changes</T>
+            </Button>
             {project ? (
               <Button
                 type="button"
@@ -204,8 +265,7 @@ function PickerContent({
               type="button"
               disabled={invited.includes(profile.id) || invited.length >= BOT_CALL_IN_MAX}
               onClick={() => {
-                const request = review ? `${m(BOT_REVIEW_REQUEST)} ` : "";
-                if (insert(botRequestDraft(profile.id, request))) close();
+                if (insert(botRequestDraft(profile.id))) close();
               }}
             >
               <AtSignIcon />

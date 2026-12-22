@@ -1,10 +1,3 @@
-import {
-  botAppearance,
-  botPortrait,
-  cycleBotAppearance,
-} from "@t3tools/client-runtime/state/bot-appearance";
-import type { BotAppearance } from "@t3tools/contracts";
-import { SvgXml } from "react-native-svg";
 import { useAtomValue } from "@effect/atom-react";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import {
@@ -32,17 +25,25 @@ import { msg, part, plural, useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 
+import { BotPortrait } from "../../components/BotPortrait";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { Sheet } from "../../components/ui/Sheet";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { agentProfileAtoms, agentProfilesUpdateCommand } from "../../state/agentProfiles";
+import {
+  agentProfileAtoms,
+  agentProfilesCreateCommand,
+  agentProfilesUpdateCommand,
+} from "../../state/agentProfiles";
 import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
+import { useBotsEnabled } from "../../state/botPreferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { olderSettledThreads, threadFamilies } from "../../state/threads";
-import { createNewTaskDraft, updateComposerDraftSettings } from "../../state/use-composer-drafts";
+import { BotCreateForm, BotStudio } from "../bots/BotStudio";
+import { useStartBotThread } from "../bots/useStartBotThread";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -105,9 +106,7 @@ function BotRow(props: {
     thread === null
       ? gt`Start a conversation`
       : (meta.lastMessage?.text ?? meta.title ?? gt`Conversation`);
-  const [preview, setPreview] = useState<BotAppearance | null>(null);
-  const look = preview ?? botAppearance(props.bot);
-  const cycle = (field: keyof BotAppearance) => setPreview(cycleBotAppearance(look, field));
+  const [editing, setEditing] = useState(false);
   const projectLabel =
     props.bot.projectIds.length === 0
       ? gt`Everywhere`
@@ -134,7 +133,7 @@ function BotRow(props: {
                 },
               )}`,
             })}
-        leading={<SvgXml xml={botPortrait(look)} width={34} height={34} />}
+        leading={<BotPortrait id={props.bot.id} appearance={props.bot.appearance} size={34} />}
         onPress={() => props.onPressBot(props.bot, thread)}
         {...(activity === "idle"
           ? {}
@@ -149,56 +148,18 @@ function BotRow(props: {
       {props.canUpdate ? (
         <>
           <ListActionRow
-            label={gt`Appearance`}
-            detail={preview ? "▾" : "▸"}
-            onPress={() => {
-              setPreview(preview ? null : botAppearance(props.bot));
-            }}
+            label={gt`Edit bot`}
+            description={gt`Look, role and instructions`}
+            onPress={() => setEditing(true)}
           />
-          {preview ? (
-            <>
-              <ListActionRow
-                label={gt`Character`}
-                detail={look.character}
-                onPress={() => {
-                  cycle("character");
-                }}
+          {editing ? (
+            <Sheet title={gt`Edit ${{ name: props.bot.name }}`} onClose={() => setEditing(false)}>
+              <BotStudio
+                profile={props.bot}
+                environmentId={props.environmentId}
+                onClose={() => setEditing(false)}
               />
-              <ListActionRow
-                label={gt`Color`}
-                detail={look.color}
-                onPress={() => {
-                  cycle("color");
-                }}
-              />
-              <ListActionRow
-                label={gt`Accessory`}
-                detail={look.accessory}
-                onPress={() => {
-                  cycle("accessory");
-                }}
-              />
-              <ListActionRow
-                label={gt`Reaction`}
-                detail={look.gesture.join(" + ")}
-                onPress={() => {
-                  cycle("gesture");
-                }}
-              />
-              <ListActionRow
-                label={gt`Apply look`}
-                onPress={() => {
-                  props.onUpdate({ appearance: preview });
-                  setPreview(null);
-                }}
-              />
-              <ListActionRow
-                label={gt`Cancel`}
-                onPress={() => {
-                  setPreview(null);
-                }}
-              />
-            </>
+            </Sheet>
           ) : null}
         </>
       ) : null}
@@ -258,14 +219,29 @@ function BotRows(props: {
   );
   const groups = groupedSidebarBots(profiles, props.projects);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const canCreate = useAtomValue(agentProfilesCreateCommand.permissionAtom(props.environmentId));
+  const create = canCreate ? (
+    <>
+      <ListActionRow label={gt`Create bot`} icon="plus" onPress={() => setCreating(true)} />
+      {creating ? (
+        <Sheet title={gt`Create bot`} onClose={() => setCreating(false)}>
+          <BotCreateForm environmentId={props.environmentId} onCreated={() => setCreating(false)} />
+        </Sheet>
+      ) : null}
+    </>
+  ) : null;
   if (groups.length === 0) {
     return (
-      <ListActionRow
-        label={gt`No bots`}
-        description={gt`Bots made on this environment appear here.`}
-        disabled
-        onPress={() => {}}
-      />
+      <>
+        <ListActionRow
+          label={gt`No bots`}
+          description={gt`Bots made on this environment appear here.`}
+          disabled
+          onPress={() => {}}
+        />
+        {create}
+      </>
     );
   }
   const update = (bot: AgentProfileSummary, patch: Omit<AgentProfilesUpdateInput, "profileId">) => {
@@ -274,34 +250,39 @@ function BotRows(props: {
       input: { ...patch, profileId: bot.id },
     });
   };
-  return groups.map((group) => (
-    <View key={group.projectId ?? "unassigned"} className="gap-1">
-      <Text textRole="footnote" className="px-4 pt-2 font-t3-medium text-foreground-muted">
-        {group.projectId === null
-          ? gt`Unassigned`
-          : (projectNames.get(group.projectId) ?? group.projectId)}
-      </Text>
-      {group.bots.map((bot) => {
-        const key = `${group.projectId ?? "unassigned"}:${bot.id}`;
-        return (
-          <BotRow
-            key={key}
-            environmentId={props.environmentId}
-            bot={bot}
-            profiles={profiles}
-            threads={props.threads}
-            projects={props.projects}
-            projectNames={projectNames}
-            canUpdate={canUpdate}
-            expanded={expanded === key}
-            onPressBot={props.onPressBot}
-            onToggleExpanded={() => setExpanded((current) => (current === key ? null : key))}
-            onUpdate={(patch) => update(bot, patch)}
-          />
-        );
-      })}
-    </View>
-  ));
+  return (
+    <>
+      {groups.map((group) => (
+        <View key={group.projectId ?? "unassigned"} className="gap-1">
+          <Text textRole="footnote" className="px-4 pt-2 font-t3-medium text-foreground-muted">
+            {group.projectId === null
+              ? gt`Unassigned`
+              : (projectNames.get(group.projectId) ?? group.projectId)}
+          </Text>
+          {group.bots.map((bot) => {
+            const key = `${group.projectId ?? "unassigned"}:${bot.id}`;
+            return (
+              <BotRow
+                key={key}
+                environmentId={props.environmentId}
+                bot={bot}
+                profiles={profiles}
+                threads={props.threads}
+                projects={props.projects}
+                projectNames={projectNames}
+                canUpdate={canUpdate}
+                expanded={expanded === key}
+                onPressBot={props.onPressBot}
+                onToggleExpanded={() => setExpanded((current) => (current === key ? null : key))}
+                onUpdate={(patch) => update(bot, patch)}
+              />
+            );
+          })}
+        </View>
+      ))}
+      {create}
+    </>
+  );
 }
 
 /**
@@ -318,6 +299,8 @@ export function SettingsBotsRouteScreen() {
   const serverConfigs = useServerConfigs();
   const threads = useThreadShells();
   const selectDetail = useSelectWorkspaceDetail();
+  const startThread = useStartBotThread();
+  const botsEnabled = useBotsEnabled();
 
   const openBot = (
     environmentId: EnvironmentId,
@@ -348,21 +331,7 @@ export function SettingsBotsRouteScreen() {
       scratchWorkspaceRoot: serverConfigs.get(environmentId)?.scratchWorkspaceRoot,
     });
     if (projectId !== null) {
-      const draftKey = createNewTaskDraft({ environmentId, projectId });
-      updateComposerDraftSettings(draftKey, {
-        agentProfileId: bot.id,
-        ...(bot.modelPreference !== undefined ? { modelSelection: bot.modelPreference } : {}),
-      });
-      selectDetail({
-        name: "Thread",
-        params: {
-          draft: {
-            draftId: draftKey,
-            environmentId: String(environmentId),
-            projectId: String(projectId),
-          },
-        },
-      });
+      startThread({ environmentId, projectId }, bot);
       return;
     }
     selectDetail({
@@ -385,32 +354,47 @@ export function SettingsBotsRouteScreen() {
         className="flex-1"
         contentContainerClassName="gap-6 px-5 pt-4 pb-8"
       >
-        <SettingsSection title={gt`Bot companion`}>
+        <SettingsSection title={gt`Bots`}>
           <SettingsSwitchRow
-            label={gt`Show in threads`}
-            subtitle={gt`Keep a bot over the conversation. Drag it anywhere, and tap it to play.`}
-            value={
-              AsyncResult.isSuccess(preferences) && preferences.value.botCompanionEnabled === true
-            }
-            onValueChange={(botCompanionEnabled) => void savePreferences({ botCompanionEnabled })}
+            label={gt`Use bots`}
+            subtitle={gt`Off hides bots, reviews, mentions and the companion. Your threads, drafts and bots stay as they are.`}
+            value={botsEnabled}
+            onValueChange={(value) => void savePreferences({ botsEnabled: value })}
           />
         </SettingsSection>
-        {selectedTargets.map((target) => {
-          const environmentProjects = projects
-            .filter((project) => project.environmentId === target.environmentId)
-            .map((project) => ({ id: project.id, name: project.title }))
-            .sort((left, right) => left.name.localeCompare(right.name));
-          return (
-            <SettingsSection key={target.environmentId} title={target.label}>
-              <BotRows
-                environmentId={target.environmentId}
-                threads={threads}
-                projects={environmentProjects}
-                onPressBot={(bot, thread) => openBot(target.environmentId, bot, thread)}
+        {botsEnabled ? (
+          <>
+            <SettingsSection title={gt`Bot companion`}>
+              <SettingsSwitchRow
+                label={gt`Show in threads`}
+                subtitle={gt`Keep a bot over the conversation. Drag it anywhere, and tap it to play.`}
+                value={
+                  AsyncResult.isSuccess(preferences) &&
+                  preferences.value.botCompanionEnabled === true
+                }
+                onValueChange={(botCompanionEnabled) =>
+                  void savePreferences({ botCompanionEnabled })
+                }
               />
             </SettingsSection>
-          );
-        })}
+            {selectedTargets.map((target) => {
+              const environmentProjects = projects
+                .filter((project) => project.environmentId === target.environmentId)
+                .map((project) => ({ id: project.id, name: project.title }))
+                .sort((left, right) => left.name.localeCompare(right.name));
+              return (
+                <SettingsSection key={target.environmentId} title={target.label}>
+                  <BotRows
+                    environmentId={target.environmentId}
+                    threads={threads}
+                    projects={environmentProjects}
+                    onPressBot={(bot, thread) => openBot(target.environmentId, bot, thread)}
+                  />
+                </SettingsSection>
+              );
+            })}
+          </>
+        ) : null}
       </ScrollView>
     </SettingsScreen>
   );

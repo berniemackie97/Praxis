@@ -1244,6 +1244,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       }),
     [environmentId, navigation],
   );
+  const working = activeWorkStartedAt !== null;
   const composerAccessory = useMemo(
     () => (
       <>
@@ -1263,7 +1264,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           projection={projection}
           threadRef={threadRef}
           projectId={projectId}
-          canSend={canOperate}
+          working={working}
+          canOperate={canOperate}
+          canSend={canOperate && approval === null && userInput === null}
           openThread={openBotThread}
         />
         {guestShare !== null ? (
@@ -1321,6 +1324,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       sideChatsShown,
       threadRef,
       toggleAgentsInspector,
+      userInput,
+      working,
     ],
   );
 
@@ -1424,7 +1429,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             projectId={projectId}
             threadProfileId={shell?.source.agentProfile?.profileId ?? null}
             needsYou={approval !== null || userInput !== null}
-            working={activeWorkStartedAt !== null}
+            working={working}
             left={contentSides.left}
             width={contentSides.contentWidth}
             bottomInset={bottomInset}

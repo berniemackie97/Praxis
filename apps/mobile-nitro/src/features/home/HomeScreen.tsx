@@ -150,6 +150,7 @@ import {
 } from "../../ui/NavigationBar.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { impactHaptic, isListScrolling, waitForScrollIdle } from "../../ui/uikit.ts";
+import { BotAttentionStrip, useBotAttention } from "../bots/BotAttentionStrip.tsx";
 import { HostPressurePill } from "./HostPressurePill.tsx";
 import * as Actions from "./threadListActions.ts";
 import { ThreadListSelectionBar } from "./ThreadListSelectionBar.tsx";
@@ -206,6 +207,7 @@ const NO_HARDWARE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [];
 // already holds the right one, so React updates it instead of rebuilding it mid-scroll.
 type Rows = {
   shelfGap: null;
+  botAttention: { readonly sidebarPane: boolean };
   chips: { readonly groups: ReadonlyArray<FilterGroup | ChipButton> };
   group: {
     readonly heading: ThreadListGroupHeading;
@@ -265,6 +267,7 @@ const SHELF_PREFERENCE = {
 
 const chatRenderers: ListRenderers<Rows> = {
   shelfGap: ({ item }) => <View layout={{ height: item.height }} />,
+  botAttention: ({ item }) => <BotAttentionStrip inset={item.data.sidebarPane ? 12 : 16} />,
   chips: ({ item }) => <MenuChips groups={item.data.groups} inset={20} />,
   group: ({ item }) => <ThreadGroupHeader {...item.data} />,
   thread: ({ item }) => <ThreadListRow {...item.data} />,
@@ -350,6 +353,7 @@ function measureChatRows(
   }
   const renderers: ListRenderers<Rows> = {
     ...chatRenderers,
+    botAttention: measured("botAttention"),
     chips: measured("chips"),
     group: measured("group"),
     thread: measured("thread"),
@@ -385,6 +389,7 @@ function threadRowCellType(
 
 const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]> = {
   shelfGap: () => true,
+  botAttention: (left, right) => left.data.sidebarPane === right.data.sidebarPane,
   chips: (left, right) => left.key === right.key,
   group: (left, right) =>
     threadGroupHeadingsEqual(left.data.heading, right.data.heading) &&
@@ -1383,6 +1388,7 @@ function ChatsContent() {
     return thread ? { environmentId: thread.environmentId, projectId: thread.projectId } : null;
   }, [selectedThreadKey, threads]);
 
+  const showsBotAttention = useBotAttention().length > 0 && !searching && !selectionMode;
   const { title: emptyTitle, detail: emptyDetail } = listEmpty;
   const hiddenSettledCount = layout.hiddenSettledCount;
 
@@ -1519,7 +1525,10 @@ function ChatsContent() {
         },
       });
     }
-    const next: ListItem<Rows>[] = [...chips, ...listRows];
+    const attention: ListItem<Rows>[] = showsBotAttention
+      ? [{ type: "botAttention", key: "bot-attention", data: { sidebarPane: inSidebar } }]
+      : [];
+    const next: ListItem<Rows>[] = [...attention, ...chips, ...listRows];
     if (gap > 0) {
       const firstShelf = next.findIndex((row) => row.type === "shelf");
       if (firstShelf >= 0) {
@@ -1575,6 +1584,7 @@ function ChatsContent() {
     showMoreSettled,
     rows,
     inSidebar,
+    showsBotAttention,
   ]);
 
   // Cancel and the clear button empty the field in one step; apps/mobile remembers the search then.

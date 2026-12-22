@@ -1,5 +1,6 @@
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
 import { readAgentProfiles } from "../../state/agentProfiles";
+import { readBotsEnabled } from "../../state/botPreferences";
 import { ThreadBotCompanion } from "./ThreadBotCompanion";
 import { ThreadBotReviews } from "./ThreadBotReviews";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
@@ -510,6 +511,7 @@ function ThreadTimelineFeed(
             text: prepareBotCallIns(
               pendingCreationMessage.text,
               readAgentProfiles(pendingCreationMessage.environmentId),
+              readBotsEnabled(),
             ).text,
           }),
         ]
@@ -2105,7 +2107,10 @@ function ThreadDetailBody(
                         projection={threadStructure}
                         threadRef={props.selectedThreadDetailRef}
                         projectId={props.selectedThread.projectId}
+                        runtimeMode={props.selectedThread.runtimeMode}
+                        working={props.activeThreadBusy}
                         draftKey={props.composerDraftKey}
+                        canOperate={props.canOperateThread}
                         canSend={props.canOperateThread && !composerSlotHidden}
                       />
                     ) : null}

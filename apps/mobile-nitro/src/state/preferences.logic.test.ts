@@ -143,6 +143,17 @@ describe("decodePreferences", () => {
       resizeImageAttachments: false,
       openThreadsAtLastUserMessage: true,
       usageLimitsShowUsed: true,
+      botsEnabled: false,
+      clearedBotAttention: ["env-1:thread-1:run-1"],
+      botFixDrafts: {
+        "env-1:thread-1": {
+          taskId: "task-1",
+          profileId: "profile:pico",
+          previous: "half a thought",
+          saved: null,
+          stagedAt: 1_750_000_000_000,
+        },
+      },
       botCompanionEnabled: true,
       botCompanionPosition: { x: 0.25, y: 0.5 },
       dismissedBotReviews: ["task-1"],

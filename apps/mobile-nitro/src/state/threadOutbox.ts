@@ -38,6 +38,7 @@ import { m as mNow } from "../i18n/messages.ts";
 import { t3Platform } from "../platform/native.ts";
 import { discardAttachmentFiles, SavedDraftAttachment } from "./attachmentCache.ts";
 import { readAgentProfiles } from "./agentProfiles.ts";
+import { readPreferences } from "./preferences.ts";
 import { uploadAttachmentsForSend } from "./composerAttachments.ts";
 import { environmentShell } from "./environments.ts";
 import { alert } from "../ui/uikit.ts";
@@ -370,6 +371,7 @@ async function deliver(chat: QueuedNewChat) {
     const { text, ...callIns } = prepareBotCallIns(
       chat.text,
       readAgentProfiles(chat.environmentId),
+      readPreferences().botsEnabled,
     );
     const result = await runAtomCommand(
       appAtomRegistry,

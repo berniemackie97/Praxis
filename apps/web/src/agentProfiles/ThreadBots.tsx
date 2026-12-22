@@ -1,38 +1,55 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
-import { botCompanion, botReviews } from "@t3tools/client-runtime/state/bot-reviews";
+import {
+  botCompanion,
+  botReviewOffer,
+  botReviews,
+  lastSentAt,
+} from "@t3tools/client-runtime/state/bot-reviews";
 import {
   isAgentProfileEligibleInProject,
   type AgentProfileId,
-  type EnvironmentId,
   type ProjectId,
   type ScopedThreadRef,
-  type ThreadId,
 } from "@t3tools/contracts";
 
 import { childThreadApprovalsAtom } from "../state/threads";
 import { BotCompanion } from "./BotCompanion";
-import { BotReviewStrip } from "./BotReviewStrip";
-import { useBotCompanionEnabled } from "./botPreferences";
+import { BotReviewStrip, type BotReviewStripProps } from "./BotReviewStrip";
+import { useBotCompanionEnabled, useBotFixDrafts, useBotsEnabled } from "./botPreferences";
 import { useAgentProfilesList } from "./useAgentProfilesList";
 
-type Projection = Pick<ThreadStructure, "runs" | "subagents"> | null;
+type Projection = Pick<
+  ThreadStructure,
+  "runs" | "messages" | "subagents" | "turnItems" | "checkpoints"
+> | null;
 
-export function ThreadBotReviews(props: {
-  readonly projection: Projection;
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-  readonly projectId: ProjectId | null;
-  readonly projectTitle: string | null;
-  readonly canSend: boolean;
-  readonly insert: (text: string) => boolean;
-  readonly openThread: (threadId: ThreadId) => void;
-}) {
-  const { projection, ...strip } = props;
+export function ThreadBotReviews(
+  props: Omit<BotReviewStripProps, "reviews" | "offer" | "sentAt" | "profiles"> & {
+    readonly projection: Projection;
+    readonly working: boolean;
+  },
+) {
+  const [enabled] = useBotsEnabled();
+  return enabled ? <Reviews {...props} /> : null;
+}
+
+function Reviews(props: Parameters<typeof ThreadBotReviews>[0]) {
+  const { projection, working, ...strip } = props;
   const reviews = botReviews(projection);
-  const profiles = useAgentProfilesList(reviews.length === 0 ? null : props.environmentId);
-  return reviews.length === 0 ? null : (
-    <BotReviewStrip {...strip} reviews={reviews} profiles={profiles} />
+  const offer = working || reviews.length > 0 ? null : botReviewOffer(projection);
+  const [fixes] = useBotFixDrafts();
+  const fix = fixes[props.threadKey];
+  const idle = reviews.length === 0 && offer === null && fix === undefined;
+  const profiles = useAgentProfilesList(idle ? null : props.environmentId);
+  return idle ? null : (
+    <BotReviewStrip
+      {...strip}
+      reviews={reviews}
+      offer={offer}
+      sentAt={lastSentAt(projection)}
+      profiles={profiles}
+    />
   );
 }
 
@@ -47,8 +64,9 @@ interface CompanionProps {
 }
 
 export function ThreadBotCompanion(props: CompanionProps) {
+  const [bots] = useBotsEnabled();
   const [enabled] = useBotCompanionEnabled();
-  return enabled ? <Companion {...props} /> : null;
+  return bots && enabled ? <Companion {...props} /> : null;
 }
 
 function Companion(props: CompanionProps) {

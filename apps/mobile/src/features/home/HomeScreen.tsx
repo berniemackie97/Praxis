@@ -1,3 +1,4 @@
+import { BotAttentionStrip } from "../bots/BotAttentionStrip";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -1027,6 +1028,12 @@ export function HomeScreen(props: HomeScreenProps) {
           }
         />
       ) : null}
+      {hasSearchQuery || selectionMode ? null : (
+        <BotAttentionStrip
+          className={sidebarSurface ? undefined : "mx-4"}
+          onOpenThread={onSelectThread}
+        />
+      )}
     </>
   );
 

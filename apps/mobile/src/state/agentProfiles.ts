@@ -14,21 +14,36 @@ import {
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
+import { useBotsEnabled } from "./botPreferences";
 
 /** The one live agent-profile subscription every bot list on mobile shares. */
 export const agentProfileAtoms = createAgentProfileAtoms(connectionAtomRuntime);
+
+export const agentProfilesGetCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:agent-profiles:get",
+  tag: WS_METHODS.agentProfilesGet,
+});
+
+export const agentProfilesCreateCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:agent-profiles:create",
+  tag: WS_METHODS.agentProfilesCreate,
+});
 
 export const agentProfilesUpdateCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:agent-profiles:update",
   tag: WS_METHODS.agentProfilesUpdate,
 });
 
-/** The bots a person can ask in this project; archived ones are left out. */
+const NO_BOTS: ReadonlyArray<AgentProfileSummary> = [];
+
+/** The bots a person can ask in this project: none while bots are off, and no archived ones. */
 export function useProjectBots(
   environmentId: EnvironmentId | null,
   projectId: ProjectId | null | undefined,
 ): ReadonlyArray<AgentProfileSummary> {
-  const live = useAtomValue(agentProfileAtoms.profiles(environmentId));
+  const enabled = useBotsEnabled();
+  const live = useAtomValue(agentProfileAtoms.profiles(enabled ? environmentId : null));
+  if (!enabled) return NO_BOTS;
   return agentProfileSummariesOf(live).filter(
     (profile) => profile.archivedAt == null && isAgentProfileEligibleInProject(profile, projectId),
   );

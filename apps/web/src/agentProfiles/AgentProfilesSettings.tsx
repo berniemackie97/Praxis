@@ -48,11 +48,17 @@ import {
 import { agentProfileLineage } from "./agentProfileLineage";
 import { BotAvatar } from "./BotAvatar";
 import { BotStudio } from "./BotStudio";
-import { useBotCompanionEnabled, useBotRoster, useBotShortcuts } from "./botPreferences";
+import {
+  useBotCompanionEnabled,
+  useBotRoster,
+  useBotsEnabled,
+  useBotShortcuts,
+} from "./botPreferences";
 import { useAgentProfiles } from "./useAgentProfiles";
 
 export function AgentProfilesSettings() {
   const gt = useGT();
+  const [bots, setBots] = useBotsEnabled();
   const [roster, setRoster] = useBotRoster();
   const [shortcuts, setShortcuts] = useBotShortcuts();
   const [companion, setCompanion] = useBotCompanionEnabled();
@@ -120,45 +126,63 @@ export function AgentProfilesSettings() {
     <SettingsPageContainer>
       <SettingsSection title={<T>Bots</T>}>
         <SettingsRow
-          title={<T>Bot picker in chat</T>}
+          title={<T>Use bots</T>}
           description={
             <T>
-              Show the picker and bot suggestions when typing @. Existing drafts keep their
-              mentions.
+              Turning this off hides every bot, review and mention. Conversations, drafts and
+              profiles stay, and come back when you turn it on.
             </T>
           }
           control={
-            <Switch
-              aria-label={gt`Bot picker in chat`}
-              checked={shortcuts}
-              onCheckedChange={(v) => setShortcuts(v)}
-            />
+            <Switch aria-label={gt`Use bots`} checked={bots} onCheckedChange={(v) => setBots(v)} />
           }
         />
-        <SettingsRow
-          title={<T>Show bots in the sidebar</T>}
-          description={<T>Keep conversations in their projects and add shortcuts above them.</T>}
-          control={
-            <Switch
-              aria-label={gt`Show bots in the sidebar`}
-              checked={roster}
-              onCheckedChange={(v) => setRoster(v)}
+        {bots ? (
+          <>
+            <SettingsRow
+              title={<T>Bot picker in chat</T>}
+              description={
+                <T>
+                  Show the picker and bot suggestions when typing @. Existing drafts keep their
+                  mentions.
+                </T>
+              }
+              control={
+                <Switch
+                  aria-label={gt`Bot picker in chat`}
+                  checked={shortcuts}
+                  onCheckedChange={(v) => setShortcuts(v)}
+                />
+              }
             />
-          }
-        />
-        <SettingsRow
-          title={<T>Bot companion</T>}
-          description={
-            <T>Keep a bot over the conversation. Drag it anywhere, and click it to play.</T>
-          }
-          control={
-            <Switch
-              aria-label={gt`Bot companion`}
-              checked={companion}
-              onCheckedChange={(v) => setCompanion(v)}
+            <SettingsRow
+              title={<T>Show bots in the sidebar</T>}
+              description={
+                <T>Keep conversations in their projects and add shortcuts above them.</T>
+              }
+              control={
+                <Switch
+                  aria-label={gt`Show bots in the sidebar`}
+                  checked={roster}
+                  onCheckedChange={(v) => setRoster(v)}
+                />
+              }
             />
-          }
-        />
+            <SettingsRow
+              title={<T>Bot companion</T>}
+              description={
+                <T>Keep a bot over the conversation. Drag it anywhere, and click it to play.</T>
+              }
+              control={
+                <Switch
+                  aria-label={gt`Bot companion`}
+                  checked={companion}
+                  onCheckedChange={(v) => setCompanion(v)}
+                />
+              }
+            />
+          </>
+        ) : null}
       </SettingsSection>
       <SettingsSection
         title={<T>Agent profiles</T>}
