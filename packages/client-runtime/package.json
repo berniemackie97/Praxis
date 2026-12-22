@@ -308,6 +308,10 @@
       "types": "./src/state/attachmentUploads.ts",
       "default": "./src/state/attachmentUploads.ts"
     },
+    "./state/bot-appearance": {
+      "types": "./src/state/botAppearance.ts",
+      "default": "./src/state/botAppearance.ts"
+    },
     "./state/bot-conversations": {
       "types": "./src/state/botConversations.ts",
       "default": "./src/state/botConversations.ts"

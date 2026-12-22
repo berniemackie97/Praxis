@@ -1,3 +1,11 @@
+import {
+  botAppearance,
+  botPortrait,
+  cycleBotAppearance,
+} from "@t3tools/client-runtime/state/bot-appearance";
+import type { BotAppearance } from "@t3tools/contracts";
+import { Image } from "nitro-ui-renderer";
+import { svgImageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { useAtomValue } from "@effect/atom-react";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import {
@@ -94,6 +102,9 @@ function BotRow(props: {
     { bot: props.bot, profiles: props.profiles, thread },
     m,
   );
+  const [preview, setPreview] = useState<BotAppearance | null>(null);
+  const look = preview ?? botAppearance(props.bot);
+  const cycle = (field: keyof BotAppearance) => setPreview(cycleBotAppearance(look, field));
   const projectLabel =
     props.bot.projectIds.length === 0
       ? m(msg("Everywhere"))
@@ -113,13 +124,77 @@ function BotRow(props: {
   return (
     <>
       <GroupedRow
-        icon="robot"
+        accessory={
+          <Image
+            image={svgImageLoaderFor(
+              "data:image/svg+xml," + encodeURIComponent(botPortrait(look)),
+              102,
+            )}
+            layout={{ width: 34, height: 34 }}
+          />
+        }
         title={props.bot.name}
         subtitle={subtitle}
         {...(detail === undefined ? {} : { detail })}
         chevron
         onPress={() => props.onPressBot(props.bot, thread)}
       />
+      {props.canUpdate ? (
+        <>
+          <GroupedRow
+            title={m(msg("Appearance"))}
+            detail={preview ? "▾" : "▸"}
+            onPress={() => {
+              setPreview(preview ? null : botAppearance(props.bot));
+            }}
+          />
+          {preview ? (
+            <>
+              <GroupedRow
+                title={m(msg("Character"))}
+                detail={look.character}
+                onPress={() => {
+                  cycle("character");
+                }}
+              />
+              <GroupedRow
+                title={m(msg("Color"))}
+                detail={look.color}
+                onPress={() => {
+                  cycle("color");
+                }}
+              />
+              <GroupedRow
+                title={m(msg("Accessory"))}
+                detail={look.accessory}
+                onPress={() => {
+                  cycle("accessory");
+                }}
+              />
+              <GroupedRow
+                title={m(msg("Reaction"))}
+                detail={look.gesture.join(" + ")}
+                onPress={() => {
+                  cycle("gesture");
+                }}
+              />
+              <GroupedRow
+                title={m(msg("Apply look"))}
+                onPress={() => {
+                  update({ appearance: preview });
+                  setPreview(null);
+                }}
+              />
+              <GroupedRow
+                title={m(msg("Cancel"))}
+                onPress={() => {
+                  setPreview(null);
+                }}
+              />
+            </>
+          ) : null}
+        </>
+      ) : null}
       <GroupedRow
         title={m(msg("Projects"))}
         subtitle={projectLabel}

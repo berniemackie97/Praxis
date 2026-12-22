@@ -1,3 +1,10 @@
+import {
+  botAppearance,
+  botPortrait,
+  cycleBotAppearance,
+} from "@t3tools/client-runtime/state/bot-appearance";
+import type { BotAppearance } from "@t3tools/contracts";
+import { SvgXml } from "react-native-svg";
 import { useAtomValue } from "@effect/atom-react";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import {
@@ -5,7 +12,6 @@ import {
   botConversationScope,
   botConversationThread,
   botLaunchProjectId,
-  botMonogram,
   botOrchestrationLabel,
   botProjectChoices,
   botRowMeta,
@@ -39,17 +45,6 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
-
-/** A bot's face: its initial in the app's accent, as the web's BotAvatar does with a palette. */
-function BotMonogram(props: { readonly profile: Pick<AgentProfileSummary, "name"> }) {
-  return (
-    <View className="size-6 items-center justify-center rounded-full bg-accent">
-      <Text textRole="footnote" className="font-t3-medium text-accent-foreground">
-        {botMonogram(props.profile.name)}
-      </Text>
-    </View>
-  );
-}
 
 /**
  * One bot's latest conversation, from the loaded thread list and then from the server by profile
@@ -108,6 +103,9 @@ function BotRow(props: {
     thread === null
       ? gt`Start a conversation`
       : (meta.lastMessage?.text ?? meta.title ?? gt`Conversation`);
+  const [preview, setPreview] = useState<BotAppearance | null>(null);
+  const look = preview ?? botAppearance(props.bot);
+  const cycle = (field: keyof BotAppearance) => setPreview(cycleBotAppearance(look, field));
   const projectLabel =
     props.bot.projectIds.length === 0
       ? gt`Everywhere`
@@ -134,7 +132,7 @@ function BotRow(props: {
                 },
               )}`,
             })}
-        leading={<BotMonogram profile={props.bot} />}
+        leading={<SvgXml xml={botPortrait(look)} width={34} height={34} />}
         onPress={() => props.onPressBot(props.bot, thread)}
         {...(activity === "idle"
           ? {}
@@ -146,6 +144,62 @@ function BotRow(props: {
               ),
             })}
       />
+      {props.canUpdate ? (
+        <>
+          <ListActionRow
+            label={gt`Appearance`}
+            detail={preview ? "▾" : "▸"}
+            onPress={() => {
+              setPreview(preview ? null : botAppearance(props.bot));
+            }}
+          />
+          {preview ? (
+            <>
+              <ListActionRow
+                label={gt`Character`}
+                detail={look.character}
+                onPress={() => {
+                  cycle("character");
+                }}
+              />
+              <ListActionRow
+                label={gt`Color`}
+                detail={look.color}
+                onPress={() => {
+                  cycle("color");
+                }}
+              />
+              <ListActionRow
+                label={gt`Accessory`}
+                detail={look.accessory}
+                onPress={() => {
+                  cycle("accessory");
+                }}
+              />
+              <ListActionRow
+                label={gt`Reaction`}
+                detail={look.gesture.join(" + ")}
+                onPress={() => {
+                  cycle("gesture");
+                }}
+              />
+              <ListActionRow
+                label={gt`Apply look`}
+                onPress={() => {
+                  props.onUpdate({ appearance: preview });
+                  setPreview(null);
+                }}
+              />
+              <ListActionRow
+                label={gt`Cancel`}
+                onPress={() => {
+                  setPreview(null);
+                }}
+              />
+            </>
+          ) : null}
+        </>
+      ) : null}
       <ListActionRow
         label={gt`Projects`}
         description={`${projectLabel}${

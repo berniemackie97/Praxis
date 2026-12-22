@@ -355,6 +355,7 @@ const make = Effect.gen(function* () {
         ...(input.projectIds === undefined
           ? {}
           : { projectIds: uniqueProjectIds(input.projectIds) }),
+        ...(input.appearance === undefined ? {} : { appearance: input.appearance ?? undefined }),
         ...(input.orchestration === undefined ? {} : { orchestration: input.orchestration }),
         updatedAt: now,
       });

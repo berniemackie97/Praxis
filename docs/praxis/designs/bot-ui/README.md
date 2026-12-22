@@ -1,15 +1,21 @@
 # Optional bots in Praxis
 
-[Open the interactive prototype](./optional-bots.html) in a browser. It runs locally with sample
-conversations and simulated responses. Reload to reset it.
+The workspace keeps its existing projects, threads, composer, and panels. In web and desktop,
+use Settings → Agent profiles to manage bots, their appearance, the chat picker, and the optional
+sidebar shortcuts. A profile must be available in the current project to appear in the picker.
+Choosing **Ask here** inserts an editable mention. Sending the message starts a call-in with
+thread context alongside the thread’s agent. **New thread** opens a separate draft.
 
-Start in a normal thread. Type `@Pi` and press Enter to invite Pico, or open **Bots** to try
-the characters. **Ask here** shares thread context for one turn. **New thread** starts a separate
-conversation. Turn Bots off in Settings to keep working without the picker.
+## Interactive design study
 
-This is a design checkpoint. The simplified shell illustrates bot interactions only. Project
-grouping, existing threads and the rest of the Praxis workspace stay in place in the product.
-The sample characters are enabled for the demo.
+Download [the standalone study](./optional-bots.html) and open it locally. The sample workspace
+resets on reload. It is independent of the clients and uses simulated responses. Try the picker,
+a second opinion from **Review changes**, or **Try returning to work** in Settings.
+
+The finding-to-recheck flow, sample memory rule, project attention counts and draggable
+companion are design explorations. The study cannot run models, modify files, or store memories.
+The [original checkpoint](https://github.com/berniemackie97/Praxis/blob/321662eaa5835bcf41bca26bc80dd7959043764c/docs/praxis/designs/bot-ui/optional-bots.html)
+remains available.
 
 ## Earlier design directions
 

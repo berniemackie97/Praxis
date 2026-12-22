@@ -359,6 +359,8 @@ import {
 import { PastedSecretChips } from "./PastedSecretChips";
 import { AddSecretDialog } from "./AddSecretDialog";
 import { useAtomValue } from "@effect/atom-react";
+import { BotPicker } from "~/agentProfiles/BotPicker";
+import { useBotShortcuts } from "~/agentProfiles/botPreferences";
 import { useAgentProfilesList } from "~/agentProfiles/useAgentProfilesList";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -1441,6 +1443,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isDragOverComposer, setIsDragOverComposer] = useState(false);
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
+  const [botShortcuts] = useBotShortcuts();
   const liveBotProfiles = useAgentProfilesList(environmentId);
   // Only bots that may work in this project are offered; a project-less draft sees global bots
   // only, and the server enforces the same rule.
@@ -1600,7 +1603,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     workspaceSkillsScanning,
     questionAttachmentTarget,
     modelMentions: { instanceEntries: providerInstanceEntries, modelOptionsByInstance },
-    botProfiles,
+    botProfiles: botShortcuts ? botProfiles : [],
   });
 
   const composerMenuOpen = Boolean(composerTrigger);
@@ -5458,6 +5461,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 )}
               >
                 {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
+                {composerAttachButton &&
+                botShortcuts &&
+                botProfiles.length > 0 &&
+                !activePendingUserInput &&
+                !activePendingApproval &&
+                !isLiteralPendingAnswer ? (
+                  <BotPicker
+                    runtimeMode={runtimeMode}
+                    key={draftId ?? activeThreadId}
+                    environmentId={environmentId}
+                    projectId={activeProjectId}
+                    profiles={botProfiles}
+                    prompt={prompt}
+                    insert={(text) => applyPromptReplacementStable(0, 0, text)}
+                  />
+                ) : null}
                 {keys.length > 0 ? (
                   <Button
                     type="button"

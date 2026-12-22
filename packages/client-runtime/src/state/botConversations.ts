@@ -7,7 +7,6 @@ import {
   type AgentProfileSummary,
   type EnvironmentId,
   type ProjectId,
-  type ThreadId,
 } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 
@@ -145,29 +144,6 @@ export function botConversationThread(
   return newest;
 }
 
-/**
- * Each sidebar bot's current conversation. The thread list leaves these out, since the bot row
- * already shows them; a bot's older conversations stay listed, and so does every thread of a
- * helper, which has no row.
- */
-export function currentBotConversationIds(
-  input: {
-    readonly bots: ReadonlyArray<AgentProfileSummary>;
-    readonly threads: ReadonlyArray<EnvironmentThreadShell>;
-  } & BotProjectScope,
-): ReadonlySet<ThreadId> {
-  const ids = new Set<ThreadId>();
-  for (const bot of sidebarBots(input.bots)) {
-    const thread = botConversationThread({
-      profileId: bot.id,
-      threads: input.threads,
-      projectIds: input.projectIds,
-    });
-    if (thread !== null) ids.add(thread.id);
-  }
-  return ids;
-}
-
 /** What a bot's dot says: at work, needs you, or nothing to say. */
 export type BotActivity = "working" | "needs" | "idle";
 
@@ -188,12 +164,6 @@ export function botActivity(thread: EnvironmentThreadShell | null | undefined): 
     default:
       return "idle";
   }
-}
-
-/** One letter for the avatar; the first character of the name, upper-cased when it has a case. */
-export function botMonogram(name: string): string {
-  const first = Array.from(name.trim())[0];
-  return first === undefined ? "?" : first.toUpperCase();
 }
 
 /**

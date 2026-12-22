@@ -1,3 +1,4 @@
+import { botAppearance, cycleBotAppearance, botPortrait } from "./botAppearance.ts";
 import {
   AgentProfileId,
   EnvironmentId,
@@ -14,11 +15,9 @@ import {
   botColorIndex,
   botConversationThread,
   botLaunchProjectId,
-  botMonogram,
   botOrchestrationLabel,
   botProjectChoices,
   botRowMeta,
-  currentBotConversationIds,
   filterSidebarBotsForProjects,
   groupBotsByProject,
   groupedSidebarBots,
@@ -273,28 +272,6 @@ describe("botConversationThread", () => {
   });
 });
 
-describe("currentBotConversationIds", () => {
-  it("holds one thread per bot, and older conversations are not in it", () => {
-    const bots = [
-      profile(iris, "Iris"),
-      profile(moss, "Moss"),
-      profile(helper, "Helper", { depth: 1, parentProfileId: iris }),
-    ];
-    const threads = [
-      // A helper has no sidebar row, so hiding its thread would lose it.
-      botThread("thread:helper", helper, "2026-04-01T00:00:00.000Z"),
-      botThread("thread:iris-old", iris, "2026-01-01T00:00:00.000Z"),
-      botThread("thread:iris-new", iris, "2026-02-01T00:00:00.000Z"),
-      botThread("thread:moss", moss, "2026-03-01T00:00:00.000Z"),
-      thread("thread:plain"),
-    ];
-    expect([...currentBotConversationIds({ bots, threads })]).toEqual([
-      ThreadId.make("thread:iris-new"),
-      ThreadId.make("thread:moss"),
-    ]);
-  });
-});
-
 describe("botActivity", () => {
   it("maps a thread's list status to a ring: working, needs you, or nothing", () => {
     expect(botActivity(null)).toBe("idle");
@@ -349,9 +326,11 @@ describe("live summaries", () => {
 });
 
 describe("bot identity", () => {
-  it("gives one stable letter and palette slot per profile", () => {
-    expect(botMonogram("Iris")).toBe("I");
-    expect(botMonogram("  ")).toBe("?");
+  it("gives one stable appearance per profile", () => {
+    const fern = profile(iris, "Fern");
+    const look = botAppearance(fern);
+    expect(botAppearance(profile(iris, "Renamed"))).toEqual(look);
+    expect(botPortrait(look)).not.toBe(botPortrait(cycleBotAppearance(look, "character")));
     expect(botColorIndex(iris, 18)).toBe(botColorIndex(iris, 18));
     expect(botColorIndex(iris, 18)).toBeGreaterThanOrEqual(0);
     expect(botColorIndex(iris, 18)).toBeLessThan(18);

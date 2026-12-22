@@ -63,6 +63,7 @@ export type ComposerCommandItem =
       id: string;
       type: "bot";
       profileId: AgentProfileId;
+      appearance?: import("@t3tools/contracts").BotAppearance;
       label: string;
       description: string;
     }
@@ -378,7 +379,14 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         />
       ) : null}
       {props.item.type === "bot" ? (
-        <BotAvatar profile={{ id: props.item.profileId, name: props.item.label }} size="xs" />
+        <BotAvatar
+          profile={{
+            id: props.item.profileId,
+            name: props.item.label,
+            appearance: props.item.appearance,
+          }}
+          size="xs"
+        />
       ) : null}
       {props.item.type === "thread" ? (
         <MessagesSquareIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />

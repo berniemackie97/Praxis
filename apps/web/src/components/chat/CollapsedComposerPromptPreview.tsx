@@ -112,7 +112,7 @@ function renderSegments(
         return (
           <ContextChip key={key} kind="bot">
             <BotAvatar
-              profile={{ id: segment.profileId, name: bot?.name ?? segment.profileId }}
+              profile={bot ?? { id: segment.profileId, name: segment.profileId }}
               size="xs"
             />
             <ContextChipLabel>{bot?.name ?? segment.profileId}</ContextChipLabel>

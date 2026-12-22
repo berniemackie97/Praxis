@@ -95,6 +95,7 @@ export function matchComposerBotItems(input: {
       id: `bot:${profile.id}`,
       type: "bot",
       profileId: profile.id,
+      ...(profile.appearance ? { appearance: profile.appearance } : {}),
       label: profile.name,
       description: botDescription(profile),
     }));

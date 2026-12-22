@@ -56,7 +56,8 @@ import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useAgentProfilesList } from "../../agentProfiles/useAgentProfilesList";
-import { BotAvatar } from "../../agentProfiles/BotAvatar";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { BotReaction } from "../../agentProfiles/BotAvatar";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -408,7 +409,15 @@ export const ChatHeader = memo(function ChatHeader({
               data-bot-identity
               className="flex min-w-0 shrink items-center gap-1.5 text-foreground"
             >
-              <BotAvatar profile={{ id: bot.profileId, name: bot.name }} size="sm" />
+              <BotReaction
+                key={bot.profileId}
+                name={bot.name}
+                look={botAppearance(
+                  botProfiles.find((profile) => profile.id === bot.profileId) ?? {
+                    id: bot.profileId,
+                  },
+                )}
+              />
               <span className="min-w-0 truncate font-medium">{bot.name}</span>
               <Badge variant="outline" size="sm">
                 {gt`Depth ${{ number: bot.depth }}`}

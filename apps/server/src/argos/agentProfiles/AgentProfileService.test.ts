@@ -126,11 +126,26 @@ describe("AgentProfile store and service", () => {
       const updated = yield* service.update({
         profileId: first.id,
         instructions: "Review even more carefully.",
+        appearance: {
+          character: "Moth",
+          color: "Honey",
+          accessory: "Glasses",
+          gesture: ["Tilt", "Bow"],
+        },
         description: null,
         toolAccess: { tools: [], skills: ["research"] },
       });
       expect(updated.instructions).toBe("Review even more carefully.");
       expect(updated.description).toBeUndefined();
+      expect((yield* service.get(first.id)).appearance).toEqual({
+        character: "Moth",
+        color: "Honey",
+        accessory: "Glasses",
+        gesture: ["Tilt", "Bow"],
+      });
+      expect(
+        (yield* service.update({ profileId: first.id, appearance: null })).appearance,
+      ).toBeUndefined();
       expect(updated.toolAccess).toEqual({ tools: [], skills: ["research"] });
       expect((yield* service.update({ profileId: first.id, toolAccess: null })).toolAccess).toBe(
         undefined,
