@@ -1,4 +1,19 @@
-# Bot UI: three directions
+# Optional bots in Praxis
+
+[Open the interactive prototype](./optional-bots.html) in a browser. It runs locally with sample
+conversations and simulated responses. Reload to reset it.
+
+Start in a normal thread. Type `@Pi` and press Enter to invite Pico, or open **Bots** to try
+the characters. **Ask here** shares thread context for one turn. **New thread** starts a separate
+conversation. Turn Bots off in Settings to keep working without the picker.
+
+This is a design checkpoint. The simplified shell illustrates bot interactions only. Project
+grouping, existing threads and the rest of the Praxis workspace stay in place in the product.
+The sample characters are enabled for the demo.
+
+## Earlier design directions
+
+The following proposals capture the earlier design discussion.
 
 Status: design proposal. No production code changes. Grounded in `main` at `b68732bfe1` (A1 agent
 profiles and A2 bot spawning merged).

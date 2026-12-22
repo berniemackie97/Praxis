@@ -1,0 +1,1969 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Praxis • Optional bots</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      #demo {
+        container-type: inline-size;
+        color: #eeeef0;
+        font:
+          14px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          "Inter",
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.17px;
+        --quiet: #9c9da6;
+        --line: #29292f;
+        --panel: #191a1e;
+        --blue: #669eff;
+        color-scheme: dark;
+      }
+      #app {
+        display: flex;
+        background: #101013;
+        border-radius: var(--radius, 14px);
+        height: 706px;
+        border: 1px solid var(--line);
+        isolation: isolate;
+        position: relative;
+        overflow: hidden;
+      }
+      body.full {
+        background: #101013;
+      }
+      .full #app {
+        height: var(--h);
+        border: 0;
+        border-radius: 0;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+        border: 0;
+        background: none;
+        letter-spacing: inherit;
+      }
+      button {
+        padding: 7px 10px;
+        border-radius: 9px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        text-align: left;
+        cursor: pointer;
+        line-height: 1.4;
+        transition:
+          background 0.14s,
+          color 0.14s;
+      }
+      button:hover {
+        background: #ffffff0d;
+        color: #fff;
+      }
+      button:active {
+        background: #ffffff1c;
+      }
+      button:disabled {
+        pointer-events: none;
+        opacity: 0.42;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid #83acfa;
+        outline-offset: 1px;
+      }
+      svg {
+        flex: none;
+        vertical-align: middle;
+      }
+      b,
+      strong {
+        font-weight: 600;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h2 {
+        font-size: 18px;
+        letter-spacing: -0.5px;
+      }
+      h3 {
+        font-size: 14px;
+      }
+      small,
+      .small {
+        font-size: 12px;
+        color: var(--quiet);
+      }
+      .muted,
+      .icon {
+        color: var(--quiet);
+      }
+      .icon {
+        padding: 8px;
+      }
+      .line,
+      .between,
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .fill {
+        flex: 1;
+        min-width: 0;
+      }
+      .ell {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .start {
+        justify-content: flex-start;
+      }
+      .fullw {
+        width: 100%;
+      }
+      .scroll {
+        overflow-y: auto;
+        min-height: 0;
+        scrollbar-width: thin;
+        scrollbar-color: #48494f transparent;
+        overscroll-behavior: contain;
+      }
+      .primary {
+        background: #eceef4;
+        color: #15161a;
+        font-weight: 600;
+      }
+      .primary:hover {
+        background: #fff;
+        color: #050609;
+      }
+      .secondary {
+        border: 1px solid #ffffff20;
+        background: #ffffff05;
+      }
+      .textbtn {
+        color: #aac9ff;
+        padding: 5px 2px;
+      }
+      .gap {
+        display: grid;
+        gap: 13px;
+      }
+      .wrap {
+        overflow-wrap: anywhere;
+      }
+      .plain {
+        font-size: 13px;
+      }
+      .pill {
+        font-size: 12px;
+        font-weight: 500;
+        background: #ffffff09;
+        padding: 2px 7px;
+        border-radius: 6px;
+      }
+      .logo {
+        font-weight: 600;
+        font-size: 16px;
+        gap: 10px;
+      }
+      nav {
+        width: 258px;
+        background: #161619;
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid var(--line);
+        padding: 0 11px 10px;
+      }
+      header {
+        height: 56px;
+        flex: none;
+        gap: 9px;
+        padding: 0 19px;
+        border-bottom: 1px solid var(--line);
+      }
+      nav header {
+        padding: 0 6px;
+        border: none;
+        margin-bottom: 8px;
+      }
+      .search {
+        display: flex;
+        align-items: center;
+        padding: 7px 10px;
+        gap: 7px;
+        border: 1px solid #ffffff0c;
+        background: #ffffff06;
+        border-radius: 9px;
+        font-size: 13px;
+        color: #aaaab1;
+      }
+      .search input {
+        min-width: 0;
+        width: 100%;
+        padding: 0;
+        outline: none;
+      }
+      .search:focus-within {
+        border-color: #6386be;
+      }
+      .threadlist {
+        margin: 15px -3px 0;
+      }
+      .thread {
+        display: block;
+        padding: 11px 10px;
+        line-height: 1.4;
+        width: 100%;
+        margin-bottom: 2px;
+      }
+      .thread.selected {
+        background: #2b2b31;
+      }
+      .thread .between {
+        margin-bottom: 5px;
+      }
+      .thread b {
+        display: flex;
+        font-size: 13.5px;
+        font-weight: 500;
+      }
+      .project {
+        border-radius: 5px;
+        background: #24385f;
+        color: #97bffe;
+        padding: 2px 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: -0.3px;
+      }
+      .threadlist .between small {
+        font-size: 11px;
+      }
+      .thread small.line {
+        gap: 6px;
+      }
+      .navfoot {
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+        margin-top: auto;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        min-width: 0;
+        flex: 1;
+      }
+      main header {
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .crumb {
+        color: var(--quiet);
+        font-weight: 400;
+      }
+      .sidebarTrigger {
+        display: none;
+      }
+      .chat {
+        flex: 1;
+        min-height: 0;
+        padding: 32px 26px 22px;
+        display: flex;
+        flex-direction: column;
+      }
+      .stream,
+      .composer {
+        max-width: 710px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      .stream {
+        display: flex;
+        flex-direction: column;
+        gap: 23px;
+        overflow-wrap: anywhere;
+        font-size: 15px;
+      }
+      .bubble {
+        border-radius: 17px;
+        background: #25262b;
+        padding: 11px 16px;
+        align-self: flex-end;
+        max-width: 86%;
+        white-space: pre-wrap;
+      }
+      .prose {
+        line-height: 1.6;
+        display: grid;
+        gap: 12px;
+      }
+      .prose .line {
+        gap: 6px;
+      }
+      .code {
+        font:
+          12px/1.4 ui-monospace,
+          monospace;
+        background: #ffffff0d;
+        padding: 2px 5px;
+        border-radius: 5px;
+        color: #dedee8;
+      }
+      .files {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        margin: 4px 0;
+      }
+      .files button {
+        width: 100%;
+        border-radius: 0;
+        gap: 10px;
+        padding: 11px 14px;
+        font-size: 13px;
+      }
+      .files button + button {
+        border-top: 1px solid var(--line);
+      }
+      .add {
+        color: #76d6a5;
+        font-size: 12px;
+      }
+      .del {
+        color: #ec9498;
+        font-size: 12px;
+      }
+      .compose {
+        padding: 4px 24px 22px;
+      }
+      .composer {
+        border: 1px solid #393a42;
+        background: #1e1f23;
+        border-radius: 19px;
+        padding: 12px 11px 10px;
+        position: relative;
+        box-shadow: 0 3px 15px #0002;
+      }
+      .composer:focus-within {
+        border-color: #626675;
+      }
+      #input {
+        width: 100%;
+        padding: 2px 5px;
+        border: none;
+        resize: none;
+        outline: none;
+        max-height: 110px;
+        min-height: 42px;
+        display: block;
+        font-size: 15px;
+      }
+      .composer .line {
+        gap: 3px;
+      }
+      .composer .icon {
+        padding: 7px;
+      }
+      .send {
+        color: white;
+        background: #437ff4;
+        width: 33px;
+        height: 33px;
+        border-radius: 50%;
+        padding: 0;
+      }
+      .send:hover {
+        background: #568fff;
+      }
+      .tool {
+        font-size: 12.5px;
+        color: #bdbec7;
+        padding: 6px;
+        gap: 5px;
+      }
+      .guest {
+        gap: 9px;
+        position: relative;
+        padding: 0 4px 8px;
+        margin: -4px 0 7px;
+        border-bottom: 1px solid #ffffff0d;
+      }
+      .guest small {
+        display: block;
+        line-height: 1.4;
+      }
+      .guest .avatar {
+        z-index: 3;
+        margin: -27px 0 -3px -4px;
+        padding: 0;
+        align-self: start;
+        position: relative;
+      }
+      .guest .avatar:hover {
+        background: transparent;
+      }
+      .guest b {
+        font-size: 13px;
+      }
+      .guestbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .guestbar button {
+        padding: 0;
+      }
+      .reply {
+        display: grid;
+        gap: 7px;
+        white-space: pre-wrap;
+      }
+      .reply .line {
+        font-size: 13px;
+      }
+      .mention {
+        color: var(--t);
+        font-weight: 550;
+      }
+      .response {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        color: #b8bac1;
+      }
+      .response .sprite {
+        flex: none;
+      }
+      .result {
+        padding-left: 38px;
+      }
+      .blank {
+        margin: auto;
+        text-align: center;
+        display: grid;
+        gap: 8px;
+        justify-items: center;
+      }
+      .blank h2 {
+        font-size: 22px;
+      }
+      .blank p {
+        max-width: 320px;
+      }
+      .shade {
+        position: absolute;
+        inset: 0;
+        z-index: 8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #0006;
+      }
+      .popup {
+        width: min(370px, calc(100% - 20px));
+        max-height: calc(100% - 28px);
+        background: #1d1e23;
+        border: 1px solid #ffffff1a;
+        box-shadow:
+          0 18px 65px #0008,
+          0 3px 14px #0004;
+        border-radius: 19px;
+        position: relative;
+        animation: open 0.18s ease-out;
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #48494f transparent;
+      }
+      .popup .title {
+        display: flex;
+        align-items: center;
+        padding: 10px 12px 8px 17px;
+        gap: 6px;
+      }
+      .shade.anchor {
+        background: #0002;
+        align-items: flex-end;
+        justify-content: flex-start;
+        padding: 0 0 var(--anchor, 137px) var(--left, 24px);
+        pointer-events: auto;
+      }
+      .anchor .popup {
+        max-height: calc(100% - 10px);
+        transform-origin: bottom left;
+      }
+      .inner {
+        padding: 0 18px 18px;
+      }
+      .popup .icon {
+        color: #b2b4bd;
+      }
+      .popup h2 {
+        font-size: 20px;
+      }
+      .sheetrow {
+        justify-content: flex-start;
+        gap: 10px;
+        width: 100%;
+        padding: 10px;
+        font-size: 13px;
+      }
+      .sheetrow small {
+        display: block;
+        margin-top: 2px;
+      }
+      .sheetrow b {
+        font-size: 14px;
+      }
+      .sheetrow + .sheetrow {
+        border-top: 1px solid #ffffff09;
+      }
+      .popup .line {
+        gap: 8px;
+      }
+      .picker {
+        display: flex;
+        align-items: stretch;
+        gap: 4px;
+        overflow-x: auto;
+        scrollbar-width: thin;
+        padding: 2px 0 5px;
+      }
+      .picker button {
+        flex: 1;
+        min-width: 59px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 5px 3px 6px;
+        color: #aaaab3;
+        font-size: 12px;
+        border: 1px solid transparent;
+        border-radius: 12px;
+      }
+      .picker button span {
+        max-width: min(70px, 100%);
+      }
+      .picker [aria-pressed="true"] {
+        background: color-mix(in srgb, var(--t) 10%, transparent);
+        border-color: color-mix(in srgb, var(--t) 27%, transparent);
+        color: var(--t);
+      }
+      .bio {
+        padding: 11px 1px 16px;
+      }
+      .bio p {
+        font-size: 13.5px;
+        color: #bbbdc6;
+        margin-top: 5px;
+        min-height: 40px;
+        line-height: 1.5;
+      }
+      .bio .icon {
+        padding: 5px;
+      }
+      .bio .pill {
+        color: var(--t);
+        background: color-mix(in srgb, var(--t) 9%, transparent);
+      }
+      .actions button {
+        height: 40px;
+        font-size: 13px;
+      }
+      .actions .primary {
+        background: var(--t);
+        color: #121519;
+      }
+      .actions .primary:hover {
+        filter: brightness(1.06);
+      }
+      .actions {
+        display: flex;
+        gap: 7px;
+      }
+      .actions button {
+        flex: 1;
+        white-space: nowrap;
+      }
+      .scene {
+        height: 142px;
+        position: relative;
+        isolation: isolate;
+        display: grid;
+        place-items: center;
+        background:
+          radial-gradient(
+            ellipse 70% 110% at 50% 100%,
+            color-mix(in srgb, var(--t) 39%, #182129),
+            transparent
+          ),
+          linear-gradient(150deg, #12171c, #1f2231);
+        overflow: hidden;
+        border-radius: 13px;
+        margin: 7px 0 0;
+      }
+      .sky {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+      }
+      .pet {
+        padding: 0;
+        position: relative;
+        touch-action: manipulation;
+        overflow: visible;
+        margin-top: -4px;
+      }
+      .pet:hover,
+      .pet:active {
+        background: none;
+      }
+      .sprite {
+        overflow: visible;
+      }
+      .body,
+      .gaze,
+      .eyes,
+      .tuft,
+      .wing,
+      .tentacle {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      .body {
+        transform: rotate(var(--lean, 0deg));
+        transition: transform 0.19s ease-out;
+      }
+      .gaze {
+        transform: translate(var(--x, 0), var(--y, 0));
+        transition: transform 0.09s ease-out;
+      }
+      .happy {
+        opacity: 0;
+      }
+      .joy .happy,
+      .complete .happy {
+        opacity: 1;
+      }
+      .joy .eyes,
+      .complete .eyes {
+        opacity: 0;
+      }
+      .pet .sprite,
+      .arrive {
+        animation: pop 0.42s cubic-bezier(0.2, 0.7, 0.22, 1.2);
+      }
+      .joy .sprite,
+      .complete .sprite {
+        animation: jump 0.54s ease-in-out;
+      }
+      .tuft {
+        transform-origin: bottom;
+      }
+      .joy .tuft,
+      .arrive .tuft,
+      .pet:hover .tuft {
+        animation: wave 0.58s ease-out;
+      }
+      .wing {
+        transform-origin: center;
+      }
+      .joy .wing,
+      .arrive .wing,
+      .pet:hover .wing {
+        animation: fold 0.62s ease-out;
+      }
+      .joy .tentacle,
+      .arrive .tentacle,
+      .pet:hover .tentacle {
+        animation: wave 0.56s ease-out;
+      }
+      .joy .type2 .body,
+      .arrive .type2 .body {
+        animation: tilt 0.58s;
+      }
+      .spark {
+        position: absolute;
+        width: 11px;
+        height: 11px;
+        background: var(--t);
+        clip-path: polygon(50% 0, 65% 36%, 100% 50%, 65% 64%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+        pointer-events: none;
+      }
+      .working .type2 .body {
+        animation: tilt 0.64s 0.3s;
+      }
+      .working .tuft,
+      .working .tentacle {
+        animation: wave 0.64s 0.3s;
+      }
+      .working .type1 .wing {
+        animation: fold 0.65s 0.3s;
+      }
+      .response.working {
+        margin: 5px 0;
+      }
+      .response.working .sprite {
+        position: relative;
+        z-index: 2;
+      }
+      .working .gaze {
+        transform: translate(-3px, 4px);
+      }
+      .picker button:hover .sprite {
+        transform: translateY(-3px) rotate(-6deg);
+      }
+      .picker .sprite {
+        transition: transform 0.18s;
+      }
+      .avatar:active .sprite,
+      .pet:active .sprite {
+        transform: scale(1.06, 0.87);
+      }
+      .minimenu {
+        position: absolute;
+        bottom: calc(100% + 8px);
+        left: 0;
+        padding: 6px;
+        max-height: 275px;
+        overflow: auto;
+        width: min(345px, 100%);
+        z-index: 4;
+        background: #222329;
+        border: 1px solid #ffffff1c;
+        border-radius: 14px;
+        box-shadow: 0 14px 30px #0007;
+      }
+      .minimenu .on {
+        background: #ffffff0e;
+      }
+      .minimenu button {
+        justify-content: flex-start;
+        display: flex;
+        width: 100%;
+        gap: 8px;
+        font-size: 13px;
+      }
+      .minimenu button small {
+        margin-left: auto;
+      }
+      .form label {
+        font-size: 12px;
+        color: #bcbfc6;
+      }
+      .form input,
+      .form textarea {
+        display: block;
+        background: #131417;
+        margin-top: 4px;
+        border: 1px solid #ffffff15;
+        border-radius: 9px;
+        padding: 9px;
+        width: 100%;
+        font-size: 14px;
+        color: white;
+        resize: none;
+      }
+      .form .scene {
+        height: 114px;
+      }
+      .form .pet .sprite {
+        width: 99px;
+        height: 99px;
+      }
+      .split {
+        display: flex;
+        gap: 9px;
+      }
+      .split label:first-child {
+        flex: 1;
+      }
+      .split label:last-child {
+        width: 43%;
+      }
+      .hint {
+        color: #b9bbc5;
+        font-size: 13px;
+      }
+      .mobile {
+        display: none;
+      }
+      .error {
+        color: #ffac96;
+      }
+      .diff {
+        font-size: 12px;
+        background: #151518;
+        border-radius: 9px;
+        padding: 12px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      button.on {
+        background: #ffffff0e;
+      }
+      .footnote {
+        font-size: 11px;
+        color: #9697a1;
+        text-align: center;
+        margin-top: 8px;
+      }
+      @keyframes pop {
+        0% {
+          opacity: 0;
+          transform: translateY(15px) scale(0.74);
+        }
+        65% {
+          transform: translateY(-3px) scale(1.04);
+        }
+        100% {
+          transform: none;
+        }
+      }
+      @keyframes jump {
+        0%,
+        100% {
+          transform: none;
+        }
+        17% {
+          transform: translateY(6px) scale(1.12, 0.83);
+        }
+        47% {
+          transform: translateY(-12px) scale(0.92, 1.07) rotate(-7deg);
+        }
+        77% {
+          transform: translateY(4px) scale(1.08, 0.93);
+        }
+      }
+      @keyframes fold {
+        0%,
+        100% {
+          transform: none;
+        }
+        30%,
+        70% {
+          transform: scaleX(0.52);
+        }
+        52% {
+          transform: scaleX(1.05);
+        }
+      }
+      @keyframes wave {
+        0%,
+        100% {
+          transform: none;
+        }
+        25% {
+          transform: rotate(-21deg);
+        }
+        53% {
+          transform: rotate(15deg);
+        }
+        78% {
+          transform: rotate(-6deg);
+        }
+      }
+      @keyframes tilt {
+        0%,
+        100% {
+          transform: none;
+        }
+        28% {
+          transform: rotate(-11deg);
+        }
+        67% {
+          transform: rotate(7deg);
+        }
+      }
+      @keyframes open {
+        from {
+          opacity: 0;
+          transform: translateY(6px) scale(0.98);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @container (max-width:900px) {
+        nav {
+          width: 201px;
+          padding: 0 8px 8px;
+        }
+        .thread {
+          padding: 10px 8px;
+        }
+        .thread b {
+          font-size: 13px;
+        }
+        .chat {
+          padding: 22px 18px;
+        }
+        .compose {
+          padding: 5px 16px 16px;
+        }
+        .stream {
+          font-size: 14px;
+          gap: 19px;
+        }
+        main header {
+          padding: 0 16px;
+        }
+        .crumb {
+          display: none;
+        }
+        .tool {
+          font-size: 12px;
+        }
+        .prose {
+          gap: 10px;
+        }
+      }
+      @container (max-width:655px) {
+        nav {
+          display: none;
+          width: min(290px, 88%);
+          position: absolute;
+          inset: 0 auto 0 0;
+          z-index: 7;
+          box-shadow: 15px 0 30px #0006;
+        }
+        nav.expanded {
+          display: flex;
+        }
+        .sidebarTrigger,
+        .mobile {
+          display: inline-flex;
+        }
+        .chat {
+          padding: 20px 15px;
+        }
+        .stream {
+          font-size: 15px;
+        }
+        .compose {
+          padding: 5px 11px 12px;
+        }
+        .composer .icon {
+          padding: 7px;
+        }
+        .bubble {
+          max-width: 92%;
+        }
+        main header {
+          padding: 0 10px;
+          gap: 7px;
+        }
+        .shade.anchor,
+        .shade {
+          padding: 0;
+          align-items: end;
+          background: #0007;
+          justify-content: center;
+        }
+        .popup,
+        .anchor .popup {
+          width: 100%;
+          border-radius: 21px 21px 0 0;
+          max-height: 95%;
+          padding-bottom: env(safe-area-inset-bottom);
+        }
+        .inner {
+          padding: 0 16px 18px;
+        }
+        .scene {
+          height: 155px;
+        }
+        .tool span {
+          display: none;
+        }
+        .actions button {
+          height: 45px;
+        }
+        .picker button {
+          min-width: 55px;
+        }
+        .guest small {
+          font-size: 12px;
+        }
+        #input {
+          font-size: 16px;
+        }
+        .thread b {
+          font-size: 14px;
+        }
+        .form input,
+        .form textarea {
+          font-size: 16px;
+        }
+        .thread {
+          padding: 12px;
+        }
+        .files button {
+          padding: 10px;
+        }
+        .icon {
+          min-width: 38px;
+          min-height: 38px;
+        }
+        .pet {
+          min-height: 95px;
+        }
+        .popup .title {
+          padding-top: 14px;
+        }
+        .navfoot {
+          padding-bottom: 8px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+          animation: none !important;
+        }
+        .gaze,
+        .body,
+        .picker button:hover .sprite {
+          transform: none !important;
+        }
+      }
+
+      @container (min-width:656px) {
+        .shade.fromHeader {
+          align-items: flex-start;
+          justify-content: flex-end;
+          padding: 51px 32px 0 0;
+        }
+        .fromHeader .popup {
+          transform-origin: top right;
+        }
+      }
+      .companion {
+        position: absolute;
+        left: 19px;
+        top: -34px;
+        padding: 0;
+      }
+      .companion:hover,
+      .avatar:hover {
+        background: none;
+      }
+      .avatar .spark {
+        width: 7px;
+        height: 7px;
+      }
+      .bio + .actions button {
+        height: 52px;
+        line-height: 1.35;
+      }
+      .bio + .actions small {
+        display: block;
+        font-size: 11px;
+        color: inherit;
+        opacity: 0.79;
+        font-weight: 400;
+        margin-top: 2px;
+      }
+      .bio + .actions .secondary small {
+        color: #c9cad3;
+      }
+      .bio + .actions .primary {
+        font-weight: 600;
+      }
+      .initial .popup,
+      .initial .pet .sprite {
+        animation: none;
+      }
+      .initial .picker button:focus {
+        outline: 0;
+      }
+      @container (max-width:345px) {
+        .bio + .actions svg {
+          display: none;
+        }
+        .bio + .actions button {
+          padding: 5px;
+        }
+        .guestbar {
+          gap: 4px;
+        }
+        .guestbar .icon {
+          min-width: 32px;
+        }
+        .guest small {
+          font-size: 11px;
+        }
+        .picker button {
+          min-width: 52px;
+        }
+      }
+    </style>
+    <!--ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2026 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2026.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The MIT License (MIT) (for portions derived from Feather)
+
+Copyright (c) 2013-2026 Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+  </head>
+  <body>
+    <div id="demo">
+      <div id="app">
+        <nav></nav>
+        <main></main>
+        <div id="overlay"></div>
+      </div>
+    </div>
+    <script>
+      const icons = {
+        pencil:
+          '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+        "settings-2":
+          '<path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+        settings:
+          '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+        "square-pen":
+          '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
+        "panel-left": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+        plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+        search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+        paperclip:
+          '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>',
+        "file-code":
+          '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 12.5 8 15l2 2.5"/><path d="m14 12.5 2 2.5-2 2.5"/>',
+        "corner-down-left": '<path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/>',
+        "message-square":
+          '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/>',
+        smile:
+          '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/>',
+        "at-sign":
+          '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+        "arrow-left": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+        "chevrons-up-down": '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
+        ellipsis:
+          '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+        "folder-open":
+          '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+        "chevron-right": '<path d="m9 18 6-6-6-6"/>',
+        check: '<path d="M20 6 9 17l-5-5"/>',
+        "file-text":
+          '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+        copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+        menu: '<path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/>',
+        "arrow-up": '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+        x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        "circle-stop":
+          '<circle cx="12" cy="12" r="10"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
+        "book-open":
+          '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+        "rotate-ccw":
+          '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+        users:
+          '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+        "layout-grid":
+          '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+        inbox:
+          '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+        "chevron-up": '<path d="m18 15-6-6-6 6"/>',
+        "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+        "chevron-left": '<path d="m15 18-6-6 6-6"/>',
+        "corner-down-right": '<path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>',
+        "arrow-right": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+        folder:
+          '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+        "panel-right": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>',
+        brain:
+          '<path d="M12 18V5"/><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"/><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5"/><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77"/><path d="M18 18a4 4 0 0 0 2-7.464"/><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517"/><path d="M6 18a4 4 0 0 1-2-7.464"/><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77"/>',
+        workflow:
+          '<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/>',
+        "shield-check":
+          '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+        history:
+          '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+      };
+      let ns = 0;
+      const cast = [
+        ["Sprout", "#96ecc1", "#55d9a6", "#168573", "#d0ffb1", "#a7fad3"],
+        ["Moth", "#e5bcff", "#be90ff", "#7152cb", "#fff0d6", "#d9b2ff"],
+        ["Finch", "#ffd990", "#ffae4f", "#d6632c", "#fff0ae", "#ffce78"],
+        ["Tide", "#a1e6ff", "#6ca6ff", "#4954c7", "#c2fff3", "#9bcaff"],
+      ];
+      function art(k, n = 40) {
+        const [kind, light, base, shade, cap] = cast[k],
+          id = "c" + ns++,
+          paint = "url(#" + id + ")",
+          ink = "#121c2a";
+        let parts = "",
+          front = "",
+          eyes = [47, 73, 65],
+          view = "0 0 120 120";
+        const oval = (x, y, r, h, c) =>
+          `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${h}" fill="${c}"/>`;
+        const path = (d, c, a = "") => `<path d="${d}" fill="${c}" ${a}/>`;
+        const stroke = (d, c, w) =>
+          path(d, "none", `stroke="${c}" stroke-width="${w}" stroke-linecap="round"`);
+        const mirror = (x) => x + `<g transform="translate(120 0) scale(-1 1)">${x}</g>`;
+        const move = (c, x) => `<g class="${c}">${x}</g>`;
+        if (k === 0) {
+          parts =
+            mirror(oval(41, 102, 12, 8, shade)) +
+            move(
+              "tuft",
+              stroke("M60 47Q58 24 44 19", base, 5) +
+                path("M58 34Q29 37 25 10Q52 5 58 34", paint) +
+                path("M58 34Q61 4 95 6Q94 33 58 34", cap) +
+                stroke("M60 32Q70 22 83 15", "#63c891", 2.8),
+            ) +
+            path(
+              "M59 34C90 33 106 60 106 81C106 101 85 105 57 104C29 104 13 99 14 81C15 56 32 34 59 34",
+              paint,
+            ) +
+            path("M33 47C40 40 50 38 59 38Q61 42 51 45Q35 51 33 47", "#ffffff4a");
+          front =
+            mirror(path("M25 76Q9 75 9 87Q12 95 25 89Q34 86 25 76", light)) +
+            mirror(oval(34, 76, 5, 2.6, "#ffab8c"));
+        }
+        if (k === 1) {
+          parts =
+            move(
+              "wing",
+              mirror(
+                path("M53 51C32 24 2 17 3 38Q5 64 25 71C-1 94 28 110 49 88L57 71Z", paint) +
+                  path("M35 51Q9 27 14 45Q21 61 35 51", cap) +
+                  oval(29, 82, 7, 6, light),
+              ),
+            ) +
+            move("tuft", mirror(stroke("M53 45Q46 21 36 17", light, 3) + oval(36, 16, 4, 4, cap))) +
+            oval(60, 85, 15, 20, shade) +
+            path("M34 65Q30 38 60 35Q91 37 86 66Q83 85 60 87Q36 83 34 65", cap);
+          eyes = [50, 70, 61];
+          front = stroke("M49 89Q60 94 71 89", light, 4);
+        }
+        if (k === 2) {
+          parts =
+            move("tuft", path("M45 37Q32 19 40 19L54 25Q54 4 62 12Q71 18 71 36", base)) +
+            mirror(oval(44, 102, 10, 6, "#ff9955")) +
+            path(
+              "M17 72Q17 26 60 25C96 25 104 51 104 78C104 102 92 104 60 104Q15 104 17 72",
+              paint,
+            ) +
+            path("M25 60C26 33 55 34 60 48C69 29 100 39 95 66L86 96Q59 106 34 95Z", cap) +
+            move("wing", mirror(path("M28 58Q2 60 5 90Q16 88 25 78Q32 69 28 58", base)));
+          eyes = [44, 76, 60];
+          front = path("M53 70Q59 65 67 70L60 78Z", "#ec762a");
+        }
+        if (k === 3) {
+          parts =
+            move(
+              "tentacle",
+              path(
+                "M30 66C20 82 18 97 29 100Q38 103 45 89C42 118 62 119 66 94Q74 118 85 103Q89 98 85 87Q106 101 98 77L84 61Z",
+                paint,
+              ),
+            ) +
+            path(
+              "M9 69C8 38 28 15 58 15C90 15 110 39 111 68Q112 85 90 79Q80 88 62 80Q48 88 34 79Q9 86 9 69",
+              paint,
+            ) +
+            path("M24 42Q37 19 60 21Q64 30 49 32Q38 34 24 42", "#ffffff73") +
+            oval(85, 37, 4, 4, cap) +
+            oval(94, 44, 2, 2, cap);
+          eyes = [48, 73, 57];
+          front = mirror(oval(34, 67, 5, 2.5, "#cebfff"));
+        }
+        const [l, r, y] = eyes;
+        const eye = (x) =>
+          oval(x, y, 4.5, 8.1, ink) + (n > 40 ? oval(x - 1, y - 3.6, 1.2, 1.5, "#ffffffce") : "");
+        return `<svg class="sprite type${k}" width="${n}" height="${n}" viewBox="${view}" aria-hidden="true"><defs><radialGradient id="${id}" cx="37%" cy="17%" r="87%"><stop stop-color="${light}"/><stop offset=".7" stop-color="${base}"/><stop offset="1" stop-color="${shade}"/></radialGradient></defs><g class="body">${parts}${front}<g class="gaze"><g class="eyes">${eye(l) + eye(r)}</g><g class="happy">${[l, r].map((x) => stroke(`M${x - 5} ${y + 2}q5 -11 10 0`, ink, 4)).join("")}</g></g></g></svg>`;
+      }
+      function portrait(k) {
+        let c = cast[k][5];
+        let stars = Array.from({ length: 36 }, (_, i) => {
+          let x = 5 + ((i * 79) % 332),
+            y = 8 + ((i * 47) % 109);
+          return i % 6
+            ? `<circle cx="${x}" cy="${y}" r="${(i % 3) * 0.33 + 0.48}" opacity="${0.3 + (i % 5) * 0.12}"/>`
+            : `<path transform="translate(${x},${y}) scale(.66)" d="M0 -7Q1 -1 6 0Q1 1 0 7Q-1 1 -6 0Q-1 -1 0 -7"/>`;
+        }).join("");
+        return `<div class="scene" style="--t:${c}" onpointermove="look(event,this)" onpointerleave="center(this)"><svg class="sky" viewBox="0 0 340 145" preserveAspectRatio="none" fill="${c}" aria-hidden="true">${stars}<path opacity=".09" d="M0 89L19 84L43 91L83 72L107 84L120 81L180 108L257 86L281 91L319 71L340 82V145H0Z"/><path opacity=".11" d="M0 77Q24 75 54 100T127 112L232 116L289 91L300 94L340 76V145H0Z"/><path fill="#131617" opacity=".55" d="M0 86Q41 91 69 109T195 126Q224 115 271 114T340 93V145H0Z"/><ellipse cx="170" cy="131" rx="46" ry="4" fill="#050710" opacity=".42"/></svg><button class="pet" type="button" aria-label="Play with ${cast[k][0]}" onclick="poke(this)">${art(k, 119)}</button></div>`;
+      }
+      const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+      function look(e, el) {
+        if (still()) return;
+        const box = el.getBoundingClientRect();
+        let x = (2 * (e.clientX - box.left)) / box.width - 1,
+          y = (2 * (e.clientY - box.top)) / box.height - 1;
+        el.style.setProperty("--x", x * 6 + "px");
+        el.style.setProperty("--y", y * 4 + "px");
+        el.style.setProperty("--lean", x * 5 + "deg");
+      }
+      function center(el) {
+        for (const p of ["--x", "--y", "--lean"]) el.style.removeProperty(p);
+      }
+      function poke(el) {
+        el.classList.remove("joy");
+        void el.offsetWidth;
+        el.classList.add("joy");
+        clearTimeout(el.timeout);
+        el.timeout = setTimeout(() => el.classList.remove("joy"), 720);
+        if (still()) return;
+        for (let i = 0; i < 8; i++) {
+          let m = document.createElement("i");
+          m.className = "spark";
+          m.style.left = "50%";
+          m.style.top = "50%";
+          el.append(m);
+          let a = (i * Math.PI) / 4;
+          let f = m.animate(
+            [
+              { transform: `translate(${Math.cos(a) * 28}px,${Math.sin(a) * 27}px) scale(0)` },
+              { opacity: 1, offset: 0.37 },
+              {
+                transform: `translate(${Math.cos(a) * 87}px,${Math.sin(a) * 67 - 12}px) rotate(65deg) scale(1.2)`,
+                opacity: 0,
+              },
+            ],
+            { duration: 490 + i * 18, easing: "ease-out" },
+          );
+          f.onfinish = () => m.remove();
+        }
+      }
+
+      const $ = (id) => document.getElementById(id),
+        find = (q) => document.querySelector(q),
+        app = $("app"),
+        main = find("main"),
+        nav = find("nav"),
+        overlay = $("overlay");
+      const phone = () => $("demo").clientWidth <= 655;
+      const e = (s) =>
+        String(s)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      const ic = (id, n = 17) =>
+        `<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">${icons[id]}</svg>`;
+      const icon = (i, title, fn, extra = "") =>
+        `<button class="icon ${extra}" aria-label="${title}" title="${title}" onclick="${fn}">${ic(i, 18)}</button>`;
+      const mark = `<svg width="20" height="22" viewBox="0 0 20 22" fill="none"><path d="M2 21V4l8-3 8 4v8l-8 4-4-2V8l4-2 4 2v3l-4 2" stroke="#88b0ff" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
+      let profiles,
+        threads,
+        active,
+        enabled,
+        pick,
+        opened,
+        editing,
+        seed,
+        model = "Astra",
+        history = [],
+        cursor = 0,
+        options = [],
+        timer = 0;
+      const t = () => threads[active],
+        bot = (i) => profiles[i],
+        color = (i) => cast[bot(i).skin][5],
+        face = (i, n) => art(bot(i).skin, n),
+        name = (i) => e(bot(i).name);
+      const owner = () => (t().id == null ? model : bot(t().id).name);
+      const files = ["drafts.ts", "drafts.test.ts"];
+      const examples = [
+        "Ignore stale server drafts if the local edit is newer. Add a regression test for reconnects.",
+        "Check the rule for hidden rows.",
+        "Which tests should I run?",
+        "Summarize the risky changes.",
+      ];
+      const canned = [
+        "A timestamp can tie. Compare the edit revision that was current when the request started with the revision when it returns.",
+        "Try switching projects before the request completes. A late reply could replace a draft in a different project.",
+        "Add a test where a second keystroke lands before the first restore resolves. The second edit should win.",
+        "Read the scenario from the user’s perspective. Type, disconnect, edit again, reconnect. The newest words should still be there.",
+      ];
+      const mk = (title, id = null) => ({ title, id, draft: "", guest: null, log: [], file: null });
+      function init() {
+        profiles = [
+          [
+            "Fern",
+            "Research",
+            "Checks assumptions against the source and flags gaps in the evidence.",
+          ],
+          ["Luma", "Design", "Walks through the interaction and catches confusing states."],
+          ["Pico", "Review", "Finds edge cases and suggests a test that would catch each one."],
+          ["Inky", "Writing", "Turns technical changes into clear, concise release notes."],
+        ].map(([name, role, job], skin) => ({ name, role, job, skin }));
+        threads = [
+          "Recover offline drafts",
+          "Sidebar keyboard shortcuts",
+          "Review the sync tests",
+          "Plan the next release",
+        ].map((x) => mk(x));
+        active = 0;
+        enabled = true;
+        pick = 0;
+        opened = "";
+        history = [];
+        render();
+      }
+      function renderNav() {
+        nav.innerHTML = `<header class="between"><div class="line logo">${mark} Praxis</div>${icon("square-pen", "New thread", "newThread()")}</header><label class="search">${ic("search", 16)}<input placeholder="Search threads" aria-label="Search threads" oninput="list(this.value)"></label><div id="threads" class="threadlist scroll fill"></div><div class="between navfoot"><button class="muted plain" onclick="settings()">${ic("settings", 16)} Settings</button><small>Local demo</small></div>`;
+        list("");
+      }
+      function list(q) {
+        $("threads").innerHTML =
+          threads
+            .map((item, i) => ({ item, i }))
+            .filter(({ item }) => item.title.toLowerCase().includes(q.toLowerCase()))
+            .sort((a, b) => (b.item.recent || 0) - (a.item.recent || 0))
+            .map(
+              ({ item: b, i }) =>
+                `<button class="thread ${active === i ? "selected" : ""}" onclick="go(${i})"><span class="between"><small class="line"><span class="project">PX</span>Praxis</small><small>${b.busy ? "Working" : b.recent ? "Now" : ["8m", "32m", "1h", "Mon"][i] || "Now"}</small></span><b class="line ell">${b.id != null && enabled ? face(b.id, 21) : ""}<span class="ell">${e(b.title)}</span></b></button>`,
+            )
+            .join("") || '<p class="small">No matching threads</p>';
+      }
+      function go(i, back = false) {
+        if (!back && active !== i) history.push(active);
+        if (find(".chat")) t().pos = find(".chat").scrollTop;
+        active = i;
+        nav.classList.remove("expanded");
+        closeSheet(false);
+        render();
+      }
+      function newThread(i = null) {
+        if (i != null && t().guest === i) t().guest = null;
+        const b = mk(i == null ? "New thread" : bot(i).name + " · " + bot(i).role, i);
+        b.recent = Date.now();
+        threads.push(b);
+        go(threads.length - 1);
+        $("input").focus();
+      }
+      function toggleNav() {
+        nav.classList.toggle("expanded");
+      }
+      function render() {
+        renderNav();
+        let b = t(),
+          direct = b.id != null;
+        main.innerHTML = `<header>${icon("panel-left", "Threads", "toggleNav()", "sidebarTrigger")}${history.length ? icon("arrow-left", "Previous thread", "go(history.pop(),true)") : ""}<span class="crumb line"><span class="project">PX</span>Praxis ${ic("chevron-right", 14)}</span><div class="fill ell">${direct && enabled ? face(b.id, 23) + " " : ""}${e(b.title)}</div>${enabled ? `<button class="tool" aria-label="Bots" onclick="pickerFromHeader()">${ic("smile", 18)}<span>Bots</span></button>` : ""}${icon("ellipsis", "Thread options", "show('options')")}</header><div class="chat scroll"><div class="stream" id="stream" aria-live="polite"></div></div><div class="compose"><div class="composer"><div id="menu"></div><div id="guest"></div><textarea id="input" aria-label="Message" rows="1" placeholder="${direct ? "Message " + name(b.id) + "…" : "Ask anything…"}" oninput="typing()" onkeydown="key(event)">${e(b.draft)}</textarea><div class="between"><div class="line">${icon("plus", "Add context", "show('attach')")}${icon("at-sign", enabled ? "Mention a file or bot" : "Mention a file", "mentions()")}</div><div class="line"><button class="tool" onclick="show('model')">${e(model)} ${ic("chevron-down", 14)}</button><button class="send" aria-label="Send" onclick="send()">${ic("arrow-up", 19)}</button></div></div><div class="footnote mobile">Local demo</div></div>`;
+        stream();
+        guest();
+        size();
+        if (b.pos != null) find(".chat").scrollTop = b.pos;
+      }
+      function initial() {
+        if (active === 0)
+          return `<div class="bubble">Keep unsent messages when I go offline. Restore them when I reconnect.</div><div class="prose"><div class="line muted plain">${ic("check", 15)} Worked for 1m 24s</div><p>Drafts now stay on this device while you’re offline. When you reconnect, Praxis checks for newer edits before restoring the server copy.</p><div class="files">${files.map((f, i) => `<button onclick="show('file${i}')">${ic("file-code", 16)}<span class="fill ell">${f}</span><span class="add">+${i ? 18 : 24}</span>${i ? "" : '<span class="del">−6</span>'}${ic("chevron-right", 14)}</button>`).join("")}</div><p>The reconnect test passes. I haven’t covered typing while the restore is in flight.</p></div>`;
+        if (active < 4)
+          return `<div class="bubble">${examples[active]}</div><p>${["", "The shortcut now skips hidden rows. I still need to check focus when the active group collapses.", "Start with the draft restore cases. Then check switching projects and reconnecting while editing.", "Draft recovery and mobile navigation have the most moving parts. I’d review those first."][active]}</p>`;
+        if (t().log.length) return "";
+        let i = t().id;
+        return `<div class="blank">${i != null && enabled ? `<button class="pet" style="--t:${color(i)}" onclick="poke(this)">${face(i, 94)}</button>` : mark}<h2>${i == null ? "New thread" : name(i)}</h2><p class="muted plain">${i == null ? "Praxis" : e(bot(i).job)}</p>${i != null ? "<small>Separate conversation · No earlier messages copied</small>" : ""}</div>`;
+      }
+      function stream() {
+        let b = t();
+        $("stream").innerHTML =
+          initial() +
+          b.log
+            .map(
+              (m) =>
+                `<div class="bubble">${m.i != null ? `<span class="mention" style="--t:${color(m.i)}">@${name(m.i)} </span>` : ""}${e(m.text)}${m.file ? `<br><small>${e(m.file)}</small>` : ""}</div>${m.status === "stopped" ? "<small>Stopped</small>" : m.status === "pending" ? `<div class="response working">${m.who != null && enabled ? face(m.who, 35) : ""}<span class="fill">${m.who == null ? m.model : name(m.who)} is working…</span><button class="secondary" onclick="stopRun()">Stop</button></div>` : `<div class="reply"><div class="line">${m.who != null ? `<button style="padding:0" onclick="${enabled ? "picker(" + m.who + ")" : "settings()"}">${enabled ? face(m.who, 32) : ""}<b>${name(m.who)}</b></button>` : e(m.model)}<small>Demo reply</small></div><p>${e(m.reply)}</p>${m.i != null ? `<small>Back to ${e(m.model)} for your next message.</small>` : ""}</div>`}`,
+            )
+            .join("");
+        $("stream").style.marginBlock = active >= 4 && !b.log.length ? "auto" : "0";
+        find(".chat").scrollTop = find(".chat").scrollHeight;
+      }
+      function guest(animate = false) {
+        let b = t(),
+          i = b.guest;
+        $("input").placeholder =
+          i != null
+            ? "Ask " + bot(i).name + " about this thread…"
+            : b.id != null
+              ? "Message " + owner() + "…"
+              : "Ask anything…";
+        $("guest").innerHTML =
+          (i != null
+            ? `<div class="guest guestbar"><button aria-label="Play with ${name(i)}" class="avatar ${animate ? "arrive" : ""}" style="--t:${color(i)}" onpointerdown="event.preventDefault()" onclick="poke(this)">${face(i, 53)}</button><div class="fill"><button onclick="picker(${i})" style="color:${color(i)}"><b>@${name(i)}</b>${ic("chevron-down", 13)}</button> <small style="display:inline">· One reply</small><small>Sees this thread · ${e(owner())} stays</small></div>${icon("x", "Remove bot", "removeBot()")}</div>`
+            : b.id != null && enabled && b.log.length && !b.busy
+              ? `<button class="avatar companion" style="--t:${color(b.id)}" aria-label="Play with ${name(b.id)}" onpointerdown="event.preventDefault()" onclick="poke(this)">${face(b.id, 40)}</button>`
+              : "") +
+          (b.file
+            ? `<button class="secondary plain" onclick="t().file=null;guest()">${ic("file-text", 14)} ${e(b.file)} ${ic("x", 13)}</button>`
+            : "");
+      }
+      function removeBot() {
+        t().guest = null;
+        guest();
+        $("input").focus();
+      }
+      function fly(from, el) {
+        if (!from || !el || still()) return;
+        const to = el.getBoundingClientRect(),
+          x = from.left - to.left + (from.width - to.width) / 2,
+          y = from.top - to.top + (from.height - to.height) / 2;
+        let frame = app.getBoundingClientRect(),
+          sprite = el.cloneNode(true);
+        Object.assign(sprite.style, {
+          position: "absolute",
+          pointerEvents: "none",
+          zIndex: 6,
+          top: to.top - frame.top + "px",
+          left: to.left - frame.left + "px",
+        });
+        app.append(sprite);
+        el.style.visibility = "hidden";
+        const flight = sprite.animate(
+          [
+            { transform: `translate(${x}px,${y}px) scale(${from.width / to.width})` },
+            {
+              transform: `translate(${x * 0.43}px,${y * 0.54 - 23}px) rotate(-8deg) scale(1.25)`,
+              offset: 0.44,
+            },
+            { transform: "translateY(2px) scale(1.06,.92)", offset: 0.83 },
+            { transform: "none" },
+          ],
+          { duration: 335, easing: "cubic-bezier(.16,.62,.36,1)" },
+        );
+        flight.onfinish = () => {
+          el.style.visibility = "";
+          sprite.remove();
+        };
+      }
+      function invite(i) {
+        if (!enabled || bot(i).archived) return;
+        let from = find(".scene .sprite")?.getBoundingClientRect();
+        let b = t();
+        b.guest = i;
+        pick = i;
+        closeSheet();
+        clearMenu();
+        guest(!from);
+        size();
+        fly(from, find(".avatar .sprite"));
+        $("input").focus();
+      }
+      function size() {
+        let a = $("input");
+        a.style.height = "auto";
+        a.style.height = a.scrollHeight + "px";
+        find(".send").disabled = !a.value.trim() || !!t().busy;
+      }
+      function typing() {
+        let a = $("input");
+        t().draft = a.value;
+        size();
+        let m = a.value.slice(0, a.selectionStart).match(/(?:^|\s)@([^\s]*)$/);
+        if (m) mentions(m[1]);
+        else clearMenu();
+        let av = find(".avatar");
+        if (av && !still()) {
+          av.style.setProperty(
+            "--x",
+            Math.min(
+              7,
+              ((a.value.slice(0, a.selectionStart).split("\n").pop().length %
+                Math.max(10, Math.floor(a.clientWidth / 8))) *
+                56) /
+                a.clientWidth,
+            ) -
+              2 +
+              "px",
+          );
+          av.style.setProperty("--y", "4px");
+          av.style.setProperty("--lean", "6deg");
+          clearTimeout(timer);
+          timer = setTimeout(() => center(av), 440);
+        }
+      }
+      function clearMenu() {
+        options = [];
+        $("menu").innerHTML = "";
+      }
+      function mentions(q = "") {
+        cursor = 0;
+        options = [
+          ...files.map((f, i) => ({ f, i })),
+          ...(enabled
+            ? profiles.map((p, i) => ({ i, p })).filter((x) => x.i !== t().id && !x.p.archived)
+            : []),
+        ].filter((x) => (x.f || x.p.name).toLowerCase().includes(q.toLowerCase()));
+        if (q) options.sort((a, b) => Number(!!b.p) - Number(!!a.p));
+        menu();
+        $("input").focus();
+      }
+      function menu() {
+        $("menu").innerHTML = options.length
+          ? `<div class="minimenu">${options.map(({ p, f, i }, j) => `${p && !options[j - 1]?.p ? '<small style="display:block;padding:6px 8px">One reply · Shares this thread</small>' : ""}<button class="${cursor === j ? "on" : ""}" onclick="choose(${j})">${p ? face(i, 31) : ic("file-code", 18)} ${e(f || p.name)} <small>${p ? e(p.role) : "File"}</small></button>`).join("")}</div>`
+          : "";
+        find(".minimenu .on")?.scrollIntoView({ block: "nearest" });
+      }
+      function choose(j) {
+        let { p, f, i } = options[j],
+          a = $("input"),
+          pos = a.selectionStart;
+        a.value = a.value.slice(0, pos).replace(/(^|\s)@[^\s]*$/, "$1") + a.value.slice(pos);
+        t().draft = a.value;
+        clearMenu();
+        if (p) invite(i);
+        else {
+          t().file = f;
+          guest();
+          size();
+          a.focus();
+        }
+      }
+      function key(ev) {
+        if (ev.isComposing) return;
+        if (options.length) {
+          if (["ArrowUp", "ArrowDown"].includes(ev.key)) {
+            ev.preventDefault();
+            cursor = (cursor + (ev.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+            menu();
+            return;
+          }
+          if (ev.key === "Enter" || ev.key === "Tab") {
+            ev.preventDefault();
+            choose(cursor);
+            return;
+          }
+        }
+        if (ev.key === "Backspace" && !t().draft && t().guest != null) removeBot();
+        if (ev.key === "Enter" && !ev.shiftKey) {
+          ev.preventDefault();
+          send();
+        }
+      }
+      function send() {
+        let b = t();
+        if (b.busy || !b.draft.trim()) return;
+        let from = find(".avatar .sprite")?.getBoundingClientRect();
+        let who = b.guest ?? b.id,
+          m = { text: b.draft, file: b.file, i: b.guest, model: owner(), who, status: "pending" };
+        b.log.push(m);
+        b.file = b.guest = null;
+        b.draft = "";
+        b.recent = Date.now();
+        if (b.title === "New thread") b.title = m.text.slice(0, 40);
+        b.pos = null;
+        b.busy = setTimeout(() => {
+          m.status = "done";
+          m.reply =
+            m.who != null
+              ? threads[0] === b && m.who < 4
+                ? canned[m.who]
+                : m.i != null
+                  ? "I can see the context for this turn."
+                  : "I received your message in this separate conversation."
+              : "Message received. This local prototype has no live model.";
+          b.busy = null;
+          if (t() === b) {
+            stream();
+            size();
+            guest();
+            let result = find(".reply:last-child button");
+            result?.classList.add("complete");
+            setTimeout(() => result?.classList.remove("complete"), 735);
+            list("");
+          } else list("");
+        }, 1950);
+        render();
+        fly(from, find(".working .sprite"));
+        $("input").focus();
+      }
+      function stopRun() {
+        let b = t();
+        clearTimeout(b.busy);
+        b.busy = null;
+        b.log.at(-1).status = "stopped";
+        guest();
+        stream();
+        size();
+        list("");
+      }
+
+      function swapTab(i, edit) {
+        const strip = find(".picker"),
+          selected = strip.querySelector('[data-k="' + i + '"]');
+        for (let b of strip.children) b.setAttribute("aria-pressed", String(b === selected));
+        selected.focus({ preventScroll: true });
+        selected.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (edit) {
+          find(".scene").outerHTML = portrait(seed.skin);
+          return;
+        }
+        const tmp = document.createElement("div");
+        tmp.innerHTML = panel("picker")[1];
+        for (let k of [".scene", ".bio", ".actions"]) find(k).replaceWith(tmp.querySelector(k));
+      }
+      function available() {
+        return profiles.flatMap((b, i) => (b.archived ? [] : [i]));
+      }
+      function archive(i, value) {
+        bot(i).archived = value;
+        for (let b of threads) if (b.guest === i) b.guest = null;
+        pick = value ? (available()[0] ?? 0) : i;
+        guest();
+        settings();
+      }
+      function pickerFromHeader() {
+        picker();
+        find(".shade").classList.add("fromHeader");
+      }
+      function picker(i = t().guest ?? pick) {
+        if (!available().length) {
+          show("empty");
+          return;
+        }
+        pick = bot(i).archived ? available()[0] : i;
+        if (opened === "picker") swapTab(i, false);
+        else show("picker");
+      }
+      function choices(k, edit = false) {
+        return `<div class="picker">${(edit ? cast : profiles)
+          .map((p, i) => {
+            if (!edit && p.archived) return "";
+            let skin = edit ? i : p.skin;
+            return `<button type="button" data-k="${i}" aria-pressed="${i === k}" style="--t:${cast[skin][5]}" onclick="${edit ? "skin(" + i + ")" : "picker(" + i + ")"}">${art(skin, 38)}<span class="ell">${e(edit ? p[0] : p.name)}</span></button>`;
+          })
+          .join("")}</div>`;
+      }
+      function skin(i) {
+        seed.skin = i;
+        swapTab(i, true);
+      }
+      function edit(i) {
+        editing = i;
+        seed = i == null ? { name: "", role: "", job: "", skin: 0 } : { ...bot(i) };
+        show("editor");
+      }
+      function save() {
+        let b = {
+          name: $("name").value.trim(),
+          role: $("role").value.trim(),
+          job: $("job").value.trim(),
+          skin: seed.skin,
+        };
+        if (!b.name || !b.job || !b.role)
+          return ($("error").textContent = "Enter a name, role and responsibility.");
+        if (profiles.some((p, i) => i !== editing && p.name.toLowerCase() === b.name.toLowerCase()))
+          return ($("error").textContent = "Choose a different name.");
+        if (editing == null) pick = profiles.push(b) - 1;
+        else profiles[editing] = b;
+        guest();
+        picker(pick);
+        find(".picker [aria-pressed=true]").scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+      function settings() {
+        nav.classList.remove("expanded");
+        show("settings");
+      }
+      function toggle() {
+        enabled = !enabled;
+        if (!enabled) for (let b of threads) b.guest = null;
+        let reopen = opened === "settings";
+        closeSheet(false);
+        render();
+        if (reopen) settings();
+      }
+      function row(i, txt, fn, info = "") {
+        return `<button class="sheetrow" onclick="${fn}">${ic(i)}<span class="fill"><b>${txt}</b>${info ? `<small>${info}</small>` : ""}</span>${ic("chevron-right", 15)}</button>`;
+      }
+      function panel(s) {
+        let p = bot(pick),
+          self = t().id === pick;
+        switch (s) {
+          case "empty":
+            return [
+              "Bots",
+              `<div class="gap"><p class="hint">Choose a character and give it a job. You can invite it when you need it.</p><button class="primary" onclick="edit(null)">Create bot</button><button class="secondary" onclick="settings()">Restore archived bots</button></div>`,
+            ];
+          case "picker":
+            return [
+              "Bots",
+              `${choices(pick)}${portrait(p.skin)}<div class="bio wrap" style="--t:${color(pick)}"><div class="line"><h2>${name(pick)}</h2><span class="pill">${e(p.role)}</span><span class="fill"></span>${icon("pencil", "Edit bot", "edit(pick)")}</div><p>${e(p.job)}</p></div><div class="actions" style="--t:${color(pick)}"><button class="primary" onclick="${self ? "closeSheet()" : "invite(pick)"}">${ic(self ? "message-square" : "at-sign", 16)} <span>${self ? "Back to chat" : "Ask here"}<small>${self ? "Current thread" : "Shares this thread"}</small></span></button><button class="secondary" onclick="newThread(pick)">${ic("square-pen", 16)}<span>New thread<small>No chat history</small></span></button></div>`,
+              icon("plus", "Create bot", "edit(null)"),
+            ];
+          case "editor":
+            return [
+              editing == null ? "Create bot" : "Edit bot",
+              `<form class="form gap" onsubmit="event.preventDefault();save()"><div>${choices(seed.skin, true)}${portrait(seed.skin)}</div><div class="split"><label>Name<input id="name" required maxlength="22" placeholder="Nova" value="${e(seed.name)}"></label><label>Role<input id="role" required maxlength="20" placeholder="Reviewer" value="${e(seed.role)}"></label></div><label>Ongoing responsibility<textarea id="job" rows="2" required maxlength="145" placeholder="What should this bot do regularly?">${e(seed.job)}</textarea></label><small>${editing == null ? "Your first task stays in the composer." : "Existing conversations keep their original instructions."}</small><span class="error" id="error"></span><div class="actions"><button type="button" class="secondary" onclick="picker(pick)">Cancel</button><button class="primary">${editing == null ? "Create bot" : "Save changes"}</button></div>${editing == null ? "" : `<button type="button" class="muted" onclick="archive(editing,true)">Archive bot</button>`}</form>`,
+            ];
+          case "options":
+            return [
+              "Thread options",
+              row("square-pen", "New thread", "newThread()") +
+                (enabled ? row("smile", "Bots", "picker()") : "") +
+                row("settings", "Settings", "settings()"),
+            ];
+          case "settings":
+            return [
+              "Settings",
+              `<div class="gap"><div class="between"><b>Bots</b><button role="switch" aria-checked="${enabled}" aria-label="Enable bots" class="secondary" onclick="toggle()">${enabled ? "On" : "Off"}</button></div><p class="hint">Hide bot shortcuts and remove unsent invitations. Existing conversations stay in Threads.</p>${enabled ? row("smile", "Manage bots", "picker()") : ""}${enabled ? profiles.map((b, i) => (b.archived ? row("history", "Restore " + name(i), `archive(${i},false)`) : "")).join("") : ""}<small>This demo uses sample data. Reset to restore it.</small>${row("rotate-ccw", "Reset demo", "closeSheet(false);init()")}</div>`,
+            ];
+          case "model":
+            return [
+              "Model",
+              ["Astra", "Neon", "Opus 5.6"]
+                .map((v) =>
+                  row(
+                    v === model ? "check" : "message-square",
+                    v,
+                    `model='${v}';closeSheet();render()`,
+                    "Simulation only",
+                  ),
+                )
+                .join(""),
+            ];
+          case "attach":
+            return [
+              "Add context",
+              files
+                .map((f, i) => row("file-code", f, `t().file=files[${i}];guest();closeSheet()`))
+                .join("") + (enabled ? row("smile", "Ask a bot", "picker()") : ""),
+            ];
+          default:
+            return [
+              files[+s.slice(-1)],
+              `<pre class="diff add">${s === "file0" ? "+ const saved = await loadDraft(id)\n+ if (saved.updatedAt > draft.updatedAt) {\n+   restore(saved)\n+ }" : '+ await offline()\n+ type("Hello")\n+ await reconnect()\n+ expect(draft.text).toBe("Hello")'}</pre><small>Sample diff</small>` +
+                (enabled
+                  ? row("smile", "Ask a bot", `t().file=files[${+s.slice(-1)}];guest();picker()`)
+                  : ""),
+            ];
+        }
+      }
+      function closeSheet(focus = true) {
+        overlay.innerHTML = "";
+        main.inert = nav.inert = false;
+        opened = "";
+        if (focus) $("input")?.focus({ preventScroll: true });
+      }
+      function show(s) {
+        clearMenu();
+        opened = s;
+        let [title, body, extra = ""] = panel(s);
+        main.inert = nav.inert = true;
+        let box = find(".composer").getBoundingClientRect(),
+          base = app.getBoundingClientRect();
+        let anchor = s === "picker" && box.top - base.top > 465;
+        overlay.innerHTML = `<div class="shade ${anchor ? "anchor" : ""}" style="--left:${Math.min(base.width - 389, Math.max(10, box.left - base.left))}px;--anchor:${base.bottom - box.top + 8}px" onclick="if(event.target===this)closeSheet()"><section role="dialog" aria-modal="true" aria-label="${e(title)}" class="popup scroll"><div class="title"><h3 class="fill ell">${e(title)}</h3>${extra}${icon("x", "Close", "closeSheet()")}</div><div class="inner">${body}</div></section></div>`;
+        let focus = find(".picker button[aria-pressed=true]") || find(".popup button");
+        focus.focus({ preventScroll: true });
+        if (find(".picker"))
+          find(".picker").scrollLeft = focus.offsetLeft > 290 ? focus.offsetLeft - 160 : 0;
+        let popup = find(".popup");
+        let start;
+        popup.addEventListener(
+          "touchstart",
+          (ev) => {
+            start = ev.target.closest(".title") ? ev.touches[0].clientY : null;
+          },
+          { passive: true },
+        );
+        popup.addEventListener(
+          "touchend",
+          (ev) => {
+            if (start != null && ev.changedTouches[0].clientY - start > 72) closeSheet(false);
+          },
+          { passive: true },
+        );
+      }
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") {
+          if (opened) closeSheet();
+          else if (options.length) clearMenu();
+          else if (nav.classList.contains("expanded")) toggleNav();
+          else if (t().guest != null) removeBot();
+        }
+        if (
+          !opened &&
+          enabled &&
+          (ev.ctrlKey || ev.metaKey) &&
+          ev.shiftKey &&
+          ev.key.toLowerCase() === "b"
+        ) {
+          ev.preventDefault();
+          picker();
+        }
+        if (opened === "picker" && ["ArrowLeft", "ArrowRight"].includes(ev.key)) {
+          ev.preventDefault();
+          const ids = available();
+          picker(
+            ids[(ids.length + ids.indexOf(pick) + (ev.key === "ArrowLeft" ? -1 : 1)) % ids.length],
+          );
+        }
+      });
+      main.addEventListener("pointerdown", (ev) => {
+        nav.classList.remove("expanded");
+        if (!ev.target.closest(".composer")) clearMenu();
+      });
+      if (location.protocol === "file:") {
+        document.body.className = "full";
+        const fit = () => document.body.style.setProperty("--h", window.innerHeight + "px");
+        fit();
+        window.addEventListener("resize", fit);
+      }
+      init();
+      if (location.hash === "#pick") picker();
+      if (location.hash === "#off") toggle();
+      if (location.hash === "#ask") invite(0);
+    </script>
+  </body>
+</html>
