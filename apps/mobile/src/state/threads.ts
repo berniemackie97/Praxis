@@ -1,4 +1,3 @@
-import { createBotChatAtoms } from "@t3tools/client-runtime/state/bot-chats";
 import { createChildThreadApprovalsAtom } from "@t3tools/client-runtime/state/thread-requests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
@@ -22,13 +21,18 @@ import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
+  type BotChatIdentity,
+  createBotChatAtoms,
+  queuedBotChatThreadId,
+} from "@t3tools/client-runtime/state/bot-chats";
+import {
   pendingThreadCreationOutcomesAtom,
   selectThreadCreationDetail,
 } from "./pending-thread-creation";
 import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 import { environmentPresentations } from "./presentation";
-import { threadOutboxManager } from "./thread-outbox";
+import { flattenQueuedThreadMessages, threadOutboxManager } from "./thread-outbox";
 
 export const threadFamilies = createThreadFamilyAtoms(
   connectionAtomRuntime,
@@ -37,11 +41,6 @@ export const threadFamilies = createThreadFamilyAtoms(
 export const olderSettledThreads = createOlderSettledThreadAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,
-);
-export const botChats = createBotChatAtoms(
-  environmentShell.stateAtom,
-  olderSettledThreads.pagesAtom,
-  olderSettledThreads.retryPages,
 );
 export const threadEnvironment = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
@@ -61,6 +60,27 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
+export const botChats = createBotChatAtoms(
+  environmentShell.stateAtom,
+  environmentThreadShells.threadShellsAtom,
+  olderSettledThreads.pagesAtom,
+  olderSettledThreads.retryPages,
+);
+
+/** A bot's direct chat this device already knows: a loaded thread, or a first message in the outbox. */
+export function knownBotChatThreadId(identity: BotChatIdentity): ThreadId | null {
+  const chat = appAtomRegistry.get(botChats.lookupAtom(identity));
+  if (chat.status === "found") return chat.threadId;
+  const queued = flattenQueuedThreadMessages(
+    appAtomRegistry.get(threadOutboxManager.queuedMessagesByThreadKeyAtom),
+  );
+  return queuedBotChatThreadId(
+    identity,
+    queued.flatMap(({ creation, ...message }) =>
+      creation === undefined ? [] : { ...creation, ...message },
+    ),
+  );
+}
 /** Counts the app's returns from the background; `App.tsx` adds them. */
 export const foregroundReturnsAtom = Atom.make(0).pipe(
   Atom.keepAlive,

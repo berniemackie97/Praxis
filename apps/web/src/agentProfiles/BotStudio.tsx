@@ -1,4 +1,3 @@
-import { BotModelField } from "./BotModelField";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
@@ -69,6 +68,7 @@ import { portraitSource } from "./BotAvatar";
 import { type BotCharacterHandle } from "./BotCharacter";
 import { BotStage } from "./BotStage";
 import { useAgentProfiles } from "./useAgentProfiles";
+import { BotModelField } from "./BotModelField";
 
 interface StudioProps {
   readonly profile: AgentProfileSummary;
@@ -251,7 +251,10 @@ export function BotStudioEditor({
                 </Toggle>
               </ToggleGroup>
               {tab === "customize" ? (
-                <Customize look={look} choose={choose} />
+                <>
+                  <CharacterGrid look={look} choose={choose} />
+                  <Customize look={look} choose={choose} />
+                </>
               ) : tab === "design" ? (
                 <Design
                   profile={profile}
@@ -387,16 +390,13 @@ export function CharacterGrid({
 export function Customize({
   look,
   choose,
-  hideCharacters = false,
 }: {
-  readonly hideCharacters?: boolean;
   readonly look: BotAppearance;
   readonly choose: (look: BotAppearance) => void;
 }) {
   const gt = useGT();
   return (
     <>
-      {hideCharacters ? null : <CharacterGrid look={look} choose={choose} />}
       <Field label={gt`Color`} value={look.color}>
         <div className="flex items-center justify-between">
           {BOT_COLORS.map((color) => (
@@ -524,9 +524,7 @@ function Design(props: {
             onClick={() => {
               props.leave();
               void start(scopeProjectRef(props.environmentId, projectId), {
-                bot: {
-                  profileId: profile.id,
-                },
+                bot: { profileId: profile.id },
                 prompt: gt`Design a look that suits you and set it.`,
               });
             }}

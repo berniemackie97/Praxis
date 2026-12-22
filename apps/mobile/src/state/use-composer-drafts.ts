@@ -1,5 +1,6 @@
 import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { withoutVoiceReferences } from "@t3tools/client-runtime/user-message";
+import type { BotChatIdentity } from "@t3tools/client-runtime/state/bot-chats";
 import { useAtomValue } from "@effect/atom-react";
 import { getMessages, msg } from "gt-react-native";
 
@@ -520,7 +521,7 @@ export interface ComposerDraft {
   readonly project?: ComposerDraftProject;
   /** An Argos agent profile a new-task draft launches as; local to `project.environmentId`. */
   readonly agentProfileId?: AgentProfileId;
-  /** True when this draft opens a bot's one stable direct chat in `project`. */
+  /** Whether this draft is the bot's direct chat in `project`. */
   readonly botChat?: boolean;
 }
 
@@ -2269,102 +2270,55 @@ export async function retargetSavedNewTaskDraft(
   return true;
 }
 
-export function findBotChatDraftKeys(input: {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-  readonly profileId: AgentProfileId;
-}): ReadonlyArray<string> {
-  const drafts = appAtomRegistry.get(composerDraftsAtom);
-  const matches: Array<{
-    readonly key: string;
-    readonly hasContent: boolean;
-    readonly createdAt: string;
-  }> = [];
-  for (const [draftKey, draft] of Object.entries(drafts)) {
-    if (
-      isNewTaskDraftKey(draftKey) &&
-      draft.botChat === true &&
-      draft.agentProfileId === input.profileId &&
-      draft.project?.environmentId === input.environmentId &&
-      draft.project?.projectId === input.projectId
-    ) {
-      matches.push({
-        key: draftKey,
-        hasContent: draft.text.trim().length > 0 || draft.attachments.length > 0,
-        createdAt: draft.project.createdAt,
-      });
-    }
-  }
-  matches.sort(
-    (left, right) =>
-      Number(right.hasContent) - Number(left.hasContent) ||
-      right.createdAt.localeCompare(left.createdAt) ||
-      left.key.localeCompare(right.key),
-  );
-  return matches.map((entry) => entry.key);
+function hasMessageContent(draft: ComposerDraft): boolean {
+  return draft.text.trim().length > 0 || draft.attachments.length > 0;
 }
 
-export function findBotChatDraftKey(input: {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-  readonly profileId: AgentProfileId;
-}): string | null {
-  return findBotChatDraftKeys(input)[0] ?? null;
+/** Unsent drafts of a bot's direct chat, those with a message first, then newest. */
+function findBotChatDraftKeys(identity: BotChatIdentity): ReadonlyArray<string> {
+  return findNewTaskDraftKeys(appAtomRegistry.get(composerDraftsAtom), identity)
+    .map((key) => ({ key, draft: getComposerDraftSnapshot(key) }))
+    .filter(({ draft }) => draft.botChat === true && draft.agentProfileId === identity.profileId)
+    .sort(
+      (left, right) =>
+        Number(hasMessageContent(right.draft)) - Number(hasMessageContent(left.draft)),
+    )
+    .map(({ key }) => key);
+}
+
+export function findBotChatDraftKey(identity: BotChatIdentity): string | null {
+  return findBotChatDraftKeys(identity)[0] ?? null;
 }
 
 /**
- * Reconciles any unsent local `botChat` drafts once a direct-chat thread already exists:
- * - empty local drafts are removed,
- * - typed content moves to the destination thread's composer when it is empty,
- * - otherwise the local draft is demoted to an ordinary task so nothing is overwritten or duplicated.
+ * Moves a direct chat's unsent draft into its thread. When that thread has an unsent message of its
+ * own, the draft stays behind as an ordinary task and this returns false.
  */
-export function reconcileBotChatDraftsWithThread(
-  identity: {
-    readonly environmentId: EnvironmentId;
-    readonly projectId: ProjectId;
-    readonly profileId: AgentProfileId;
-  },
+export function moveBotChatDraftToThread(
+  draftKey: string,
+  environmentId: EnvironmentId,
   threadId: ThreadId,
-): void {
-  const draftKeys = findBotChatDraftKeys(identity);
-  if (draftKeys.length === 0) return;
-  const destinationKey = scopedThreadKey(identity.environmentId, threadId);
-  for (const draftKey of draftKeys) {
-    const source = getComposerDraftSnapshot(draftKey);
-    const hasContent = source.text.trim().length > 0 || source.attachments.length > 0;
-    if (!hasContent) {
-      clearComposerDraft(draftKey);
-      continue;
-    }
-    const destination = getComposerDraftSnapshot(destinationKey);
-    const destinationEmpty =
-      destination.text.trim().length === 0 && destination.attachments.length === 0;
-    if (destinationEmpty) {
-      moveComposerDraftContent(draftKey, destinationKey);
-      clearComposerDraft(draftKey, { deferAttachmentCleanup: true });
-    } else {
-      updateComposerDraftSettings(draftKey, { botChat: undefined });
-    }
+): boolean {
+  const destinationKey = scopedThreadKey(environmentId, threadId);
+  if (hasMessageContent(getComposerDraftSnapshot(destinationKey))) {
+    updateComposerDraftSettings(draftKey, { botChat: undefined });
+    return false;
   }
+  moveComposerDraftContent(draftKey, destinationKey);
+  clearComposerDraft(draftKey, { deferAttachmentCleanup: true });
+  return true;
 }
 
-/** Reconciles an open `botChat` draft at send time when the bot's DM already exists. */
-export function reconcileBotChatDraftOnSend(
-  draftKey: string,
-  existingThreadId: ThreadId,
-  environmentId: EnvironmentId,
-): "moved" | "demoted" {
-  const destinationKey = scopedThreadKey(environmentId, existingThreadId);
-  const destination = getComposerDraftSnapshot(destinationKey);
-  const destinationEmpty =
-    destination.text.trim().length === 0 && destination.attachments.length === 0;
-  if (destinationEmpty) {
-    moveComposerDraftContent(draftKey, destinationKey);
-    clearComposerDraft(draftKey, { deferAttachmentCleanup: true });
-    return "moved";
+/** Clears a direct chat's unsent drafts once its thread exists, without losing a typed message. */
+export function reconcileBotChatDraftsWithThread(
+  identity: BotChatIdentity,
+  threadId: ThreadId,
+): void {
+  for (const draftKey of findBotChatDraftKeys(identity)) {
+    if (hasMessageContent(getComposerDraftSnapshot(draftKey)))
+      moveBotChatDraftToThread(draftKey, identity.environmentId, threadId);
+    else clearComposerDraft(draftKey);
   }
-  updateComposerDraftSettings(draftKey, { botChat: undefined });
-  return "demoted";
 }
 
 export function findNewTaskDraftKeys(

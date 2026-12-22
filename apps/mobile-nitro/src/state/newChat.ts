@@ -1,4 +1,3 @@
-import { isBotChatThreadId, newBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
@@ -19,7 +18,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 
 import { buildModelOptions, findModelOption } from "../features/modelPicker/modelOptions.ts";
@@ -45,7 +44,12 @@ import {
   waitForComposerDraftsLoaded,
 } from "./composerDrafts.ts";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import { agentProfileAtoms, readAgentProfiles } from "./agentProfiles.ts";
+import {
+  type BotChatIdentity,
+  isBotChatThreadId,
+  newBotChatThreadId,
+} from "@t3tools/client-runtime/state/bot-chats";
+import { readAgentProfiles } from "./agentProfiles.ts";
 import { readPreferences, savePreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";
@@ -79,7 +83,7 @@ export type NewChatDraft = {
   readonly pullRequestReference?: string;
   /** An Argos agent profile the thread launches as; local to `environmentId`. */
   readonly agentProfileId?: AgentProfileId;
-  /** True when this draft opens a bot's one stable direct chat in `projectId`. */
+  /** Whether this draft is the bot's direct chat in `projectId`. */
   readonly botChat?: boolean;
 };
 
@@ -259,105 +263,63 @@ export function beginNewChatFromPullRequest(input: {
   return draft;
 }
 
-interface MatchedBotChatDraft {
-  readonly draftKey: string;
-  readonly draft: NewChatDraft;
-  readonly hasContent: boolean;
+/** Whether a draft holds a message: text or attachments. */
+export function hasDraftMessage(key: string): boolean {
+  return !isEmptyComposerDraft(readComposerDraft(key)) || readDraftAttachments(key).length > 0;
 }
 
-function findMatchingBotChatDrafts(identity: {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-  readonly profileId: AgentProfileId;
-}): ReadonlyArray<MatchedBotChatDraft> {
-  const seen = new Set<string>();
-  const matches: MatchedBotChatDraft[] = [];
-  const consider = (candidate: NewChatDraft | null | undefined) => {
+/** Unsent drafts of a bot's direct chat, open or saved, those with a message first. */
+function findBotChatDrafts(identity: BotChatIdentity) {
+  const { environmentId } = identity;
+  const found = new Map<string, NewChatDraft>();
+  for (const draft of [
+    appAtomRegistry.get(newChatDraftAtom),
+    ...Object.values(appAtomRegistry.get(composerDraftsAtom)).map((saved) => saved.newChat),
+  ]) {
     if (
-      candidate === null ||
-      candidate === undefined ||
-      candidate.botChat !== true ||
-      !isBotChatThreadId(candidate.threadId) ||
-      candidate.environmentId !== identity.environmentId ||
-      candidate.projectId !== identity.projectId ||
-      candidate.agentProfileId !== identity.profileId
-    ) {
-      return;
-    }
-    const draftKey = `${candidate.environmentId}:${candidate.threadId}`;
-    if (seen.has(draftKey)) return;
-    if (
-      appAtomRegistry.get(
-        creationStartedAtom({
-          environmentId: candidate.environmentId,
-          threadId: candidate.threadId,
-        }),
-      )
-    ) {
-      return;
-    }
-    seen.add(draftKey);
-    const hasContent =
-      !isEmptyComposerDraft(readComposerDraft(draftKey)) ||
-      readDraftAttachments(draftKey).length > 0;
-    matches.push({ draftKey, draft: candidate, hasContent });
-  };
-  consider(appAtomRegistry.get(newChatDraftAtom));
-  for (const saved of Object.values(appAtomRegistry.get(composerDraftsAtom))) {
-    consider(saved.newChat);
+      draft?.botChat !== true ||
+      !isBotChatThreadId(draft.threadId) ||
+      draft.environmentId !== environmentId ||
+      draft.projectId !== identity.projectId ||
+      draft.agentProfileId !== identity.profileId ||
+      appAtomRegistry.get(creationStartedAtom({ environmentId, threadId: draft.threadId }))
+    )
+      continue;
+    const draftKey = `${environmentId}:${draft.threadId}`;
+    if (!found.has(draftKey)) found.set(draftKey, draft);
   }
-  matches.sort((left, right) => Number(right.hasContent) - Number(left.hasContent));
-  return matches;
+  return [...found]
+    .map(([draftKey, draft]) => ({ draftKey, draft, hasMessage: hasDraftMessage(draftKey) }))
+    .sort((left, right) => Number(right.hasMessage) - Number(left.hasMessage));
 }
 
-/** Finds an existing unsent local bot-chat draft (active or persisted) for offline/reopen resumption. */
-export function findBotChatDraft(identity: {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-  readonly profileId: AgentProfileId;
-}): NewChatDraft | null {
-  return findMatchingBotChatDrafts(identity)[0]?.draft ?? null;
+export function findBotChatDraft(identity: BotChatIdentity): NewChatDraft | null {
+  return findBotChatDrafts(identity)[0]?.draft ?? null;
 }
 
 /**
- * Reconciles any unsent local `botChat` drafts once a direct-chat thread already exists:
- * - empty local drafts are cleared,
- * - typed content + attachments move to the destination thread's composer when it is empty,
- * - otherwise the local draft is demoted to an ordinary task so nothing is overwritten or duplicated.
+ * Moves a direct chat's unsent draft into its thread once that exists. When the thread has an unsent
+ * message of its own, the draft stays behind as an ordinary new chat.
  */
 export function reconcileBotChatDraftsWithThread(
-  identity: {
-    readonly environmentId: EnvironmentId;
-    readonly projectId: ProjectId;
-    readonly profileId: AgentProfileId;
-  },
+  identity: BotChatIdentity,
   threadId: ThreadId,
 ): void {
-  const matches = findMatchingBotChatDrafts(identity);
-  if (matches.length === 0) return;
   const destinationKey = `${identity.environmentId}:${threadId}`;
-  for (const { draftKey, draft, hasContent } of matches) {
-    if (!hasContent) {
-      forgetNewChatTarget(draftKey);
-      clearComposerDraft(draftKey);
-      resetNewChat(draft);
+  for (const { draftKey, draft, hasMessage } of findBotChatDrafts(identity)) {
+    if (hasMessage && hasDraftMessage(destinationKey)) {
+      demoteBotChatDraftTarget(draftKey);
+      if (appAtomRegistry.get(newChatDraftAtom)?.threadId === draft.threadId)
+        updateNewChat({ botChat: false });
       continue;
     }
-    const destinationEmpty =
-      isEmptyComposerDraft(readComposerDraft(destinationKey)) &&
-      readDraftAttachments(destinationKey).length === 0;
-    if (destinationEmpty) {
+    if (hasMessage) {
       moveDraftTextAndRecords(draftKey, destinationKey);
       moveDraftAttachments(draftKey, destinationKey, identity.environmentId);
-      resetNewChat(draft);
     } else {
-      demoteBotChatDraftTarget(draftKey);
-      const active = appAtomRegistry.get(newChatDraftAtom);
-      if (active?.threadId === draft.threadId) {
-        const { botChat: _botChat, ...ordinary } = active;
-        appAtomRegistry.set(newChatDraftAtom, ordinary);
-      }
+      clearComposerDraft(draftKey);
     }
+    resetNewChat(draft);
   }
 }
 
@@ -398,7 +360,7 @@ export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): v
   const { pullRequestReference, agentProfileId, botChat, ...rest } = current;
   const sameEnvironment =
     patch.environmentId === undefined || patch.environmentId === current.environmentId;
-  // A pull request or direct bot chat belongs to the project it opened on; a bot belongs to its environment.
+  // A pull request or direct chat belongs to the project it opened on, a bot to its environment.
   const sameProject =
     sameEnvironment && (patch.projectId === undefined || patch.projectId === current.projectId);
   // Settings can open a direct chat before it has a project; the first pick completes it.
@@ -497,31 +459,13 @@ export async function startNewChat(input: {
   );
   if (project === null) return { failure: mNow(msg("This project is not loaded yet.")) };
   const config = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId));
-  const settings = appAtomRegistry.get(
-    composerSettingsAtom({ environmentId, threadId: draft.threadId }),
-  );
-  // A bot profile with a pinned model enforces that model at first send.
-  const liveProfiles =
-    draft.agentProfileId === undefined
-      ? null
-      : appAtomRegistry.get(agentProfileAtoms.profiles(environmentId));
-  const draftBot =
-    draft.agentProfileId === undefined
-      ? undefined
-      : readAgentProfiles(environmentId).find(
-          (profile) => profile.id === draft.agentProfileId && profile.archivedAt == null,
-        );
-  if (
-    draft.agentProfileId !== undefined &&
-    liveProfiles !== null &&
-    AsyncResult.isSuccess(liveProfiles) &&
-    draftBot === undefined
-  ) {
-    return { failure: mNow(msg("Bot unavailable")) };
-  }
-  const pinnedBotModel = draftBot?.modelPreference;
+  const settingsAtom = composerSettingsAtom({ environmentId, threadId: draft.threadId });
+  const settings = appAtomRegistry.get(settingsAtom);
+  const botModel = readAgentProfiles(environmentId).find(
+    (profile) => profile.id === draft.agentProfileId,
+  )?.modelPreference;
   const modelSelection =
-    pinnedBotModel ?? settings.modelSelection ?? defaultNewThreadModel(config, project);
+    botModel ?? settings.modelSelection ?? defaultNewThreadModel(config, project);
   if (modelSelection === null) {
     return { failure: mNow(msg("No model is available on this environment.")) };
   }
@@ -548,13 +492,11 @@ export async function startNewChat(input: {
   );
   const records = [...(input.mentions?.records ?? []), ...(chips.context?.records ?? [])];
   const title = newChatTitle(text, input.attachments);
-  // A direct-chat draft retargeted to another project drops `botChat` and becomes an ordinary thread.
+  // A direct chat's draft moved to another project is an ordinary thread, so it needs another id.
   const threadId =
-    draft.botChat === true
-      ? draft.threadId
-      : isBotChatThreadId(draft.threadId)
-        ? ThreadId.make(randomUUID())
-        : draft.threadId;
+    draft.botChat !== true && isBotChatThreadId(draft.threadId)
+      ? ThreadId.make(randomUUID())
+      : draft.threadId;
   const outcome = await enqueueNewChat({
     environmentId,
     threadId,
@@ -593,18 +535,10 @@ export async function startNewChat(input: {
       discardDraft: outcome === "removed",
     };
   }
-  // Drop any draft-level model override on pinned bot drafts so message two keeps the pinned model.
-  if (pinnedBotModel !== undefined) {
-    for (const targetThreadId of threadId === draft.threadId
-      ? [threadId]
-      : [draft.threadId, threadId]) {
-      const atom = composerSettingsAtom({ environmentId, threadId: targetThreadId });
-      const current = appAtomRegistry.get(atom);
-      if (current.modelSelection !== undefined) {
-        const { modelSelection: _staleModel, ...rest } = current;
-        appAtomRegistry.set(atom, rest);
-      }
-    }
+  if (botModel !== undefined) {
+    // The thread runs on the bot's model, so its composer must not keep an earlier pick.
+    const { modelSelection: _picked, ...rest } = appAtomRegistry.get(settingsAtom);
+    appAtomRegistry.set(settingsAtom, rest);
   }
   if (!appAtomRegistry.get(unsentNewChatsReadyAtom)) void restoreUnsentNewChats();
   armLiveActivityForLocalWork({

@@ -1,8 +1,3 @@
-import { useBotModelName } from "./BotModelField";
-import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
-import { useQuietThreadShell } from "../state/entities";
-import { useBotDirectMessage } from "./useBotDirectMessage";
-import { openCreateBot } from "./CreateBotDialog";
 import { runtimeModeConfig } from "../components/chat/runtimeModeConfig";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
@@ -37,6 +32,7 @@ import {
   matchComposerBotItems,
 } from "@t3tools/client-runtime/state/bot-call-ins";
 import { botRequestDraft } from "@t3tools/client-runtime/state/bot-reviews";
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -52,10 +48,14 @@ import { BotCharacter, type BotCharacterHandle } from "./BotCharacter";
 import { departBot, registerPerch } from "./botFlights";
 import { useBotPickerStore } from "./botPickerStore";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { useOpenBotChat } from "../hooks/useOpenBotChat";
+import { useQuietThreadShell } from "../state/entities";
 import { BotAvatar } from "./BotAvatar";
 import { BotReviewDialog } from "./BotReviewDialog";
 import { BotStage } from "./BotStage";
 import { BotStudio, BotStudioEditor, StarterBots, useCanCreateBot } from "./BotStudio";
+import { useBotModelName } from "./BotModelField";
+import { openCreateBot } from "./CreateBotDialog";
 
 interface Props {
   readonly threadRef: ScopedThreadRef;
@@ -252,7 +252,7 @@ function PickerContent({
   const gt = useGT();
   const m = useMessages();
   const start = useNewThreadHandler();
-  const message = useBotDirectMessage();
+  const openChat = useOpenBotChat();
   const canCreate = useCanCreateBot(environmentId);
   const configure = (starter?: BotStarter) => {
     close();
@@ -433,9 +433,7 @@ function PickerContent({
                         departBot(profile.id, stage.current?.element() ?? null);
                         close();
                         void start(project, {
-                          bot: {
-                            profileId: profile.id,
-                          },
+                          bot: { profileId: profile.id },
                         });
                       }}
                     >
@@ -508,7 +506,7 @@ function PickerContent({
                   onClick={() => {
                     departBot(profile.id, stage.current?.element() ?? null);
                     close();
-                    void message(profile, project);
+                    void openChat(profile, project);
                   }}
                 >
                   <MessageCircleIcon className="size-4 shrink-0" />

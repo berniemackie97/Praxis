@@ -1,7 +1,7 @@
-import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import { useAtomValue } from "@effect/atom-react";
 import { botConversationScope } from "@t3tools/client-runtime/state/bot-conversations";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import type { AgentProfileId, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { useEffect } from "react";
 

@@ -55,11 +55,6 @@ export const olderSettledThreads = createOlderSettledThreadAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,
 );
-export const botChats = createBotChatAtoms(
-  environmentShell.stateAtom,
-  olderSettledThreads.pagesAtom,
-  olderSettledThreads.retryPages,
-);
 
 /** Threads of these projects the shell left out (older settled threads), for a removal confirm. */
 export function readUnloadedThreadCount(
@@ -133,6 +128,12 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   hiddenThreadTagsAtom: () => NO_HIDDEN_TAGS,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
+export const botChats = createBotChatAtoms(
+  environmentShell.stateAtom,
+  environmentThreadShells.threadShellsAtom,
+  olderSettledThreads.pagesAtom,
+  olderSettledThreads.retryPages,
+);
 
 // Kept outside the atom, so a rebuild of it does not look like a return to the steady rows.
 let foregroundReturns = 0;

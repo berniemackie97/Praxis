@@ -1,4 +1,3 @@
-import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import { useAtomValue } from "@effect/atom-react";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import {
@@ -11,6 +10,7 @@ import {
 } from "@t3tools/client-runtime/state/bot-conversations";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import {
   type AgentProfileSummary,
   type AgentProfilesUpdateInput,
@@ -46,8 +46,8 @@ import { useSettingsScopeFilter } from "./EnvironmentPicker.tsx";
 import { botRowPresentation, visibleEnvironmentBots } from "./botsScreen.logic.ts";
 
 /**
- * One bot's direct chat in this project, from the loaded thread list and then from the server by profile
- * id: shells leave out threads settled long ago, and an idle bot should keep its conversation.
+ * One bot's direct chat in this project, from the loaded threads, then from the server. Shells leave
+ * out threads settled long ago, and an idle bot should keep its chat.
  */
 function useBotConversation(input: {
   readonly projectId: ProjectId | null;

@@ -1,5 +1,5 @@
 import { botDefaultProjectRef } from "@t3tools/client-runtime/state/bot-conversations";
-import { useBotDirectMessage } from "../agentProfiles/useBotDirectMessage";
+import { useOpenBotChat } from "../hooks/useOpenBotChat";
 import { openCreateBot } from "../agentProfiles/CreateBotDialog";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
@@ -1716,12 +1716,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     });
   };
 
-  const messageBot = useBotDirectMessage();
+  const openBotChat = useOpenBotChat();
   const openBot = (bot: AgentProfileSummary, projectId: ProjectId) => {
     clearSelection();
     if (isMobile) setOpenMobile(false);
     if (primaryEnvironmentId !== null)
-      void messageBot(bot, scopeProjectRef(primaryEnvironmentId, projectId));
+      void openBotChat(bot, scopeProjectRef(primaryEnvironmentId, projectId));
   };
   const newBot = () => {
     if (isMobile) setOpenMobile(false);

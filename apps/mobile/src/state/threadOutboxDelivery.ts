@@ -1248,20 +1248,14 @@ export function createThreadOutboxDelivery(): {
         projectId: creation.projectId,
         profileId: creation.agentProfileId,
       };
-      const chat = yield* Effect.promise(() =>
-        botChats.resolve(
-          appAtomRegistry,
-          identity,
-          appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
-        ),
-      );
+      const chat = yield* Effect.promise(() => botChats.resolve(appAtomRegistry, identity));
       if (!isQueuedMessagePayloadCurrent(persistedMessage, deliveryRevision) || !hasAccess())
         return;
       if (isEditingQueuedMessage(queuedMessage.messageId)) {
         yield* preserveUploadedAttachmentsForEditor(queuedMessage, persistedMessage);
         return;
       }
-      if (chat.status === "pending" || chat.status === "unavailable") return yield* retryDelivery;
+      if (chat.status === "unavailable") return yield* retryDelivery;
       if (chat.status === "found" && chat.threadId !== queuedMessage.threadId) {
         redirectThreadId = chat.threadId;
       }
@@ -1272,70 +1266,60 @@ export function createThreadOutboxDelivery(): {
       readAgentProfiles(queuedMessage.environmentId),
       readBotsEnabled(),
     );
+    const start = buildProjectThreadStartTurnInput(
+      {
+        projectId: creation.projectId,
+        projectCwd,
+        threadId: queuedMessage.threadId,
+        commandId: queuedMessage.commandId,
+        messageId: queuedMessage.messageId,
+        createdAt: queuedMessage.createdAt,
+        titleText: text,
+        ...callIns,
+        ...serializeComposerMessageForServer(
+          text,
+          uploadedComposerContext(
+            queuedMessage.context,
+            queuedMessage.attachments,
+            prepared.attachments,
+          ),
+        ),
+        uploadedAttachments: prepared.attachments,
+        modelSelection: sendSettings.modelSelection,
+        runtimeMode: sendSettings.runtimeMode,
+        interactionMode: sendSettings.interactionMode,
+        workspaceMode: workspace.workspaceMode,
+        branch: workspace.branch,
+        worktreePath: workspace.worktreePath,
+        startFromOrigin: workspace.startFromOrigin ?? false,
+        ...(workspace.repositories === undefined
+          ? {}
+          : { worktreeRepositories: workspace.repositories }),
+        ...(creation.agentProfileId === undefined
+          ? {}
+          : { agentProfileId: creation.agentProfileId }),
+      },
+      m,
+    );
+    // An existing chat keeps its own model and title.
+    const {
+      bootstrap: _bootstrap,
+      modelSelection: _model,
+      titleSeed: _title,
+      agentProfileId: _bot,
+      ...turn
+    } = start;
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
       input:
-        redirectThreadId !== null
-          ? {
-              commandId: queuedMessage.commandId,
-              creationSource: "mobile",
+        redirectThreadId === null
+          ? start
+          : {
+              ...turn,
               threadId: redirectThreadId,
-              message: {
-                messageId: queuedMessage.messageId,
-                role: "user",
-                ...serializeComposerMessageForServer(
-                  text,
-                  uploadedComposerContext(
-                    queuedMessage.context,
-                    queuedMessage.attachments,
-                    prepared.attachments,
-                  ),
-                ),
-                attachments: prepared.attachments,
-              },
-              // No model: the existing chat keeps its own.
-              runtimeMode: sendSettings.runtimeMode,
-              interactionMode: sendSettings.interactionMode,
-              ...callIns,
-              createdAt: queuedMessage.createdAt,
               dispatchMode: "queue",
               resendAfterSocketLoss: false,
-            }
-          : buildProjectThreadStartTurnInput(
-              {
-                projectId: creation.projectId,
-                projectCwd,
-                threadId: queuedMessage.threadId,
-                commandId: queuedMessage.commandId,
-                messageId: queuedMessage.messageId,
-                createdAt: queuedMessage.createdAt,
-                titleText: text,
-                ...callIns,
-                ...serializeComposerMessageForServer(
-                  text,
-                  uploadedComposerContext(
-                    queuedMessage.context,
-                    queuedMessage.attachments,
-                    prepared.attachments,
-                  ),
-                ),
-                uploadedAttachments: prepared.attachments,
-                modelSelection: sendSettings.modelSelection,
-                runtimeMode: sendSettings.runtimeMode,
-                interactionMode: sendSettings.interactionMode,
-                workspaceMode: workspace.workspaceMode,
-                branch: workspace.branch,
-                worktreePath: workspace.worktreePath,
-                startFromOrigin: workspace.startFromOrigin ?? false,
-                ...(workspace.repositories === undefined
-                  ? {}
-                  : { worktreeRepositories: workspace.repositories }),
-                ...(creation.agentProfileId === undefined
-                  ? {}
-                  : { agentProfileId: creation.agentProfileId }),
-              },
-              m,
-            ),
+            },
     });
     if (AsyncResult.isFailure(deliveryResult) && !hasAccess()) return;
     const failure = reportCommandFailure(queuedMessage, deliveryResult, "start-turn", m);

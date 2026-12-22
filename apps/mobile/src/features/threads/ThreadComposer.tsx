@@ -239,7 +239,7 @@ export interface ThreadComposerProps {
   ) => Promise<MessageId | null>;
   readonly onShowUsageLimits: (report: UsageLimitsReport | null) => void;
   readonly canSwitchProvider: boolean;
-  /** When set, the bot profile pins the model on first send so the composer does not offer switching. */
+  /** The bot whose own model starts this draft, so the composer offers no other. */
   readonly modelLockedByBot?: string | null;
   readonly botModelUnavailable?: boolean;
   readonly onHeightChange?: (height: number) => void;

@@ -14,7 +14,7 @@ turn it on. The setting applies to the browser, app or phone you change it on.
 
 Choose **New bot** in the sidebar or **Create bot** in the bots picker. Start with a character
 like Fern or make your own. Give the bot a name, a role and an ongoing responsibility. For
-example, a reviewer might “Look for missing error handling and suggest a test for each gap.”
+example, a reviewer might "Look for missing error handling and suggest a test for each gap."
 Choose where the bot can work and customize its look.
 
 **Create bot** saves the bot for later. **Create and chat** opens a blank direct chat.
@@ -22,13 +22,13 @@ Neither sends a message or starts a task.
 
 ## Choose a bot model
 
-Open **Create bot** or edit a bot’s **Role**. Under **Bot model**, choose a provider and model
+Open **Create bot** or edit a bot's **Role**. Under **Bot model**, choose a provider and model
 for new direct chats, tasks, mentions and reviews. With **Automatic**, a mention or review
-uses the current thread’s model. New chats and tasks use your usual new-thread defaults.
+uses the current thread's model. New chats and tasks use your usual new-thread defaults.
 
-Once you’ve sent a message, the model picker in the conversation changes only that chat.
+Once you've sent a message, the model picker in the conversation changes only that chat.
 Editing the bot leaves existing chats and running tasks alone. On desktop and web, select
-the bot’s name in the chat header to compare **This chat** with **Bot model**.
+the bot's name in the chat header to compare **This chat** with **Bot model**.
 
 ## Message a bot or ask for help
 

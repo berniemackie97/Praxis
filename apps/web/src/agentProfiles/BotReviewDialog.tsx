@@ -1,4 +1,3 @@
-import { useBotModelName } from "./BotModelField";
 import {
   BOT_ALL_CHANGES,
   botReviewRequest,
@@ -32,6 +31,7 @@ import { Switch } from "../components/ui/switch";
 import { BotCharacter } from "./BotCharacter";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import { BotAvatar } from "./BotAvatar";
+import { useBotModelName } from "./BotModelField";
 
 /** One reviewer, or two whose answers sit side by side. It drafts the request; it never sends. */
 export function BotReviewDialog(props: {

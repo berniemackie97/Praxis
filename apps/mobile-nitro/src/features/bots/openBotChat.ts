@@ -1,4 +1,3 @@
-import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import type { AgentProfileSummary, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 
@@ -16,13 +15,9 @@ import {
   restoreUnsentNewChats,
 } from "../../state/newChat.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { findQueuedBotChatThreadId, startThreadOutbox } from "../../state/threadOutbox.ts";
+import { knownBotChatThreadId, startThreadOutbox } from "../../state/threadOutbox.ts";
 import { botChats, environmentProjects, environmentThreadShells } from "../../state/threads.ts";
 import { alert } from "../../ui/uikit.ts";
-
-export interface OpenBotChatResult {
-  readonly status: "opened" | "superseded" | "unavailable";
-}
 
 export interface OpenBotChatNavigator {
   readonly openThread: (input: {
@@ -67,79 +62,45 @@ function openResolvedThread(
   }
 }
 
-/**
- * Opens a bot's one stable direct chat in a project: reuses its existing chat thread (checking
- * older settled threads when needed) or queued offline first send, reconciles any matching unsent
- * local draft without losing typed content, and resumes an existing local draft even offline.
- */
+/** Opens a bot's one direct chat in a project: its thread, or its draft until the first message. */
 export async function openBotChat(
   bot: Pick<AgentProfileSummary, "id">,
   project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
   navigator?: OpenBotChatNavigator,
-): Promise<OpenBotChatResult> {
+): Promise<void> {
   const request = ++latestOpen;
   const startedOn = currentRouteKey();
+  // The user opened another chat or went elsewhere while this one was looked up.
   const superseded = () => request !== latestOpen || currentRouteKey() !== startedOn;
   const identity = { ...project, profileId: bot.id };
-  // Ensure cold-start drafts, cached new-chat picks, and persisted outbox sends are loaded first.
   const [outboxLoaded] = await Promise.all([
     startThreadOutbox(),
     restoreUnsentNewChats(),
     waitForComposerDraftsLoaded(),
   ]);
-  if (superseded()) return { status: "superseded" };
+  if (superseded()) return;
 
-  const loadedThreads = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
-  const liveChat = botChatThread({ ...identity, threads: loadedThreads });
-  if (liveChat === null) {
-    const queuedThreadId = findQueuedBotChatThreadId(identity);
-    if (queuedThreadId !== null) {
-      reconcileBotChatDraftsWithThread(identity, queuedThreadId);
-      openResolvedThread(project, queuedThreadId, navigator);
-      return { status: "opened" };
+  let threadId = knownBotChatThreadId(identity);
+  if (threadId === null) {
+    const chat = await botChats.resolve(appAtomRegistry, identity);
+    if (superseded()) return;
+    if (chat.status === "found") threadId = chat.threadId;
+    // An unread outbox may hold this chat's first message, so it cannot rule one out either.
+    // Then only a draft already here may open.
+    else if ((chat.status !== "none" || !outboxLoaded) && findBotChatDraft(identity) === null) {
+      alert(
+        mNow(msg("Couldn’t open direct chat")),
+        mNow(msg("Couldn’t open the direct chat. Try again.")),
+      );
+      return;
     }
   }
-
-  const lookup = await botChats.resolve(appAtomRegistry, identity, loadedThreads);
-  if (superseded()) return { status: "superseded" };
-  if (lookup.status === "found") {
-    reconcileBotChatDraftsWithThread(identity, lookup.threadId);
-    openResolvedThread(project, lookup.threadId, navigator);
-    return { status: "opened" };
+  if (threadId !== null) {
+    reconcileBotChatDraftsWithThread(identity, threadId);
+    openResolvedThread(project, threadId, navigator);
+    return;
   }
-
-  // An unread outbox may hold this chat's first message, so it cannot rule one out either.
-  if (lookup.status !== "none" || !outboxLoaded) {
-    // Offline: resume an already-existing local bot-chat draft, but never speculate a new one.
-    const existingDraft = findBotChatDraft(identity);
-    if (existingDraft !== null) {
-      beginNewChatWithBot({
-        environmentId: project.environmentId,
-        projectId: project.projectId,
-        agentProfileId: bot.id,
-        botChat: true,
-      });
-      if (navigator !== undefined) navigator.openDraft();
-      else openNewChatWithDraft();
-      return { status: "opened" };
-    }
-    alert(
-      mNow(msg("Couldn’t open direct chat")),
-      mNow(msg("Couldn’t open the direct chat. Try again.")),
-    );
-    return { status: "unavailable" };
-  }
-
-  beginNewChatWithBot({
-    environmentId: project.environmentId,
-    projectId: project.projectId,
-    agentProfileId: bot.id,
-    botChat: true,
-  });
-  if (navigator !== undefined) {
-    navigator.openDraft();
-  } else {
-    openNewChatWithDraft();
-  }
-  return { status: "opened" };
+  beginNewChatWithBot({ ...project, agentProfileId: bot.id, botChat: true });
+  if (navigator !== undefined) navigator.openDraft();
+  else openNewChatWithDraft();
 }

@@ -1,13 +1,6 @@
-import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../components/settings/settingsLayout";
-import { formatModelSelectionEffort } from "@t3tools/client-runtime/state/thread-execution";
 import { useAtomValue } from "@effect/atom-react";
 import { sameBotModel } from "@t3tools/client-runtime/state/bot-conversations";
-import { useState } from "react";
-import { ComposerControl } from "../components/chat/ComposerControl";
-import { getDisplayModelName } from "../components/chat/providerIconUtils";
-import { Popover, PopoverTrigger, PopoverPopup, PopoverTitle } from "../components/ui/popover";
-import { agentProfilesUpdateCommand } from "../state/agentProfiles";
-import { useAgentProfiles } from "./useAgentProfiles";
+import { formatModelSelectionEffort } from "@t3tools/client-runtime/state/thread-execution";
 import type {
   AgentProfileSummary,
   EnvironmentId,
@@ -17,9 +10,15 @@ import type {
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, Undo2Icon } from "lucide-react";
+import { useState } from "react";
+
+import { ComposerControl } from "../components/chat/ComposerControl";
 import { ProviderModelPicker } from "../components/chat/ProviderModelPicker";
 import { TraitsPicker } from "../components/chat/TraitsPicker";
+import { getDisplayModelName } from "../components/chat/providerIconUtils";
+import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../components/settings/settingsLayout";
 import { Button } from "../components/ui/button";
+import { Popover, PopoverTrigger, PopoverPopup, PopoverTitle } from "../components/ui/popover";
 import { useEnvironmentSettings } from "../hooks/useSettings";
 import { getCustomModelOptionsByInstance } from "../modelSelection";
 import {
@@ -27,8 +26,10 @@ import {
   providerInstanceEntriesFor,
   resolveProjectDefaultProviderModelSelection,
 } from "../providerInstances";
+import { agentProfilesUpdateCommand } from "../state/agentProfiles";
 import { useEnvironmentProvidersIgnoringCheckedAt } from "../state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "../state/server";
+import { useAgentProfiles } from "./useAgentProfiles";
 
 export function BotModelField({
   environmentId,

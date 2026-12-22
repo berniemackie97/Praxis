@@ -1,12 +1,11 @@
-import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import type { AgentProfileSummary, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { findQueuedBotChatThreadId, threadOutboxManager } from "../../state/thread-outbox";
-import { botChats, environmentThreadShells } from "../../state/threads";
+import { threadOutboxManager } from "../../state/thread-outbox";
+import { botChats, knownBotChatThreadId } from "../../state/threads";
 import {
   createNewTaskDraft,
   findBotChatDraftKey,
@@ -16,10 +15,6 @@ import {
 } from "../../state/use-composer-drafts";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 
-export interface OpenBotChatResult {
-  readonly status: "opened" | "superseded" | "unavailable";
-}
-
 let latestOpen = 0;
 function nextRequest() {
   return ++latestOpen;
@@ -28,20 +23,17 @@ function nextRequest() {
 const routeOnScreen = () =>
   rootNavigationRef.isReady() ? rootNavigationRef.getCurrentRoute() : undefined;
 
-/**
- * Opens a bot's one stable direct chat in a project: reuses its existing chat thread (checking
- * older settled threads when needed) or queued offline first send, reconciles any matching unsent
- * local draft without losing typed content, and resumes an existing local draft even offline.
- */
+/** Opens a bot's one direct chat in a project: its thread, or its draft until the first message. */
 export function useOpenBotChat() {
   const selectDetail = useSelectWorkspaceDetail();
   const gt = useGT();
   return async (
     bot: Pick<AgentProfileSummary, "id">,
     project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
-  ): Promise<OpenBotChatResult> => {
+  ): Promise<void> => {
     const request = nextRequest();
     const startedOn = routeOnScreen();
+    // The user opened another chat or went elsewhere while this one was looked up.
     const superseded = () => {
       const current = routeOnScreen();
       return (
@@ -51,83 +43,42 @@ export function useOpenBotChat() {
       );
     };
     const identity = { ...project, profileId: bot.id };
-    // Ensure cold-start drafts and persisted outbox sends are in memory before checking or creating.
     const [outboxLoaded] = await Promise.all([
       threadOutboxManager.load(),
       waitForComposerDraftsLoaded(),
     ]);
-    if (superseded()) return { status: "superseded" };
+    if (superseded()) return;
 
-    const loadedThreads = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
-    const liveChat = botChatThread({ ...identity, threads: loadedThreads });
-    if (liveChat === null) {
-      const queuedThreadId = findQueuedBotChatThreadId(identity);
-      if (queuedThreadId !== null) {
-        reconcileBotChatDraftsWithThread(identity, queuedThreadId);
-        selectDetail({
-          name: "Thread",
-          params: {
-            environmentId: String(project.environmentId),
-            threadId: String(queuedThreadId),
-          },
-        });
-        return { status: "opened" };
+    let threadId = knownBotChatThreadId(identity);
+    if (threadId === null) {
+      const chat = await botChats.resolve(appAtomRegistry, identity);
+      if (superseded()) return;
+      if (chat.status === "found") threadId = chat.threadId;
+      // An unread outbox may hold this chat's first message, so it cannot rule one out either.
+      // Then only a draft already here may open.
+      else if (
+        (chat.status !== "none" || !outboxLoaded) &&
+        findBotChatDraftKey(identity) === null
+      ) {
+        Dialog.alert(gt`Couldn’t open direct chat`, gt`Couldn’t open the direct chat. Try again.`);
+        return;
       }
     }
 
-    const lookup = await botChats.resolve(appAtomRegistry, identity, loadedThreads);
-    if (superseded()) return { status: "superseded" };
-    if (lookup.status === "found") {
-      const threadId = lookup.threadId;
+    const environmentId = String(project.environmentId);
+    if (threadId !== null) {
       reconcileBotChatDraftsWithThread(identity, threadId);
-      selectDetail({
-        name: "Thread",
-        params: {
-          environmentId: String(project.environmentId),
-          threadId: String(threadId),
-        },
-      });
-      return { status: "opened" };
+      selectDetail({ name: "Thread", params: { environmentId, threadId: String(threadId) } });
+      return;
     }
-
-    const existingDraftKey = findBotChatDraftKey(identity);
-    // An unread outbox may hold this chat's first message, so it cannot rule one out either.
-    if (lookup.status !== "none" || !outboxLoaded) {
-      // Offline: resume an already-existing local bot-chat draft, but never speculate a new one.
-      if (existingDraftKey !== null) {
-        selectDetail({
-          name: "Thread",
-          params: {
-            draft: {
-              draftId: existingDraftKey,
-              environmentId: String(project.environmentId),
-              projectId: String(project.projectId),
-            },
-          },
-        });
-        return { status: "opened" };
-      }
-      Dialog.alert(gt`Couldn’t open direct chat`, gt`Couldn’t open the direct chat. Try again.`);
-      return { status: "unavailable" };
-    }
-
-    const draftKey = existingDraftKey ?? createNewTaskDraft(project);
-    if (existingDraftKey === null) {
-      updateComposerDraftSettings(draftKey, {
-        agentProfileId: bot.id,
-        botChat: true,
-      });
+    let draftId = findBotChatDraftKey(identity);
+    if (draftId === null) {
+      draftId = createNewTaskDraft(project);
+      updateComposerDraftSettings(draftId, { agentProfileId: bot.id, botChat: true });
     }
     selectDetail({
       name: "Thread",
-      params: {
-        draft: {
-          draftId: draftKey,
-          environmentId: String(project.environmentId),
-          projectId: String(project.projectId),
-        },
-      },
+      params: { draft: { draftId, environmentId, projectId: String(project.projectId) } },
     });
-    return { status: "opened" };
   };
 }

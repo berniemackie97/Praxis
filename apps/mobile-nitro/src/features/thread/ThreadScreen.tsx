@@ -466,7 +466,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     redirectedChatsAtom,
     (redirects) => redirects[scopedThreadKey(threadRef)],
   );
-  // The outbox delivered this bot chat's first message into another thread, so this one won't exist.
+  // The outbox delivered this chat's first message into another thread, so this one won't exist.
   useEffect(() => {
     if (redirectedTo === undefined || inspectorPreview !== undefined) return;
     navigation.replace("Thread", {

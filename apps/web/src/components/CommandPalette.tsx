@@ -1,5 +1,3 @@
-import { useBotDirectMessage } from "../agentProfiles/useBotDirectMessage";
-import { openCreateBot } from "../agentProfiles/CreateBotDialog";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
@@ -153,6 +151,7 @@ import {
   sidebarBots,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import { BotAvatar } from "../agentProfiles/BotAvatar";
+import { openCreateBot } from "../agentProfiles/CreateBotDialog";
 import { pickTriageEnvironment } from "../lib/triageTarget";
 import { useNewProject } from "../hooks/useNewProject";
 import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
@@ -325,6 +324,7 @@ import { readPullRequestListPreferences } from "~/components/pullRequest/pullReq
 import { readIssueListPreferences } from "~/components/issue/issueListPreferences";
 import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
+import { useOpenBotChat } from "../hooks/useOpenBotChat";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
@@ -595,7 +595,7 @@ function OpenCommandPaletteDialog(props: {
   });
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const messageBot = useBotDirectMessage();
+  const openBotChat = useOpenBotChat();
   const paletteBots = sidebarBots(useOfferedBots(primaryEnvironmentId));
   const [botsEnabled] = useBotsEnabled();
   const paletteThreads = useQuietThreadShells();
@@ -1710,7 +1710,7 @@ function OpenCommandPaletteDialog(props: {
                 icon: <BotAvatar profile={bot} size="xs" />,
                 run: async () => {
                   if (launchProjectId === null) return;
-                  await messageBot(bot, scopeProjectRef(primaryEnvironmentId, launchProjectId));
+                  await openBotChat(bot, scopeProjectRef(primaryEnvironmentId, launchProjectId));
                 },
               };
             }),

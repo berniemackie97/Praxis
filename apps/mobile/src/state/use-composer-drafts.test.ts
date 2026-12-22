@@ -1890,7 +1890,7 @@ describe("mobile composer drafts", () => {
     expect(composerAttachmentCleanupMocks.remove).not.toHaveBeenCalled();
   });
 
-  it("moves an unsent DM into a chat started elsewhere and keeps both drafts on conflict", () => {
+  it("moves an unsent direct chat into one started elsewhere and keeps both drafts on conflict", () => {
     const identity = {
       environmentId: EnvironmentId.make("env"),
       projectId: ProjectId.make("project"),

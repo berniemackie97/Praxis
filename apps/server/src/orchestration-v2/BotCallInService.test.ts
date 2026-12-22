@@ -187,15 +187,15 @@ it.effect("a sent message calls its bot in as a narrowed delegated task", () => 
     const irisCall = called.find(({ child }) => child.agentProfile?.profileId === iris.id);
     expect(irisCall?.subagent).toMatchObject({ origin: "app_owned", createdBy: "user" });
     expect(irisCall?.child.agentProfile).toMatchObject({
-      // The owner named Iris, so she runs her own model...
+      // The owner named Iris, so Iris runs its own model.
       modelPreference: { instanceId, model: "gpt-5.5" },
-      // ...while the parent's mode caps her ceiling, and her tools are the intersection.
+      // The parent's mode still caps its ceiling, and it gets only the tools both allow.
       runtimeModeCeiling: "auto",
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 3 },
       toolAccess: { tools: ["delegate_task"], skills: [] },
     });
     expect(irisCall?.child.modelSelection).toEqual({ instanceId, model: "gpt-5.5" });
-    // Moss prefers no model: it runs the thread's current one, and stays pinned to it for its own helpers.
+    // Moss has no model of its own, so it and its helpers run the thread's current one.
     const mossCall = called.find(({ child }) => child.agentProfile?.profileId === moss.id);
     expect(mossCall?.child.modelSelection).toEqual(modelSelection);
     expect(mossCall?.child.agentProfile?.modelPreference).toEqual(modelSelection);

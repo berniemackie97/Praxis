@@ -155,6 +155,7 @@ describe("bot chats", () => {
                 snapshot: Option.some({ threads: [] } as unknown as OrchestrationV2ShellSnapshot),
               }),
             ),
+          Atom.make([]),
           () => Atom.make(pages),
           () => {},
         ).lookupAtom(identity),

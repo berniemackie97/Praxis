@@ -231,24 +231,17 @@ export function forgetNewChatTarget(key: string): void {
   update(key, ({ text, records }) => ({ text, records }));
 }
 
-/** Demotes a persisted bot-chat draft target to an ordinary task while keeping its content. */
+/** Makes a saved direct-chat draft an ordinary new chat and keeps its text. */
 export function demoteBotChatDraftTarget(key: string): void {
   const { newChat } = readComposerDraft(key);
   if (newChat?.botChat !== true) return;
-  const { botChat: _botChat, ...ordinary } = newChat;
-  update(key, (draft) => ({ ...draft, newChat: ordinary }));
+  update(key, (draft) => ({ ...draft, newChat: { ...newChat, botChat: false } }));
 }
 
-/** Moves only `from`'s text and context records onto `to` (never `newChat` metadata), then clears `from`. */
+/** Moves `from`'s text and context records to `to`, but not the new chat `from` was for. */
 export function moveDraftTextAndRecords(from: string, to: string): void {
-  const source = readComposerDraft(from);
-  if (!isEmptyComposerDraft(source) || source.records.length > 0) {
-    update(to, (destination) => ({
-      ...destination,
-      text: source.text,
-      records: source.records,
-    }));
-  }
+  const { text, records } = readComposerDraft(from);
+  update(to, (destination) => ({ ...destination, text, records }));
   forgetNewChatTarget(from);
   clearComposerDraft(from);
 }

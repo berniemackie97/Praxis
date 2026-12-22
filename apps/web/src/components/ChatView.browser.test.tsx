@@ -1,4 +1,3 @@
-import { getProjectFileQueryAtom } from "./files/projectFilesQueryState";
 import appCss from "~/index.css?inline";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
@@ -62,6 +61,7 @@ import {
   type FakeDriver,
 } from "../../test/fakeEnvironment";
 import { act, render, stubGlobal } from "../../test/render";
+import { getProjectFileQueryAtom } from "./files/projectFilesQueryState";
 
 const PNG = Uint8Array.from(
   atob(

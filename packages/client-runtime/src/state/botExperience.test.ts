@@ -10,11 +10,15 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  BOT_STARTERS,
   botFigure,
   botLookIdeas,
   botPortrait,
+  isBotFormChanged,
+  newBotForm,
   parseBotLook,
   sameBotLook,
+  switchBotStarter,
 } from "./botAppearance.ts";
 import { botAttention, clearBotAttention, nextBotAttention } from "./botAttention.ts";
 import { botFixPhase, finishBotFix, shelveBotFix, stageBotFix } from "./botFixDraft.ts";
@@ -43,6 +47,18 @@ describe("bot looks", () => {
       expect(ideas).toHaveLength(3);
       expect(ideas.some((idea) => sameBotLook(idea.look, fox))).toBe(false);
     }
+  });
+
+  it("keeps what was typed for each preset and asks to discard only real edits", () => {
+    const [fern, other] = BOT_STARTERS;
+    const custom = newBotForm(null, String);
+    const looked = switchBotStarter(custom, fern, String);
+    expect(isBotFormChanged(looked, String)).toBe(false);
+    const edited = { ...looked, draft: { ...looked.draft, instructions: "Only read tests." } };
+    const away = switchBotStarter(edited, other, String);
+    expect(away.look).toEqual(other.look);
+    expect(isBotFormChanged(away, String)).toBe(true);
+    expect(switchBotStarter(away, fern, String).draft.instructions).toBe("Only read tests.");
   });
 
   it("takes every character apart into layers that add up to its portrait", () => {

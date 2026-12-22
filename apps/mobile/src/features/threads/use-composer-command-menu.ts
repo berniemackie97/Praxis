@@ -361,7 +361,7 @@ export function useComposerCommandMenu({
   readonly onUsageLimits?: () => void;
   /** `/model` opens this picker instead of inserting text. */
   readonly onOpenModelPicker: () => void;
-  /** False on pinned-bot drafts where the model cannot be switched before first send. */
+  /** False while a draft's bot decides the model. */
   readonly offersModelPicker?: boolean;
   readonly modelOptions?: ReadonlyArray<ModelOption>;
   readonly modelProviders?: ReadonlyArray<ServerProvider>;

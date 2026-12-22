@@ -1,5 +1,9 @@
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
-import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import {
+  type BotChatIdentity,
+  isBotChatThreadId,
+  queuedBotChatThreadId,
+} from "@t3tools/client-runtime/state/bot-chats";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -288,34 +292,14 @@ const deliveredChatsAtom = Atom.make<ReadonlyArray<DeliveredChat>>([]).pipe(
   Atom.withLabel("nitro:thread-outbox:delivered"),
 );
 
-/** Finds a queued or freshly delivered first send for a bot's direct chat so reopening resumes it. */
-export function findQueuedBotChatThreadId(identity: {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-  readonly profileId: AgentProfileId;
-}): ThreadId | null {
-  const candidates: ReadonlyArray<
-    Pick<QueuedNewChat, "environmentId" | "projectId" | "agentProfileId" | "threadId" | "createdAt">
-  > = [...appAtomRegistry.get(threadOutboxAtom), ...appAtomRegistry.get(deliveredChatsAtom)];
-  let newest: Pick<QueuedNewChat, "threadId" | "createdAt"> | null = null;
-  for (const chat of candidates) {
-    if (
-      chat.environmentId !== identity.environmentId ||
-      chat.projectId !== identity.projectId ||
-      chat.agentProfileId !== identity.profileId ||
-      !isBotChatThreadId(chat.threadId)
-    ) {
-      continue;
-    }
-    if (
-      newest === null ||
-      chat.createdAt > newest.createdAt ||
-      (chat.createdAt === newest.createdAt && chat.threadId > newest.threadId)
-    ) {
-      newest = chat;
-    }
-  }
-  return newest?.threadId ?? null;
+/** A bot's direct chat this device already knows: a loaded thread, or a first message it sent. */
+export function knownBotChatThreadId(identity: BotChatIdentity): ThreadId | null {
+  const chat = appAtomRegistry.get(botChats.lookupAtom(identity));
+  if (chat.status === "found") return chat.threadId;
+  return queuedBotChatThreadId(identity, [
+    ...appAtomRegistry.get(threadOutboxAtom),
+    ...appAtomRegistry.get(deliveredChatsAtom),
+  ]);
 }
 
 /** Where a queued first message went instead of its own thread, for a screen still open on it. */
@@ -435,17 +419,13 @@ async function deliver(chat: QueuedNewChat) {
     // settled it since, which leaves it out of the shell. Deliver there instead of starting a second.
     let redirectThreadId: ThreadId | null = null;
     if (chat.agentProfileId !== undefined && isBotChatThreadId(chat.threadId)) {
-      const existing = await botChats.resolve(
-        appAtomRegistry,
-        {
-          environmentId: chat.environmentId,
-          projectId: chat.projectId,
-          profileId: chat.agentProfileId,
-        },
-        appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
-      );
+      const existing = await botChats.resolve(appAtomRegistry, {
+        environmentId: chat.environmentId,
+        projectId: chat.projectId,
+        profileId: chat.agentProfileId,
+      });
       if (signal.aborted) return;
-      if (existing.status === "pending" || existing.status === "unavailable") {
+      if (existing.status === "unavailable") {
         scheduleRetry(chat);
         return;
       }
@@ -469,19 +449,18 @@ async function deliver(chat: QueuedNewChat) {
             attachments: uploaded.references,
             ...(chat.context ? { context: chat.context } : {}),
           },
-          // An existing chat keeps its own model and title.
-          ...(redirectThreadId !== null
-            ? {}
-            : { modelSelection: chat.modelSelection, titleSeed: chat.title }),
           runtimeMode: chat.runtimeMode,
           interactionMode: chat.interactionMode,
-          ...(redirectThreadId !== null || chat.agentProfileId === undefined
-            ? {}
-            : { agentProfileId: chat.agentProfileId }),
           ...callIns,
+          // An existing chat keeps its own model and title.
           ...(redirectThreadId !== null
-            ? { dispatchMode: "queue" as const }
+            ? { dispatchMode: "queue" as const, resendAfterSocketLoss: false }
             : {
+                modelSelection: chat.modelSelection,
+                titleSeed: chat.title,
+                ...(chat.agentProfileId === undefined
+                  ? {}
+                  : { agentProfileId: chat.agentProfileId }),
                 bootstrap: {
                   createThread: {
                     projectId: chat.projectId,

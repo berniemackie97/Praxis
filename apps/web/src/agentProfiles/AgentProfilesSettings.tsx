@@ -1,5 +1,3 @@
-import { BotModelField } from "./BotModelField";
-import { CreateBotButton } from "./CreateBotDialog";
 import {
   botOrchestrationLabel,
   botProjectChoices,
@@ -57,6 +55,8 @@ import {
   useBotShortcuts,
 } from "./botPreferences";
 import { useAgentProfiles } from "./useAgentProfiles";
+import { BotModelField } from "./BotModelField";
+import { CreateBotButton } from "./CreateBotDialog";
 
 export function AgentProfilesSettings() {
   const gt = useGT();

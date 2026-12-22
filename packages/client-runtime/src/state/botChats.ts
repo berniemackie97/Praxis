@@ -54,21 +54,23 @@ function isBotChat(
   );
 }
 
-/** Newest first, so two clients that each started a chat at once settle on the same one. */
-function isNewerChat(left: OrchestrationV2ThreadShell, right: OrchestrationV2ThreadShell): boolean {
-  const difference =
-    DateTime.toEpochMillis(left.createdAt) - DateTime.toEpochMillis(right.createdAt);
-  return difference === 0 ? left.id > right.id : difference > 0;
-}
-
-function newestBotChat(
-  threads: ReadonlyArray<OrchestrationV2ThreadShell>,
+/** Picks the newest chat, so two clients that each started one at once settle on the same one. */
+function newestBotChat<T>(
+  threads: ReadonlyArray<T>,
+  shellOf: (thread: T) => OrchestrationV2ThreadShell,
   identity: Pick<BotChatIdentity, "projectId" | "profileId">,
-): OrchestrationV2ThreadShell | null {
-  let newest: OrchestrationV2ThreadShell | null = null;
+): T | null {
+  let newest: T | null = null;
   for (const thread of threads) {
-    if (!isBotChat(thread, identity)) continue;
-    if (newest === null || isNewerChat(thread, newest)) newest = thread;
+    const shell = shellOf(thread);
+    if (!isBotChat(shell, identity)) continue;
+    if (newest !== null) {
+      const other = shellOf(newest);
+      const difference =
+        DateTime.toEpochMillis(shell.createdAt) - DateTime.toEpochMillis(other.createdAt);
+      if (difference < 0 || (difference === 0 && shell.id <= other.id)) continue;
+    }
+    newest = thread;
   }
   return newest;
 }
@@ -77,24 +79,55 @@ function newestBotChat(
 export function botChatThread(
   input: BotChatIdentity & { readonly threads: ReadonlyArray<EnvironmentThreadShell> },
 ): EnvironmentThreadShell | null {
-  let newest: EnvironmentThreadShell | null = null;
-  for (const thread of input.threads) {
-    if (thread.environmentId !== input.environmentId || !isBotChat(thread.source, input)) continue;
-    if (newest === null || isNewerChat(thread.source, newest.source)) newest = thread;
-  }
-  return newest;
+  return newestBotChat(
+    input.threads.filter((thread) => thread.environmentId === input.environmentId),
+    (thread) => thread.source,
+    input,
+  );
 }
 
-export type BotChatLookup =
+/** The direct chat whose first message still waits in a device's outbox. */
+export function queuedBotChatThreadId(
+  identity: BotChatIdentity,
+  queued: Iterable<{
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId;
+    readonly agentProfileId?: AgentProfileId | undefined;
+    readonly threadId: ThreadId;
+    readonly createdAt: string;
+  }>,
+): ThreadId | null {
+  let newest: { readonly threadId: ThreadId; readonly createdAt: string } | null = null;
+  for (const message of queued) {
+    if (
+      message.environmentId !== identity.environmentId ||
+      message.projectId !== identity.projectId ||
+      message.agentProfileId !== identity.profileId ||
+      !isBotChatThreadId(message.threadId)
+    )
+      continue;
+    if (
+      newest === null ||
+      message.createdAt > newest.createdAt ||
+      (message.createdAt === newest.createdAt && message.threadId > newest.threadId)
+    )
+      newest = message;
+  }
+  return newest?.threadId ?? null;
+}
+
+type SettledBotChatLookup =
   | { readonly status: "found"; readonly threadId: ThreadId }
   | { readonly status: "unavailable"; readonly failedPage?: number }
-  | { readonly status: "none" | "pending" };
+  | { readonly status: "none" };
+export type BotChatLookup = SettledBotChatLookup | { readonly status: "pending" };
 
 /** Finds a bot's direct chat, reading the settled threads the shell leaves out when it must. */
 export function createBotChatAtoms<E>(
   shellStateAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<AsyncResult.AsyncResult<EnvironmentShellState, E>>,
+  threadShellsAtom: Atom.Atom<ReadonlyArray<EnvironmentThreadShell>>,
   olderSettledPagesAtom: (scope: OlderSettledScope, pages: number) => Atom.Atom<OlderSettledPages>,
   retryPages: (
     registry: AtomRegistry.AtomRegistry,
@@ -108,22 +141,22 @@ export function createBotChatAtoms<E>(
       ProjectId,
       AgentProfileId,
     ];
-    const identity = { projectId, profileId };
+    const identity = { environmentId, projectId, profileId };
     const scope = { environmentId, projectIds: [projectId], agentProfileId: profileId };
     return Atom.make((get): BotChatLookup => {
-      const state = AsyncResult.getOrElse(get(shellStateAtom(environmentId)), () => null);
-      const snapshot = state === null ? null : Option.getOrNull(state.snapshot);
-      if (state === null || snapshot === null) return { status: "pending" };
-      const loaded = newestBotChat(snapshot.threads, identity);
+      const loaded = botChatThread({ ...identity, threads: get(threadShellsAtom) });
       if (loaded !== null) return { status: "found", threadId: loaded.id };
+      const state = AsyncResult.getOrElse(get(shellStateAtom(environmentId)), () => null);
       // Generation 0 is a cached shell, which cannot show that no chat exists.
-      if (state.generation === 0) return { status: "pending" };
+      if (state === null || Option.isNone(state.snapshot) || state.generation === 0)
+        return { status: "pending" };
       for (let count = 1; ; count += 1) {
         const pages = get(olderSettledPagesAtom(scope, count));
         const settled = newestBotChat(
-          pages.reads.flatMap((read) =>
-            read.threads.filter((thread) => !state.removedAt.has(thread.id)),
+          (pages.reads[count - 1]?.threads ?? []).filter(
+            (thread) => !state.removedAt.has(thread.id),
           ),
+          (thread) => thread,
           identity,
         );
         if (settled !== null) return { status: "found", threadId: settled.id };
@@ -143,10 +176,7 @@ export function createBotChatAtoms<E>(
     async resolve(
       registry: AtomRegistry.AtomRegistry,
       identity: BotChatIdentity,
-      threads: ReadonlyArray<EnvironmentThreadShell>,
-    ): Promise<BotChatLookup> {
-      const loaded = botChatThread({ ...identity, threads });
-      if (loaded) return { status: "found", threadId: loaded.id };
+    ): Promise<SettledBotChatLookup> {
       const atom = lookup(identity);
       let current = registry.get(atom);
       if (current.status === "unavailable" && current.failedPage !== undefined) {
@@ -164,7 +194,7 @@ export function createBotChatAtoms<E>(
       if (current.status !== "pending") return current;
       return Effect.runPromise(
         AtomRegistry.toStream(registry, atom).pipe(
-          Stream.filter((value) => value.status !== "pending"),
+          Stream.filter((value): value is SettledBotChatLookup => value.status !== "pending"),
           Stream.runHead,
           Effect.timeoutOption("5 seconds"),
           Effect.map(Option.flatten),

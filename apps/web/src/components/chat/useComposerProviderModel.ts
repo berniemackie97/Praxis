@@ -54,7 +54,7 @@ export function useComposerProviderModel(
     threadStarted,
   } = input;
   const stored = useComposerDraftModelState(threadRef);
-  // Launch uses the live bot preference. Keep it out of the draft so clearing it restores the user's pick.
+  // The bot's model stays out of the draft, so the user's own pick returns once the bot has none.
   const pin = input.launchModel;
   const draftModelState = pin
     ? {

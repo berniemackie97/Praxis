@@ -557,7 +557,7 @@ export interface ComposerThreadDraftState {
   interactionMode: ProviderInteractionMode | null;
   /** The bot this draft talks to, once one is chosen. */
   agentProfileId?: AgentProfileId;
-  /** A name entered before Bot Studio replaced creation on send. Keep it for setup. */
+  /** The name in a draft saved when sending it still created the bot. Setup starts with it. */
   newBotName?: string;
 }
 
@@ -2027,7 +2027,7 @@ function removeDraftThreadReferences(
         }
       }
     }
-    // Once the bot chat exists its actual launch model wins over a pick made before the bot was pinned.
+    // A started bot thread keeps its launch model over one picked before the bot was chosen.
     restDraftsByThreadKey[destinationKey] = clearStaleFileUploadMetadata(
       removedComposerDraft.agentProfileId && removedComposerDraft.modelSelectionExplicit
         ? {
@@ -3499,7 +3499,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               return state;
             }
             const destinationKey = composerTargetKey(existing.promotedTo);
-            // Another client started this bot chat, and text typed there since must survive.
+            // Another client started this direct chat, and text typed there since must survive.
             if (
               existing.promotedTo.threadId !== existing.threadId &&
               composerDraftHasUserContent(state.draftsByThreadKey[destinationKey])
@@ -5392,8 +5392,7 @@ export function resolveDraftPromotionNavigationTarget(input: {
 export function subscribeDraftThreadPromotion(input: {
   readonly registry: AtomRegistry.AtomRegistry;
   readonly threadRefsAtom: Atom.Atom<ReadonlyArray<ScopedThreadRef>>;
-  readonly threadShellAtom: (ref: ScopedThreadRef) => Atom.Atom<DraftPromotionShell | null>;
-  readonly botChatShellAtom: (ref: ScopedThreadRef) => Atom.Atom<EnvironmentThreadShell | null>;
+  readonly threadShellAtom: (ref: ScopedThreadRef) => Atom.Atom<EnvironmentThreadShell | null>;
 }): () => void {
   // Only the promotion slices: prompt edits replace the store state on every keystroke.
   const promotionSlices = (state: ComposerDraftStoreState) => ({
@@ -5429,7 +5428,7 @@ export function subscribeDraftThreadPromotion(input: {
         const chat = startedBotChat(
           draftThread,
           composer.draftsByThreadKey[draftId]?.agentProfileId,
-          get(botChatRefsAtom).flatMap((candidate) => get(input.botChatShellAtom(candidate)) ?? []),
+          get(botChatRefsAtom).flatMap((candidate) => get(input.threadShellAtom(candidate)) ?? []),
         );
         // Promotion replaces what the chat's own composer holds, so text there keeps the draft apart.
         if (chat !== null && !composerDraftHasUserContent(composer.getComposerDraft(chat))) {

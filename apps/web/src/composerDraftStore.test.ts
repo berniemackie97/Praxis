@@ -1419,8 +1419,7 @@ function draftPromotionHarness() {
     subscribeDraftThreadPromotion({
       registry,
       threadRefsAtom,
-      threadShellAtom: shellAtom,
-      botChatShellAtom: (ref) => shellAtom(ref) as Atom.Atom<EnvironmentThreadShell | null>,
+      threadShellAtom: (ref) => shellAtom(ref) as Atom.Atom<EnvironmentThreadShell | null>,
     }),
   );
   flush();

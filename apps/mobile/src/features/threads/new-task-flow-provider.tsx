@@ -183,10 +183,10 @@ type NewTaskFlowContextValue = {
   readonly botChat: boolean;
   /** The bot this draft launches, or null while it is loading or unavailable. */
   readonly draftBot: AgentProfileSummary | null;
-  /** Non-null when the bound bot profile pins a model the server enforces at first send. */
+  /** The draft bot's own model, which the server starts the thread on; null when it has none. */
   readonly pinnedBotModel: ModelSelection | null;
   readonly pinnedBotName: string | null;
-  /** True when the draft targets a bot whose profile is not loaded or no longer available. */
+  /** The draft has a bot, but its profile is loading, archived or gone. */
   readonly botUnavailable: boolean;
   readonly prompt: string;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;

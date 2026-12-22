@@ -1,20 +1,16 @@
-import { BotModelField } from "./BotModelField";
-import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
-import { requestConfirmDialog } from "../confirmDialog";
-import { departBot } from "./botFlights";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   BOT_STARTERS,
-  starterDraft,
-  sameBotLook,
   type BotStarter,
+  isBotFormChanged,
+  newBotForm,
+  switchBotStarter,
 } from "@t3tools/client-runtime/state/bot-appearance";
 import {
-  BOT_ROLE_MAX_CHARS,
-  type BotRoleDraft,
-  botCreation,
   BOT_RESPONSIBILITY_MAX_CHARS,
-  EMPTY_BOT_ROLE_DRAFT,
-  sameBotRoleDraft,
+  BOT_ROLE_MAX_CHARS,
+  botCreation,
+  type BotRoleDraft,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import {
   AGENT_PROFILE_NAME_MAX_LENGTH,
@@ -23,7 +19,6 @@ import {
   type EnvironmentId,
   type ProjectId,
 } from "@t3tools/contracts";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowLeftIcon, MessageCircleIcon, PaletteIcon, PlusIcon, PlayIcon } from "lucide-react";
 import { useRef, useState } from "react";
@@ -49,14 +44,18 @@ import {
 } from "../components/ui/select";
 import { Textarea } from "../components/ui/textarea";
 import { toastManager } from "../components/ui/toast";
+import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
+import { requestConfirmDialog } from "../confirmDialog";
+import { useOpenBotChat } from "../hooks/useOpenBotChat";
 import { useProjects } from "../state/entities";
-import { useAgentProfiles } from "./useAgentProfiles";
-import { type BotCharacterHandle } from "./BotCharacter";
 import { portraitSource } from "./BotAvatar";
+import { type BotCharacterHandle } from "./BotCharacter";
+import { departBot } from "./botFlights";
+import { BotModelField } from "./BotModelField";
+import { useBotPickerStore } from "./botPickerStore";
 import { BotStage } from "./BotStage";
 import { CharacterGrid, Customize, useCanCreateBot } from "./BotStudio";
-import { useBotPickerStore } from "./botPickerStore";
-import { useBotDirectMessage } from "./useBotDirectMessage";
+import { useAgentProfiles } from "./useAgentProfiles";
 
 interface Request {
   readonly environmentId: EnvironmentId;
@@ -108,25 +107,21 @@ function CreateBotDialog({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { environmentId, starter, returnTarget } = request;
+  const { environmentId, returnTarget, legacy } = request;
   const allowed = useCanCreateBot(environmentId);
   const { create, update, error, profiles } = useAgentProfiles(environmentId);
-  const message = useBotDirectMessage();
+  const openChat = useOpenBotChat();
   const projects = useProjects().filter(
     (p) => p.environmentId === environmentId && p.archivedAt == null,
   );
   const [projectId, setProjectId] = useState(request.projectId);
-  const [chatId, setChatId] = useState(request.projectId ?? projects[0]?.id ?? null);
-  const chatProjectId = request.legacy ? null : (projectId ?? chatId);
-  const initial: BotRoleDraft = starter
-    ? starterDraft(starter, m)
-    : { ...EMPTY_BOT_ROLE_DRAFT, name: request.legacy?.name ?? "" };
-  const [preset, setPreset] = useState<string>(starter?.name ?? "");
-  const [edits, setEdits] = useState<
-    Record<string, { draft: typeof initial; look: BotAppearance }>
-  >({});
-  const [draft, setDraft] = useState(initial);
-  const [look, setLook] = useState<BotAppearance>(starter?.look ?? BOT_STARTERS[0].look);
+  const [pickedChatId, setChatId] = useState(request.projectId);
+  const chatId = projectId ?? pickedChatId ?? projects[0]?.id ?? null;
+  const chatProjectId = legacy ? null : chatId;
+  const [form, setForm] = useState(() => newBotForm(request.starter ?? null, m, legacy?.name));
+  const { draft, look } = form;
+  const edit = (patch: Partial<BotRoleDraft>) =>
+    setForm({ ...form, draft: { ...draft, ...patch } });
   const [customizing, setCustomizing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<AgentProfileSummary | null>(null);
@@ -138,25 +133,13 @@ function CreateBotDialog({
     projects,
     profiles,
     created,
-    fromStarter: preset !== "",
+    fromStarter: form.starter !== null,
   });
   const { name, role, duplicate } = creation;
   const valid = allowed && creation.valid;
   const dismiss = async () => {
     if (busy) return;
-    const changed =
-      projectId !== request.projectId ||
-      Object.entries({ ...edits, [preset]: { draft, look } }).some(([key, value]) => {
-        const item = BOT_STARTERS.find((s) => s.name === key);
-        return (
-          !sameBotRoleDraft(
-            value.draft,
-            item
-              ? starterDraft(item, m)
-              : { ...EMPTY_BOT_ROLE_DRAFT, name: request.legacy?.name ?? "" },
-          ) || !sameBotLook(value.look, item?.look ?? BOT_STARTERS[0].look)
-        );
-      });
+    const changed = projectId !== request.projectId || isBotFormChanged(form, m, legacy?.name);
     if (
       !created &&
       changed &&
@@ -165,47 +148,38 @@ function CreateBotDialog({
       return;
     close();
   };
+  const playNextFrame = () => requestAnimationFrame(() => stage.current?.play());
   const choose = (next: BotAppearance) => {
-    setLook(next);
-    requestAnimationFrame(() => stage.current?.play());
+    setForm({ ...form, look: next });
+    playNextFrame();
   };
-  const switchPreset = (next: string) => {
-    if (next === preset) return;
-    const item = BOT_STARTERS.find((s) => s.name === next);
-    setEdits({ ...edits, [preset]: { draft, look } });
-    setPreset(next);
-    setDraft({
-      ...(edits[next]?.draft ??
-        (item
-          ? starterDraft(item, m)
-          : { ...EMPTY_BOT_ROLE_DRAFT, name: request.legacy?.name ?? "" })),
-      modelPreference: draft.modelPreference ?? null,
-    });
-    choose(edits[next]?.look ?? item?.look ?? BOT_STARTERS[0].look);
+  const switchPreset = (name: string) => {
+    const next = BOT_STARTERS.find((item) => item.name === name) ?? null;
+    if (next === form.starter) return;
+    setForm(switchBotStarter(form, next, m, legacy?.name));
+    playNextFrame();
   };
   const [chatAfterSave, setChatAfterSave] = useState(false);
   const save = async (chat: boolean) => {
     if (!valid || busy) return;
     setBusy(true);
-    setChatAfterSave(chat);
     const bot = created ?? (await create(creation.profile));
     if (!bot) {
       setBusy(false);
       return;
     }
-    // The profile already exists if only the second write failed. A retry must never clone it.
+    // The bot exists even if saving its look fails, so a retry must not create it again.
     setCreated(bot);
-    if (request.legacy)
-      useComposerDraftStore
-        .getState()
-        .setDraftBot(request.legacy.draftId, { agentProfileId: bot.id });
+    setChatAfterSave(chat);
+    if (legacy)
+      useComposerDraftStore.getState().setDraftBot(legacy.draftId, { agentProfileId: bot.id });
     const styled = await update({ profileId: bot.id, appearance: look });
     setBusy(false);
     if (!styled) return;
     if (chat && chatProjectId) departBot(styled.id, stage.current?.element() ?? null);
     close();
     if (chat && chatProjectId) {
-      await message(styled, scopeProjectRef(environmentId, chatProjectId));
+      await openChat(styled, scopeProjectRef(environmentId, chatProjectId));
     } else if (returnTarget && (!projectId || projectId === request.projectId)) {
       useBotPickerStore.getState().show({ target: returnTarget, profileId: styled.id });
     } else {
@@ -229,7 +203,7 @@ function CreateBotDialog({
               <T>Create bot</T>
             </DialogTitle>
             <Select<string>
-              value={preset}
+              value={form.starter?.name ?? ""}
               disabled={busy || !!created}
               onValueChange={(value) => switchPreset(value ?? "")}
               items={[
@@ -308,13 +282,13 @@ function CreateBotDialog({
             </div>
             <div className="grid min-w-0 content-start gap-4">
               {customizing ? (
-                <Customize look={look} choose={choose} hideCharacters />
+                <Customize look={look} choose={choose} />
               ) : (
                 <form
                   id="bot-create"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    void save(chatAfterSave && created !== null);
+                    void save(chatAfterSave);
                   }}
                 >
                   <fieldset className="grid min-w-0 gap-3 sm:gap-4" disabled={!!created}>
@@ -331,7 +305,7 @@ function CreateBotDialog({
                           maxLength={AGENT_PROFILE_NAME_MAX_LENGTH}
                           value={draft.name}
                           aria-invalid={duplicate}
-                          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                          onChange={(e) => edit({ name: e.target.value })}
                         />
                         {duplicate ? (
                           <p role="alert" className="text-xs text-destructive">
@@ -349,7 +323,7 @@ function CreateBotDialog({
                           maxLength={BOT_ROLE_MAX_CHARS}
                           placeholder={gt`Reviewer`}
                           value={draft.role}
-                          onChange={(e) => setDraft({ ...draft, role: e.target.value })}
+                          onChange={(e) => edit({ role: e.target.value })}
                         />
                       </div>
                     </div>
@@ -364,7 +338,7 @@ function CreateBotDialog({
                         maxLength={BOT_RESPONSIBILITY_MAX_CHARS}
                         placeholder={gt`Looks for edge cases and missing tests.`}
                         value={draft.instructions}
-                        onChange={(e) => setDraft({ ...draft, instructions: e.target.value })}
+                        onChange={(e) => edit({ instructions: e.target.value })}
                       />
                       <p className="text-xs text-muted-foreground">
                         <T>This guides every new chat. Give it a task when you’re ready.</T>
@@ -376,7 +350,7 @@ function CreateBotDialog({
                       </Label>
                       <Select<ProjectId | "">
                         value={projectId ?? ""}
-                        disabled={!!created || !!request.legacy}
+                        disabled={!!created || !!legacy}
                         onValueChange={(value) => setProjectId(value || null)}
                         items={[
                           { value: "", label: gt`All projects` },
@@ -402,7 +376,7 @@ function CreateBotDialog({
                       environmentId={environmentId}
                       projectId={projectId}
                       value={draft.modelPreference}
-                      onChange={(modelPreference) => setDraft({ ...draft, modelPreference })}
+                      onChange={(modelPreference) => edit({ modelPreference })}
                       disabled={!!created || busy}
                     />
                     {!projectId && projects.length > 0 ? (

@@ -123,8 +123,8 @@ export function createNewThreadHandler(router: AnyRouter) {
        */
       group?: ThreadGroup;
       /**
-       * Opens the draft for this bot. It is never the project's
-       * ordinary draft, so a bot draft and a plain draft can wait side by side.
+       * Opens the draft for this bot. It is never the project's ordinary draft, so a bot draft
+       * and a plain draft can wait side by side.
        */
       bot?: {
         profileId: AgentProfileId;

@@ -444,6 +444,7 @@ export function groupedSidebarBots(
     : groups.filter((group) => group.projectId === null || filterProjectIds.has(group.projectId));
 }
 
+/** The project a bot opens in: `preferred` when the scope allows it, else the first allowed one. */
 export function botDefaultProjectRef(
   environmentId: EnvironmentId | null,
   preferred: ScopedProjectRef | null,
@@ -451,28 +452,18 @@ export function botDefaultProjectRef(
   projects: readonly Pick<EnvironmentProject, "id" | "environmentId" | "archivedAt">[],
 ): ScopedProjectRef | null {
   if (environmentId === null) return null;
-  const active = projects.filter(
-    (project) => project.environmentId === environmentId && project.archivedAt == null,
-  );
-  const scoped = scope.filter(
-    (ref) => ref.environmentId === environmentId && active.some((p) => p.id === ref.projectId),
-  );
-  if (scoped.length > 0) {
-    return (
-      scoped.find(
-        (ref) =>
-          preferred?.environmentId === environmentId && preferred.projectId === ref.projectId,
-      ) ??
-      scoped[0] ??
-      null
-    );
-  }
-  if (
-    preferred?.environmentId === environmentId &&
-    active.some((p) => p.id === preferred.projectId)
-  )
-    return preferred;
-  return active[0] ? { environmentId, projectId: active[0].id } : null;
+  const active = projects
+    .filter((project) => project.environmentId === environmentId && project.archivedAt == null)
+    .map((project) => project.id);
+  const scoped = scope
+    .filter((ref) => ref.environmentId === environmentId && active.includes(ref.projectId))
+    .map((ref) => ref.projectId);
+  const allowed = scoped.length > 0 ? scoped : active;
+  const projectId =
+    preferred?.environmentId === environmentId && allowed.includes(preferred.projectId)
+      ? preferred.projectId
+      : allowed[0];
+  return projectId === undefined ? null : { environmentId, projectId };
 }
 
 /**

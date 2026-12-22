@@ -1,7 +1,3 @@
-import { useBotModelName } from "../../agentProfiles/BotModelField";
-import { BotStudio } from "../../agentProfiles/BotStudio";
-import { useComposerDraftStore } from "../../composerDraftStore";
-import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import {
   AuthOrchestrationOperateScope,
   type AgentProfileIdentity,
@@ -64,9 +60,13 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useBotsEnabled } from "../../agentProfiles/botPreferences";
 import { useAgentProfilesList } from "../../agentProfiles/useAgentProfilesList";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { Popover, PopoverPopup, PopoverTrigger, PopoverTitle } from "../ui/popover";
 import { BotStage } from "../../agentProfiles/BotStage";
 import { BotCharacter } from "../../agentProfiles/BotCharacter";
+import { useBotModelName } from "../../agentProfiles/BotModelField";
+import { BotStudio } from "../../agentProfiles/BotStudio";
+import { useComposerDraftStore } from "../../composerDraftStore";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 

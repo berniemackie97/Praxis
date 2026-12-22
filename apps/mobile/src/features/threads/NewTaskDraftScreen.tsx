@@ -1,4 +1,3 @@
-import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
@@ -65,7 +64,7 @@ import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import {
   clearComposerDraftContent,
   getComposerDraftSnapshot,
-  reconcileBotChatDraftOnSend,
+  moveBotChatDraftToThread,
   updateComposerDraftSettings,
   scheduleUnusedComposerAttachmentCleanup,
 } from "../../state/use-composer-drafts";
@@ -80,8 +79,8 @@ import {
   isModelSelectionUnavailable,
   resolveSelectableModelSelection,
 } from "../../lib/modelOptions";
-import { enqueueThreadOutboxMessage, findQueuedBotChatThreadId } from "../../state/thread-outbox";
-import { botChats, environmentThreadShells } from "../../state/threads";
+import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
+import { knownBotChatThreadId } from "../../state/threads";
 import {
   useRemoteConnections,
   useRemoteEnvironmentRuntime,
@@ -738,40 +737,20 @@ export function NewTaskDraftScreen(props: {
       return null;
     }
 
-    // If another client or a queued send already started this bot's DM, reconcile before creating a duplicate.
     if (draft.botChat === true && draft.agentProfileId !== undefined) {
-      const identity = {
-        environmentId: selectedProject.environmentId,
+      // Another client or a queued send may have started this chat since the draft opened.
+      const { environmentId } = selectedProject;
+      const threadId = knownBotChatThreadId({
+        environmentId,
         projectId: selectedProject.id,
         profileId: draft.agentProfileId,
-      };
-      const lookup = appAtomRegistry.get(botChats.lookupAtom(identity));
-      const existingThreadId =
-        botChatThread({
-          ...identity,
-          threads: appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
-        })?.id ??
-        (lookup.status === "found" ? lookup.threadId : null) ??
-        findQueuedBotChatThreadId(identity);
-      if (existingThreadId !== null) {
-        const outcome = reconcileBotChatDraftOnSend(
-          draftKey,
-          existingThreadId,
-          selectedProject.environmentId,
+      });
+      if (threadId !== null && moveBotChatDraftToThread(draftKey, environmentId, threadId)) {
+        promptInputRef.current?.blur();
+        navigation.dispatch(
+          CommonActions.setParams(submittedThreadParams(String(environmentId), String(threadId))),
         );
-        if (outcome === "moved") {
-          promptInputRef.current?.blur();
-          abortComposerDraftOperations(draftKey);
-          navigation.dispatch(
-            CommonActions.setParams(
-              submittedThreadParams(
-                String(selectedProject.environmentId),
-                String(existingThreadId),
-              ),
-            ),
-          );
-          return null;
-        }
+        return null;
       }
     }
 

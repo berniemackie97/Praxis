@@ -375,7 +375,7 @@ export interface ThreadDetailScreenProps {
   readonly onSendCommand: (text: string) => Promise<MessageId | null>;
   readonly onReconnectEnvironment: () => void;
   readonly canSwitchThreadProvider: boolean;
-  /** When set, the bot profile pins the model on first send so the draft picker cannot override it. */
+  /** The bot whose own model starts this draft, so the composer offers no other. */
   readonly modelLockedByBot?: string | null;
   readonly botModelUnavailable?: boolean;
   readonly onRespondToApproval: ApprovalResponder;

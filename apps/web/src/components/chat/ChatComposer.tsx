@@ -1,6 +1,3 @@
-import { useQuietThreadShellSelector } from "../../state/entities";
-import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
-import { BotLaunchModel } from "~/agentProfiles/BotModelField";
 import { copySnapshot } from "./copySnapshot";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -344,6 +341,7 @@ import {
   type ForkLatest,
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import {
   providerSkillHasFile,
   providerSkillInstructions,
@@ -366,6 +364,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { BotPicker, InvitedBots } from "~/agentProfiles/BotPicker";
 import { useBotsEnabled, useBotShortcutsShown } from "~/agentProfiles/botPreferences";
 import { useAgentProfilesList } from "~/agentProfiles/useAgentProfilesList";
+import { BotLaunchModel } from "~/agentProfiles/BotModelField";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -395,6 +394,7 @@ import {
   runtimeModeLimitsTarget,
   useProviderRuntimeModeLimits,
 } from "../../state/runtimeModeLimits";
+import { useQuietThreadShellSelector } from "../../state/entities";
 import { useComposerProviderModel } from "./useComposerProviderModel";
 import { useComposerImageGroups } from "./useComposerImageGroups";
 import { type QueuedMessageStashMove, useComposerStash } from "./useComposerStash";

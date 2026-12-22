@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -28,7 +27,6 @@ import { useBotProfile } from "../../state/agentProfiles.ts";
 import {
   type DraftAttachment,
   draftAttachmentsAtom,
-  readDraftAttachments,
   restoreDraftAttachments,
   useDraftImportsPending,
 } from "../../state/composerAttachments.ts";
@@ -36,13 +34,12 @@ import {
   composerDraftsAtom,
   demoteBotChatDraftTarget,
   forgetNewChatTarget,
-  isEmptyComposerDraft,
-  readComposerDraft,
   restoreComposerDraft,
   setNewChatTarget,
 } from "../../state/composerDrafts.ts";
-import { findQueuedBotChatThreadId, readEnvironmentReady } from "../../state/threadOutbox.ts";
+import { knownBotChatThreadId, readEnvironmentReady } from "../../state/threadOutbox.ts";
 import {
+  hasDraftMessage,
   type NewChatDraft,
   newChatDraftAtom,
   newChatReadyAtom,
@@ -56,7 +53,6 @@ import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { useEnvironmentScope } from "../../state/server.ts";
 import {
-  botChats,
   type ComposerSettings,
   composerSettingsAtom,
   environmentThreadShells,
@@ -363,48 +359,32 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
         project !== null &&
         effective.agentProfileId !== undefined
       ) {
-        const identity = {
+        // Another client or a queued send may have started this chat since the draft opened.
+        const threadId = knownBotChatThreadId({
           environmentId,
           projectId: project.id,
           profileId: effective.agentProfileId,
-        };
-        const lookup = appAtomRegistry.get(botChats.lookupAtom(identity));
-        const existingThreadId =
-          botChatThread({
-            ...identity,
-            threads: appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
-          })?.id ??
-          (lookup.status === "found" ? lookup.threadId : null) ??
-          findQueuedBotChatThreadId(identity);
-        if (existingThreadId !== null) {
-          const destinationKey = `${environmentId}:${existingThreadId}`;
-          const destinationEmpty =
-            isEmptyComposerDraft(readComposerDraft(destinationKey)) &&
-            readDraftAttachments(destinationKey).length === 0;
-          if (destinationEmpty) {
+        });
+        if (threadId !== null) {
+          const destinationKey = `${environmentId}:${threadId}`;
+          if (!hasDraftMessage(destinationKey)) {
             restoreComposerDraft(destinationKey, text, mentions?.records ?? []);
-            if (attachments.length > 0) {
-              restoreDraftAttachments(destinationKey, environmentId, attachments);
-            }
-            const existingShell = appAtomRegistry.get(
-              environmentThreadShells.threadShellAtom({
-                environmentId,
-                threadId: existingThreadId,
-              }),
-            );
+            restoreDraftAttachments(destinationKey, environmentId, attachments);
             dismissKeyboard();
             navigation.replace("Thread", {
               environmentId,
-              threadId: existingThreadId,
-              title: existingShell?.title ?? "",
+              threadId,
+              title:
+                appAtomRegistry.get(
+                  environmentThreadShells.threadShellAtom({ environmentId, threadId }),
+                )?.title ?? "",
               subtitle: isScratchDraft ? mNow(msg("No project")) : (project.title ?? ""),
             });
             resetNewChat(effective);
             return null;
           }
           demoteBotChatDraftTarget(draftKey);
-          const { botChat: _botChat, ...ordinary } = effective;
-          draftForSend = ordinary;
+          draftForSend = { ...effective, botChat: false };
         }
       }
       const result = await startNewChat({

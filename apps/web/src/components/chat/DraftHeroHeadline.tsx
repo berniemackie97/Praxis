@@ -1,6 +1,3 @@
-import { BotStudio } from "../../agentProfiles/BotStudio";
-import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
-import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
 import { BotCharacter } from "../../agentProfiles/BotCharacter";
 import { useOfferedBots } from "../../agentProfiles/useAgentProfilesList";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
@@ -39,6 +36,8 @@ import {
   resolveProjectDisplayTitle,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
 import {
   buildSidebarProjectPickerEntries,
   projectGroupsSpanEnvironments,
@@ -62,9 +61,9 @@ import {
 } from "../ui/combobox";
 import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { InlineButton } from "../ui/button";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import { openCreateBot } from "../../agentProfiles/CreateBotDialog";
+import { BotStudio } from "../../agentProfiles/BotStudio";
 import { DraftProjectName } from "./DraftProjectName";
 import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 import { TriageDraftHero } from "./TriageDraftHero";
