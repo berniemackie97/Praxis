@@ -1,5 +1,14 @@
-export const BUILT_IN_THEME_IDS = ["t3-chat", "grove", "ocean", "ember", "iris"] as const;
+export const PRAXIS_THEME_ID = "praxis";
+export const BUILT_IN_THEME_IDS = [
+  PRAXIS_THEME_ID,
+  "t3-chat",
+  "grove",
+  "ocean",
+  "ember",
+  "iris",
+] as const;
 
+export const CLASSIC_THEME_LABEL = "Classic";
 export const MOBILE_DEFAULT_THEME_ID = "t3-code";
 
 export const MOBILE_THEME_IDS = [MOBILE_DEFAULT_THEME_ID, ...BUILT_IN_THEME_IDS] as const;
@@ -243,6 +252,170 @@ export const T3_CODE_DARK_THEME_COLORS: ThemeColors = {
   terminalScrollbarHover: "#363636",
 };
 
+const PRAXIS_THEME: ThemeDefinition = {
+  id: PRAXIS_THEME_ID,
+  label: "Praxis",
+  appearance: "light",
+  colors: {
+    canvas: "#f6f8fc",
+    chrome: "#f6f8fc",
+    toolbar: "#f6f8fc",
+    toolbarForeground: "#28324a",
+    toolbarBorder: "#d8dfec",
+    toolbarControl: "#e9eef8",
+    toolbarControlForeground: "#293953",
+    toolbarControlHover: "#dbe4f6",
+    surface: "#ffffff",
+    surfaceRaised: "#ffffff",
+    surfaceOverlay: "#ffffff",
+    text: "#25304b",
+    textMuted: "#465572",
+    border: "#d9e0ed",
+    input: "#bdc9df",
+    focus: "#355cd0",
+    accent: "#345ac5",
+    accentForeground: "#ffffff",
+    secondary: "#e6ecf9",
+    secondaryForeground: "#344463",
+    muted: "#edf1fa",
+    mutedForeground: "#53617e",
+    placeholder: "#5c6983",
+    secondaryLabel: "#53617e",
+    iconMuted: "#586582",
+    error: "#bd3053",
+    errorForeground: "#a62143",
+    errorSurface: "#fce7ec",
+    warning: "#995100",
+    warningForeground: "#814500",
+    warningSurface: "#fff1da",
+    update: "#365fc0",
+    updateForeground: "#244d9e",
+    updateSurface: "#e0ebff",
+    accentSurface: "#dce6ff",
+    accentSurfaceForeground: "#233d81",
+    messageSurface: "#e6ebfc",
+    messageForeground: "#243354",
+    messageAction: "#355dcb",
+    messageActionForeground: "#ffffff",
+    messageActionHover: "#2849ab",
+    codeBackground: "#edf1f9",
+    codeForeground: "#253552",
+    searchMatchBackground: "#ffedb1",
+    searchMatchForeground: "#573600",
+    searchMatchActiveBackground: "#ffca62",
+    searchMatchActiveForeground: "#382000",
+    sidebar: "#eff3fa",
+    sidebarForeground: "#2d3a55",
+    sidebarMutedForeground: "#53627e",
+    sidebarControlSurface: "#e0e7f4",
+    sidebarRowHover: "#e5ebf7",
+    sidebarRowActive: "#d8e3fa",
+    sidebarRowSelected: "#c5d7ff",
+    sidebarBorder: "#d9e0ed",
+    terminalBackground: "#f3f6fb",
+    terminalForeground: "#293650",
+    terminalCursor: "#335cc8",
+    terminalSelection: "#c6d9ff",
+    terminalScrollbar: "#bdc9df",
+    terminalScrollbarHover: "#8594b2",
+  },
+  variants: {
+    dark: {
+      canvas: "#1b1c21",
+      chrome: "#1b1c21",
+      toolbar: "#1b1c21",
+      toolbarForeground: "#dce2f6",
+      toolbarBorder: "#373a46",
+      toolbarControl: "#292d39",
+      toolbarControlForeground: "#d5def7",
+      toolbarControlHover: "#373d50",
+      surface: "#21232b",
+      surfaceRaised: "#272a34",
+      surfaceOverlay: "#252833",
+      text: "#d4dcf4",
+      textMuted: "#b0bad5",
+      border: "#363946",
+      input: "#484e62",
+      focus: "#92b6ff",
+      accent: "#91b6ff",
+      accentForeground: "#141d33",
+      secondary: "#303548",
+      secondaryForeground: "#dbe3ff",
+      muted: "#292c37",
+      mutedForeground: "#a3adc6",
+      placeholder: "#9ba6c1",
+      secondaryLabel: "#a3adc6",
+      iconMuted: "#a3adc6",
+      error: "#ff88a5",
+      errorForeground: "#ff9cb4",
+      errorSurface: "#412635",
+      warning: "#f7c175",
+      warningForeground: "#ffd08c",
+      warningSurface: "#403122",
+      update: "#88c9f6",
+      updateForeground: "#9fd8ff",
+      updateSurface: "#253851",
+      accentSurface: "#333e59",
+      accentSurfaceForeground: "#e0eaff",
+      messageSurface: "#2e3446",
+      messageForeground: "#e0e6fc",
+      messageAction: "#91b6ff",
+      messageActionForeground: "#141d33",
+      messageActionHover: "#aac8ff",
+      codeBackground: "#17191f",
+      codeForeground: "#dce3fa",
+      searchMatchBackground: "#574525",
+      searchMatchForeground: "#fff0c5",
+      searchMatchActiveBackground: "#f5c36c",
+      searchMatchActiveForeground: "#231b0f",
+      sidebar: "#191a20",
+      sidebarForeground: "#ccd5ef",
+      sidebarMutedForeground: "#a6afc8",
+      sidebarControlSurface: "#292d39",
+      sidebarRowHover: "#242731",
+      sidebarRowActive: "#2c3244",
+      sidebarRowSelected: "#38476c",
+      sidebarBorder: "#343744",
+      terminalBackground: "#17191f",
+      terminalForeground: "#d4dcf4",
+      terminalCursor: "#9cbfff",
+      terminalSelection: "#354970",
+      terminalScrollbar: "#42495e",
+      terminalScrollbarHover: "#687592",
+    },
+  },
+  syntax: {
+    light: {
+      comment: { color: "#60708c" },
+      keyword: { color: "#7241ae" },
+      string: { color: "#106a57" },
+      number: { color: "#985012" },
+      function: { color: "#2854b8" },
+      type: { color: "#885007" },
+      variable: { color: "#253552" },
+      property: { color: "#145f87" },
+      operator: { color: "#0a6370" },
+      punctuation: { color: "#53617e" },
+      tag: { color: "#a1315e" },
+      foreground: { color: "#253552" },
+    },
+    dark: {
+      comment: { color: "#98a4be" },
+      keyword: { color: "#c1a4ff" },
+      string: { color: "#85dbbe" },
+      number: { color: "#f8bc87" },
+      function: { color: "#91b6ff" },
+      type: { color: "#ebca8c" },
+      variable: { color: "#dce3fa" },
+      property: { color: "#8ad5ec" },
+      operator: { color: "#83d4d5" },
+      punctuation: { color: "#a3adc6" },
+      tag: { color: "#ff9ebf" },
+      foreground: { color: "#dce3fa" },
+    },
+  },
+};
+
 export const T3_CHAT_THEME: ThemeDefinition = {
   id: "t3-chat",
   label: "T3 Chat",
@@ -378,7 +551,7 @@ export const T3_CHAT_THEME: ThemeDefinition = {
   sidebarArtwork: true,
 };
 
-export const GROVE_THEME: ThemeDefinition = {
+const GROVE_THEME: ThemeDefinition = {
   id: "grove",
   label: "Grove",
   appearance: "light",
@@ -513,7 +686,7 @@ export const GROVE_THEME: ThemeDefinition = {
   sidebarArtwork: true,
 };
 
-export const OCEAN_THEME: ThemeDefinition = {
+const OCEAN_THEME: ThemeDefinition = {
   id: "ocean",
   label: "Ocean",
   appearance: "light",
@@ -648,7 +821,7 @@ export const OCEAN_THEME: ThemeDefinition = {
   sidebarArtwork: true,
 };
 
-export const EMBER_THEME: ThemeDefinition = {
+const EMBER_THEME: ThemeDefinition = {
   id: "ember",
   label: "Ember",
   appearance: "light",
@@ -783,7 +956,7 @@ export const EMBER_THEME: ThemeDefinition = {
   sidebarArtwork: true,
 };
 
-export const IRIS_THEME: ThemeDefinition = {
+const IRIS_THEME: ThemeDefinition = {
   id: "iris",
   label: "Iris",
   appearance: "light",
@@ -919,6 +1092,7 @@ export const IRIS_THEME: ThemeDefinition = {
 };
 
 export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
+  PRAXIS_THEME,
   T3_CHAT_THEME,
   GROVE_THEME,
   OCEAN_THEME,

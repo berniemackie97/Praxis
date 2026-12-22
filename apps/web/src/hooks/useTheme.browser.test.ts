@@ -41,11 +41,13 @@ describe("system appearance before the first subscriber", () => {
       const { mq, theme } = system;
       expect(document.documentElement.classList.contains("dark")).toBe(from);
 
+      expect(document.documentElement.dataset.themeId).toBe("praxis");
       mq.flip(to);
       const unsubscribe = theme.subscribeRenderedAppearance(() => {});
 
       expect(document.documentElement.classList.contains("dark")).toBe(to);
       expect(theme.getRenderedAppearance()).toBe(appearance);
+      expect(document.documentElement.dataset.themeId).toBe("praxis");
       unsubscribe();
     },
   );
