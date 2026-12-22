@@ -129,3 +129,14 @@ loop. Records describe decisions, not a chronological transcript.
   now exposes one typed method per operation, built from the same raw `call`
   the tests use, and thread ids flow into the helper protocol.
 - **Verification:** See [conformance.md](conformance.md).
+
+## 0010 - Hard-block sensitive apps at resolution
+
+- **Question:** Which sensitive targets can never be driven, whatever is approved?
+- **Decision:** Credential stores, the system authentication dialog and System
+  Settings are refused by bundle identifier in both `resolveApp` and `runningApp`,
+  before any AX read, screenshot, event or launch. The list is static and no approval
+  can lift it.
+- **Verification:** `swift test --package-path native/computer-use` -> 31/31.
+- **Next:** App-scope approval (session + persistent allowlist), per-action
+  approval, and the approval card.
