@@ -1,5 +1,9 @@
 # Product usage data and diagnostics
 
+> **Praxis**: telemetry is Off. The published builds have no address to send usage events to, so Settings shows
+> **Off** and the levels below apply only if you set `T3CODE_TELEMETRY_HOST` on your own server. See
+> [Legal and privacy](../praxis/legal.md#your-data).
+
 Choose **Off**, **Minimal** (the default), or **Full** for telemetry. Usage events do not include prompts, responses or file contents. You can include conversation text in an [agent feedback](#agent-feedback) report that you preview and approve.
 
 Change the level in **Settings → General → Privacy & telemetry** in the web and desktop apps. Settings lists a computer only when its level differs from this device. The mobile app has no level: the computer a phone is connected to sends the usage events, at that computer's level.
