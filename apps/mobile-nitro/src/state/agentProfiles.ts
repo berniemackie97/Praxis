@@ -13,6 +13,7 @@ import {
 } from "@t3tools/contracts";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";
+import { preferencesAtom } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 
 /** The one live agent-profile subscription every bot list in the Nitro client shares. */
@@ -23,12 +24,23 @@ export const agentProfilesUpdateCommand = createEnvironmentRpcCommand(connection
   tag: WS_METHODS.agentProfilesUpdate,
 });
 
-/** The bots a person can ask in this project; archived ones are left out. */
+export const agentProfilesGetCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:agent-profiles:get",
+  tag: WS_METHODS.agentProfilesGet,
+});
+
+export const agentProfilesCreateCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:agent-profiles:create",
+  tag: WS_METHODS.agentProfilesCreate,
+});
+
+/** The bots a person can ask in this project, or none while bots are off; archived ones are left out. */
 export function useProjectBots(
   environmentId: EnvironmentId | null,
   projectId: ProjectId | null | undefined,
 ): ReadonlyArray<AgentProfileSummary> {
-  const live = useAtomValue(agentProfileAtoms.profiles(environmentId));
+  const { botsEnabled } = useAtomValue(preferencesAtom);
+  const live = useAtomValue(agentProfileAtoms.profiles(botsEnabled ? environmentId : null));
   return agentProfileSummariesOf(live).filter(
     (profile) => profile.archivedAt == null && isAgentProfileEligibleInProject(profile, projectId),
   );

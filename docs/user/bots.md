@@ -5,34 +5,56 @@ conversation with a bot opens an ordinary thread that runs as that profile, and 
 copy of the profile from when it started, so editing the bot later never changes a live
 conversation. Start a fresh conversation to pick up the edit.
 
-Bots are optional. Ordinary threads work the same whether or not you use them.
+Bots are optional. Ordinary threads work the same whether or not you use them. To hide every bot,
+review, mention and companion, turn off **Use bots** in **Settings → Agent profiles**, or in
+**Settings → Agents → Bots** on mobile. Your threads, drafts and bots are kept and come back when you
+turn it on. The setting applies to the browser, app or phone you change it on.
 
 ## Ask a bot from a thread
 
-On web and desktop, the bot button beside the attach button appears once a bot is available in the
-current project. Pick a bot, then:
+Open the bots picker with the bot button beside the attach button, or with **+** → **Bots** on
+mobile. Pick a bot, then:
 
 - **Ask here** adds its mention to your draft. Sending the message shares the thread with the bot
   for one turn, and the thread's own agent also runs.
 - **New thread** opens a separate draft with that bot, without this thread's history.
 
-On mobile, the **+** button beside the message box has **Ask a bot** and **Ask for a review**.
+When you have no bots yet, preview a character and edit its job before you create it.
+You can also start from scratch with **Create bot**. On mobile, open **Create bot** to see
+the starter characters. Tap a character to play its gesture.
 
-You can also type `@` and the bot's name on any device. To hide the web and desktop button and the `@` suggestions, turn off
-**Bot picker in chat** in **Settings → Agent profiles**.
+You can also type `@` and the bot's name on any device. To hide only the web and desktop button and the `@` suggestions, turn off **Bot picker in
+chat** in **Settings → Agent profiles**.
 
 ## Reviews and rechecks
 
-Bots you asked in appear above the message box with what they are doing and the start of their
-answer. A bot asked for a review ends up as **Clear** or **Changes needed**. From there:
+After an agent changes files, open **Review changes**. Review all changes or pick a file to focus on.
+Choose a reviewer, or turn on **Second opinion** to have two bots answer separately. Edit the
+request before sending. Check the permissions beside each reviewer's name. A reviewer with write
+access can edit files, including files outside the selected focus.
 
-- **Draft fix** writes a request for the thread's agent into your message. Nothing is sent until
-  you send it.
+Each reviewer replies beneath your request. Expand **Evidence and activity** for details.
+You can act on a finding in the conversation.
+
+- **Draft fix** writes a request for the thread's agent into your message. Nothing is sent until you
+  send it. Whatever you had written is kept: **Restore my earlier draft** brings it back and puts the
+  fix aside, and **Resume fix** returns to it.
 - **Recheck** asks the same bot to look again. **Changes needed** stays until it does, or until you
-  dismiss it. Other answers leave with your next message.
-- **Remember** saves a rule for the project, written by you, that its agents can recall. The bot's
-  answer is kept with the rule as its source. Remove rules in **Settings → Memory**.
-- **Open** shows the bot's own thread.
+  dismiss it. If you disagree with a recheck that passed, **Reopen** asks it once more.
+  Earlier replies stay with the messages that invited the bot.
+- **Stop** ends a review that is still running, and **Try again** repeats one that failed or was
+  stopped.
+- **Remember rule** saves a rule for the project, written by you, that its agents can recall. The
+  bot's answer is kept with the rule as its source. Remove rules in **Settings → Memory**.
+  Project memory can only be changed in the desktop app on the computer that runs it, so other
+  browsers and phones don't show this action.
+- **Open thread** shows the bot's own thread.
+
+## Bots waiting for you
+
+When a bot you asked needs an answer, didn't finish, or finished while you were away, a line above
+your thread list says so. Select it to go to the next one, or expand it to see each bot, try a failed
+one again, or clear it. Clearing the last one removes the line.
 
 ## Bot companion
 
@@ -57,17 +79,19 @@ the hint.
 Mention a bot in a message with `@` and its name to call it into the current turn as a delegated
 helper. The helper runs with the same limits as the thread that called it.
 
-## Appearance
+## Appearance and role
 
-Each bot has a character, color, accessory and reaction. Change them with the palette button in the
-bot picker or in **Settings → Agent profiles**, or under the bot in the mobile **Bots** list. On web
-and desktop, select a bot's portrait to play its reaction.
+Open **Edit bot** from the picker, **Settings → Agent profiles**, or the mobile **Bots** list. Nothing is
+saved until you apply it, and you can switch between **Current** and **Preview** to compare.
 
-A bot can also change its own look: ask it to in a conversation with it. It cannot change another
-bot's.
+- **Customize** changes the character, color, accessory and reaction.
+- **Design** offers ready-made looks, and can ask the bot to choose its own look in a new thread. To
+  use a design from another model, open **Use a design from any model**, copy the brief, and paste the
+  JSON it answers with.
+- **Role** changes the bot's name, role, description and instructions.
 
-To let another model design a look, ask it for JSON that uses the names shown in the editor, then paste it
-under **Preview a design from a model**. Nothing is saved until you select **Apply look**.
+Select a bot on its stage to play its reaction. A bot can change its own look in a conversation with
+it, but not another bot's.
 
 ## Projects
 

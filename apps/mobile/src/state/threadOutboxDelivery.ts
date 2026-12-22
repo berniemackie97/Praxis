@@ -51,6 +51,7 @@ import {
 } from "./acknowledged-thread-messages";
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
 import { readAgentProfiles } from "./agentProfiles";
+import { readBotsEnabled } from "./botPreferences";
 import { appAtomRegistry } from "./atom-registry";
 import { restoredNewTaskDraftKey } from "./new-task-draft-key";
 import {
@@ -1041,6 +1042,7 @@ export function createThreadOutboxDelivery(): {
     const { text, ...callIns } = prepareBotCallIns(
       queuedMessage.text,
       readAgentProfiles(queuedMessage.environmentId),
+      readBotsEnabled(),
     );
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
@@ -1238,6 +1240,7 @@ export function createThreadOutboxDelivery(): {
     const { text, ...callIns } = prepareBotCallIns(
       trimMessageText(queuedMessage.text),
       readAgentProfiles(queuedMessage.environmentId),
+      readBotsEnabled(),
     );
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,

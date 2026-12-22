@@ -1,0 +1,384 @@
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import {
+  botCallInProfileIds,
+  matchComposerBotItems,
+} from "@t3tools/client-runtime/state/bot-call-ins";
+import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
+import { botRequestDraft } from "@t3tools/client-runtime/state/bot-reviews";
+import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
+import {
+  BOT_CALL_IN_MAX,
+  isAgentProfileEligibleInProject,
+  type AgentProfileId,
+  type AgentProfileSummary,
+  type EnvironmentId,
+  type ProjectId,
+  type RuntimeMode,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
+import { T3UIKit } from "app-t3uikit";
+import { Atom } from "effect/reactivity";
+import { msg } from "gt-i18n";
+import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";
+import { useState } from "react";
+
+import { m as mNow, useMessages } from "../../i18n/messages.ts";
+import { openNewChatWithDraft } from "../../navigation/rootNavigation.ts";
+import {
+  agentProfileAtoms,
+  agentProfilesCreateCommand,
+  agentProfilesUpdateCommand,
+} from "../../state/agentProfiles.ts";
+import { setComposerDraftText } from "../../state/composerDrafts.ts";
+import { beginNewChatWithBot } from "../../state/newChat.ts";
+import { appAtomRegistry } from "../../state/registry.ts";
+import { BotPortrait } from "../../ui/BotPortrait.tsx";
+import { Button } from "../../ui/Button.tsx";
+import { Pressable } from "../../ui/Pressable.tsx";
+import { useTheme } from "../../ui/theme.ts";
+import { useThreadPicks } from "../modelPicker/ModelPicker.tsx";
+import { BotBackRow, BotNote, BotPage, BotTextField } from "./BotPage.tsx";
+import { BotReviewForm, useBotDetail } from "./BotReviewForm.tsx";
+import { BotStage } from "./BotStage.tsx";
+import { BotCreateForm, BotStudio } from "./BotStudio.tsx";
+
+type BotsView =
+  | { readonly name: "bots" }
+  | { readonly name: "create" }
+  | { readonly name: "review"; readonly reviewer?: AgentProfileId }
+  | { readonly name: "edit"; readonly profileId: AgentProfileId };
+
+interface SheetInput {
+  readonly view: BotsView;
+  readonly environmentId: EnvironmentId;
+  /** Where a new thread with a bot starts; null lets the person choose. */
+  readonly projectId: ProjectId | null;
+  /** The thread whose composer takes a request, and how it takes one. */
+  readonly thread?: {
+    readonly ref: ScopedThreadRef;
+    /** The bots its draft already names. */
+    readonly draft: string;
+    readonly insert: (text: string) => void;
+  };
+  readonly fileCount?: number;
+  readonly files?: readonly string[];
+}
+interface SheetTarget extends SheetInput {
+  readonly session: number;
+}
+
+const sheetTargetAtom = Atom.make<SheetTarget | null>(null).pipe(Atom.keepAlive);
+let sheet: ViewController | undefined;
+let native: T3UIKit | undefined;
+let sessions = 0;
+const uikit = () => (native ??= new T3UIKit());
+
+const VIEW_TITLE: Record<BotsView["name"], string> = {
+  bots: msg("Bots"),
+  create: msg("Create bot"),
+  review: msg("Review changes"),
+  edit: msg("Edit bot"),
+};
+
+/** apps/mobile's BotsSheet: picks a bot for a thread, changes it, or asks for a review. */
+export function openBotsSheet(input: SheetInput): void {
+  const target = { ...input, session: ++sessions };
+  appAtomRegistry.set(sheetTargetAtom, target);
+  if (sheet === undefined) {
+    sheet = new ViewController();
+    renderRoot(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <SheetHost />
+      </RegistryContext.Provider>,
+      sheet,
+    );
+  }
+  uikit().presentSheet(
+    sheet,
+    mNow(VIEW_TITLE[input.view.name]),
+    "",
+    () => {},
+    () => {
+      if (appAtomRegistry.get(sheetTargetAtom)?.session === target.session) {
+        appAtomRegistry.set(sheetTargetAtom, null);
+      }
+    },
+  );
+}
+
+function closeSheet(): void {
+  appAtomRegistry.set(sheetTargetAtom, null);
+  uikit().dismissSheet();
+}
+
+function SheetHost() {
+  const target = useAtomValue(sheetTargetAtom);
+  return target === null ? null : <SheetContent key={target.session} target={target} />;
+}
+
+function SheetContent(props: { readonly target: SheetTarget }) {
+  const { environmentId, projectId, thread, fileCount, view: first } = props.target;
+  const m = useMessages();
+  const live = useAtomValue(agentProfileAtoms.profiles(environmentId));
+  const { runtimeMode } = useThreadPicks(thread?.ref ?? null);
+  const [view, setView] = useState(first);
+  const [selected, setSelected] = useState<AgentProfileId>();
+  const all = agentProfileSummariesOf(live);
+  const profiles = all.filter(
+    (profile) => profile.archivedAt == null && isAgentProfileEligibleInProject(profile, projectId),
+  );
+  // Settings edits a bot of any project.
+  const editing =
+    view.name === "edit" ? all.find((profile) => profile.id === view.profileId) : undefined;
+  const nested = view !== first;
+  const toPicker = () => setView(first.name === "bots" ? first : { name: "bots" });
+  const backRow = (title: string) =>
+    nested ? <BotBackRow key="back" title={title} onPress={toPicker} /> : null;
+  const insert = (text: string) => {
+    closeSheet();
+    thread?.insert(text);
+  };
+  const start = (bot: AgentProfileSummary, prompt = "") => {
+    closeSheet();
+    const draft = beginNewChatWithBot({
+      environmentId,
+      projectId,
+      agentProfileId: bot.id,
+      modelPreference: bot.modelPreference,
+    });
+    if (prompt !== "") setComposerDraftText(`${environmentId}:${draft.threadId}`, prompt);
+    openNewChatWithDraft();
+  };
+
+  if (view.name === "create") {
+    return (
+      <BotCreateForm
+        projectId={projectId}
+        environmentId={environmentId}
+        back={backRow(m(msg("Create bot")))}
+        onCreated={(profileId) => {
+          if (nested) {
+            setSelected(profileId);
+            toPicker();
+          } else setView({ name: "edit", profileId });
+        }}
+      />
+    );
+  }
+  if (view.name === "review") {
+    return (
+      <BotReviewForm
+        files={props.target.files}
+        profiles={profiles}
+        {...(view.reviewer === undefined ? {} : { reviewer: view.reviewer })}
+        {...(fileCount === undefined ? {} : { fileCount })}
+        runtimeMode={runtimeMode}
+        back={backRow(m(msg("Review changes")))}
+        insert={insert}
+      />
+    );
+  }
+  if (editing !== undefined) {
+    return (
+      <BotStudio
+        key={editing.id}
+        profile={editing}
+        environmentId={environmentId}
+        back={first.name === "bots" ? backRow(m(msg`Edit ${{ name: editing.name }}`)) : null}
+        onClose={first.name === "bots" ? toPicker : closeSheet}
+        onAskBot={(prompt) => start(editing, prompt)}
+      />
+    );
+  }
+  // Only a thread has a composer to ask into; Settings opens one bot.
+  if (thread === undefined) return null;
+  return (
+    <Picker
+      profiles={profiles}
+      environmentId={environmentId}
+      runtimeMode={runtimeMode}
+      invited={botCallInProfileIds(thread.draft)}
+      selected={selected}
+      onSelect={setSelected}
+      onOpen={setView}
+      onAsk={(bot) => insert(botRequestDraft(bot.id))}
+      onStart={start}
+    />
+  );
+}
+
+const SEARCH_FROM = 5;
+
+function Picker(props: {
+  readonly profiles: ReadonlyArray<AgentProfileSummary>;
+  readonly environmentId: EnvironmentId;
+  readonly runtimeMode: RuntimeMode;
+  readonly invited: ReadonlyArray<AgentProfileId>;
+  readonly selected: AgentProfileId | undefined;
+  readonly onSelect: (profileId: AgentProfileId) => void;
+  readonly onOpen: (view: BotsView) => void;
+  readonly onAsk: (bot: AgentProfileSummary) => void;
+  readonly onStart: (bot: AgentProfileSummary) => void;
+}) {
+  const { profiles, environmentId, invited, onOpen } = props;
+  const theme = useTheme();
+  const m = useMessages();
+  const detail = useBotDetail(props.runtimeMode);
+  const canEdit = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
+  const canCreate = useAtomValue(agentProfilesCreateCommand.permissionAtom(environmentId));
+  const [query, setQuery] = useState("");
+  const byId = new Map(profiles.map((profile) => [profile.id, profile]));
+  const matches = matchComposerBotItems({ profiles, query, limit: profiles.length }).flatMap(
+    (item) => byId.get(item.profileId) ?? [],
+  );
+  const bot = matches.find((profile) => profile.id === props.selected) ?? matches[0];
+  const { role, about } = botRole(bot?.description);
+  const create = canCreate ? (
+    <Button
+      compact
+      tone="text"
+      icon="plus"
+      label={m(msg("Create bot"))}
+      onPress={() => onOpen({ name: "create" })}
+    />
+  ) : null;
+  return (
+    <BotPage
+      footer={
+        bot === undefined ? (
+          create
+        ) : (
+          <>
+            <Button
+              tone="primary"
+              fullWidth
+              disabled={invited.includes(bot.id) || invited.length >= BOT_CALL_IN_MAX}
+              label={
+                invited.includes(bot.id)
+                  ? m(msg("In draft"))
+                  : invited.length > 0
+                    ? m(msg("Add another bot"))
+                    : m(msg("Ask here"))
+              }
+              onPress={() => props.onAsk(bot)}
+            />
+            <View layout={{ flexDirection: "row", justifyContent: "center" }}>
+              <Button
+                compact
+                tone="text"
+                label={m(msg("Review changes"))}
+                onPress={() => onOpen({ name: "review", reviewer: bot.id })}
+              />
+              <Button
+                compact
+                tone="text"
+                label={m(msg("New thread"))}
+                onPress={() => props.onStart(bot)}
+              />
+            </View>
+          </>
+        )
+      }
+    >
+      {profiles.length >= SEARCH_FROM ? (
+        <BotTextField
+          key="search"
+          defaultValue={query}
+          placeholder={m(msg("Search names or responsibilities"))}
+          maxLength={80}
+          onChange={setQuery}
+        />
+      ) : null}
+      {bot === undefined ? (
+        <BotNote key="empty">
+          {profiles.length === 0 ? m(msg("No bots yet")) : m(msg("No matching bots"))}
+        </BotNote>
+      ) : (
+        <>
+          {matches.length > 1 ? (
+            <View key="bots" layout={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
+              {matches.map((profile) => (
+                <Pressable
+                  key={profile.id}
+                  onPress={() => props.onSelect(profile.id)}
+                  layout={{
+                    width: 76,
+                    alignItems: "center",
+                    gap: 4,
+                    paddingTop: 8,
+                    paddingBottom: 8,
+                  }}
+                  style={{
+                    background: profile.id === bot.id ? theme.subtle : undefined,
+                    cornerRadius: 16,
+                  }}
+                >
+                  <BotPortrait id={profile.id} appearance={profile.appearance} size={44} />
+                  <Text fontSize={12} color={theme.foreground} numberOfLines={1}>
+                    {profile.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <BotStage key="stage" look={botAppearance(bot)} />
+          <View key="about" layout={{ gap: 4 }}>
+            <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Text
+                fontSize={18}
+                fontWeight="bold"
+                color={theme.foreground}
+                numberOfLines={1}
+                layout={{ flexShrink: 1 }}
+              >
+                {bot.name}
+              </Text>
+              {role === null ? null : (
+                <View
+                  layout={{
+                    flexShrink: 1,
+                    paddingLeft: 10,
+                    paddingRight: 10,
+                    paddingTop: 4,
+                    paddingBottom: 4,
+                  }}
+                  style={{ background: theme.subtle, cornerRadius: 12 }}
+                >
+                  <Text fontSize={12} color={theme.muted} numberOfLines={1}>
+                    {role}
+                  </Text>
+                </View>
+              )}
+            </View>
+            {about === "" ? null : (
+              <Text fontSize={14} color={theme.foreground} numberOfLines={0}>
+                {about}
+              </Text>
+            )}
+            <BotNote>{detail(bot)}</BotNote>
+          </View>
+          <View key="manage" layout={{ flexDirection: "row", flexWrap: "wrap", marginLeft: -20 }}>
+            {canEdit ? (
+              <Button
+                compact
+                tone="text"
+                icon="pencil"
+                label={m(msg("Edit bot"))}
+                onPress={() => onOpen({ name: "edit", profileId: bot.id })}
+              />
+            ) : null}
+            {create}
+          </View>
+          <BotNote key="note">
+            {m(
+              msg(
+                "Ask here shares this thread for one turn, and your current agent also runs. You can edit before sending. New thread starts without this history.",
+              ),
+            )}
+          </BotNote>
+        </>
+      )}
+    </BotPage>
+  );
+}

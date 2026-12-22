@@ -1,3 +1,4 @@
+import { BotReplies, BotAuthor } from "./ThreadBotReviews";
 import { useAtomValue } from "@effect/atom-react";
 import {
   linkPastedSecretReferences,
@@ -2177,6 +2178,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       )}
       {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
     >
+      <BotAuthor />
       {renderedText.trim().length > 0 ? (
         <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
           <AssistantMarkdownContent
@@ -3051,6 +3053,7 @@ function renderFeedEntry(
               ) : null}
             </View>
           ) : null}
+          <BotReplies messageId={message.id} />
         </Animated.View>
       );
     }

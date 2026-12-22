@@ -2,6 +2,7 @@ import {
   DEFAULT_THREAD_SWIPES,
   ThreadSwipePreferences,
 } from "@t3tools/client-runtime/state/thread-list";
+import { BotFixDrafts } from "@t3tools/client-runtime/state/bot-fix-draft";
 import { HostPressureDismissal } from "@t3tools/client-runtime/host-pressure-dismissals";
 import {
   PullRequestListControls,
@@ -314,6 +315,11 @@ const Preferences = Schema.Struct({
   /** Fill usage limit bars from 0% to 100% used instead of draining remaining allowance. */
   usageLimitsShowUsed: Schema.Boolean,
   /** A draggable bot over the open thread. */
+  /** Off hides every bot surface and leaves threads and drafts alone. */
+  botsEnabled: Schema.Boolean,
+  /** Bot work already looked at, so its strip stays gone. */
+  clearedBotAttention: Schema.Array(Schema.String),
+  botFixDrafts: BotFixDrafts,
   botCompanionEnabled: Schema.Boolean,
   botCompanionPosition: BotCompanionPosition,
   dismissedBotReviews: Schema.Array(Schema.String),
@@ -373,6 +379,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   resizeImageAttachments: true,
   openThreadsAtLastUserMessage: false,
   usageLimitsShowUsed: false,
+  botsEnabled: true,
+  clearedBotAttention: [],
+  botFixDrafts: {},
   botCompanionEnabled: false,
   botCompanionPosition: { x: 1, y: 1 },
   dismissedBotReviews: [],
@@ -626,6 +635,12 @@ export function decodePreferences(raw: string | undefined): Preferences {
       record.usageLimitsShowUsed,
       DEFAULT_PREFERENCES.usageLimitsShowUsed,
     ),
+    botsEnabled: boolOr(record.botsEnabled, DEFAULT_PREFERENCES.botsEnabled),
+    clearedBotAttention: stringArrayOr(
+      record.clearedBotAttention,
+      DEFAULT_PREFERENCES.clearedBotAttention,
+    ),
+    botFixDrafts: fieldOr(BotFixDrafts, record.botFixDrafts, DEFAULT_PREFERENCES.botFixDrafts),
     botCompanionEnabled: boolOr(
       record.botCompanionEnabled,
       DEFAULT_PREFERENCES.botCompanionEnabled,

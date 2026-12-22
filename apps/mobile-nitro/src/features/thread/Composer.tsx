@@ -1,8 +1,7 @@
-import {
-  appendToDraft,
-  BOT_REVIEW_REQUEST,
-  botRequestDraft,
-} from "@t3tools/client-runtime/state/bot-reviews";
+import { BotStage } from "../bots/BotStage.tsx";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { invitedBots } from "@t3tools/client-runtime/state/bot-call-ins";
+import { appendToDraft } from "@t3tools/client-runtime/state/bot-reviews";
 import { useProjectBots } from "../../state/agentProfiles.ts";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -170,6 +169,7 @@ import { showAlert } from "../../ui/uikit.ts";
 import { openAttachment } from "../files/openAttachment.ts";
 import { AttachButton, AttachmentStrip, CompactAttachments } from "./AttachmentStrip.tsx";
 import { confirmSecurePaste, storePastedKeys } from "./composerSecret.ts";
+import { openBotsSheet } from "../bots/BotsSheet.tsx";
 import { openComposerSecretSheet } from "./ComposerSecretSheet.tsx";
 import { fillPendingSecretRequest } from "./AgentRequestCards.tsx";
 import {
@@ -714,6 +714,7 @@ export const Composer = memo(function Composer(props: {
       ),
     [picks.options],
   );
+  const { botsEnabled } = useAtomValue(preferencesAtom);
   const bots = useProjectBots(props.threadRef.environmentId, picks.projectId);
   const botNames = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots]);
   const locale = useFormattingLocale();
@@ -1689,22 +1690,38 @@ export const Composer = memo(function Composer(props: {
     }
   };
 
+  // The sheet outlives renders, and a bot made in it needs its name on the inserted chip.
+  const insertBotRequest = useRef((_text: string) => {});
+  useLayoutEffect(() => {
+    insertBotRequest.current = (text) => {
+      replaceDraft(appendToDraft(draftRef.current, text));
+      editor.current?.focus();
+    };
+  });
   const attachButton = (
     <AttachButton
       size={BUTTON}
       enabled={editable}
       supportsFiles={supportsFiles}
       {...(canAddSecret ? { onAddSecret: addSecret } : {})}
-      bots={bots}
-      onAskBot={(profileId, review) => {
-        replaceDraft(
-          appendToDraft(
-            draftRef.current,
-            botRequestDraft(profileId, review ? m(BOT_REVIEW_REQUEST) : ""),
-          ),
-        );
-        editor.current?.focus();
-      }}
+      {...(botsEnabled
+        ? {
+            bots: {
+              canReview: bots.length > 0 && props.run !== undefined,
+              onOpen: (entry: "bots" | "review") =>
+                openBotsSheet({
+                  view: { name: entry },
+                  environmentId,
+                  projectId: picks.projectId,
+                  thread: {
+                    ref: props.threadRef,
+                    draft: draftRef.current,
+                    insert: (text) => insertBotRequest.current(text),
+                  },
+                }),
+            },
+          }
+        : {})}
       onPick={(source) =>
         void pickDraftAttachments({
           key: draftKey,
@@ -1889,6 +1906,30 @@ export const Composer = memo(function Composer(props: {
           </Pressable>
         </View>
       )}
+      {botsEnabled && draft.includes("@")
+        ? invitedBots(draft, bots).map((profile) => (
+            <View
+              key={profile.id}
+              layout={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                paddingLeft: 12,
+                paddingRight: 12,
+              }}
+            >
+              <BotStage inline look={botAppearance(profile)} />
+              <View layout={{ flex: 1 }}>
+                <Text fontWeight="medium" color={theme.foreground} numberOfLines={1}>
+                  @{profile.name}
+                </Text>
+                <Text fontSize={12} color={theme.muted}>
+                  {m(msg("One turn · Shares this thread"))}
+                </Text>
+              </View>
+            </View>
+          ))
+        : null}
       {advisory ? (
         <Text
           fontSize={12}

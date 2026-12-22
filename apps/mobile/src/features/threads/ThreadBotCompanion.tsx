@@ -1,9 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { botAppearance, botMotion, botPoseAt } from "@t3tools/client-runtime/state/bot-appearance";
+import { botAppearance, botMotion } from "@t3tools/client-runtime/state/bot-appearance";
 import {
   BOT_COMPANION_MOOD_LABEL,
   botCompanion,
   botReviews,
+  lastSentAt,
   clampCompanion,
   type BotCompanionMood,
   type CompanionPosition,
@@ -15,26 +16,20 @@ import type {
   ProjectId,
   ScopedThreadRef,
 } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef } from "react";
 import { View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, {
-  Easing,
-  runOnJS,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
 import { BotPortrait } from "../../components/BotPortrait";
 import { cn } from "../../lib/cn";
 import { useProjectBots } from "../../state/agentProfiles";
-import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useBotPreferences } from "../../state/botPreferences";
+import { saveMobilePreferences } from "../../state/preferences";
 import { childThreadApprovalsAtom } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useBotMotion } from "../bots/useBotMotion";
 
 const SIZE = 64;
 const EDGE = 8;
@@ -42,7 +37,7 @@ const STEP = 0.2;
 const CORNER: CompanionPosition = { x: 1, y: 1 };
 
 interface ThreadCompanionProps {
-  readonly projection: Pick<ThreadStructure, "runs" | "subagents"> | null;
+  readonly projection: Pick<ThreadStructure, "runs" | "messages" | "subagents"> | null;
   readonly threadRef: ScopedThreadRef;
   readonly projectId: ProjectId | null;
   readonly threadProfileId: AgentProfileId | null;
@@ -55,11 +50,9 @@ interface ThreadCompanionProps {
 
 /** An optional bot that sits over the conversation; drag it anywhere, tap it to play. */
 export function ThreadBotCompanion(props: ThreadCompanionProps) {
-  const preferences = useAtomValue(mobilePreferencesAtom);
-  if (!AsyncResult.isSuccess(preferences) || preferences.value.botCompanionEnabled !== true) {
-    return null;
-  }
-  return <Companion {...props} saved={preferences.value.botCompanionPosition ?? CORNER} />;
+  const preferences = useBotPreferences();
+  if (preferences?.botCompanionEnabled !== true || preferences.botsEnabled === false) return null;
+  return <Companion {...props} saved={preferences.botCompanionPosition ?? CORNER} />;
 }
 
 function Companion(props: ThreadCompanionProps & { readonly saved: CompanionPosition }) {
@@ -69,6 +62,7 @@ function Companion(props: ThreadCompanionProps & { readonly saved: CompanionPosi
     profiles,
     threadProfileId: props.threadProfileId,
     reviews: botReviews(props.projection),
+    sentAt: lastSentAt(props.projection),
     needsYou: props.needsYou || childApprovals.length > 0,
     working: props.working,
   });
@@ -92,19 +86,13 @@ function BotCompanion(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const reduceMotion = useReducedMotion();
   const savePreferences = useAtomCommand(saveMobilePreferences);
-  const { poses, duration } = botMotion(botAppearance(props.profile).gesture);
+  const motion = useBotMotion();
   const free = useSharedValue({ width: 0, height: 0 });
   const position = useSharedValue(clampCompanion(props.saved));
   const start = useSharedValue(position.get());
-  const progress = useSharedValue(1);
 
-  const play = () => {
-    if (reduceMotion) return;
-    progress.set(0);
-    progress.set(withTiming(1, { duration, easing: Easing.linear }));
-  };
+  const play = () => void motion.play(botMotion(botAppearance(props.profile).gesture));
   const save = (next: CompanionPosition) => void savePreferences({ botCompanionPosition: next });
   const move = (x: number, y: number) => {
     const from = position.get();
@@ -151,18 +139,6 @@ function BotCompanion(props: {
       { translateY: position.get().y * free.get().height },
     ],
   }));
-  const posed = useAnimatedStyle(() => {
-    const pose = botPoseAt(poses, progress.get());
-    return {
-      transform: [
-        { translateX: pose.x },
-        { translateY: pose.y },
-        { rotate: `${pose.rotate}deg` },
-        { scaleX: pose.scaleX },
-        { scaleY: pose.scaleY },
-      ],
-    };
-  });
   return (
     <View
       pointerEvents="box-none"
@@ -202,7 +178,7 @@ function BotCompanion(props: {
           className="items-center justify-center"
           style={[{ width: SIZE, height: SIZE }, placed]}
         >
-          <Animated.View style={posed}>
+          <Animated.View style={motion.style}>
             <BotPortrait
               id={props.profile.id}
               appearance={props.profile.appearance}

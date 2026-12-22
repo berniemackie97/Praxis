@@ -143,7 +143,8 @@ import { usePersonalProject } from "../hooks/usePersonalProject";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
-import { useAgentProfilesList } from "../agentProfiles/useAgentProfilesList";
+import { useBotsEnabled } from "../agentProfiles/botPreferences";
+import { useOfferedBots } from "../agentProfiles/useAgentProfilesList";
 import {
   botConversationThread,
   botLaunchProjectId,
@@ -588,7 +589,8 @@ function OpenCommandPaletteDialog(props: {
   });
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const paletteBots = sidebarBots(useAgentProfilesList(primaryEnvironmentId));
+  const paletteBots = sidebarBots(useOfferedBots(primaryEnvironmentId));
+  const [botsEnabled] = useBotsEnabled();
   const paletteThreads = useQuietThreadShells();
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
@@ -1671,7 +1673,7 @@ function OpenCommandPaletteDialog(props: {
               : scopeProjectRef(project.environmentId, project.id);
           })();
 
-  if (primaryEnvironmentId !== null && botProjectRef !== null) {
+  if (botsEnabled && primaryEnvironmentId !== null && botProjectRef !== null) {
     if (paletteBots.length > 0) {
       actionItems.push({
         kind: "submenu",

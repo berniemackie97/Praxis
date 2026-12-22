@@ -66,6 +66,7 @@ const harness = vi.hoisted(() => ({
 }));
 
 vi.mock("./agentProfiles", () => ({ readAgentProfiles: () => [] }));
+vi.mock("./botPreferences", () => ({ readBotsEnabled: () => true }));
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 
 vi.mock("expo-file-system", () => ({

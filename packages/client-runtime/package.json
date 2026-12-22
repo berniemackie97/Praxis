@@ -312,6 +312,14 @@
       "types": "./src/state/botAppearance.ts",
       "default": "./src/state/botAppearance.ts"
     },
+    "./state/bot-attention": {
+      "types": "./src/state/botAttention.ts",
+      "default": "./src/state/botAttention.ts"
+    },
+    "./state/bot-fix-draft": {
+      "types": "./src/state/botFixDraft.ts",
+      "default": "./src/state/botFixDraft.ts"
+    },
     "./state/bot-call-ins": {
       "types": "./src/state/botCallIns.ts",
       "default": "./src/state/botCallIns.ts"

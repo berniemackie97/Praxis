@@ -172,7 +172,8 @@ import { threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
 import { useAgentProfilesList } from "../agentProfiles/useAgentProfilesList";
 import { botLaunchProjectId } from "@t3tools/client-runtime/state/bot-conversations";
-import { useBotRoster } from "../agentProfiles/botPreferences";
+import { useBotRoster, useBotsEnabled } from "../agentProfiles/botPreferences";
+import { SidebarBotAttention } from "../agentProfiles/SidebarBotAttention";
 import { SidebarBots } from "../agentProfiles/SidebarBots";
 import { useThreadSearch } from "../state/queries";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -1117,8 +1118,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Row callbacks capture only the handler; the rest of the context changes with the route.
   const { handleNewThread } = newThreadContext;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const [showBotRoster] = useBotRoster();
-  const agentProfiles = useAgentProfilesList(showBotRoster ? primaryEnvironmentId : null);
+  const [botsEnabled] = useBotsEnabled();
+  const [botRoster] = useBotRoster();
+  const showBotRoster = botsEnabled && botRoster;
+  const agentProfiles = useAgentProfilesList(botsEnabled ? primaryEnvironmentId : null);
   const clearSelection = useThreadSelectionStore((s) => s.clearSelection);
   const toggleThreadSelection = useThreadSelectionStore((s) => s.toggleThread);
   const rangeSelectTo = useThreadSelectionStore((s) => s.rangeSelectTo);
@@ -4088,6 +4091,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 <T>No threads yet</T>
               )}
             </div>
+          ) : null}
+          {showThreadList && botsEnabled ? (
+            <SidebarBotAttention
+              threads={allThreads}
+              profiles={agentProfiles}
+              onOpenThread={navigateToThread}
+            />
           ) : null}
           {showThreadList && showBotRoster ? (
             <SidebarBots

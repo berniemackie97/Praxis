@@ -1,4 +1,4 @@
-import { botAppearance, cycleBotAppearance, botPortrait } from "./botAppearance.ts";
+import { botAppearance } from "./botAppearance.ts";
 import {
   AgentProfileId,
   EnvironmentId,
@@ -330,7 +330,6 @@ describe("bot identity", () => {
     const fern = profile(iris, "Fern");
     const look = botAppearance(fern);
     expect(botAppearance(profile(iris, "Renamed"))).toEqual(look);
-    expect(botPortrait(look)).not.toBe(botPortrait(cycleBotAppearance(look, "character")));
     expect(botColorIndex(iris, 18)).toBe(botColorIndex(iris, 18));
     expect(botColorIndex(iris, 18)).toBeGreaterThanOrEqual(0);
     expect(botColorIndex(iris, 18)).toBeLessThan(18);

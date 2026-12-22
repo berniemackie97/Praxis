@@ -424,6 +424,7 @@ export function sendMessage(
   const { text, ...callIns } = prepareBotCallIns(
     input.text,
     readAgentProfiles(input.environmentId),
+    readPreferences().botsEnabled,
   );
   const send = () =>
     runAtomCommand(appAtomRegistry, threadEnvironment.startTurn, {

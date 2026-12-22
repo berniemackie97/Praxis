@@ -28,7 +28,7 @@ function botDescription(profile: AgentProfileSummary): string {
 }
 
 /** Bot mentions outside Markdown code: an example in a code sample is not a call-in. */
-function botCallInMentions(text: string): BotMention[] {
+export function botCallInMentions(text: string): BotMention[] {
   const code = markdownLinkExclusionRanges(text);
   const mentions = collectBotMentions(text);
   if (code.length === 0) return mentions;
@@ -40,6 +40,13 @@ function botCallInMentions(text: string): BotMention[] {
 /** One call-in per mentioned bot, in first-mention order. */
 export function botCallInProfileIds(text: string): AgentProfileId[] {
   return [...new Set(botCallInMentions(text).map((mention) => mention.profileId))];
+}
+
+export function invitedBots(text: string, profiles: ReadonlyArray<AgentProfileSummary>) {
+  if (!text.includes("@")) return [];
+  return botCallInProfileIds(text).flatMap(
+    (id) => profiles.find((profile) => profile.id === id) ?? [],
+  );
 }
 
 /**
@@ -108,13 +115,18 @@ export function matchComposerBotItems(input: {
     }));
 }
 
-/** What a message sends: the text the thread's agent reads, and the bots the server calls in. */
+/**
+ * What a message sends: the text the thread's agent reads, and the bots the server calls in.
+ * With Bots off a mention left in a draft is only a name.
+ */
 export function prepareBotCallIns(
   text: string,
   profiles: ReadonlyArray<Pick<AgentProfileSummary, "id" | "name">>,
+  enabled = true,
 ): { readonly text: string; readonly botCallIns?: ReadonlyArray<AgentProfileId> } {
   const botCallIns = botCallInProfileIds(text).slice(0, BOT_CALL_IN_MAX);
   if (botCallIns.length === 0) return { text };
   const names = new Map(profiles.map((profile) => [profile.id, profile.name]));
-  return { text: parentTextForBotCallIns(text, (id) => names.get(id)), botCallIns };
+  const parentText = parentTextForBotCallIns(text, (id) => names.get(id));
+  return enabled ? { text: parentText, botCallIns } : { text: parentText };
 }

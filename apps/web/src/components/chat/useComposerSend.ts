@@ -1,3 +1,4 @@
+import { departInvitedBots } from "~/agentProfiles/botFlights";
 import * as Equal from "effect/Equal";
 import { type M, useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -116,6 +117,7 @@ import {
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { agentProfilesCreateCommand } from "../../state/agentProfiles";
 import { useAgentProfilesList } from "~/agentProfiles/useAgentProfilesList";
+import { useBotsEnabled } from "~/agentProfiles/botPreferences";
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
 import { botLaunchAfterCreate, planBotSend } from "../../agentProfiles/botDraftSend";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -353,6 +355,7 @@ interface ComposerSendInput {
 export function useComposerSend(input: ComposerSendInput) {
   const m = useStableCallback(useMessages());
   const botProfiles = useAgentProfilesList(input.environmentId);
+  const [botsEnabled] = useBotsEnabled();
   const {
     environmentId,
     routeThreadKey,
@@ -1239,7 +1242,9 @@ export function useComposerSend(input: ComposerSendInput) {
     const { text: parentMessageText, botCallIns } = prepareBotCallIns(
       messageTextForSend,
       botProfiles,
+      botsEnabled,
     );
+    if (botCallIns?.length) departInvitedBots(routeThreadKey, botCallIns);
     const outgoingMessageText = formatOutgoingPrompt({
       provider: ctxSelectedProvider,
       model: ctxSelectedModel,

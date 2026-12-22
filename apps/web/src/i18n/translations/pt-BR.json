@@ -3210,6 +3210,40 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' excede o limite de anexo de ", ["size"], "."],
+  "c88e416e195a76ea": "Pesquisa",
+  "2fac243f856980a5": "Confere as hipóteses na fonte e aponta lacunas nas evidências.",
+  "32f47ed89434ad8f": "Design",
+  "e002d134b0d20b74": "Percorre a interação e identifica estados confusos.",
+  "80eea8bf570080ab": "Revisão",
+  "ba12ffd6eb0ae2b7": "Encontra casos extremos e sugere um teste para cada um.",
+  "45a10661e5110c3a": "Redação",
+  "73b9dcc98c38af05": "Transforma mudanças técnicas em notas de versão claras e concisas.",
+  "5966573b38ef7f32": "Guia de trilha",
+  "d11941faa1c53e04": "Turno da noite",
+  "1ce61e57cc47b784": "Devaneio",
+  "e8f788aa0668b804": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot precisa de você"],
+        "other": [["count"], " bots precisam de você"]
+      }
+    ]
+  ],
+  "dceb5b99f6e29773": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot terminou"],
+        "other": [["count"], " bots terminaram"]
+      }
+    ]
+  ],
+  "28555ec9ed1429cb": "Precisa de você",
+  "9fdb48755e45bced": "Não terminou",
+  "7c5d0fa56eac3ba0": "Terminou",
   "cc3d010d1b665183": "Orquestrador preferido",
   "eb4ad484128f1064": "Nunca orquestra",
   "2e14079611245fdb": "Pode orquestrar",
@@ -3232,6 +3266,20 @@
   "1706e713d6077b61": "Sem problemas",
   "a0889dd0d50e690d": "Respondeu",
   "19bfe9fa16eca54d": "Não terminou",
+  "37468ccb4b188d64": "Sua última tentativa não terminou. Tente de novo.",
+  "c976da83008f88d8": [
+    "Isto ainda não foi corrigido. Olhe de novo. Comece a resposta com \"",
+    ["clear"],
+    "\" ou \"",
+    ["changes"],
+    "\"."
+  ],
+  "dad63d86cd7ef70e": "Verificado",
+  "91e5a0aecc65f008": "Reaberto",
+  "981cc1a38d6c901a": "Parado",
+  "e8638cd5a42d6e8a": "Rascunhar correção",
+  "95859da36272e4b6": "Retomar correção",
+  "7de11cf2349b197c": "Verificar de novo",
   "cecc8775ffd2d28e": "precisa de você",
   "4a207d31bf7eb32e": "trabalhando",
   "2bf897115ab973a8": "concluído",
@@ -6394,6 +6442,7 @@
   "a7bcc4ed3e4e3383": "Esse tema do VS Code não tem a cor \"editor.background\", então não há base para criar uma paleta.",
   "d8c6ecae71665200": "Este projeto prepara os worktrees com um comando próprio, que ninguém aprovou como está escrito agora. Esta conexão não pode aprová-lo: aprove-o em um cliente que possa usar o terminal.",
   "10daa080e8af2b4c": "Não foi possível aprovar o comando de layout de worktree.",
+  "37fd58e0247d4c48": "Usar bots",
   "a8fe96557edf70f8": "Seletor de bots no chat",
   "1e8f8f72ebe572a3": "Mostrar bots na barra lateral",
   "35b0c26048706eed": "Bot companheiro",
@@ -6450,6 +6499,7 @@
   "94097f426322e936": "Aceitar",
   "ac3fff08b014545c": "Assuma o controle para responder.",
   "be1da3273ffdb5bd": "Tentar novamente",
+  "7f485d3cbfd284c9": "Limpar tudo",
   "4a29bb29589a92c0": "A conexão do navegador foi recusada.",
   "0f8bee1d8602ddf7": "Reconectar",
   "42ca532c7d78db39": "Não foi possível redimensionar a viewport do navegador",
@@ -6964,6 +7014,7 @@
   "640914bc91985c4c": "Repositório",
   "50582c6b45965a9f": "Navegar",
   "9db16884c1c9d324": "Voltar",
+  "6360170a999761b2": "Explorar bots",
   "480646ceb98c7163": "Fechar",
   "28084be4401eb99b": "Local",
   "d5fd2016193915a0": [["label"], " (local)"],
@@ -9060,6 +9111,9 @@
   ],
   "5c08b15651d839e7": [["shortcut"], " para desfazer"],
   "c9d86f68f5e2e61f": "Desfazer",
+  "226bf8a714f6b9b5": "O que editar",
+  "babb0312fa9085be": ["Criar com ", ["name"]],
+  "744276ad953bc878": "Personagem",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
   "1cb8a5dbdef2d085": [
     "A API da área de transferência não está disponível ao copiar ",
@@ -9737,6 +9791,29 @@
   "5c0eb4217bb673bd": "Usando o plano do ChatGPT",
   "5ccdfad88d67abce": "Trilha da thread",
   "e250dd3ecc9f364a": ["Abrir a thread principal: ", ["title"]],
+  "a32c924fba1128c9": ["Nível ", ["number"]],
+  "11b906cd11bd1e93": "All tools",
+  "fdc1d111c1e2d0b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tool"],
+        "other": [["count"], " tools"]
+      }
+    ]
+  ],
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " filho"],
+        "many": [["count"], " filhos"],
+        "other": [["count"], " filhos"]
+      }
+    ]
+  ],
   "8db02b98d4297404": ["Ações da thread ", ["title"]],
   "6776c8c65bce6d94": [
     "Nova thread em ",
@@ -10420,6 +10497,7 @@
   "d567966a45ff32be": "Trabalho de subagentes",
   "4740c38b2edd194d": "Somente leitura. Estes subagentes não aceitam mensagens.",
   "5a0125dd9241cdec": "Carregando…",
+  "d89045e140476db7": "Redefinir visual",
   "292cccd1075abd6e": "O provedor não tem registro de quais subagentes esta chamada iniciou.",
   "893bb44a7b9c9094": "Atualizar",
   "27d670a9e9bc690a": "Connect to an environment to review its memories.",
@@ -12429,13 +12507,17 @@
   "2bccae03f036416f": "Simulador",
   "48c33209546ba35a": "Emulador",
   "6e5333e2ae0c75fd": "Aparência",
+  "24cca6be9af1c071": [["name"], " está de visual novo"],
   "42c550438a206e01": "Cor",
   "bc8c7b1586dbb144": "Acessório",
-  "0968b11226c22d7c": "Reação",
+  "9b2d1cbf0bc93406": "Reação, até três em ordem",
+  "bf59ddc05b2369ff": [["name"], " também pode escolher o próprio visual em uma nova conversa."],
+  "2bd4f4322caa189c": "Crie um visual que combine com você e aplique-o.",
   "2b8dbfcf3c0a08c8": "Design do modelo",
-  "5276402d59f6fddc": "Ver um design criado por um modelo",
-  "dcffec8b969048bd": "Use os nomes acima e até três reações. Cole um design em JSON para testar antes de salvar.",
-  "6879a73dfbd2f16a": "Verifique os nomes e o formato JSON.",
+  "5a247aa6e41f0c39": "Procura casos extremos e testes que faltam.",
+  "1d12af45dd6447e7": "Não foi possível salvar a aparência. Edite o bot para tentar de novo.",
+  "ee0c7687fdd39843": ["Configurar ", ["name"]],
+  "23aab61e1d9687dc": "Atual",
   "f4ae9e9654a0e0dc": "Tamanho do texto",
   "0b93534fb5045600": "Filtro de cor",
   "8a180a194cd718f9": "Orientação",
@@ -13428,6 +13510,8 @@
   ],
   "c58ba8b3cb30b7ea": "Importar projetos e suas threads",
   "acb2dde56f6e0bf1": "Ocultar",
+  "dc94be159d846bea": ["Resposta de ", ["name"], " dispensada."],
+  "b84ba0802d9f2199": "Não oferecer revisão destas alterações",
   "cd12ee95288b3b73": [
     [
       "count",
@@ -14922,6 +15006,10 @@
   "ee3a20f49c8b9af2": ["Pronto para revisão #", ["number"]],
   "e5fcab747adf049d": "Pronto para revisão imediatamente",
   "9f25feb90583ab95": "Reabrir",
+  "90a416bea066cb6d": "Perguntar de novo",
+  "88aaedb3d10d33fe": "Citar no rascunho",
+  "108a31f698f91829": "Lembrar regra",
+  "13c37d55ce66ff48": "Parar",
   "257dd12afa7a13d4": ["Reabrir #", ["number"]],
   "9cf3a541a162820a": "Reabrir imediatamente",
   "69f7891b457c0e93": [
@@ -19816,6 +19904,7 @@
   "52d8225fa570dd7e": "Mesma altura",
   "51b6768e2444e508": "Ajustar a cada conversa",
   "d2bbafbd1f0b3c3f": "Personalizar",
+  "882899ce03a4baa3": "Função",
   "d09966287c279086": "Linhas de thread da barra lateral",
   "7d30d1a52baa9b9e": "Escolha o que cada linha de conversa mostra e onde.",
   "6d49999f19231b80": "Redefinir",
@@ -19825,7 +19914,21 @@
   "53943fffe1a49f5a": "Solte um item aqui para ocultá-lo.",
   "a6fdb122dbfc803d": "espaço",
   "fa7abddc6635a0c7": "Pré-visualização",
+  "758bc4b4dccd8c01": "Reproduzir",
   "830e85294dea19bf": "Aplicar visual",
+  "371f0ba10bcb49d9": "Visuais prontos",
+  "191733cdbbea0571": "Mais",
+  "3c8921c1faccd02a": "Usar um design de qualquer modelo",
+  "afa575c3c818d739": "Copie as instruções para qualquer modelo e cole o JSON da resposta.",
+  "9bdafd84beb6fc61": "Copiar instruções",
+  "6c0e7b235e914ac9": "Use um personagem, uma cor e um acessório da lista, e de uma a três reações.",
+  "41ee7a237173c67c": "Visualizar design",
+  "7be0c393d34092d8": "Sobre",
+  "1ad5422d4df0ca76": "Threads já iniciadas mantêm as instruções originais. Projetos, modelo e permissões ficam em Configurações → Perfis de agente.",
+  "e3ef271583cb5c9a": "Bots esperando por você",
+  "a3a2fdf3e1f0627d": "Ir para o próximo",
+  "d0d9916743d1a848": "Mostrar cada bot",
+  "ab60f45f1f9b21b8": ["Limpar ", ["name"]],
   "25432b92f63341de": "Aleatório",
   "819b8358f449c6c2": "Altura da linha",
   "c29d5f2a4c4e6870": "Adicionar host Simlock",
@@ -22947,6 +23050,15 @@
   ],
   "51829d20001814fb": "Salvar regra",
   "f510356291976f4f": "Desfazer",
+  "04e9f114513ca514": "Guardar para depois",
+  "ac8f8a5d222b63e4": "Restaurar meu rascunho anterior",
+  "cc225b6cf3879910": "Retomar correção",
+  "4fc630d6b2bf647f": "Restaurar",
+  "64e67117ce5c820f": "Seu rascunho anterior ainda está aqui",
+  "adf8df0b792cc36d": "Correção no seu rascunho",
+  "8331d79daa667f28": "Ainda sem resposta. Abra a conversa para acompanhar.",
+  "b3e966bd0169753c": "Não deixou resposta.",
+  "3e38e9914c88bb47": "Carregando a resposta completa…",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -24052,29 +24164,6 @@
   "9332919a67e504e8": "Paste the pairing bundle from Logos to connect this app.",
   "688bb6c85761867f": "Certificate",
   "051efcb8f0bbd411": "Logos certificate",
-  "a32c924fba1128c9": ["Nível ", ["number"]],
-  "11b906cd11bd1e93": "All tools",
-  "fdc1d111c1e2d0b6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tool"],
-        "other": [["count"], " tools"]
-      }
-    ]
-  ],
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " filho"],
-        "many": [["count"], " filhos"],
-        "other": [["count"], " filhos"]
-      }
-    ]
-  ],
   "08ee6681f73659ee": "Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.",
   "ce06666d9510bde4": "Conversation only",
   "7b0aa21dde485b57": "Open",
@@ -24156,27 +24245,47 @@
     ]
   ],
   "03027d58fe8e299a": "Bots",
+  "698df94cfb830a1c": "Buscar bots",
   "956783a8f12c2707": "Buscar por nome ou responsabilidade",
+  "d662023a222797a9": "Escolher um bot",
   "6016ce1171d38b2f": "Modelo da conversa",
   "6807bfa18e5c46b6": "No rascunho",
   "f62d5adfcccc8e43": "Adicionar outro bot",
   "dc50eafd1db0e7d3": "Perguntar aqui",
-  "998b13c084aee184": "O bot recebe o contexto da conversa por um turno. Seu agente atual também participa. Você pode editar antes de enviar.",
-  "a05b828b9b0ed481": "Pedir revisão das alterações",
+  "08f9f8c4f5d6517c": "Um turno · Vê esta conversa",
+  "16ffdfec60df751d": "Criar bot",
+  "26825e2ca99b38f9": "Seu agente atual também participa.",
   "9188f0608a8ebb58": "Nenhum bot encontrado",
-  "15803be23a4fc975": "Novo bot",
+  "afa539064d8d2974": "Vê esta conversa",
   "aed763efb0a6d555": "Nova conversa",
+  "f02a2966c4b18580": "Sem histórico",
+  "638f736034fd91fa": "Revisor",
+  "875d11e948c80acf": "Segundo revisor",
+  "151d650e6baf2588": "Comparar duas revisões",
+  "0659fea3c0f8ba89": ["Perguntar a ", ["name"]],
+  "d9aa1f74dbea2433": "Segunda opinião",
+  "fa6fdcb7d1069ce1": "Crie outro bot para comparar duas revisões.",
+  "681af5aab1e93ce9": "Dois bots respondem separadamente. Você decide o que corrigir.",
+  "9546103cf6566174": "Isto prepara uma mensagem que você pode editar. Ao enviar, esta conversa é compartilhada por um turno, e seu agente atual também é executado. Os revisores mantêm as permissões mostradas aqui.",
+  "8536c096408c9e01": "Trocar",
   "fdb07d6509f37d90": "Bot",
+  "21b98f01e2abbed5": "um bot",
   "5abb554ea475a149": "Bots nesta conversa",
+  "7a83e890ddb8703a": ["Perguntados juntos: ", ["names"]],
   "cd4dfd359217397e": ["Corrija os problemas relatados por ", ["name"], "."],
+  "318bf9ff411ecb99": "Todas as alterações",
+  "97e8b9751089c151": ["Concentre-se em ", ["path"], "."],
   "a1141cdc78e20ca5": ["Abrir a conversa de ", ["name"]],
+  "cf57f3df0c3faf80": "Evidências e atividade",
   "80413a510d15c049": ["Dispensar ", ["name"]],
   "9251ccc5daf015ed": "este projeto",
+  "7c24fdba772a0b41": ["Correção do que ", ["name"], " encontrou · não enviada"],
+  "f5363e1c49247021": "Descartar a correção guardada",
+  "ab8efdbde1290967": ["Correção guardada do que ", ["name"], " encontrou"],
+  "fc0b0e6957c5b1ac": "Descartar meu rascunho anterior",
+  "f6930c28aa74be57": ["Não foi possível parar ", ["name"]],
   "871a23ac9044dbae": "Regra",
   "527df2d87d96b93f": "Alterações no parser precisam de um teste de regressão",
-  "c7d4baedf4f204dd": "Rascunhar correção",
-  "4f0b69908bd4d2a5": "Verificar de novo",
-  "d32afc5aa06ee030": "Lembrar",
   "a36ad57e67a4b611": ["Visual de ", ["name"]],
   "22bce906cfb793b2": "Novo bot",
   "c6e1d4f94545dc5a": "Arquivar",
@@ -24191,6 +24300,8 @@
   "73ad60b228caddf8": ["Tools: ", ["tools"], " · Skills: ", ["skills"]],
   "513e3734f1686563": [["project"], " (removido)"],
   "b6363a52eb8619d8": "Bots",
+  "cd8fb36f962da6ea": "Usar bots",
+  "81bf57dfb9324a78": "Desativar oculta todos os bots, revisões e menções. Conversas, rascunhos e perfis são mantidos e voltam quando você reativar.",
   "00a9da5b9e1ba17a": "Seletor de bots no chat",
   "bfbd5e979e7d94ad": "Mostrar o seletor e sugerir bots ao digitar @. Os rascunhos mantêm as menções.",
   "3a09821bab83279d": "Mostrar bots na barra lateral",

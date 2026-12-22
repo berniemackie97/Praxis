@@ -1,13 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  botAppearance,
-  botMotion,
-  type BotPose,
-  botPoseAt,
-} from "@t3tools/client-runtime/state/bot-appearance";
+import { botAppearance, botMotion } from "@t3tools/client-runtime/state/bot-appearance";
 import {
   botCompanion,
   botReviews,
+  lastSentAt,
   clampCompanion,
   type BotCompanionMood,
   type CompanionPosition,
@@ -34,6 +30,7 @@ import { childThreadApprovalsAtom } from "../../state/threads.ts";
 import { BotPortrait } from "../../ui/BotPortrait.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme } from "../../ui/theme.ts";
+import { playBot } from "../bots/playBot.ts";
 import { useScreenSize } from "./embedWidth.ts";
 
 const SIZE = 64;
@@ -43,7 +40,7 @@ const HEADER_HEIGHT = 52;
 const COMPOSER_HEIGHT = 112;
 
 interface ThreadCompanionProps {
-  readonly projection: Pick<ThreadStructure, "runs" | "subagents"> | null;
+  readonly projection: Pick<ThreadStructure, "runs" | "messages" | "subagents"> | null;
   readonly threadRef: ScopedThreadRef;
   readonly projectId: ProjectId | null;
   readonly threadProfileId: AgentProfileId | null;
@@ -57,7 +54,7 @@ interface ThreadCompanionProps {
 /** An optional bot that sits over the conversation; drag it anywhere, tap it to play. */
 export function ThreadBotCompanion(props: ThreadCompanionProps) {
   const preferences = useAtomValue(preferencesAtom);
-  return preferences.botCompanionEnabled ? (
+  return preferences.botsEnabled && preferences.botCompanionEnabled ? (
     <Companion {...props} saved={preferences.botCompanionPosition} />
   ) : null;
 }
@@ -71,6 +68,7 @@ function Companion(props: ThreadCompanionProps & { readonly saved: CompanionPosi
     profiles,
     threadProfileId: props.threadProfileId,
     reviews: botReviews(props.projection),
+    sentAt: lastSentAt(props.projection),
     needsYou: props.needsYou || childApprovals.length > 0,
     working: props.working,
   });
@@ -85,22 +83,6 @@ function Companion(props: ThreadCompanionProps & { readonly saved: CompanionPosi
       freeHeight={Math.max(0, height - top - props.bottomInset - COMPOSER_HEIGHT - SIZE - EDGE * 2)}
     />
   );
-}
-
-/** One pass of the bot's own gesture. This client cannot read Reduce Motion, so only a tap plays it. */
-function play(view: ViewRef, poses: ReadonlyArray<BotPose>, duration: number): () => void {
-  const start = performance.now();
-  let id = 0;
-  const tick = () => {
-    const progress = Math.min(1, (performance.now() - start) / duration);
-    const pose = botPoseAt(poses, progress);
-    view.setTranslation(pose.x, pose.y, 0);
-    view.setRotation(pose.rotate);
-    view.setScale(pose.scaleX, pose.scaleY, 1);
-    if (progress < 1) id = requestAnimationFrame(tick);
-  };
-  tick();
-  return () => cancelAnimationFrame(id);
 }
 
 function BotCompanion(props: {
@@ -133,8 +115,10 @@ function BotCompanion(props: {
     tap.onTap = () => {
       if (face.current === null) return;
       stop.current?.();
-      const { poses, duration } = botMotion(botAppearance(latest.current.profile).gesture);
-      stop.current = play(face.current, poses, duration);
+      stop.current = playBot(
+        face.current,
+        botMotion(botAppearance(latest.current.profile).gesture),
+      );
     };
     const pan = new PanGestureRecognizer();
     pan.minimumNumberOfTouches = 1;

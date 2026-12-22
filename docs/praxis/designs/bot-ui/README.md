@@ -1,10 +1,16 @@
 # Optional bots in Praxis
 
-The workspace keeps its existing projects, threads, composer, and panels. In web and desktop,
-use Settings → Agent profiles to manage bots, their appearance, the chat picker, and the optional
-sidebar shortcuts. A profile must be available in the current project to appear in the picker.
-Choosing **Ask here** inserts an editable mention. Sending the message starts a call-in with
-thread context alongside the thread’s agent. **New thread** opens a separate draft.
+The workspace keeps its existing projects, threads, composer and panels. The picker previews a
+bot before an invitation. Replies stay under the message that invited each bot. Users can edit
+roles and appearances in the studio and return to pending work from the thread list.
+**Use bots** hides these controls. See [Bots and agent profiles](../../../user/bots.md).
+
+- **Reviews share the thread.** The reviewer runs with the thread's permissions, capped by the
+  bot's own ceiling. The thread's agent also runs. A file selection focuses the request without
+  restricting access to other files.
+- **Ready-made looks are combined on the device.** A bot can propose a design in a thread.
+  The studio validates imported designs against the supported characters, colors and gestures.
+- **The user sends each request.** Asking, fixing, rechecking and retrying all draft a message.
 
 ## Interactive design study
 
@@ -12,8 +18,7 @@ Download [the standalone study](./optional-bots.html) and open it locally. The s
 resets on reload. It is independent of the clients and uses simulated responses. Try the picker,
 a second opinion from **Review changes**, or **Try returning to work** in Settings.
 
-The finding-to-recheck flow, project memory rule, project attention counts and draggable companion
-also ship in the product, described in [Bots and agent profiles](../../../user/bots.md). The study cannot run models, modify files, or store memories.
+The study cannot run models, modify files, or store memories.
 The [original checkpoint](https://github.com/berniemackie97/Praxis/blob/321662eaa5835bcf41bca26bc80dd7959043764c/docs/praxis/designs/bot-ui/optional-bots.html)
 remains available.
 

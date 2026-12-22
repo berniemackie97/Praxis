@@ -68,6 +68,8 @@ export function ScrollPage(props: {
    * text fields, since a List is the only scroller KeyboardInset lifts above the keyboard.
    */
   readonly lazy?: boolean;
+  /** Pinned to the bottom of a lazy page, over the keyboard; it pads its own safe area. */
+  readonly footer?: ReactNode;
 }) {
   const safeInsets = useSafeArea("left", "right");
   const insets = props.safeArea === false ? { left: 0, right: 0 } : safeInsets;
@@ -138,7 +140,11 @@ export function ScrollPage(props: {
         {...(props.background === undefined ? {} : { style: { background: props.background } })}
       />
       {/* KeyboardInset rides its last child on the keyboard; an empty one leaves only the inset. */}
-      <View layout={{ height: 0 }} />
+      {props.footer === undefined ? (
+        <View layout={{ height: 0 }} />
+      ) : (
+        <View layout={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>{props.footer}</View>
+      )}
     </KeyboardInset>
   );
 }

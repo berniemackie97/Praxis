@@ -7,9 +7,9 @@ import {
 } from "@t3tools/client-runtime/state/bot-reviews";
 import type { AgentProfileSummary } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { BotAvatar, playBotGesture } from "./BotAvatar";
+import { BotCharacter, type BotCharacterHandle } from "./BotCharacter";
 import { useCompanionPosition } from "./botPreferences";
 
 const SIZE = 64;
@@ -27,7 +27,7 @@ export function BotCompanion(props: {
   const gt = useGT();
   const m = useMessages();
   const layer = useRef<HTMLDivElement>(null);
-  const face = useRef<HTMLSpanElement>(null);
+  const face = useRef<BotCharacterHandle>(null);
   const [saved, setSaved] = useCompanionPosition();
   const [dragging, setDragging] = useState<CompanionPosition | null>(null);
   const drag = useRef<{ x: number; y: number; from: CompanionPosition; moved: boolean } | null>(
@@ -35,7 +35,12 @@ export function BotCompanion(props: {
   );
   const look = botAppearance(props.profile);
   const position = clampCompanion(dragging ?? saved);
-  usePlayOnMood(face, props.mood, look.gesture);
+  const last = useRef(props.mood);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a change in the bot's work plays one gesture
+  useEffect(() => {
+    if (last.current !== props.mood && props.mood === "needs-you") face.current?.play();
+    last.current = props.mood;
+  }, [props.mood]);
 
   const at = (event: { clientX: number; clientY: number }): CompanionPosition => {
     const start = drag.current!;
@@ -51,10 +56,8 @@ export function BotCompanion(props: {
       className="pointer-events-none absolute z-10"
       style={{ top: EDGE, left: EDGE, right: EDGE, bottom: props.bottomInset + EDGE }}
     >
-      <button
-        type="button"
+      <div
         data-bot-companion={props.mood}
-        aria-label={gt`${{ name: props.profile.name }}, ${{ mood: m(BOT_COMPANION_MOOD_LABEL[props.mood]) }}. Drag or use the arrow keys to move.`}
         className="pointer-events-auto absolute grid cursor-grab touch-none place-items-center rounded-2xl select-none active:cursor-grabbing"
         style={{
           width: SIZE,
@@ -83,12 +86,6 @@ export function BotCompanion(props: {
           drag.current = null;
           setDragging(null);
         }}
-        onClick={() => {
-          // The click that ends a drag is not a tap.
-          const moved = drag.current?.moved === true;
-          drag.current = null;
-          if (!moved) playBotGesture(face.current, look.gesture);
-        }}
         onKeyDown={(event) => {
           const step = {
             ArrowLeft: [-KEY_STEP, 0],
@@ -101,30 +98,27 @@ export function BotCompanion(props: {
           setSaved(clampCompanion({ x: position.x + step[0]!, y: position.y + step[1]! }));
         }}
       >
-        <span ref={face} className="grid place-items-center">
-          <BotAvatar
-            profile={props.profile}
-            size="2xl"
-            activity={
-              props.mood === "needs-you" ? "needs" : props.mood === "working" ? "working" : "idle"
-            }
-          />
-        </span>
-      </button>
+        <BotCharacter
+          ref={face}
+          watchComposer
+          name={props.profile.name}
+          size="lg"
+          look={look}
+          working={props.mood === "working"}
+          className="cursor-grab active:cursor-grabbing"
+          companion={{
+            label: gt`${{ name: props.profile.name }}, ${{ mood: m(BOT_COMPANION_MOOD_LABEL[props.mood]) }}. Drag or use the arrow keys to move.`,
+            allowTap: () => {
+              const tap = drag.current?.moved !== true;
+              drag.current = null;
+              return tap;
+            },
+          }}
+        />
+        {props.mood === "needs-you" ? (
+          <span className="pointer-events-none absolute top-0 right-0 size-2.5 rounded-full bg-warning-foreground" />
+        ) : null}
+      </div>
     </div>
   );
-}
-
-function usePlayOnMood(
-  face: RefObject<HTMLElement | null>,
-  mood: BotCompanionMood,
-  gesture: Parameters<typeof playBotGesture>[1],
-) {
-  const seen = useRef(mood);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- plays one DOM animation when the server moves the bot to another state
-  useEffect(() => {
-    if (seen.current === mood) return;
-    seen.current = mood;
-    if (mood !== "idle") playBotGesture(face.current, gesture);
-  }, [face, gesture, mood]);
 }

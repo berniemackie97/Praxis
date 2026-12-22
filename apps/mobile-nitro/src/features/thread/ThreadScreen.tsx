@@ -1,5 +1,5 @@
 import { ThreadBotCompanion } from "./ThreadBotCompanion.tsx";
-import { ThreadBotReviews } from "./ThreadBotReviews.tsx";
+import { ThreadBotReviews, BotTimeline } from "./ThreadBotReviews.tsx";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
@@ -1244,6 +1244,30 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       }),
     [environmentId, navigation],
   );
+  const working = activeWorkStartedAt !== null;
+  const botInput = useMemo(
+    () => ({
+      projection,
+      threadRef,
+      projectId,
+      working,
+      canOperate,
+      canSend: hasComposer && canOperate && approval === null && userInput === null,
+      openThread: openBotThread,
+    }),
+    [
+      projection,
+      threadRef,
+      projectId,
+      working,
+      canOperate,
+      hasComposer,
+      approval,
+      userInput,
+      openBotThread,
+    ],
+  );
+
   const composerAccessory = useMemo(
     () => (
       <>
@@ -1259,13 +1283,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           />
         ) : null}
         <ChildThreadApprovals threadRef={threadRef} />
-        <ThreadBotReviews
-          projection={projection}
-          threadRef={threadRef}
-          projectId={projectId}
-          canSend={canOperate}
-          openThread={openBotThread}
-        />
+        <ThreadBotReviews {...botInput} />
         {guestShare !== null ? (
           <ThreadGuestShareBar threadRef={threadRef} canOperateThread={canOperate} />
         ) : null}
@@ -1302,9 +1320,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       </>
     ),
     [
-      openBotThread,
-      projection,
-      projectId,
+      botInput,
       accessory,
       approval,
       backgroundTasks.length,
@@ -1392,23 +1408,25 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                 },
               })}
         />
-        <ThreadTimelinePane
-          threadRef={threadRef}
-          projection={projection}
-          guestShare={guestShare}
-          shellPreparing={shell?.runtime?.status === "preparing"}
-          hasWorktree={shell?.worktreePath != null}
-          syncingMessages={syncingMessages}
-          latestRun={latestRun}
-          runlessWorkStartedAt={runlessWorkStartedAt}
-          activeWorkStartedAt={activeWorkStartedAt}
-          hasSubagents={hasSubagents}
-          cwd={cwd}
-          canQuoteBase={hasComposer && canOperate}
-          openAgents={openAgents}
-          contentSidesLeft={contentSides.left}
-          contentSidesRight={contentSides.right}
-        />
+        <BotTimeline input={botInput} owner={shell?.source.agentProfile ?? null}>
+          <ThreadTimelinePane
+            threadRef={threadRef}
+            projection={projection}
+            guestShare={guestShare}
+            shellPreparing={shell?.runtime?.status === "preparing"}
+            hasWorktree={shell?.worktreePath != null}
+            syncingMessages={syncingMessages}
+            latestRun={latestRun}
+            runlessWorkStartedAt={runlessWorkStartedAt}
+            activeWorkStartedAt={activeWorkStartedAt}
+            hasSubagents={hasSubagents}
+            cwd={cwd}
+            canQuoteBase={hasComposer && canOperate}
+            openAgents={openAgents}
+            contentSidesLeft={contentSides.left}
+            contentSidesRight={contentSides.right}
+          />
+        </BotTimeline>
         {inspectorPreview === undefined && serverBrowserEnabled ? (
           <ThreadBrowserFloat
             environmentId={environmentId}
@@ -1424,7 +1442,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             projectId={projectId}
             threadProfileId={shell?.source.agentProfile?.profileId ?? null}
             needsYou={approval !== null || userInput !== null}
-            working={activeWorkStartedAt !== null}
+            working={working}
             left={contentSides.left}
             width={contentSides.contentWidth}
             bottomInset={bottomInset}

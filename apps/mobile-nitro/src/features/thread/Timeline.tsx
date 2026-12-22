@@ -1,3 +1,4 @@
+import { BotReplies, BotAuthor } from "./ThreadBotReviews.tsx";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -1996,7 +1997,12 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
   switch (entry.type) {
     case "message":
       if (entry.message.role !== "user") {
-        return <AssistantMessage entry={entry} showMeta={props.row.showAssistantMeta} />;
+        return (
+          <>
+            <BotAuthor />
+            <AssistantMessage entry={entry} showMeta={props.row.showAssistantMeta} />
+          </>
+        );
       }
       if (isAutomationMessage(entry.message)) {
         return (
@@ -2006,7 +2012,12 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
           />
         );
       }
-      return <UserMessage entry={entry} />;
+      return (
+        <>
+          <UserMessage entry={entry} />
+          <BotReplies messageId={entry.message.id} />
+        </>
+      );
     case "run-fold":
       return (
         <RunFold

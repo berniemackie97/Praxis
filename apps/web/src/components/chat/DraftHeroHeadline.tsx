@@ -1,3 +1,6 @@
+import { BotCharacter } from "../../agentProfiles/BotCharacter";
+import { useOfferedBots } from "../../agentProfiles/useAgentProfilesList";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import type { DraftId } from "~/composerDraftStore";
 import { useComposerDraftStore } from "~/composerDraftStore";
@@ -94,6 +97,12 @@ export function DraftHeroHeadline({
   );
   const groupName = useComposerDraftStore((store) =>
     draftId ? (store.getDraftSession(draftId)?.group?.name ?? null) : null,
+  );
+  const profileId = useComposerDraftStore((store) =>
+    draftId ? store.getComposerDraft(draftId)?.agentProfileId : undefined,
+  );
+  const bot = useOfferedBots(profileId ? (activeProjectRef?.environmentId ?? null) : null).find(
+    (p) => p.id === profileId,
   );
   const newBotName = useComposerDraftStore((store) =>
     draftId ? store.getComposerDraft(draftId)?.newBotName : undefined,
@@ -258,6 +267,22 @@ export function DraftHeroHeadline({
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
+      {bot ? (
+        <div className="mb-3 flex max-w-full flex-col items-center gap-1">
+          <BotCharacter
+            name={bot.name}
+            size="xl"
+            className="[@media(max-height:38rem)]:size-12"
+            identity={bot.id}
+            landing={bot.id}
+            look={botAppearance(bot)}
+          />
+          <strong className="max-w-full truncate text-xl">{bot.name}</strong>
+          <p className="text-sm text-muted-foreground">
+            <T>New thread</T> · <T>No chat history</T>
+          </p>
+        </div>
+      ) : null}
       {hasResolvedProject && !isScratchDraft ? (
         <DraftHeroProjectHeading projectName={resolvedProjectTitle ?? gt`Choose a project`}>
           {projectSelector}

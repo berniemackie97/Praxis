@@ -1,3 +1,4 @@
+import { BotFixDrafts } from "@t3tools/client-runtime/state/bot-fix-draft";
 import { clampCompanion, type CompanionPosition } from "@t3tools/client-runtime/state/bot-reviews";
 import { ThreadSwipePreferences } from "@t3tools/client-runtime/state/thread-list";
 import { ReadAloudSettings } from "@t3tools/contracts";
@@ -219,6 +220,11 @@ export interface Preferences {
   readonly workspaceSelections?: WorkspaceSelections;
   readonly pullRequestSavedViews?: ReadonlyArray<PullRequestSavedView>;
   readonly issueSavedViews?: ReadonlyArray<IssueSavedView>;
+  /** Unset means on; off hides every bot surface and leaves threads and drafts alone. */
+  readonly botsEnabled?: boolean;
+  /** Bot work already looked at, so its strip stays gone. */
+  readonly clearedBotAttention?: ReadonlyArray<string>;
+  readonly botFixDrafts?: BotFixDrafts;
   /** Unset means off: a draggable bot over the open thread. */
   readonly botCompanionEnabled?: boolean;
   readonly botCompanionPosition?: CompanionPosition;
@@ -265,6 +271,7 @@ export class MobilePreferencesStore extends Context.Service<
 >()("@t3tools/mobile/persistence/mobile-preferences/MobilePreferencesStore") {}
 
 const isReadAloudSettings = Schema.is(ReadAloudSettings);
+const isBotFixDrafts = Schema.is(BotFixDrafts);
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
 const isPullRequestMergeMethod = Schema.is(PullRequestMergeMethod);
 
@@ -336,6 +343,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     workspaceSelections?: WorkspaceSelections;
     pullRequestSavedViews?: ReadonlyArray<PullRequestSavedView>;
     issueSavedViews?: ReadonlyArray<IssueSavedView>;
+    botsEnabled?: boolean;
+    clearedBotAttention?: ReadonlyArray<string>;
+    botFixDrafts?: BotFixDrafts;
     botCompanionEnabled?: boolean;
     botCompanionPosition?: CompanionPosition;
     dismissedBotReviews?: ReadonlyArray<string>;
@@ -511,6 +521,13 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (isToolCallVisibility(parsed.toolCallVisibility)) {
     preferences.toolCallVisibility = parsed.toolCallVisibility;
   }
+  if (typeof parsed.botsEnabled === "boolean") preferences.botsEnabled = parsed.botsEnabled;
+  if (Array.isArray(parsed.clearedBotAttention)) {
+    preferences.clearedBotAttention = parsed.clearedBotAttention.filter(
+      (key): key is string => typeof key === "string",
+    );
+  }
+  if (isBotFixDrafts(parsed.botFixDrafts)) preferences.botFixDrafts = parsed.botFixDrafts;
   if (typeof parsed.botCompanionEnabled === "boolean") {
     preferences.botCompanionEnabled = parsed.botCompanionEnabled;
   }

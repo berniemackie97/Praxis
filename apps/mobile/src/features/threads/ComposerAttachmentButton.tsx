@@ -1,4 +1,3 @@
-import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
 import { msg, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
@@ -8,6 +7,7 @@ import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSi
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
 import type { ComposerMediaSource } from "../../lib/composerImages";
+import type { BotsSheetEntry } from "../bots/BotsSheet";
 import { useComposerCamera } from "./ComposerCamera";
 
 const MEDIA_MENU_ACTIONS: MenuAction[] = [
@@ -15,6 +15,12 @@ const MEDIA_MENU_ACTIONS: MenuAction[] = [
   { id: "photos", title: msg("Photo Library"), image: "photo" },
 ];
 const FILES_MENU_ACTION: MenuAction = { id: "files", title: msg("Choose Files"), image: "folder" };
+const BOTS_MENU_ACTION: MenuAction = { id: "bots", title: msg("Bots"), image: "robot" };
+const REVIEW_MENU_ACTION: MenuAction = {
+  id: "review",
+  title: msg("Review changes"),
+  image: "checkmark.circle",
+};
 const SECRET_MENU_ACTION: MenuAction = { id: "secret", title: msg("Add Secret"), image: "lock" };
 
 export function ComposerAttachmentButton(props: {
@@ -26,8 +32,11 @@ export function ComposerAttachmentButton(props: {
   readonly onPickFiles?: () => Promise<void>;
   /** Present when the environment can keep a key out of chat. */
   readonly onAddSecret?: () => void;
-  readonly bots?: ReadonlyArray<AgentProfileSummary>;
-  readonly onAskBot?: (profileId: AgentProfileId, review: boolean) => void;
+  /** Present when bots are on; `canReview` once there is a bot to ask. */
+  readonly bots?: {
+    readonly canReview: boolean;
+    readonly onOpen: (entry: BotsSheetEntry) => void;
+  };
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -52,22 +61,12 @@ export function ComposerAttachmentButton(props: {
     </Pressable>
   );
 
-  const bots = props.onAskBot ? (props.bots ?? []) : [];
-  const botMenu = (kind: "ask" | "review", title: string, image: string): MenuAction[] =>
-    bots.length === 0
-      ? []
-      : [
-          {
-            id: kind,
-            title,
-            image,
-            subactions: bots.map((bot) => ({ id: `${kind}:${bot.id}`, title: bot.name })),
-          },
-        ];
   const actions = [
     ...MEDIA_MENU_ACTIONS,
     ...(props.supportsFiles && props.onPickFiles ? [FILES_MENU_ACTION] : []),
     ...(props.onAddSecret ? [SECRET_MENU_ACTION] : []),
+    ...(props.bots ? [BOTS_MENU_ACTION] : []),
+    ...(props.bots?.canReview ? [REVIEW_MENU_ACTION] : []),
   ];
 
   return (
@@ -80,18 +79,14 @@ export function ComposerAttachmentButton(props: {
           accessible
           accessibilityLabel={label}
           accessibilityRole="button"
-          actions={[
-            ...actions.map((action) => ({
-              ...action,
-              title: m(
-                action.id === "camera" && props.supportsFiles
-                  ? msg("Take Photo or Video")
-                  : action.title,
-              ),
-            })),
-            ...botMenu("ask", gt`Ask a bot`, "text.bubble"),
-            ...botMenu("review", gt`Ask for a review`, "checkmark.circle"),
-          ]}
+          actions={actions.map((action) => ({
+            ...action,
+            title: m(
+              action.id === "camera" && props.supportsFiles
+                ? msg("Take Photo or Video")
+                : action.title,
+            ),
+          }))}
           onPressAction={({ nativeEvent }) => {
             if (nativeEvent.event === "camera") {
               void props.onPickMedia({ captureMedia });
@@ -101,12 +96,8 @@ export function ComposerAttachmentButton(props: {
               void props.onPickFiles?.();
             } else if (nativeEvent.event === "secret") {
               props.onAddSecret?.();
-            } else {
-              const bot = bots.find(
-                ({ id }) =>
-                  nativeEvent.event === `ask:${id}` || nativeEvent.event === `review:${id}`,
-              );
-              if (bot) props.onAskBot?.(bot.id, nativeEvent.event.startsWith("review:"));
+            } else if (nativeEvent.event === "bots" || nativeEvent.event === "review") {
+              props.bots?.onOpen(nativeEvent.event);
             }
           }}
         >

@@ -1507,4 +1507,9 @@ it("bot invitations keep the project thread, draft and open diff", async () => {
     expect(document.querySelector("[data-composer-bot-chip]")?.textContent).toContain("Fern"),
   );
   expect(document.querySelector("[data-active-tab='true']")?.textContent).toContain("Diff");
+  await expect.element(page.getByText("One turn · Shares this thread")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Dismiss Fern", exact: true }));
+  await vi.waitFor(() => expect(document.querySelector("[data-composer-bot-chip]")).toBeNull());
+  expect(editor.element().textContent).toContain("Can typing during reconnect overwrite my draft?");
+  expect(document.querySelector("[data-active-tab='true']")).toHaveTextContent("Diff");
 });
