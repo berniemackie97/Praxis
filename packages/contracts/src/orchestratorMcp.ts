@@ -236,7 +236,8 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   ),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
   agentProfileId: Schema.optional(AgentProfileId).annotate({
-    description: "Bot to run it, from `bot_list`.",
+    description:
+      "A bot from `bot_list` to run the child, with its own instructions and memory, within your mode, tools and spawn budget.",
   }),
 });
 export type OrchestratorMcpDelegateTaskInput = typeof OrchestratorMcpDelegateTaskInput.Type;
@@ -425,10 +426,13 @@ export const OrchestratorMcpBotSaveInput = Schema.Struct({
   ...botFields,
   instructions: botFields.instructions.annotate({ description: "Max 8192 characters." }),
   modelPreference: Schema.optional(Schema.NullOr(OrchestratorMcpModelSelection)).annotate({
-    description: "From `orchestrator_capabilities`.",
+    description: "`instanceId` and `model` from `orchestrator_capabilities`.",
   }),
   spawnPolicy: botFields.spawnPolicy.annotate({
     description: "Up to depth 8 and 32 children.",
+  }),
+  projectIds: botFields.projectIds.annotate({
+    description: "Limits the bot to these projects.",
   }),
   archived: Schema.optional(Schema.Boolean),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
@@ -457,26 +461,29 @@ export const OrchestratorMcpBotOrganizeInput = Schema.Struct({
         name: Schema.optional(BotGroup.fields.name),
         // An annotated `null` stays in the advertised schema; a bare optional one is dropped.
         parentId: Schema.optional(
-          Schema.Union([BotGroup.fields.id, Schema.Null.annotate({ description: "Top level." })]),
+          Schema.Union([
+            BotGroup.fields.id,
+            Schema.Null.annotate({ description: "Moves it to the top level." }),
+          ]),
         ),
         tiers: Schema.optional(
           OrchestratorMcpBotGroup.fields.tiers
             .check(Schema.isMaxLength(BOT_GROUP_MAX_TIERS))
             .annotate({
-              description: "The full list, highest first. Keep an `id` to keep its bots.",
+              description: "The full list, highest first. Keep an `id` to keep its bots there.",
             }),
         ),
       }),
     ).check(botTeamsInputLimit),
   ).annotate({
-    description: "An existing group's `id`, or a new one you choose.",
+    description: "`id` names an existing group, or a new one by an id you choose.",
   }),
   moves: Schema.optional(
     Schema.Array(
       Schema.Struct({
         botIds: Schema.Array(AgentProfileId),
         groupId: Schema.NullOr(BotGroup.fields.id).annotate({
-          description: "`null` ungroups.",
+          description: "`null` takes the bots out of their team.",
         }),
         tierId: Schema.optional(Schema.NullOr(BotTier.fields.id)),
       }),
@@ -682,8 +689,8 @@ export const OrchestratorMcpThreadReadInput = Schema.Struct({
   view: Schema.optional(Schema.Literals(["messages", "activity"])),
   afterPosition: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(-1))),
   beforePosition: Schema.optional(NonNegativeInt),
-  limit: Schema.optional(clampedPositiveInt(100)),
-  runLimit: Schema.optional(clampedPositiveInt(50)),
+  limit: Schema.optional(clampedPositiveInt(100)).annotate({ description: "Max 100." }),
+  runLimit: Schema.optional(clampedPositiveInt(50)).annotate({ description: "Max 50." }),
   maxCharsPerItem: Schema.optional(clampedPositiveInt(20_000)).annotate({
     description: "Max 20000.",
   }),
@@ -1249,7 +1256,7 @@ export const OrchestratorMcpRequestSecretInput = Schema.Struct({
   /** Default 10 minutes. */
   timeoutMs: Schema.optional(
     Schema.Int.check(Schema.isBetween({ minimum: 1_000, maximum: 60 * 60 * 1_000 })).annotate({
-      description: "1000 to 3600000.",
+      description: "1000 to 3600000 (one hour).",
     }),
   ),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId).annotate({

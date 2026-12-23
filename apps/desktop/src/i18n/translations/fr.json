@@ -1,29 +1,15 @@
 {
   "a296e790f9a214aa": ["Passer à ", ["requestedApp"], " ?"],
-  "0ce4afa127b42905": [
-    "Le changement fermera ",
-    ["runningApp"],
-    ". Les commandes des terminaux locaux s’arrêteront et les agents en cours d’exécution pourraient être interrompus."
-  ],
+  "0ce4afa127b42905": ["Le changement fermera ", ["runningApp"], ". Les commandes des terminaux locaux s’arrêteront et les agents en cours d’exécution pourraient être interrompus."],
   "ca6445ddae9080f7": ["Passer à ", ["requestedApp"]],
   "a1f25b9eb19f653d": ["Impossible de passer à ", ["requestedApp"]],
   "e596d72661bcd5cc": "Vérifiez que l’application est toujours installée et que vous avez l’autorisation de l’ouvrir.",
-  "bc6141a0927f0417": [
-    "Après ce message, ",
-    ["runningApp"],
-    " se fermera. Ouvrez ",
-    ["requestedApp"],
-    " vous-même pour continuer."
-  ],
+  "bc6141a0927f0417": ["Après ce message, ", ["runningApp"], " se fermera. Ouvrez ", ["requestedApp"], " vous-même pour continuer."],
   "be9c862bf6362cf6": "Saisissez le chemin complet du dossier de compilation contenant index.html.",
   "2fcf62b16083c240": "Impossible d’enregistrer le choix de l’interface",
   "e65bbe9fcd576a10": "OK",
   "0d4569fb5cff90e0": "Recherche d’une version plus récente…",
-  "be924a534cb8ecc5": [
-    "La version ",
-    ["version"],
-    " est disponible. Elle peut contenir un correctif."
-  ],
+  "be924a534cb8ecc5": ["La version ", ["version"], " est disponible. Elle peut contenir un correctif."],
   "72dea87608e4858d": ["Mettre à jour vers ", ["version"]],
   "6c20f0e321c37953": ["Téléchargement de ", ["version"], "."],
   "c94fd55a1205c79a": ["Téléchargement de ", ["version"], " (", ["percent"], " %)."],
@@ -65,10 +51,7 @@
   "68efd8afc5acda41": "Autoriser",
   "b99b41c2bbd45a69": "Bloquer",
   "50f30c68d9047924": [["origin"], " souhaite connaître votre position"],
-  "d2531b5fc19c58b3": [
-    ["origin"],
-    " veut voir le texte et les images copiés dans le presse-papiers"
-  ],
+  "d2531b5fc19c58b3": [["origin"], " veut voir le texte et les images copiés dans le presse-papiers"],
   "3dc72d36f773ee32": "Quitter",
   "21da1557b49dac2b": "Rester",
   "91e43e48467582a4": "Quitter cette page ?",
@@ -89,17 +72,7 @@
   "2a756fa33474e953": "Redémarrer",
   "ff98238d55935e08": "Échec de la recherche de mises à jour",
   "fd5639b545281ae6": "Impossible de rechercher des mises à jour.",
-  "e370358afa225f8f": [
-    "Cette version ",
-    ["build"],
-    " ne peut pas se mettre à jour seule depuis le canal ",
-    ["saved"],
-    ". Remettez le canal de mise à jour sur ",
-    ["build"],
-    ", ou utilisez Consulter à côté de Canal de mise à jour pour relancer le passage à ",
-    ["saved"],
-    "."
-  ],
+  "e370358afa225f8f": ["Cette version ", ["build"], " ne peut pas se mettre à jour seule depuis le canal ", ["saved"], ". Remettez le canal de mise à jour sur ", ["build"], ", ou utilisez Consulter à côté de Canal de mise à jour pour relancer le passage à ", ["saved"], "."],
   "1f5f812f6dfbddce": "Une erreur inconnue s’est produite. Veuillez réessayer plus tard.",
   "21f3082feec7a4a3": "Mises à jour indisponibles",
   "f50c240922fc42a6": "Les mises à jour automatiques ne sont pas disponibles pour le moment.",
@@ -170,12 +143,7 @@
   "d89943cfd9dc60a0": "Saisissez l’URL racine d’un serveur de développement Praxis actif sur cet appareil, votre réseau local ou votre tailnet.",
   "ca794c3f2b2df849": "La politique gérée de votre organisation a empêché Praxis de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",
   "903eb94cf9975a04": "Cette version de Praxis ne prend pas en charge l’historique des migrations de la base de données. Utilisez la version qui a écrit en dernier dans la base ou installez une mise à jour compatible.",
-  "520453abb3064015": [
-    "Version ",
-    ["version"],
-    ". Praxis réessaie en arrière-plan. Journaux : ",
-    ["logDir"]
-  ],
+  "520453abb3064015": ["Version ", ["version"], ". Praxis réessaie en arrière-plan. Journaux : ", ["logDir"]],
   "a3764196e03b52b2": "Praxis n’a pas pu démarrer",
   "a90a4b189fa19af4": "Praxis utilisera le backend Windows pour ce lancement et réessaiera WSL au prochain démarrage de l’app.",
   "2888d3877b1ef0f3": "Retour au backend Windows pour que Praxis puisse s’ouvrir. Réactivez le backend WSL depuis Paramètres > Partage et accès une fois la distribution WSL réparée.",
@@ -185,26 +153,8 @@
     ["flag"],
     "` à chaque commande. Rouvrez ensuite Praxis. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "d6ab958bdfedfa01": [
-    "Le service en arrière-plan de Praxis utilise ce home Praxis (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Arrêtez-le avec `",
-    ["command"],
-    "`, puis rouvrez Praxis. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
-  ],
-  "6727ce86b9b645e8": [
-    "Le service en arrière-plan de Praxis utilise ce home Praxis (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Arrêtez-le avec `",
-    ["command"],
-    "`, puis rouvrez Praxis. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
-  ],
+  "d6ab958bdfedfa01": ["Le service en arrière-plan de Praxis utilise ce home Praxis (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Arrêtez-le avec `", ["command"], "`, puis rouvrez Praxis. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."],
+  "6727ce86b9b645e8": ["Le service en arrière-plan de Praxis utilise ce home Praxis (PID ", ["pid"], ", port ", ["port"], "). Arrêtez-le avec `", ["command"], "`, puis rouvrez Praxis. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."],
   "7f6890f4b42805f6": [
     "Un autre serveur Praxis (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home Praxis (PID ",
     ["pid"],
@@ -228,22 +178,14 @@
   "4de2838f7bc3874f": "macOS a empêché Praxis d’utiliser votre caméra",
   "4adbd5ad36a0feab": "Praxis n’a pas pu enregistrer cette approbation, la page reste donc bloquée. Vérifiez que le disque n’est pas plein et que son dossier de données est accessible en écriture, puis réessayez.",
   "82de18aeff2af296": "Autorisez Praxis dans Réglages Système › Confidentialité et sécurité, puis redémarrez Praxis.",
-  "92254e5f903f9fb6": [
-    ["appName"],
-    " ",
-    ["version"],
-    " is currently the newest version available."
-  ],
+  "92254e5f903f9fb6": [["appName"], " ", ["version"], " is currently the newest version available."],
   "230f9f5c34363742": ["A new version of ", ["appName"], " is available."],
   "b4e22d0d92679803": ["You're running ", ["appName"], " ", ["version"], "."],
   "c51760e2290d7f04": ["A new version of ", ["appName"], " is already downloading."],
   "93a39494d5d371fc": [["appName"], " ", ["version"], " is already downloading."],
   "74f47fb1cc69e54b": ["A new version of ", ["appName"], " is ready to install."],
   "81ebc27c4e7ed076": [["appName"], " ", ["version"], " is ready to install."],
-  "bf9b1af0f57128a6": [
-    ["appName"],
-    " will restart to install it. Any running tasks will be interrupted."
-  ],
+  "bf9b1af0f57128a6": [["appName"], " will restart to install it. Any running tasks will be interrupted."],
   "8ad8776fe9029c35": "Praxis chargera cette interface au démarrage. Revenez à l’originale via Affichage.",
   "e0c9d02154d4a745": "Utilisation à vos risques. Praxis est fourni sans aucune garantie.",
   "4caaafb5bd6e5556": "Mentions légales",

@@ -114,6 +114,8 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "ScheduledTask":
       return "scheduled-tasks";
     case "Tools":
+    case "McpServer":
+    case "McpServerVariable":
       return "tools";
     case "HomeWidgets":
       return "home-widgets";
@@ -564,6 +566,7 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`background compaction`,
             msg({ context: "settings search keyword" })`computer use`,
             msg({ context: "settings search keyword" })`desktop control`,
+            msg("Delete old tool calls"),
           ],
           open: openPage("Labs"),
         },

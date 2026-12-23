@@ -1,19 +1,10 @@
 {
   "a296e790f9a214aa": ["Switch to ", ["requestedApp"], "?"],
-  "0ce4afa127b42905": [
-    "Switching will close ",
-    ["runningApp"],
-    ". Commands in local terminals will stop, and running agents may be interrupted."
-  ],
+  "0ce4afa127b42905": ["Switching will close ", ["runningApp"], ". Commands in local terminals will stop, and running agents may be interrupted."],
   "ca6445ddae9080f7": ["Switch to ", ["requestedApp"]],
   "a1f25b9eb19f653d": ["Can't switch to ", ["requestedApp"]],
   "e596d72661bcd5cc": "Check that the app is still installed and you have permission to open it.",
-  "bc6141a0927f0417": [
-    ["runningApp"],
-    " will close after this message. Open ",
-    ["requestedApp"],
-    " yourself to continue."
-  ],
+  "bc6141a0927f0417": [["runningApp"], " will close after this message. Open ", ["requestedApp"], " yourself to continue."],
   "be9c862bf6362cf6": "Enter the full path to a build folder containing index.html.",
   "2fcf62b16083c240": "Could not save the frontend preference",
   "e65bbe9fcd576a10": "OK",
@@ -81,17 +72,7 @@
   "2a756fa33474e953": "Restart",
   "ff98238d55935e08": "Update check failed",
   "fd5639b545281ae6": "Could not check for updates.",
-  "e370358afa225f8f": [
-    "This ",
-    ["build"],
-    " build can't update from the ",
-    ["saved"],
-    " track on its own. Switch the update track back to ",
-    ["build"],
-    ", or use Review beside Update track to retry the switch to ",
-    ["saved"],
-    "."
-  ],
+  "e370358afa225f8f": ["This ", ["build"], " build can't update from the ", ["saved"], " track on its own. Switch the update track back to ", ["build"], ", or use Review beside Update track to retry the switch to ", ["saved"], "."],
   "1f5f812f6dfbddce": "An unknown error occurred. Please try again later.",
   "21f3082feec7a4a3": "Updates unavailable",
   "f50c240922fc42a6": "Automatic updates are not available right now.",
@@ -162,12 +143,7 @@
   "d89943cfd9dc60a0": "Enter the root URL of a running Praxis development server on this device, your LAN or your tailnet.",
   "ca794c3f2b2df849": "Your organization's managed policy stopped Praxis from starting. Send the details below to your IT administrator.",
   "903eb94cf9975a04": "This version of Praxis does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
-  "520453abb3064015": [
-    "Version ",
-    ["version"],
-    ". Praxis tries again in the background. Logs: ",
-    ["logDir"]
-  ],
+  "520453abb3064015": ["Version ", ["version"], ". Praxis tries again in the background. Logs: ", ["logDir"]],
   "a3764196e03b52b2": "Praxis could not start",
   "a90a4b189fa19af4": "Praxis will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "2888d3877b1ef0f3": "Falling back to the Windows backend so Praxis can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
@@ -177,26 +153,8 @@
     ["flag"],
     "` to each command. Then reopen Praxis. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "d6ab958bdfedfa01": [
-    "The Praxis background service is using this Praxis home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Stop it with `",
-    ["command"],
-    "` and reopen Praxis. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
-  "6727ce86b9b645e8": [
-    "The Praxis background service is using this Praxis home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Stop it with `",
-    ["command"],
-    "` and reopen Praxis. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
+  "d6ab958bdfedfa01": ["The Praxis background service is using this Praxis home (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Stop it with `", ["command"], "` and reopen Praxis. You can also set a separate T3CODE_HOME and pair with the running server."],
+  "6727ce86b9b645e8": ["The Praxis background service is using this Praxis home (PID ", ["pid"], ", port ", ["port"], "). Stop it with `", ["command"], "` and reopen Praxis. You can also set a separate T3CODE_HOME and pair with the running server."],
   "7f6890f4b42805f6": [
     "Another Praxis server (for example `t3 serve`, or one started over SSH) is using this Praxis home (PID ",
     ["pid"],
@@ -220,22 +178,14 @@
   "4de2838f7bc3874f": "macOS blocked Praxis from using your camera",
   "4adbd5ad36a0feab": "Praxis could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
   "82de18aeff2af296": "Allow Praxis in System Settings › Privacy & Security, then restart Praxis.",
-  "92254e5f903f9fb6": [
-    ["appName"],
-    " ",
-    ["version"],
-    " is currently the newest version available."
-  ],
+  "92254e5f903f9fb6": [["appName"], " ", ["version"], " is currently the newest version available."],
   "230f9f5c34363742": ["A new version of ", ["appName"], " is available."],
   "b4e22d0d92679803": ["You're running ", ["appName"], " ", ["version"], "."],
   "c51760e2290d7f04": ["A new version of ", ["appName"], " is already downloading."],
   "93a39494d5d371fc": [["appName"], " ", ["version"], " is already downloading."],
   "74f47fb1cc69e54b": ["A new version of ", ["appName"], " is ready to install."],
   "81ebc27c4e7ed076": [["appName"], " ", ["version"], " is ready to install."],
-  "bf9b1af0f57128a6": [
-    ["appName"],
-    " will restart to install it. Any running tasks will be interrupted."
-  ],
+  "bf9b1af0f57128a6": [["appName"], " will restart to install it. Any running tasks will be interrupted."],
   "8ad8776fe9029c35": "Praxis will load this frontend at startup. Switch back anytime from View.",
   "e0c9d02154d4a745": "Use at your own risk. Praxis comes with no warranty.",
   "4caaafb5bd6e5556": "Legal",

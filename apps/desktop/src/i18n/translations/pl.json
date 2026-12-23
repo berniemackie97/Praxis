@@ -1,20 +1,10 @@
 {
   "a296e790f9a214aa": ["Przełączyć na ", ["requestedApp"], "?"],
-  "0ce4afa127b42905": [
-    "Przełączenie zamknie ",
-    ["runningApp"],
-    ". Polecenia w lokalnych terminalach zostaną zatrzymane, a uruchomieni agenci mogą zostać przerwani."
-  ],
+  "0ce4afa127b42905": ["Przełączenie zamknie ", ["runningApp"], ". Polecenia w lokalnych terminalach zostaną zatrzymane, a uruchomieni agenci mogą zostać przerwani."],
   "ca6445ddae9080f7": ["Przełącz na ", ["requestedApp"]],
   "a1f25b9eb19f653d": ["Nie można przełączyć na ", ["requestedApp"]],
   "e596d72661bcd5cc": "Sprawdź, czy aplikacja jest nadal zainstalowana i czy masz uprawnienia do jej otwarcia.",
-  "bc6141a0927f0417": [
-    "Po tym komunikacie nastąpi zamknięcie ",
-    ["runningApp"],
-    ". Aby kontynuować, otwórz ",
-    ["requestedApp"],
-    " samodzielnie."
-  ],
+  "bc6141a0927f0417": ["Po tym komunikacie nastąpi zamknięcie ", ["runningApp"], ". Aby kontynuować, otwórz ", ["requestedApp"], " samodzielnie."],
   "be9c862bf6362cf6": "Podaj pełną ścieżkę do folderu kompilacji z plikiem index.html.",
   "2fcf62b16083c240": "Nie udało się zapisać wyboru interfejsu",
   "e65bbe9fcd576a10": "OK",
@@ -82,17 +72,7 @@
   "2a756fa33474e953": "Uruchom ponownie",
   "ff98238d55935e08": "Nie udało się sprawdzić aktualizacji",
   "fd5639b545281ae6": "Nie można sprawdzić aktualizacji.",
-  "e370358afa225f8f": [
-    "Ta kompilacja ",
-    ["build"],
-    " nie może samodzielnie zaktualizować się z kanału ",
-    ["saved"],
-    ". Przełącz kanał aktualizacji z powrotem na ",
-    ["build"],
-    " albo użyj opcji Przejrzyj obok ustawienia Kanał aktualizacji, aby ponowić przełączenie na ",
-    ["saved"],
-    "."
-  ],
+  "e370358afa225f8f": ["Ta kompilacja ", ["build"], " nie może samodzielnie zaktualizować się z kanału ", ["saved"], ". Przełącz kanał aktualizacji z powrotem na ", ["build"], " albo użyj opcji Przejrzyj obok ustawienia Kanał aktualizacji, aby ponowić przełączenie na ", ["saved"], "."],
   "1f5f812f6dfbddce": "Wystąpił nieznany błąd. Spróbuj ponownie później.",
   "21f3082feec7a4a3": "Aktualizacje niedostępne",
   "f50c240922fc42a6": "Automatyczne aktualizacje są obecnie niedostępne.",
@@ -163,12 +143,7 @@
   "d89943cfd9dc60a0": "Podaj główny adres URL działającego serwera deweloperskiego Praxis na tym urządzeniu, w sieci LAN lub w sieci Tailscale.",
   "ca794c3f2b2df849": "Zarządzana zasada Twojej organizacji zablokowała uruchomienie Praxis. Przekaż poniższe szczegóły administratorowi IT.",
   "903eb94cf9975a04": "Ta wersja Praxis nie obsługuje historii migracji bazy danych. Użyj wersji, która ostatnio zapisała dane w tej bazie, lub zainstaluj zgodną aktualizację.",
-  "520453abb3064015": [
-    "Wersja ",
-    ["version"],
-    ". Praxis spróbuje ponownie w tle. Dzienniki: ",
-    ["logDir"]
-  ],
+  "520453abb3064015": ["Wersja ", ["version"], ". Praxis spróbuje ponownie w tle. Dzienniki: ", ["logDir"]],
   "a3764196e03b52b2": "Nie udało się uruchomić Praxis",
   "a90a4b189fa19af4": "Przy tym uruchomieniu Praxis użyje backendu Windows i spróbuje ponownie z WSL przy następnym starcie aplikacji.",
   "2888d3877b1ef0f3": "Przechodzimy na backend Windows, aby Praxis mógł się otworzyć. Po naprawieniu dystrybucji WSL włącz ponownie backend WSL w Ustawienia > Udostępnianie i dostęp.",
@@ -178,26 +153,8 @@
     ["flag"],
     "`. Następnie otwórz Praxis ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
   ],
-  "d6ab958bdfedfa01": [
-    "Usługa w tle Praxis korzysta z tego katalogu domowego Praxis (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", wersja ",
-    ["version"],
-    "). Zatrzymaj ją poleceniem `",
-    ["command"],
-    "`, a następnie otwórz Praxis ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
-  ],
-  "6727ce86b9b645e8": [
-    "Usługa w tle Praxis korzysta z tego katalogu domowego Praxis (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Zatrzymaj ją poleceniem `",
-    ["command"],
-    "`, a następnie otwórz Praxis ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
-  ],
+  "d6ab958bdfedfa01": ["Usługa w tle Praxis korzysta z tego katalogu domowego Praxis (PID ", ["pid"], ", port ", ["port"], ", wersja ", ["version"], "). Zatrzymaj ją poleceniem `", ["command"], "`, a następnie otwórz Praxis ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."],
+  "6727ce86b9b645e8": ["Usługa w tle Praxis korzysta z tego katalogu domowego Praxis (PID ", ["pid"], ", port ", ["port"], "). Zatrzymaj ją poleceniem `", ["command"], "`, a następnie otwórz Praxis ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."],
   "7f6890f4b42805f6": [
     "Inny serwer Praxis (na przykład `t3 serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego Praxis (PID ",
     ["pid"],
@@ -221,22 +178,14 @@
   "4de2838f7bc3874f": "macOS zablokował Praxis możliwość korzystania z kamery",
   "4adbd5ad36a0feab": "Praxis nie mógł zapisać tej zgody, więc strona pozostaje zablokowana. Sprawdź, czy dysk nie jest pełny i czy folder danych umożliwia zapis, a następnie spróbuj ponownie.",
   "82de18aeff2af296": "Zezwól Praxis w Ustawieniach systemowych › Prywatność i ochrona, a następnie uruchom Praxis ponownie.",
-  "92254e5f903f9fb6": [
-    ["appName"],
-    " ",
-    ["version"],
-    " is currently the newest version available."
-  ],
+  "92254e5f903f9fb6": [["appName"], " ", ["version"], " is currently the newest version available."],
   "230f9f5c34363742": ["A new version of ", ["appName"], " is available."],
   "b4e22d0d92679803": ["You're running ", ["appName"], " ", ["version"], "."],
   "c51760e2290d7f04": ["A new version of ", ["appName"], " is already downloading."],
   "93a39494d5d371fc": [["appName"], " ", ["version"], " is already downloading."],
   "74f47fb1cc69e54b": ["A new version of ", ["appName"], " is ready to install."],
   "81ebc27c4e7ed076": [["appName"], " ", ["version"], " is ready to install."],
-  "bf9b1af0f57128a6": [
-    ["appName"],
-    " will restart to install it. Any running tasks will be interrupted."
-  ],
+  "bf9b1af0f57128a6": [["appName"], " will restart to install it. Any running tasks will be interrupted."],
   "8ad8776fe9029c35": "Praxis wczyta ten interfejs przy uruchomieniu. W każdej chwili możesz wrócić do wbudowanego interfejsu w menu Widok.",
   "e0c9d02154d4a745": "Używasz na własne ryzyko. Praxis jest udostępniany bez żadnej gwarancji.",
   "4caaafb5bd6e5556": "Informacje prawne",

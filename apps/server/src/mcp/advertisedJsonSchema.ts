@@ -30,26 +30,25 @@ const isJsonStringSchema = (value: Json) =>
   value.type === "string" &&
   value.contentMediaType === "application/json";
 
-const UNADVERTISED_LIMITS = new Set([
-  "minimum",
-  "maximum",
-  "exclusiveMinimum",
-  "exclusiveMaximum",
-  "minLength",
-  "minItems",
-  "pattern",
-]);
-
 /**
- * Limits the server enforces and the model need not see. Codex hides number ranges anyway, so one
- * that matters is in a description or clamps. Only size caps a model could meet by accident stay.
+ * Limits that tell a model nothing: "not empty", "not negative" and the safe integer range. Every
+ * other limit stays, since models plan around them, such as filling a batch to its `maxItems`.
  */
-const isUnadvertisedLimit = (key: string, value: Json) =>
-  typeof value === "number" || typeof value === "string"
-    ? UNADVERTISED_LIMITS.has(key) ||
-      (key === "maxLength" && Number(value) >= 2_000) ||
-      (key === "maxItems" && Number(value) > 8)
-    : false;
+const isUnadvertisedLimit = (key: string, value: Json) => {
+  switch (key) {
+    case "minLength":
+    case "pattern":
+      return !Predicate.isObject(value);
+    case "minimum":
+    case "exclusiveMinimum":
+    case "minItems":
+      return value === 0 || value === 1 || value === Number.MIN_SAFE_INTEGER;
+    case "maximum":
+      return value === Number.MAX_SAFE_INTEGER;
+    default:
+      return false;
+  }
+};
 
 // Gemini rejects function declarations whose enums hold anything but strings.
 const isNonStringEnum = (key: string, value: Json) =>
@@ -166,6 +165,7 @@ const compact = (
   optional: boolean,
   keepsNull: ReadonlySet<string> = none,
   hidden: ReadonlySet<string> = none,
+  path = "",
 ): Json => {
   if (Array.isArray(schema)) return schema.map((item) => compact(item, false));
   if (!Predicate.isObject(schema)) return schema;
@@ -181,10 +181,11 @@ const compact = (
       key === "properties" && Predicate.isObject(value)
         ? Object.fromEntries(
             Object.entries(value)
-              .filter(([name]) => !hidden.has(name))
-              .map(([name, property]) => [
+              .map(([name, property]) => ({ name, property, at: `${path}/${name}` }))
+              .filter(({ at }) => !hidden.has(at))
+              .map(({ name, property, at }) => [
                 name,
-                compact(property, !required.has(name) && !keepsNull.has(name)),
+                compact(property, !required.has(name) && !keepsNull.has(at), keepsNull, hidden, at),
               ]),
           )
         : compact(value, false);
@@ -220,21 +221,26 @@ export const advertiseAs = <S extends Schema.Top>(shown: Schema.Top, accepted: S
     ),
   );
 
-const parametersWhere = (
-  { parametersSchema: { ast } }: Tool.Any,
+/** Paths of the properties whose annotations match, through objects nested directly in objects. */
+const annotatedPaths = (
+  ast: SchemaAST.AST,
   matches: (annotations: Schema.Annotations.Annotations) => boolean,
-): ReadonlySet<string> =>
-  new Set(
-    SchemaAST.isObjects(ast)
-      ? ast.propertySignatures
-          .filter((property) => matches(property.type.context?.annotations ?? {}))
-          .map((property) => String(property.name))
-      : [],
-  );
+  path = "",
+): ReadonlyArray<string> => {
+  const encoded = SchemaAST.toEncoded(ast);
+  if (!SchemaAST.isObjects(encoded)) return [];
+  return encoded.propertySignatures.flatMap(({ name, type }) => {
+    const propertyPath = `${path}/${String(name)}`;
+    return [
+      ...(matches(type.context?.annotations ?? {}) ? [propertyPath] : []),
+      ...annotatedPaths(type, matches, propertyPath),
+    ];
+  });
+};
 
-/** Parameters the tool accepts but does not advertise. */
-export const hiddenParameters = (tool: Tool.Any) =>
-  parametersWhere(tool, ({ advertised }) => advertised === false);
+/** Paths of the parameters the tool accepts but does not advertise, such as `/name`. */
+export const hiddenParameters = (tool: Tool.Any): ReadonlySet<string> =>
+  new Set(annotatedPaths(tool.parametersSchema.ast, ({ advertised }) => advertised === false));
 
 /**
  * The input schema T3 advertises for a tool, without JSON noise every thread pays for. Optional
@@ -245,6 +251,8 @@ export const advertisedJsonSchema = (tool: Tool.Any) =>
   compact(
     Tool.getJsonSchema(tool),
     false,
-    parametersWhere(tool, ({ advertiseNull }) => advertiseNull === true),
+    new Set(
+      annotatedPaths(tool.parametersSchema.ast, ({ advertiseNull }) => advertiseNull === true),
+    ),
     hiddenParameters(tool),
   ) as ReturnType<typeof Tool.getJsonSchema>;

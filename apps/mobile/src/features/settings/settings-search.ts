@@ -240,6 +240,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`background compaction`,
     msg({ context: "settings search keyword" })`computer use`,
     msg({ context: "settings search keyword" })`desktop control`,
+    msg("Delete old tool calls"),
   ],
   SettingsEnvironmentMaintenance: [
     msg({ context: "settings search keyword" })`updates`,

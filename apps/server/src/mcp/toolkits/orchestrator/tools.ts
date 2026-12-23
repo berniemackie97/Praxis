@@ -238,7 +238,7 @@ const RequestSecretTool = Tool.make("request_secret", {
 
 const CreateThreadsTool = Tool.make("create_threads", {
   description:
-    "Create 1-20 top-level threads here. Not delegation. One thread or its own worktree: `t3_thread_launch`. Project, branch, and worktree inherit.",
+    "Create new top-level threads in this checkout. Not delegation. One thread or its own worktree: `t3_thread_launch`. Project, branch, and worktree inherit.",
   parameters: OrchestratorMcpCreateThreadsInput,
   success: OrchestratorMcpCreateThreadsResult,
   failure: OrchestratorMcpFailure,
@@ -255,7 +255,7 @@ const botFields = OrchestratorMcpBotSaveInput.fields;
 
 const BotSaveTool = Tool.make("bot_save", {
   description:
-    "Save a bot with instructions, memory, model and look. New: `name`, `instructions`. Children inherit projects; omit `projectIds` and `orchestration`. Gesture needs 1-3 entries. Edit: `botId` plus changes. Null clears, lists replace. Pass `archived` alone to retire or restore. Edits affect future threads. Bots may edit themselves and bots they lead, only narrowing limits.",
+    "Create or edit a bot: a named agent with its own instructions, memory, model and look. New: `name` and `instructions`. A bot's new bot becomes its child and shares its projects: omit `projectIds` and `orchestration`. Edit: `botId` and only what changes; `null` clears a field and lists replace. Pass `archived` alone to retire (true) or restore (false). Edits reach threads the bot starts from now on. A gesture has 1 to 3 moves. A bot may change itself, bots it created and bots below it in its teams, and may only narrow limits.",
   parameters: Schema.Struct({
     ...botFields,
     appearance: botFields.appearance.annotateKey(nullClears),
@@ -274,7 +274,7 @@ const BotSaveTool = Tool.make("bot_save", {
 
 const BotOrganizeTool = Tool.make("bot_organize", {
   description:
-    "Arrange bots into teams: nested groups with ranked tiers. Applies `groups` (create or edit), `moves`, then `deleteGroupIds`, all or nothing. Groups lead their subgroups and higher tiers lead lower ones. A bot may arrange only what it leads.",
+    "Arrange bots into teams: nested groups with ranked tiers. Applies `groups` (create or edit), then `moves`, then `deleteGroupIds`, all or nothing. A bot is in one place. A group leads its subgroups and a higher tier leads lower ones; bots manage and delegate downwards. A bot may arrange only what it leads.",
   parameters: OrchestratorMcpBotOrganizeInput,
   success: OrchestratorMcpBotOrganizeResult,
   failure: OrchestratorMcpFailure,
@@ -286,7 +286,8 @@ const BotOrganizeTool = Tool.make("bot_organize", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const BotListTool = Tool.make("bot_list", {
-  description: "List bots with their team and how each stands to you, and every group.",
+  description:
+    "List bots, with each one's team and where it stands to you, and every group. A bot sees only bots that work in its project.",
   parameters: OrchestratorMcpBotListInput,
   success: OrchestratorMcpBotListResult,
   failure: OrchestratorMcpFailure,
@@ -300,7 +301,7 @@ const BotListTool = Tool.make("bot_list", {
 
 const BotGetTool = Tool.make("bot_get", {
   description:
-    "Read one bot: settings, instructions, parent, children and history. A bot reads instructions only of its lineage and bots it leads.",
+    "Read one bot: settings, instructions, parent, children and history. A bot reads instructions only of its own lineage and bots below it.",
   parameters: OrchestratorMcpBotGetInput,
   success: OrchestratorMcpBotGetResult,
   failure: OrchestratorMcpFailure,

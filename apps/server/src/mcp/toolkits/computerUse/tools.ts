@@ -35,7 +35,8 @@ const dependencies = [
 const threadOnly = McpInvocationContext.hiddenDesktopTools;
 
 const ListAppsTool = Tool.make("list_apps", {
-  description: "List running macOS apps and apps used recently here.",
+  description:
+    "List running macOS apps and apps used recently here. Each entry has a name, bundle identifier, path, pid, activity and use counts.",
   parameters: ComputerUseListAppsInput,
   success: ComputerUseListAppsResult,
   failure: ComputerUseToolFailure,
@@ -65,7 +66,7 @@ export const GetAppStateTool = Tool.make("get_app_state", {
 
 const ClickTool = Tool.make("click", {
   description:
-    "Click an element by index, or a point in the last screenshot's pixel coordinates. Left element clicks prefer the accessibility press action. Count is 1-3.",
+    "Click an element by index, or a point in the last screenshot's pixel coordinates. Left element clicks prefer the accessibility press action. Count is 1-3; the button is left, right or middle.",
   parameters: ComputerUseClickInput,
   success: ComputerUseActionResult,
   failure: ComputerUseToolFailure,
@@ -125,7 +126,7 @@ const SelectTextTool = Tool.make("select_text", {
 
 const ScrollTool = Tool.make("scroll", {
   description:
-    "Scroll an element by a fractional number of pages, using its on-screen size. Pages are 0.01-20.",
+    "Scroll an element up, down, left or right by a fractional number of pages, using its on-screen size. Pages are 0.01-20.",
   parameters: ComputerUseScrollInput,
   success: ComputerUseActionResult,
   failure: ComputerUseToolFailure,
@@ -140,7 +141,7 @@ const ScrollTool = Tool.make("scroll", {
 
 const DragTool = Tool.make("drag", {
   description:
-    "Drag with the left mouse button between two points in the last screenshot's pixel coordinates. At most 4000 points long.",
+    "Drag with the left mouse button between two points in the last screenshot's pixel coordinates. The helper interpolates the path and rejects drags longer than 4000 points.",
   parameters: ComputerUseDragInput,
   success: ComputerUseActionResult,
   failure: ComputerUseToolFailure,

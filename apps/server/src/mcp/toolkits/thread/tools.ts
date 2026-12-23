@@ -221,7 +221,7 @@ const ThreadSearchTool = Tool.make("t3_thread_search", {
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     query: OrchestrationSearchThreadsInput.fields.query,
-    limit: Schema.optionalKey(clampedPositiveInt(50)),
+    limit: Schema.optionalKey(clampedPositiveInt(50)).annotate({ description: "Max 50." }),
     projectId: Schema.optional(ProjectId),
   }),
   success: Schema.Struct({

@@ -165,7 +165,7 @@ const makeScheduledTaskWebhookFilter = (path: typeof WebhookFilterPath) =>
     Schema.Struct({ path, op: Schema.Literal("exists") }),
   ]).annotate({
     description:
-      "Path: `headers.x-event`, `body.action`, `query.x`. `[]` matches any item. Value: nonempty list for in, none for exists (objects too), else string. notEquals: no item equals.",
+      "Path: `headers.x-event`, `body.action`, `query.x`. A `[]` segment, as in `body.labels[].name`, matches any array item. `in` takes a nonempty list, `exists` no value, the rest one string. Objects pass only `exists`. `notEquals` passes only if no item equals.",
   });
 
 export const ScheduledTaskWebhookFilter = makeScheduledTaskWebhookFilter(LegacyWebhookFilterPath);

@@ -10,8 +10,14 @@ vi.mock(import("../../hooks/useTheme"), async (original) => ({
   useRenderedAppearance: (() => "dark") as never,
 }));
 
-import { buildFileDiffEntries, getRenderablePatch } from "../../lib/diffRendering";
-import { getDiffHeaderClickAction } from "./diffHeaderClick";
+import { getRenderedAppearance } from "../../hooks/useTheme";
+import {
+  buildFileDiffEntries,
+  DIFF_THEME_NAMES,
+  getRenderablePatch,
+  resolveDiffThemeName,
+} from "../../lib/diffRendering";
+import { getDiffHeaderClickAction, getDiffHeaderFileKey } from "./diffHeaderClick";
 import { StyledDiffCodeView } from "./StyledDiffCodeView";
 
 /** Records each worker pool's initialization so the test can wait for highlighting. */
@@ -94,6 +100,11 @@ describe("repeated diff blocks", () => {
         .join(""),
     );
     if (parsed?.kind !== "files") throw new Error("Expected file diffs");
+    // The default theme's code colors load once asked for, and arriving mid-test they restart the pool.
+    const appearance = getRenderedAppearance();
+    await vi.waitFor(() =>
+      expect(resolveDiffThemeName(appearance)).not.toBe(DIFF_THEME_NAMES[appearance]),
+    );
     using captured = captureWorkerPools();
     const { pools } = captured;
     const entries = buildFileDiffEntries(parsed.files);
@@ -148,4 +159,20 @@ describe("repeated diff blocks", () => {
     await click(blocks()[0]!.shadowRoot!.querySelector("[data-diffs-header]")!);
     await expectExpanded([false, true, true]);
   });
+});
+
+it("finds a header's file when its shadow root belongs to a pop-out's window", () => {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  using _frame = { [Symbol.dispose]: () => frame.remove() };
+  const view = frame.contentWindow as Window & typeof globalThis;
+  const host = document.createElement("div");
+  host.innerHTML = '<button data-diff-file-key="a.ts"></button>';
+  const header = document.createElement("div");
+  const root = host.attachShadow({ mode: "open" });
+  root.append(header);
+  // After a garbage collection, a pop-out's event recreates the root as its own window's class.
+  Object.setPrototypeOf(root, view.ShadowRoot.prototype);
+
+  expect(getDiffHeaderFileKey(header)).toBe("a.ts");
 });

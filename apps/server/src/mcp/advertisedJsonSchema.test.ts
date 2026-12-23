@@ -138,12 +138,27 @@ it("advertises null for t3_queue beforeRunId, which moves a queued message to th
   });
 });
 
-it("keeps unadvertised limits and parameters working, and folds unions that share no property", () => {
+it("advertises null for the nested model selection ids t3_thread_import accepts as null", () => {
+  expect(
+    advertisedOptions(ProjectToolkit.tools.t3_thread_import, ["modelSelection"]),
+  ).toMatchObject({
+    properties: {
+      provider: { anyOf: [{ type: "string" }, { type: "null" }] },
+      instanceId: { anyOf: [{ type: "string" }, { type: "null" }] },
+      model: { type: "string" },
+    },
+    required: ["model"],
+  });
+});
+
+it("shows limits that say something, hides unadvertised parameters, and folds unions that share no property", () => {
   const tool = Tool.make("example", {
     parameters: Schema.Struct({
       count: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 9 })),
-      note: Schema.String.check(Schema.isMaxLength(300)),
-      body: Schema.String.check(Schema.isMaxLength(8_192)),
+      notes: Schema.Array(Schema.NonEmptyString.check(Schema.isMaxLength(300))).check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(20),
+      ),
       secret: Schema.Union([
         Schema.String,
         Schema.Struct({ ref: Schema.String }),
@@ -156,9 +171,8 @@ it("keeps unadvertised limits and parameters working, and folds unions that shar
   expect(advertisedJsonSchema(tool)).toEqual({
     type: "object",
     properties: {
-      count: { type: "integer" },
-      note: { type: "string", maxLength: 300 },
-      body: { type: "string" },
+      count: { type: "integer", maximum: 9 },
+      notes: { type: "array", items: { type: "string", maxLength: 300 }, maxItems: 20 },
       secret: {
         anyOf: [
           { type: "string" },
@@ -166,9 +180,9 @@ it("keeps unadvertised limits and parameters working, and folds unions that shar
         ],
       },
     },
-    required: ["count", "note", "body", "secret"],
+    required: ["count", "notes", "secret"],
   });
-  expect([...hiddenParameters(tool)]).toEqual(["legacy"]);
+  expect([...hiddenParameters(tool)]).toEqual(["/legacy"]);
 });
 
 const decodeNavigate = Schema.decodeUnknownSync(

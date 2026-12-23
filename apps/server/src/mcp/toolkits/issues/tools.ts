@@ -255,7 +255,7 @@ const ListIssuesTool = Tool.make("list_issues", {
         description: "Free text the tracker matches itself.",
       }),
     ),
-    limit: Schema.optional(clampedPositiveInt(100)),
+    limit: Schema.optional(clampedPositiveInt(100)).annotate({ description: "Max 100." }),
     cursors: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   }),
   success: ListIssuesResult,
