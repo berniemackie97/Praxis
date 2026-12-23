@@ -24,6 +24,7 @@ import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import { ServerActivation } from "../serverActivation.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as Option from "effect/Option";
 import * as Deferred from "effect/Deferred";
@@ -1474,6 +1475,7 @@ const makeStartupWakeLayer = (
 
 const startThread = Effect.fnUntraced(function* (threadId: ThreadId) {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
+  yield* seedProject(ProjectId.make("project"));
   yield* orchestrator.dispatch({
     type: "thread.create",
     commandId: CommandId.make(`create:${threadId}`),
