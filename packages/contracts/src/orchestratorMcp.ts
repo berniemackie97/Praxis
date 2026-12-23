@@ -6,7 +6,6 @@ import { AuthMcpClientAccess } from "./auth.ts";
 import {
   AgentProfile,
   AgentProfileAuditEvent,
-  AgentProfileChildCreateInput,
   AgentProfileId,
   AgentProfileInstructions,
   AgentProfileSummary,
@@ -237,8 +236,7 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   ),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
   agentProfileId: Schema.optional(AgentProfileId).annotate({
-    description:
-      "A bot from `bot_list` to run the child, with its own instructions and memory, within your mode, tools and spawn budget.",
+    description: "Bot to run it, from `bot_list`.",
   }),
 });
 export type OrchestratorMcpDelegateTaskInput = typeof OrchestratorMcpDelegateTaskInput.Type;
@@ -418,42 +416,27 @@ export type OrchestratorMcpCreateThreadsResult = typeof OrchestratorMcpCreateThr
 
 // Bots and their teams. An ordinary thread manages every bot within its own runtime mode; a bot
 // manages itself, the bots it created and the bots below it in the teams.
-const botModelDescription = "`instanceId` and `model` from `orchestrator_capabilities`.";
+const { profileId: _profileId, ...botFields } = AgentProfilesUpdateInput.fields;
 
-export const OrchestratorMcpBotCreateInput = Schema.Struct({
-  ...AgentProfileChildCreateInput.fields,
-  modelPreference: AgentProfileChildCreateInput.fields.modelPreference.annotate({
-    description: botModelDescription,
+export const OrchestratorMcpBotSaveInput = Schema.Struct({
+  botId: Schema.optional(AgentProfileId).annotate({
+    description: '"self" is the bot running this thread. Omit to create.',
   }),
-  projectIds: Schema.optional(
-    Schema.Array(ProjectId).annotate({
-      description: "Limits the bot to these projects. A bot's child always shares its projects.",
-    }),
-  ),
+  ...botFields,
+  instructions: botFields.instructions.annotate({ description: "Max 8192 characters." }),
+  modelPreference: Schema.optional(Schema.NullOr(OrchestratorMcpModelSelection)).annotate({
+    description: "From `orchestrator_capabilities`.",
+  }),
+  spawnPolicy: botFields.spawnPolicy.annotate({
+    description: "Up to depth 8 and 32 children.",
+  }),
+  archived: Schema.optional(Schema.Boolean),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
 });
-export type OrchestratorMcpBotCreateInput = typeof OrchestratorMcpBotCreateInput.Type;
+export type OrchestratorMcpBotSaveInput = typeof OrchestratorMcpBotSaveInput.Type;
 
 export const OrchestratorMcpBotResult = Schema.Struct({ bot: AgentProfile });
 export type OrchestratorMcpBotResult = typeof OrchestratorMcpBotResult.Type;
-
-const { profileId: _profileId, ...botUpdateFields } = AgentProfilesUpdateInput.fields;
-
-export const OrchestratorMcpBotUpdateInput = Schema.Struct({
-  botId: Schema.optional(AgentProfileId).annotate({
-    description: "Defaults to the bot running this thread.",
-  }),
-  ...botUpdateFields,
-  modelPreference: botUpdateFields.modelPreference.annotate({
-    description: botModelDescription,
-  }),
-  archived: Schema.optional(
-    Schema.Boolean.annotate({
-      description: "`true` retires the bot, `false` restores it. Pass it alone.",
-    }),
-  ),
-});
-export type OrchestratorMcpBotUpdateInput = typeof OrchestratorMcpBotUpdateInput.Type;
 
 /** A team as agents see it. Members are on the bots, so a large team is not listed twice. */
 export const OrchestratorMcpBotGroup = Schema.Struct({
@@ -474,29 +457,26 @@ export const OrchestratorMcpBotOrganizeInput = Schema.Struct({
         name: Schema.optional(BotGroup.fields.name),
         // An annotated `null` stays in the advertised schema; a bare optional one is dropped.
         parentId: Schema.optional(
-          Schema.Union([
-            BotGroup.fields.id,
-            Schema.Null.annotate({ description: "Moves it to the top level." }),
-          ]),
+          Schema.Union([BotGroup.fields.id, Schema.Null.annotate({ description: "Top level." })]),
         ),
         tiers: Schema.optional(
           OrchestratorMcpBotGroup.fields.tiers
             .check(Schema.isMaxLength(BOT_GROUP_MAX_TIERS))
             .annotate({
-              description: "The full list, highest first. Keep an `id` to keep its bots there.",
+              description: "The full list, highest first. Keep an `id` to keep its bots.",
             }),
         ),
       }),
     ).check(botTeamsInputLimit),
   ).annotate({
-    description: "`id` names an existing group, or a new one by an id you choose.",
+    description: "An existing group's `id`, or a new one you choose.",
   }),
   moves: Schema.optional(
     Schema.Array(
       Schema.Struct({
         botIds: Schema.Array(AgentProfileId),
         groupId: Schema.NullOr(BotGroup.fields.id).annotate({
-          description: "`null` takes the bots out of their team.",
+          description: "`null` ungroups.",
         }),
         tierId: Schema.optional(Schema.NullOr(BotTier.fields.id)),
       }),
@@ -541,7 +521,9 @@ export const OrchestratorMcpBotListResult = Schema.Struct({
 export type OrchestratorMcpBotListResult = typeof OrchestratorMcpBotListResult.Type;
 
 export const OrchestratorMcpBotGetInput = Schema.Struct({
-  botId: OrchestratorMcpBotUpdateInput.fields.botId,
+  botId: Schema.optional(AgentProfileId).annotate({
+    description: "Defaults to the bot running this thread.",
+  }),
 });
 export type OrchestratorMcpBotGetInput = typeof OrchestratorMcpBotGetInput.Type;
 
@@ -599,7 +581,7 @@ export const OrchestratorMcpThreadListInput = Schema.Struct({
   allProjects: Schema.optional(Schema.Boolean),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
   statuses: Schema.optional(
-    Schema.Array(OrchestratorMcpThreadStatus).check(Schema.isMaxLength(10)),
+    Schema.Array(OrchestratorMcpThreadStatus).check(Schema.isMaxLength(11)),
   ),
   titleContains: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
   settled: Schema.optional(Schema.Boolean),
@@ -700,8 +682,8 @@ export const OrchestratorMcpThreadReadInput = Schema.Struct({
   view: Schema.optional(Schema.Literals(["messages", "activity"])),
   afterPosition: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(-1))),
   beforePosition: Schema.optional(NonNegativeInt),
-  limit: Schema.optional(clampedPositiveInt(100)).annotate({ description: "Max 100." }),
-  runLimit: Schema.optional(clampedPositiveInt(50)).annotate({ description: "Max 50." }),
+  limit: Schema.optional(clampedPositiveInt(100)),
+  runLimit: Schema.optional(clampedPositiveInt(50)),
   maxCharsPerItem: Schema.optional(clampedPositiveInt(20_000)).annotate({
     description: "Max 20000.",
   }),
@@ -1266,7 +1248,9 @@ export const OrchestratorMcpRequestSecretInput = Schema.Struct({
   }),
   /** Default 10 minutes. */
   timeoutMs: Schema.optional(
-    Schema.Int.check(Schema.isBetween({ minimum: 1_000, maximum: 60 * 60 * 1_000 })),
+    Schema.Int.check(Schema.isBetween({ minimum: 1_000, maximum: 60 * 60 * 1_000 })).annotate({
+      description: "1000 to 3600000.",
+    }),
   ),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId).annotate({
     description: "Retry key.",

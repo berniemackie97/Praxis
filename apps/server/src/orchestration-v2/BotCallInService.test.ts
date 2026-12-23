@@ -158,7 +158,7 @@ it.effect("a sent message calls its bot in as a narrowed delegated task", () => 
       spawnPolicy: { canCreateAgents: true, maxChildDepth: 4, maxChildren: 8 },
       modelPreference: { instanceId, model: "gpt-5.5" },
       runtimeModeCeiling: "full-access",
-      toolAccess: { tools: ["delegate_task", "bot_create"], skills: ["review"] },
+      toolAccess: { tools: ["delegate_task", "bot_save"], skills: ["review"] },
       createdBy: { kind: "owner" },
     });
     const moss = yield* profiles.create({

@@ -9,7 +9,7 @@ import {
   isRuntimeModeAbove,
   narrowRuntimeMode,
   type OrchestratorMcpBotOrganizeInput,
-  type OrchestratorMcpBotUpdateInput,
+  type OrchestratorMcpBotSaveInput,
   type RuntimeMode,
   sameModelSelection,
 } from "@t3tools/contracts";
@@ -89,7 +89,10 @@ const isSpawnPolicyWithin = (next: AgentSpawnPolicy, current: AgentSpawnPolicy) 
 export function botUpdateRefusal(
   manager: BotManager,
   target: AgentProfile,
-  { botId: _botId, appearance: _appearance, ...change }: OrchestratorMcpBotUpdateInput,
+  {
+    appearance: _appearance,
+    ...change
+  }: Omit<OrchestratorMcpBotSaveInput, "botId" | "clientRequestId">,
 ): string | null {
   const { bot, runtimeMode } = manager;
   const name = `Bot "${target.name}"`;

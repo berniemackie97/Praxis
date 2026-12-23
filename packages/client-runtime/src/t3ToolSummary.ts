@@ -2724,8 +2724,8 @@ export function summarizeT3ToolCalls(
       label = done ? "Listed bots" : "Listing bots";
       break;
     }
-    case "bot-update": {
-      label = done ? "Changed a bot" : "Changing a bot";
+    case "bot-save": {
+      label = done ? "Saved a bot" : "Saving a bot";
       break;
     }
     case "bot-organize": {

@@ -197,7 +197,7 @@ export const ComputerUseScrollInput = Schema.Struct({
   element_index: ComputerUseElementIndex,
   direction: ComputerUseScrollDirection,
   pages: Schema.optional(
-    Schema.Number.check(Schema.isBetween({ minimum: 0.01, maximum: COMPUTER_USE_LIMITS.maxPages })),
+    Schema.Finite.check(Schema.isBetween({ minimum: 0.01, maximum: COMPUTER_USE_LIMITS.maxPages })),
   ),
 });
 export type ComputerUseScrollInput = typeof ComputerUseScrollInput.Type;

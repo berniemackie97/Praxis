@@ -2,8 +2,10 @@ import { expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 import { Tool } from "effect/ai";
 
-import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
+import { advertisedJsonSchema, hiddenParameters } from "./advertisedJsonSchema.ts";
+import { McpAttachmentInput } from "./toolkits/attachment/input.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
+import { PreviewToolkit } from "./toolkits/preview/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
@@ -109,7 +111,6 @@ it("advertises instanceId as a required string wherever an agent picks a model",
   for (const [tool, key] of [
     [ProjectToolkit.tools.t3_thread_launch, "modelSelection"],
     [ThreadToolkit.tools.t3_thread_configure, "modelSelection"],
-    [ProjectToolkit.tools.t3_project_create, "defaultModelSelection"],
     [ProjectToolkit.tools.t3_project_update, "defaultModelSelection"],
   ] as const) {
     const selection = advertisedOptions(tool, [key]);
@@ -135,4 +136,58 @@ it("advertises null for t3_queue beforeRunId, which moves a queued message to th
   expect(schema.properties.beforeRunId).toEqual({
     anyOf: [{ type: "string" }, { type: "null" }],
   });
+});
+
+it("keeps unadvertised limits and parameters working, and folds unions that share no property", () => {
+  const tool = Tool.make("example", {
+    parameters: Schema.Struct({
+      count: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 9 })),
+      note: Schema.String.check(Schema.isMaxLength(300)),
+      body: Schema.String.check(Schema.isMaxLength(8_192)),
+      secret: Schema.Union([
+        Schema.String,
+        Schema.Struct({ ref: Schema.String }),
+        Schema.Struct({ stored: Schema.Boolean }),
+      ]),
+      legacy: Schema.optional(Schema.String).annotateKey({ advertised: false }),
+    }),
+  });
+
+  expect(advertisedJsonSchema(tool)).toEqual({
+    type: "object",
+    properties: {
+      count: { type: "integer" },
+      note: { type: "string", maxLength: 300 },
+      body: { type: "string" },
+      secret: {
+        anyOf: [
+          { type: "string" },
+          { type: "object", properties: { ref: { type: "string" }, stored: { type: "boolean" } } },
+        ],
+      },
+    },
+    required: ["count", "note", "body", "secret"],
+  });
+  expect([...hiddenParameters(tool)]).toEqual(["legacy"]);
+});
+
+const decodeNavigate = Schema.decodeUnknownSync(
+  Schema.toCodecJson(PreviewToolkit.tools.preview_navigate.parametersSchema),
+);
+const decodeAttachment = Schema.decodeUnknownSync(Schema.toCodecJson(McpAttachmentInput));
+
+it("still accepts the shapes it stopped advertising", () => {
+  const shown = advertisedOptions(PreviewToolkit.tools.preview_navigate, ["target"]);
+  expect(shown).toHaveProperty("properties.port");
+  expect(shown).not.toHaveProperty("properties.url");
+  const site: unknown = { target: { kind: "url", url: "https://example.com/" } };
+  expect(decodeNavigate(site)).toEqual(site);
+  const port: unknown = { target: { kind: "environment-port", port: 3000, path: null } };
+  expect(decodeNavigate(port)).toEqual({ target: { kind: "environment-port", port: 3000 } });
+
+  const file = { type: "file", id: "a", name: "a.txt", mimeType: "text/plain", sizeBytes: 1 };
+  const pasted: unknown = { ...file, source: { _tag: "pasted-text" } };
+  expect(decodeAttachment(pasted)).toEqual(pasted);
+  const plain: unknown = { ...file, source: null };
+  expect(decodeAttachment(plain)).toEqual(file);
 });

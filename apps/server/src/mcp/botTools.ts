@@ -9,7 +9,6 @@ import {
   isRuntimeModeAbove,
   narrowRuntimeMode,
   type OrchestrationV2ThreadProjection,
-  type OrchestratorMcpBotCreateInput,
   type OrchestratorMcpBotGetInput,
   type OrchestratorMcpBotGetResult,
   type OrchestratorMcpBotListInput,
@@ -17,7 +16,7 @@ import {
   type OrchestratorMcpBotOrganizeInput,
   type OrchestratorMcpBotOrganizeResult,
   type OrchestratorMcpBotResult,
-  type OrchestratorMcpBotUpdateInput,
+  type OrchestratorMcpBotSaveInput,
   OrchestratorMcpFailure,
   type RuntimeMode,
 } from "@t3tools/contracts";
@@ -144,42 +143,57 @@ export const make = (dependencies: {
       organization.groups,
     );
 
-  const botCreate = Effect.fn("BotTools.create")(function* (
-    callerScope: McpInvocationScope,
-    { clientRequestId, projectIds, ...request }: OrchestratorMcpBotCreateInput,
+  const createBot = Effect.fn("BotTools.create")(function* (
+    { scope, thread, binding, runtimeMode }: Effect.Success<ReturnType<typeof loadWriter>>,
+    input: OrchestratorMcpBotSaveInput,
   ) {
-    const { scope, thread, binding, runtimeMode } = yield* loadWriter(callerScope, "bot_create");
+    const { name, instructions, projectIds, orchestration, spawnPolicy, runtimeModeCeiling } =
+      input;
+    if (name === undefined || instructions === undefined || input.archived !== undefined) {
+      return yield* refuse(
+        "invalid_request",
+        "A new bot needs `name` and `instructions`, and no `archived`. To change a bot, pass its `botId`.",
+      );
+    }
+    const request = {
+      name,
+      instructions,
+      appearance: input.appearance ?? undefined,
+      description: input.description ?? undefined,
+      modelPreference: input.modelPreference ?? undefined,
+      toolAccess: input.toolAccess ?? undefined,
+    };
     if (binding === undefined) {
-      const ceiling = request.runtimeModeCeiling ?? runtimeMode;
+      const ceiling = runtimeModeCeiling ?? runtimeMode;
       if (isRuntimeModeAbove(ceiling, runtimeMode)) {
         return yield* refuse(
           "capability_denied",
           `The ceiling ${ceiling} is above this thread's ${runtimeMode}.`,
         );
       }
-      const bot = yield* agentProfiles
+      return yield* agentProfiles
         .create({
           ...request,
-          ...(projectIds === undefined ? {} : { projectIds }),
-          spawnPolicy: request.spawnPolicy ?? NEW_BOT_SPAWN_POLICY,
+          projectIds,
+          orchestration,
+          spawnPolicy: spawnPolicy ?? NEW_BOT_SPAWN_POLICY,
           runtimeModeCeiling: ceiling,
           createdBy: { kind: "owner" },
         })
         .pipe(Effect.mapError(botFailure));
-      return { bot } satisfies OrchestratorMcpBotResult;
     }
-    if (projectIds !== undefined) {
+    if (projectIds !== undefined || orchestration !== undefined) {
       return yield* refuse(
         "invalid_request",
-        "A bot you create shares your projects. Omit `projectIds`.",
+        "A bot you create shares your projects. Omit `projectIds` and `orchestration`.",
       );
     }
     const record = yield* agentProfiles
       .createChild(
         binding.profileId,
         scope.thread.threadId,
-        request,
-        yield* dependencies.requestKey(scope, clientRequestId),
+        { ...request, spawnPolicy, runtimeModeCeiling },
+        yield* dependencies.requestKey(scope, input.clientRequestId),
         {
           runtimeMode,
           spawnPolicy: binding.spawnPolicy,
@@ -189,22 +203,21 @@ export const make = (dependencies: {
         thread.projectId,
       )
       .pipe(Effect.mapError(botFailure));
-    return { bot: record.child } satisfies OrchestratorMcpBotResult;
+    return record.child;
   });
 
-  const botUpdate = Effect.fn("BotTools.update")(function* (
-    callerScope: McpInvocationScope,
-    input: OrchestratorMcpBotUpdateInput,
+  const changeBot = Effect.fn("BotTools.change")(function* (
+    { thread, binding, runtimeMode }: Effect.Success<ReturnType<typeof loadWriter>>,
+    botId: AgentProfileId,
+    { archived, ...change }: Omit<OrchestratorMcpBotSaveInput, "botId" | "clientRequestId">,
   ) {
-    const { thread, binding, runtimeMode } = yield* loadWriter(callerScope, "bot_update");
-    const { botId = binding?.profileId, archived, ...change } = input;
-    if (botId === undefined) {
-      return yield* refuse("invalid_request", "Pass `botId`: this thread does not run as a bot.");
-    }
     const target = yield* readBot(botId);
     if (binding !== undefined) yield* assertEligible(target, thread);
     const bot = binding && managerOf(thread, yield* readTeams);
-    const refusal = botUpdateRefusal({ runtimeMode, maxRuntimeMode, bot }, target, input);
+    const refusal = botUpdateRefusal({ runtimeMode, maxRuntimeMode, bot }, target, {
+      ...change,
+      archived,
+    });
     if (refusal !== null) return yield* refuse("capability_denied", refusal);
 
     const changesFields = Object.values(change).some((value) => value !== undefined);
@@ -214,14 +227,29 @@ export const make = (dependencies: {
         "Pass `archived` on its own, not with other changes.",
       );
     }
-    const updated = yield* (
+    return yield* (
       archived === undefined
         ? agentProfiles.update({ ...change, profileId: botId })
         : archived
           ? agentProfiles.archive(botId)
           : agentProfiles.unarchive(botId)
     ).pipe(Effect.mapError(botFailure));
-    return { bot: updated } satisfies OrchestratorMcpBotResult;
+  });
+
+  const botSave = Effect.fn("BotTools.save")(function* (
+    callerScope: McpInvocationScope,
+    input: OrchestratorMcpBotSaveInput,
+  ) {
+    const writer = yield* loadWriter(callerScope, "bot_save");
+    if (input.botId === undefined) {
+      return { bot: yield* createBot(writer, input) } satisfies OrchestratorMcpBotResult;
+    }
+    const { botId: named, clientRequestId: _requestId, ...change } = input;
+    const botId = named === "self" ? writer.binding?.profileId : named;
+    if (botId === undefined) {
+      return yield* refuse("invalid_request", "This thread does not run as a bot. Name one.");
+    }
+    return { bot: yield* changeBot(writer, botId, change) } satisfies OrchestratorMcpBotResult;
   });
 
   const botOrganize = Effect.fn("BotTools.organize")(function* (
@@ -344,7 +372,7 @@ export const make = (dependencies: {
     } satisfies OrchestratorMcpBotGetResult;
   });
 
-  return { botCreate, botUpdate, botOrganize, botList, botGet };
+  return { botSave, botOrganize, botList, botGet };
 };
 
 export type BotTools = ReturnType<typeof make>;

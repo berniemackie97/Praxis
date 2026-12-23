@@ -3771,7 +3771,7 @@ export const make = Effect.gen(function* () {
         : input.draft === true && "isDraft" in opened && opened.isDraft === false
           ? { ...opened, isDraft: true }
           : opened;
-    if (input.labels === undefined) return result;
+    if (!input.labels?.length) return result;
     const project = yield* projects.getShell(input.projectId).pipe(
       Effect.map(Option.getOrUndefined),
       Effect.orElseSucceed(() => undefined),

@@ -1558,9 +1558,9 @@ const make = Effect.gen(function* () {
           input.body === undefined &&
           input.ready === undefined &&
           input.state === undefined &&
-          input.addLabels === undefined &&
-          input.removeLabels === undefined &&
-          input.requestReviewers === undefined
+          !input.addLabels?.length &&
+          !input.removeLabels?.length &&
+          !input.requestReviewers?.length
         ) {
           return yield* new PullRequestNothingToDoError({
             detail: "Pass title, body, ready, state, addLabels, removeLabels, or requestReviewers.",
@@ -1580,13 +1580,13 @@ const make = Effect.gen(function* () {
           [input.addLabels, true],
           [input.removeLabels, false],
         ] as const) {
-          if (labels !== undefined) {
+          if (labels?.length) {
             yield* pullRequests
               .setLabels({ ...ref, labels, applied })
               .pipe(Effect.mapError(forgeFailure));
           }
         }
-        if (input.requestReviewers !== undefined) {
+        if (input.requestReviewers?.length) {
           const reviewers = yield* Effect.forEach(input.requestReviewers, (name) =>
             reviewerNamed(ref, name),
           );

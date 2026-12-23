@@ -41,7 +41,7 @@ const childProfile = (parentThreadId: AgentProfile["createdByThreadId"]): AgentP
   ...(parentThreadId === undefined ? {} : { createdByThreadId: parentThreadId }),
   runtimeModeCeiling: "full-access",
   toolAccess: {
-    tools: ["delegate_task", "t3_thread_read", "bot_create"],
+    tools: ["delegate_task", "t3_thread_read", "bot_save"],
     skills: ["research", "deploy"],
   },
   projectIds: [],

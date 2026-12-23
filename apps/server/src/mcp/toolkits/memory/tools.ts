@@ -1,4 +1,7 @@
 import {
+  clampedPositiveInt,
+  MEMORY_SEARCH_LIMIT_DEFAULT,
+  MEMORY_SEARCH_LIMIT_MAX,
   MemoryCorrectInput,
   MemoryOperationError,
   MemoryProposal,
@@ -8,6 +11,7 @@ import {
   MemorySearchResult,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
@@ -28,7 +32,12 @@ const dependencies = [
 const MemorySearchTool = Tool.make("memory_search", {
   description:
     "Search this thread's Praxis memory: personal notes, its project's, and its bot's. Returns only active, evidence-backed records, with ids, and never a pending proposal or a forgotten one. Results are scoped to what this thread may read.",
-  parameters: MemorySearchInput,
+  parameters: MemorySearchInput.mapFields((fields) => ({
+    ...fields,
+    limit: clampedPositiveInt(MEMORY_SEARCH_LIMIT_MAX).pipe(
+      Schema.withDecodingDefault(Effect.succeed(MEMORY_SEARCH_LIMIT_DEFAULT)),
+    ),
+  })),
   success: MemorySearchResult,
   failure: MemoryToolFailure,
   failureMode: "return",

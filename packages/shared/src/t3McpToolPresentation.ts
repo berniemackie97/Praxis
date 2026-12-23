@@ -9,7 +9,7 @@ export type T3McpToolSummaryAction =
   | "capabilities"
   | "delegate"
   | "bot-create"
-  | "bot-update"
+  | "bot-save"
   | "bot-organize"
   | "bot-list"
   | "bot-get"
@@ -245,7 +245,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   delegate_task: tool(["Delegate", "Delegating", "Delegated", "a child task"], "delegate"),
   bot_create: tool(["Create", "Creating", "Created", "a bot"], "bot-create"),
   bot_list: tool(["List", "Listing", "Listed", "bots"], "bot-list"),
-  bot_update: tool(["Change", "Changing", "Changed", "a bot"], "bot-update"),
+  bot_save: tool(["Save", "Saving", "Saved", "a bot"], "bot-save"),
   bot_organize: tool(["Organize", "Organizing", "Organized", "bot teams"], "bot-organize"),
   bot_get: tool(["Read", "Reading", "Read", "a bot"], "bot-get"),
   task_status: tool(["Get", "Getting", "Got", "delegated task status"], "task-status"),

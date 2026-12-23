@@ -62,6 +62,8 @@ const refusalCode = <A>(call: Effect.Effect<A, OrchestratorMcpFailure>) =>
     Effect.map((error) => error.code),
   );
 
+const self = AgentProfileId.make("self");
+
 const callerThreadId = ThreadId.make("thread:bot-tools-caller");
 
 const callerScope: McpInvocationScope = {
@@ -116,13 +118,7 @@ const testCaller = () => {
 
 describe("bot tools", () => {
   it("are offered to every Praxis thread, and to no outside client", () => {
-    for (const name of [
-      "bot_create",
-      "bot_update",
-      "bot_organize",
-      "bot_list",
-      "bot_get",
-    ] as const) {
+    for (const name of ["bot_save", "bot_organize", "bot_list", "bot_get"] as const) {
       const tool = OrchestratorToolkit.tools[name];
       expect(tool).toBeDefined();
       expect(Context.getOrUndefined(tool.annotations, McpSchema.EnabledWhen)).toBe(
@@ -140,12 +136,12 @@ describe("bot tools", () => {
       const service = yield* Mcp.OrchestratorMcpService;
       expect(
         yield* refusalCode(
-          service.botCreate(client, { name: "Child", instructions: "Do the work." }),
+          service.botSave(client, { name: "Child", instructions: "Do the work." }),
         ),
       ).toBe("thread_credential_required");
       expect(yield* refusalCode(service.botList(client, {}))).toBe("thread_credential_required");
       expect(yield* refusalCode(service.botGet(client, {}))).toBe("thread_credential_required");
-      expect(yield* refusalCode(service.botUpdate(client, { archived: true }))).toBe(
+      expect(yield* refusalCode(service.botSave(client, { botId: self, archived: true }))).toBe(
         "thread_credential_required",
       );
       expect(yield* refusalCode(service.botOrganize(client, {}))).toBe(
@@ -213,10 +209,10 @@ describe("bot tools", () => {
           accessory: "Star",
           gesture: ["Hop"],
         } as const;
-        const looked = yield* service.botUpdate(callerScope, { appearance: look });
+        const looked = yield* service.botSave(callerScope, { botId: self, appearance: look });
         expect(looked.bot).toMatchObject({ id: lead.id, appearance: look });
         expect(
-          yield* refusalCode(service.botUpdate(callerScope, { botId: root.id, appearance: look })),
+          yield* refusalCode(service.botSave(callerScope, { botId: root.id, appearance: look })),
         ).toBe("capability_denied");
         expect((yield* profiles.get(root.id)).appearance).toBeUndefined();
 
@@ -254,7 +250,7 @@ describe("bot tools", () => {
           runtimeModeCeiling: "approval-required",
           spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
         };
-        const made = yield* service.botCreate(callerScope, {
+        const made = yield* service.botSave(callerScope, {
           name: "Helper",
           instructions: "Help.",
           clientRequestId: "helper",
@@ -266,7 +262,7 @@ describe("bot tools", () => {
           "Help.",
         );
         // Another caller's reuse of the same request id is its own request, not a conflict.
-        const other = yield* service.botCreate(
+        const other = yield* service.botSave(
           { ...callerScope, requestNamespace: "another-session" },
           { name: "Other Helper", instructions: "Help.", clientRequestId: "helper" },
         );
@@ -299,7 +295,7 @@ describe("bot tools", () => {
         );
         expect(
           yield* refusalCode(
-            service.botCreate(callerScope, {
+            service.botSave(callerScope, {
               name: "Cross Project Child",
               instructions: "Should fail.",
               clientRequestId: "cross-project-child",
@@ -317,11 +313,11 @@ describe("bot tools", () => {
     return Effect.gen(function* () {
       const service = yield* Mcp.OrchestratorMcpService;
       const elsewhere = ProjectId.make("project:other");
-      const { bot: lead } = yield* service.botCreate(callerScope, {
+      const { bot: lead } = yield* service.botSave(callerScope, {
         name: "Lead",
         instructions: "Coordinate.",
       });
-      const { bot: worker } = yield* service.botCreate(callerScope, {
+      const { bot: worker } = yield* service.botSave(callerScope, {
         name: "Worker",
         instructions: "Build.",
         projectIds: [elsewhere],
@@ -377,8 +373,8 @@ describe("bot tools", () => {
       ).toBe("invalid_request");
       expect((yield* service.botList(callerScope, {})).groups).toHaveLength(2);
 
-      yield* service.botUpdate(callerScope, { botId: worker.id, archived: true });
-      const restored = yield* service.botUpdate(callerScope, {
+      yield* service.botSave(callerScope, { botId: worker.id, archived: true });
+      const restored = yield* service.botSave(callerScope, {
         botId: worker.id,
         archived: false,
       });
@@ -388,17 +384,17 @@ describe("bot tools", () => {
       caller.runtimeMode = "approval-required";
       expect(
         yield* refusalCode(
-          service.botUpdate(callerScope, { botId: worker.id, instructions: "Deploy it all." }),
+          service.botSave(callerScope, { botId: worker.id, instructions: "Deploy it all." }),
         ),
       ).toBe("capability_denied");
-      const { bot: careful } = yield* service.botCreate(callerScope, {
+      const { bot: careful } = yield* service.botSave(callerScope, {
         name: "Careful",
         instructions: "Ask first.",
       });
       expect(careful.runtimeModeCeiling).toBe("approval-required");
       expect(
         yield* refusalCode(
-          service.botUpdate(callerScope, {
+          service.botSave(callerScope, {
             botId: careful.id,
             runtimeModeCeiling: "full-access",
           }),
@@ -426,7 +422,7 @@ describe("bot tools", () => {
       const service = yield* Mcp.OrchestratorMcpService;
       const make = (name: string) =>
         Effect.map(
-          service.botCreate(callerScope, {
+          service.botSave(callerScope, {
             name,
             instructions: `${name} job.`,
             spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
@@ -474,12 +470,12 @@ describe("bot tools", () => {
       );
       expect((yield* service.botGet(callerScope, { botId: peer.id })).instructions).toBeUndefined();
 
-      yield* service.botUpdate(callerScope, {
+      yield* service.botSave(callerScope, {
         botId: junior.id,
         instructions: "Learn.",
         spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
       });
-      yield* service.botUpdate(callerScope, { description: "Leads the team." });
+      yield* service.botSave(callerScope, { botId: self, description: "Leads the team." });
       const refusedUpdates = [
         { botId: boss.id, instructions: "Obey." },
         { botId: peer.id, instructions: "Obey." },
@@ -487,16 +483,14 @@ describe("bot tools", () => {
         // Limits only narrow, even on a bot it leads.
         { botId: junior.id, spawnPolicy: { ...lead.spawnPolicy } },
         { botId: worker.id, projectIds: [] },
-        { archived: true },
+        { botId: self, archived: true },
       ];
       for (const change of refusedUpdates) {
-        expect(yield* refusalCode(service.botUpdate(callerScope, change))).toBe(
-          "capability_denied",
-        );
+        expect(yield* refusalCode(service.botSave(callerScope, change))).toBe("capability_denied");
       }
 
       // It shapes its own subtree, and seats the bots that answer to it there.
-      const { bot: helper } = yield* service.botCreate(callerScope, {
+      const { bot: helper } = yield* service.botSave(callerScope, {
         name: "Helper",
         instructions: "Help.",
       });
@@ -508,7 +502,7 @@ describe("bot tools", () => {
         ],
       });
       // Once the owner places a bot it created, that place decides, not who created it.
-      const { bot: promoted } = yield* service.botCreate(callerScope, {
+      const { bot: promoted } = yield* service.botSave(callerScope, {
         name: "Promoted",
         instructions: "Help.",
       });
@@ -516,30 +510,32 @@ describe("bot tools", () => {
       yield* placeBeside(profiles, lead.id, promoted.id);
       expect(
         yield* refusalCode(
-          service.botUpdate(callerScope, { botId: promoted.id, instructions: "Obey." }),
+          service.botSave(callerScope, { botId: promoted.id, instructions: "Obey." }),
         ),
       ).toBe("capability_denied");
 
       // Nor does a helper made by a bot that now stands beside it answer to it.
       caller.agentProfile = bindingOf(promoted);
-      const { bot: grandchild } = yield* service.botCreate(callerScope, {
+      const { bot: grandchild } = yield* service.botSave(callerScope, {
         name: "Grandchild",
         instructions: "Help.",
       });
       caller.agentProfile = bindingOf(lead);
       expect(
         yield* refusalCode(
-          service.botUpdate(callerScope, { botId: grandchild.id, instructions: "Obey." }),
+          service.botSave(callerScope, { botId: grandchild.id, instructions: "Obey." }),
         ),
       ).toBe("capability_denied");
 
       // A thread without a tool may not write instructions for a bot that has it.
       caller.agentProfile = {
         ...bindingOf(lead),
-        toolAccess: { tools: ["bot_update"], skills: [] },
+        toolAccess: { tools: ["bot_save"], skills: [] },
       };
       expect(
-        yield* refusalCode(service.botUpdate(callerScope, { instructions: "Use every tool." })),
+        yield* refusalCode(
+          service.botSave(callerScope, { botId: self, instructions: "Use every tool." }),
+        ),
       ).toBe("capability_denied");
       caller.agentProfile = bindingOf(lead);
 

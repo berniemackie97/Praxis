@@ -1,4 +1,9 @@
-import { OrchestratorMcpFailure, TrimmedNonEmptyString, WorkflowHook } from "@t3tools/contracts";
+import {
+  clampedPositiveInt,
+  OrchestratorMcpFailure,
+  TrimmedNonEmptyString,
+  WorkflowHook,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
@@ -49,7 +54,7 @@ const WorkflowTool = Tool.make("t3_workflow", {
     ),
     reason: Schema.optional(Schema.String),
     before: Schema.optional(TrimmedNonEmptyString),
-    limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 }))),
+    limit: Schema.optional(clampedPositiveInt(500)),
   }),
   success: Schema.Struct({
     run: Schema.optional(WorkflowRun),

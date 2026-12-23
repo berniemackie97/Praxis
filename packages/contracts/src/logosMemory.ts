@@ -18,7 +18,8 @@ export type MemoryProposalId = typeof MemoryProposalId.Type;
 
 export const MEMORY_TEXT_MAX_LENGTH = 8000;
 const MEMORY_EVIDENCE_MAX = 8;
-const MEMORY_SEARCH_LIMIT_MAX = 20;
+export const MEMORY_SEARCH_LIMIT_MAX = 20;
+export const MEMORY_SEARCH_LIMIT_DEFAULT = 8;
 export const MEMORY_RECALL_MAX_ITEMS = 8;
 export const MEMORY_RECALL_MAX_BYTES = 1_800;
 
@@ -119,7 +120,7 @@ export const MemorySearchInput = Schema.Struct({
     Schema.decodeTo(Schema.toType(TrimmedNonEmptyString)),
   ),
   limit: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MEMORY_SEARCH_LIMIT_MAX })).pipe(
-    Schema.withDecodingDefault(Effect.succeed(8)),
+    Schema.withDecodingDefault(Effect.succeed(MEMORY_SEARCH_LIMIT_DEFAULT)),
   ),
   /** Narrows the caller's resolved scopes; it can never widen them. */
   scope: Schema.optionalKey(MemoryScope),
