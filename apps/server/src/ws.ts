@@ -4672,12 +4672,20 @@ const layerWsRpc = (
           // children, not profile authoring (A2).
           [WS_METHODS.agentProfilesCreate]: (input) =>
             agentProfiles.create({ ...input, createdBy: { kind: "owner" } }),
-          [WS_METHODS.agentProfilesUpdate]: (input) => agentProfiles.update(input),
+          [WS_METHODS.agentProfilesUpdate]: (input) =>
+            agentProfiles.update(input).pipe(
+              // Only a drawing can be refused, and the app sends none.
+              Effect.catchTags({ BotPartInvalidError: Effect.die }),
+            ),
           [WS_METHODS.agentProfilesArchive]: ({ profileId }) => agentProfiles.archive(profileId),
           [WS_METHODS.agentProfilesUnarchive]: ({ profileId }) =>
             agentProfiles.unarchive(profileId),
           [WS_METHODS.agentProfilesOrganize]: (input) => agentProfiles.organize(input),
           [WS_METHODS.agentProfilesSubscribe]: (_input) => agentProfiles.changes,
+          [WS_METHODS.agentProfilesPartsGet]: ({ ids }) =>
+            agentProfiles.parts(ids).pipe(Effect.map((parts) => ({ parts }))),
+          [WS_METHODS.agentProfilesPartSetRemoved]: (input) =>
+            agentProfiles.setPartRemoved(input).pipe(Effect.as({})),
           [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
             TraceDiagnostics.readTraceDiagnostics({
               traceFilePath: config.serverTracePath,
@@ -5059,6 +5067,7 @@ const layerWsRpc = (
                 input.resource._tag === "attachment" ||
                 input.resource._tag === "native-app-icon" ||
                 input.resource._tag === "environment-theme-background" ||
+                input.resource._tag === "bot-picture" ||
                 input.resource._tag === "tool-output-image" ||
                 input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||
                 // A network path is served only from the thread's project, looked up below.

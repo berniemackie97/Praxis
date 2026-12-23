@@ -1,3 +1,4 @@
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   botOrchestrationLabel,
   botProjectChoices,
@@ -298,7 +299,20 @@ export function AgentProfilesSettings() {
                           </Button>
                         ) : (
                           <span className="flex items-center gap-2">
-                            <BotStudio profile={profile} environmentId={environmentId} />
+                            <BotStudio
+                              profile={profile}
+                              environmentId={environmentId}
+                              projectId={
+                                botDefaultProjectRef(
+                                  environmentId,
+                                  null,
+                                  profile.projectIds.map((id) =>
+                                    scopeProjectRef(environmentId, id),
+                                  ),
+                                  allProjects,
+                                )?.projectId ?? null
+                              }
+                            />
                             <Button
                               size="sm"
                               variant="ghost"

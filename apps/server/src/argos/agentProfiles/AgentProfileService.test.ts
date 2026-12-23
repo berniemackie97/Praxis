@@ -24,6 +24,7 @@ import AgentProfileLineageMigration from "../../persistence/PraxisMigrations/003
 import AgentProfileLiveNamesMigration from "../../persistence/PraxisMigrations/004_AgentProfileLiveNames.ts";
 import AgentProfileProjectsMigration from "../../persistence/PraxisMigrations/006_AgentProfileProjects.ts";
 import BotOrganizationMigration from "../../persistence/PraxisMigrations/011_BotOrganization.ts";
+import BotPartsMigration from "../../persistence/PraxisMigrations/012_BotParts.ts";
 import * as AgentProfileService from "./AgentProfileService.ts";
 import * as AgentProfileStore from "./AgentProfileStore.ts";
 
@@ -75,10 +76,12 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       yield* AgentProfilesMigration;
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
 
       const service = yield* AgentProfileService.AgentProfileService;
       const created = yield* service.create(createInput);
@@ -104,6 +107,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       yield* service.create(createInput);
       const error = yield* service
@@ -119,6 +123,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const first = yield* service.create({
         ...createInput,
@@ -182,6 +187,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const first = yield* service.create(createInput);
       yield* service.archive(first.id);
@@ -208,6 +214,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const bot = yield* service.create(createInput);
       const owner = { runtimeMode: "full-access" as const, spawnPolicy: OWNER_AGENT_SPAWN_POLICY };
@@ -227,6 +234,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const profile = yield* service.create(createInput);
 
@@ -274,6 +282,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const projectA = ProjectId.make("project:a");
       const projectB = ProjectId.make("project:b");
@@ -313,6 +322,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const projectA = ProjectId.make("project:a");
       const projectB = ProjectId.make("project:b");
@@ -399,6 +409,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const sql = yield* SqlClient.SqlClient;
       const service = yield* AgentProfileService.AgentProfileService;
       const badProject = ProjectId.make("project:abort-insert");
@@ -430,6 +441,7 @@ describe("AgentProfile store and service", () => {
         yield* AgentProfileLineageMigration;
         yield* AgentProfileLiveNamesMigration;
         yield* AgentProfileProjectsMigration;
+        yield* BotPartsMigration;
         const sql = yield* SqlClient.SqlClient;
         const service = yield* AgentProfileService.AgentProfileService;
         const staleProject = ProjectId.make("project:stale");
@@ -481,6 +493,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const projectA = ProjectId.make("project:a");
       const projectB = ProjectId.make("project:b");
@@ -509,6 +522,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const bot = yield* service.create(createInput);
       expect(bot.orchestration).toBe("capable");
@@ -525,6 +539,7 @@ describe("AgentProfile store and service", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const bot = yield* service.create({ ...createInput, name: "Racing" });
 
@@ -570,6 +585,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -616,6 +632,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -652,6 +669,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -679,6 +697,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -708,6 +727,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const broad = yield* service.create({
         ...createInput,
@@ -759,6 +779,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -795,6 +816,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -829,6 +851,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -867,6 +890,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({ ...createInput, name: "Replay Parent" });
       const first = yield* service.createChild(
@@ -901,6 +925,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,
@@ -928,6 +953,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       yield* BotOrganizationMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const seen = yield* Queue.unbounded<AgentProfilesSubscribeResult>();
@@ -938,6 +964,7 @@ describe("AgentProfile bot spawning", () => {
       expect(yield* Queue.take(seen)).toEqual({
         profiles: [],
         organization: { revision: 0, groups: [] },
+        libraryVersion: "0:",
       });
       const created = yield* service.create(createInput);
       expect((yield* Queue.take(seen)).profiles.map((profile) => profile.id)).toEqual([created.id]);
@@ -959,6 +986,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       yield* BotOrganizationMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const store = yield* AgentProfileStore.AgentProfileStore;
@@ -1021,6 +1049,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       yield* BotOrganizationMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const store = yield* AgentProfileStore.AgentProfileStore;
@@ -1052,6 +1081,7 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
       const service = yield* AgentProfileService.AgentProfileService;
       const parent = yield* service.create({
         ...createInput,

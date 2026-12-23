@@ -6,15 +6,18 @@ import {
   botCharacterPreview,
   botLookBrief,
   botLookIdeas,
+  botLookInput,
+  type BotLook,
   botLookSummary,
-  botPortrait,
+  botPicture,
   botTint,
+  botWears,
   isBotFormChanged,
   newBotForm,
   parseBotLook,
   sameBotLook,
   switchBotStarter,
-  toggleBotGesture,
+  toggleBotLookGesture,
 } from "@t3tools/client-runtime/state/bot-appearance";
 import {
   BOT_ROLE_MAX_CHARS,
@@ -42,7 +45,7 @@ import {
   BOT_COLORS,
   BOT_GESTURES,
   type AgentProfileSummary,
-  type BotAppearance,
+  type BotReaction,
   type EnvironmentId,
   type ModelSelection,
   type ProjectId,
@@ -50,8 +53,8 @@ import {
 import { T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { SvgXml } from "react-native-svg";
 
+import { BotLookPortrait } from "../../components/BotPicture";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
@@ -78,6 +81,7 @@ import {
 import { useAtomCommand } from "../../state/use-atom-command";
 import { BotSheetBody } from "./BotSheetBody";
 import { BotStage, type BotStageHandle } from "./BotStage";
+import { CustomLooks, DesignRequest } from "./CustomLooks";
 
 type Tab = "customize" | "design" | "role";
 
@@ -108,16 +112,17 @@ export function BotStudio(props: {
   const [saved, setSaved] = useState<BotRoleDraft | null>(null);
   const [draft, setDraft] = useState<BotRoleDraft | null>(null);
   const [pickingModel, setPickingModel] = useState(false);
-  const [previous, setPrevious] = useState<BotAppearance | null | undefined>(undefined);
+  const [previous, setPrevious] = useState<BotLook | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lookChanged = !sameBotLook(look, current);
   const roleChanged = draft !== null && saved !== null && !sameBotRoleDraft(draft, saved);
 
-  const choose = (next: BotAppearance) => {
+  const choose = (next: BotLook, reaction?: BotReaction) => {
     setComparing(false);
     setPrevious(undefined);
     setLook(next);
+    if (reaction !== undefined) requestAnimationFrame(() => stage.current?.play(reaction));
   };
   const openTab = async (next: Tab) => {
     setPickingModel(false);
@@ -140,7 +145,7 @@ export function BotStudio(props: {
       environmentId,
       input: {
         profileId: profile.id,
-        ...(lookChanged ? { appearance: look } : {}),
+        ...(lookChanged ? botLookInput(look) : {}),
         ...(roleChanged ? botRoleInput(draft, saved) : {}),
       },
     });
@@ -160,7 +165,7 @@ export function BotStudio(props: {
     setBusy(true);
     const result = await update({
       environmentId,
-      input: { profileId: profile.id, appearance: previous },
+      input: { profileId: profile.id, ...botLookInput(previous) },
     });
     setBusy(false);
     if (result._tag === "Failure") {
@@ -279,7 +284,19 @@ export function BotStudio(props: {
           {tab === "customize" ? (
             <>
               <CharacterGrid look={look} choose={choose} />
-              <Customize look={look} choose={choose} />
+              <CustomLooks
+                environmentId={environmentId}
+                look={look}
+                choose={choose}
+                change={setLook}
+              />
+              {botPicture(look) === null ? (
+                <Customize look={look} choose={choose} />
+              ) : (
+                <Text className="text-xs text-foreground-muted">
+                  <T>This character is a picture, with its own colors and reactions.</T>
+                </Text>
+              )}
             </>
           ) : tab === "design" ? (
             <Design
@@ -377,7 +394,7 @@ export function StarterBots(props: {
               )}
               onPress={() => setSelected(item)}
             >
-              <SvgXml xml={botPortrait(item.look)} width={40} height={40} />
+              <BotLookPortrait look={item.look} size={40} />
               <Text className="text-xs text-foreground" numberOfLines={1}>
                 {item.name}
               </Text>
@@ -468,7 +485,7 @@ export function BotCreateForm(props: {
       eligibleProjectIds: [],
       scratchWorkspaceRoot: serverConfigs.get(environmentId)?.scratchWorkspaceRoot,
     });
-  const chooseLook = (next: BotAppearance) => {
+  const chooseLook = (next: BotLook) => {
     if (busy) return;
     setForm((latest) => ({ ...latest, look: next }));
     stage.current?.play();
@@ -653,7 +670,7 @@ export function BotCreateForm(props: {
                   )}
                   onPress={() => selectPreset(item)}
                 >
-                  <SvgXml xml={botPortrait(item.look)} width={40} height={40} />
+                  <BotLookPortrait look={item.look} size={40} />
                   <Text className="text-xs text-foreground" numberOfLines={1}>
                     {item.name}
                   </Text>
@@ -823,7 +840,7 @@ function Failure({ message }: { readonly message: string | null }) {
 }
 
 function CompareButton(props: {
-  readonly look: BotAppearance;
+  readonly look: BotLook;
   readonly selected: boolean;
   readonly onPress: () => void;
   readonly children: ReactNode;
@@ -838,7 +855,7 @@ function CompareButton(props: {
       )}
       onPress={props.onPress}
     >
-      <SvgXml xml={botPortrait(props.look)} width={24} height={24} />
+      <BotLookPortrait look={props.look} size={24} />
       <Text
         className={cn(
           "font-t3-medium text-sm",
@@ -875,33 +892,33 @@ function CharacterGrid({
   look,
   choose,
 }: {
-  readonly look: BotAppearance;
-  readonly choose: (look: BotAppearance) => void;
+  readonly look: BotLook;
+  readonly choose: (look: BotLook) => void;
 }) {
   const gt = useGT();
+  const wearsCharacter = botWears(look, "character");
   return (
-    <Field label={gt`Character`} value={look.character}>
+    <Field label={gt`Character`} value={wearsCharacter ? gt`Custom` : look.character}>
       <View className="-m-0.5 flex-row flex-wrap">
-        {BOT_CHARACTERS.map((character) => (
-          <View key={character} className="w-1/6 p-0.5">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={character}
-              accessibilityState={{ selected: look.character === character }}
-              className={cn(
-                "aspect-square items-center justify-center rounded-xl border-2 bg-subtle active:opacity-60",
-                look.character === character ? "border-primary" : "border-transparent",
-              )}
-              onPress={() => choose(botCharacterPreview(look, character))}
-            >
-              <SvgXml
-                xml={botPortrait(botCharacterPreview(look, character))}
-                width={38}
-                height={38}
-              />
-            </Pressable>
-          </View>
-        ))}
+        {BOT_CHARACTERS.map((character) => {
+          const picked = look.character === character && !wearsCharacter;
+          return (
+            <View key={character} className="w-1/6 p-0.5">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={character}
+                accessibilityState={{ selected: picked }}
+                className={cn(
+                  "aspect-square items-center justify-center rounded-xl border-2 bg-subtle active:opacity-60",
+                  picked ? "border-primary" : "border-transparent",
+                )}
+                onPress={() => choose(botCharacterPreview(look, character))}
+              >
+                <BotLookPortrait look={botCharacterPreview(look, character)} size={38} />
+              </Pressable>
+            </View>
+          );
+        })}
       </View>
     </Field>
   );
@@ -911,10 +928,11 @@ function Customize({
   look,
   choose,
 }: {
-  readonly look: BotAppearance;
-  readonly choose: (look: BotAppearance) => void;
+  readonly look: BotLook;
+  readonly choose: (look: BotLook) => void;
 }) {
   const gt = useGT();
+  const wearsReaction = botWears(look, "tap");
   return (
     <>
       <Field label={gt`Color`} value={look.color}>
@@ -949,14 +967,17 @@ function Customize({
           ))}
         </View>
       </Field>
-      <Field label={gt`Reaction, up to three in order`} value={look.gesture.join(" + ")}>
+      <Field
+        label={gt`Reaction, up to three in order`}
+        value={wearsReaction ? gt`Custom` : look.gesture.join(" + ")}
+      >
         <View className="flex-row flex-wrap gap-2">
           {BOT_GESTURES.map((gesture) => (
             <Chip
               key={gesture}
               label={gesture}
-              selected={look.gesture.includes(gesture)}
-              onPress={() => choose({ ...look, gesture: toggleBotGesture(look.gesture, gesture) })}
+              selected={!wearsReaction && look.gesture.includes(gesture)}
+              onPress={() => choose(toggleBotLookGesture(look, gesture))}
             />
           ))}
         </View>
@@ -967,9 +988,9 @@ function Customize({
 
 function Design(props: {
   readonly profile: AgentProfileSummary;
-  readonly current: BotAppearance;
-  readonly look: BotAppearance;
-  readonly choose: (look: BotAppearance) => void;
+  readonly current: BotLook;
+  readonly look: BotLook;
+  readonly choose: (look: BotLook) => void;
   readonly onAskBot: ((prompt: string) => void) | undefined;
 }) {
   const { profile, current, look, choose, onAskBot } = props;
@@ -982,6 +1003,7 @@ function Design(props: {
   const [copied, setCopied] = useState(false);
   return (
     <>
+      {onAskBot === undefined ? null : <DesignRequest name={profile.name} ask={onAskBot} />}
       <View className="gap-1">
         <View className="flex-row items-center justify-between">
           <Text className="font-t3-medium text-sm text-foreground">
@@ -1008,7 +1030,7 @@ function Design(props: {
               )}
               onPress={() => choose(idea.look)}
             >
-              <SvgXml xml={botPortrait(idea.look)} width={44} height={44} />
+              <BotLookPortrait look={idea.look} size={44} />
               <View className="min-w-0 flex-1">
                 <Text className="font-t3-medium text-base text-foreground">{m(idea.name)}</Text>
                 <Text className="text-xs text-foreground-muted">{botLookSummary(idea.look)}</Text>
@@ -1025,18 +1047,6 @@ function Design(props: {
           );
         })}
       </View>
-      {onAskBot === undefined ? null : (
-        <View className="flex-row items-center gap-3 border-t border-border-subtle pt-4">
-          <Text className="min-w-0 flex-1 text-xs text-foreground-muted">
-            {gt`${{ name: profile.name }} can also choose its own look in a new thread.`}
-          </Text>
-          <Button
-            size="compact"
-            label={gt`Ask ${{ name: profile.name }}`}
-            onPress={() => onAskBot(gt`Design a look that suits you and set it.`)}
-          />
-        </View>
-      )}
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: advanced }}
@@ -1067,7 +1077,7 @@ function Design(props: {
           <AppTextInput
             multiline
             accessibilityLabel={gt`Model design`}
-            placeholder={JSON.stringify(look)}
+            placeholder={JSON.stringify(botLookInput(look).appearance)}
             maxLength={600}
             value={recipe}
             autoCapitalize="none"

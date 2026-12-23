@@ -57,6 +57,8 @@ import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSour
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HttpClient from "effect/http/HttpClient";
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
+import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
+import * as AgentProfileStore from "../argos/agentProfiles/AgentProfileStore.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { sourceControlMediaResponse } from "./sourceControlMediaResponse.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -222,6 +224,10 @@ const layerTest = Layer.mergeAll(
     Layer.provideMerge(ServerSecretStore.layer.pipe(Layer.provide(layerConfig))),
   ),
   WorkspacePreviewRevisions.layer,
+  AgentProfileService.layer.pipe(
+    Layer.provideMerge(AgentProfileStore.layer),
+    Layer.provideMerge(SqlitePersistence.layerMemory),
+  ),
 ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
 it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) => {

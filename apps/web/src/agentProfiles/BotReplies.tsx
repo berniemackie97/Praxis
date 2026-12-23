@@ -296,6 +296,7 @@ function Finding(props: {
           name={name}
           look={botAppearance(profile ?? { id: review.profileId })}
           working={state === "working"}
+          ending={state === "failed" ? "failed" : "done"}
         />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2">

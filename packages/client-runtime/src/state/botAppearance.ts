@@ -3,10 +3,24 @@ import {
   BOT_COLORS,
   BOT_GESTURES,
   BOT_ACCESSORIES,
+  BOT_REACTIONS,
+  type BotAnchor,
+  type BotAnchorName,
+  type AssetResource,
   type BotAppearance,
   BotAppearance as BotAppearanceSchema,
+  type BotDrawing,
+  type BotDrawingLayer,
+  type BotPaint,
+  type BotPart,
+  type BotPartKind,
+  type BotReaction,
   type AgentProfileSummary,
+  type AgentProfilesUpdateInput,
+  type EnvironmentId,
+  wearBotParts,
 } from "@t3tools/contracts";
+import { botGradientMarkup, botShapeMarkup, botShapesTop } from "@t3tools/shared/botArt";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { msg, type Msg } from "gt-i18n";
@@ -17,9 +31,21 @@ import {
   sameBotRoleDraft,
 } from "./botConversations.ts";
 
-export function botAppearance(
-  profile: Pick<AgentProfileSummary, "id" | "appearance">,
-): BotAppearance {
+/** A custom part and where it lives, which is where a picture's image is read from. */
+export interface BotLookPart extends BotPart {
+  readonly environmentId: EnvironmentId;
+}
+
+/** A bot's look with the custom parts it wears. Every built-in look is one without any. */
+export interface BotLook extends BotAppearance {
+  readonly custom?: ReadonlyArray<BotLookPart> | undefined;
+}
+
+/** `appearance` carries the parts a bot wears once they are loaded; see `createAgentProfileAtoms`. */
+export function botAppearance(profile: {
+  readonly id: AgentProfileSummary["id"];
+  readonly appearance?: BotLook | undefined;
+}): BotLook {
   return (
     profile.appearance ?? {
       character: BOT_CHARACTERS[botColorIndex(profile.id, BOT_CHARACTERS.length)]!,
@@ -44,12 +70,10 @@ const SIGNATURE_COLORS = [
   "Sky",
   "Lilac",
 ] as const;
-export function botCharacterPreview(
-  look: BotAppearance,
-  character: BotAppearance["character"],
-): BotAppearance {
+export function botCharacterPreview(look: BotLook, character: BotAppearance["character"]): BotLook {
   return {
     ...look,
+    custom: look.custom?.filter((part) => part.kind !== "character"),
     character,
     color:
       character === look.character
@@ -87,7 +111,7 @@ export const BOT_STARTERS = [
   name: string;
   role: string | Msg;
   about: string | Msg;
-  look: BotAppearance;
+  look: BotLook;
 }>;
 export type BotStarter = (typeof BOT_STARTERS)[number];
 
@@ -95,7 +119,7 @@ interface BotFormPreset {
   /** Null for a custom bot. */
   readonly starter: BotStarter | null;
   readonly draft: BotRoleDraft;
-  readonly look: BotAppearance;
+  readonly look: BotLook;
 }
 
 /** A bot being created. `others` keeps the entries of presets the user switched away from. */
@@ -183,16 +207,99 @@ const MOVES: Record<BotAppearance["gesture"][number], ReadonlyArray<BotPose>> = 
 };
 const GESTURE_MS = 510;
 
-/** One pass through a bot's gestures, from rest to rest. */
-export function botMotion(gesture: BotAppearance["gesture"]): {
+export interface BotMotion {
   readonly poses: ReadonlyArray<BotPose>;
   readonly duration: number;
-} {
+}
+
+/** One pass through a bot's gestures, from rest to rest. */
+function botMotion(gesture: BotAppearance["gesture"]): BotMotion {
   return {
     poses: gesture.flatMap((name) => [REST, ...MOVES[name], REST]),
     duration: gesture.length * GESTURE_MS,
   };
 }
+
+const SLUMP = [
+  REST,
+  pose(-3),
+  pose(3),
+  pose(0, 5, -7, 1.06, 0.86),
+  pose(0, 5, -7, 1.06, 0.86),
+  REST,
+];
+
+/** What a bot does once when its work changes or it is tapped, or null when it only stirs. */
+export function botReaction(look: BotLook, reaction: BotReaction): BotMotion | null {
+  const art = look.custom?.find((part) => part.kind === reaction)?.art;
+  if (art?.type === "move") {
+    const poses = art.poses.map(({ x, y, rotate, scaleX, scaleY }) =>
+      pose(x, y, rotate, scaleX, scaleY),
+    );
+    // Ending on a whole turn is upright already, so it must not spin back.
+    const turns = Math.round((poses.at(-1)?.rotate ?? 0) / 360) * 360;
+    return { poses: [REST, ...poses, pose(0, 0, turns)], duration: art.ms };
+  }
+  if (reaction === "working") return null;
+  if (reaction === "done") return BOT_DONE_MOTION;
+  if (reaction === "failed") return { poses: SLUMP, duration: 900 };
+  return botMotion(look.gesture);
+}
+
+export interface BotLookPicture {
+  readonly environmentId: EnvironmentId;
+  readonly resource: Extract<AssetResource, { readonly _tag: "bot-picture" }>;
+  readonly rows: number;
+}
+
+/** The sheet of a picture character. Until it loads, the bot is drawn as its built-in one. */
+export function botPicture(look: BotLook): BotLookPicture | null {
+  const part = look.custom?.find((part) => part.art.type === "picture");
+  return part?.art.type !== "picture"
+    ? null
+    : {
+        environmentId: part.environmentId,
+        resource: { _tag: "bot-picture", partId: part.id, version: part.version },
+        rows: part.art.rows,
+      };
+}
+
+export interface BotPictureCell {
+  readonly row: number;
+  readonly column: number;
+  /** When it shows, as a fraction of the whole reaction. */
+  readonly at: number;
+}
+export interface BotPictureMotion {
+  readonly cells: ReadonlyArray<BotPictureCell>;
+  readonly duration: number;
+}
+
+const pictureRow = (row: number, count: number, ms: number, last: number): BotPictureMotion => {
+  const duration = ms * (count - 1) + last;
+  return {
+    duration,
+    cells: Array.from({ length: count }, (_, column) => ({
+      row,
+      column,
+      at: (column * ms) / duration,
+    })),
+  };
+};
+/** One pass of each state, at the speed Codex plays it. */
+export const BOT_PICTURE_REACTION: Record<BotReaction, BotPictureMotion> = {
+  tap: pictureRow(3, 4, 140, 280),
+  working: pictureRow(7, 6, 120, 220),
+  waiting: pictureRow(6, 6, 150, 260),
+  done: pictureRow(4, 5, 140, 280),
+  failed: pictureRow(5, 8, 140, 240),
+};
+/** The frame a picture holds between reactions. */
+export const botPictureRest = (working: boolean): BotPictureCell => ({
+  row: working ? 7 : 0,
+  column: 0,
+  at: 0,
+});
 
 /** The pose at `progress` (0 to 1) of a motion, for clients without keyframe animations. */
 export function botPoseAt(poses: ReadonlyArray<BotPose>, progress: number): BotPose {
@@ -266,47 +373,147 @@ export interface BotFigure {
   readonly happyEyes: string;
 }
 
-/** A character in the pieces that move apart: limbs, body and eyes. */
-export function botFigure(look: BotAppearance): BotFigure {
-  const { body, eyes, frame } = drawBot(look);
-  const character = BOT_CHARACTERS.indexOf(look.character);
-  const layers = body.split(LIMB_START).flatMap((piece, index): BotLayer[] => {
-    const [limbPart, rest] = piece.includes(LIMB_END) ? piece.split(LIMB_END) : ["", piece];
-    const [name, markup] = limbPart!.split(LIMB_NAME_END);
-    const result: BotLayer[] = [];
-    if (markup !== undefined) {
-      const star = name === "star";
-      const limb = star ? "tuft" : (name as BotLimb);
-      const [x, y] = star ? STAR_ORIGIN : (LIMB_ORIGINS[character]?.[limb] ?? [60, 60]);
-      result.push({
-        key: `${index}:${name}`,
-        limb,
-        origin: [x / 120, y / 120],
-        svg: frame(markup),
-      });
-    }
-    if (rest !== undefined && rest !== "") {
-      result.push({ key: `${index}:body`, limb: null, origin: [0.5, 0.5], svg: frame(rest) });
-    }
-    return result;
-  });
-  return { layers, eyes: frame(eyes(false)), happyEyes: frame(eyes(true)) };
+/** One part of a drawn bot: its markup, the gradients that needs, and how it moves. */
+interface Piece {
+  readonly name: string;
+  readonly limb: BotLimb | null;
+  readonly origin: readonly [number, number];
+  readonly markup: string;
+  readonly defs: string;
 }
 
-export function botPortrait(look: BotAppearance, happy = false): string {
-  const { body, eyes, frame } = drawBot(look);
+/** A character in the pieces that move apart: limbs, body and eyes. */
+export function botFigure(look: BotLook): BotFigure {
+  const { pieces, eyes, frame, spot } = drawBot(look);
+  const [open, happy] = [eyes(false), eyes(true)];
+  return {
+    layers: pieces.map(({ name, limb, origin, markup, defs }, index) => ({
+      key: `${index}:${name}`,
+      limb,
+      origin: spot(origin),
+      svg: frame(markup, defs),
+    })),
+    eyes: frame(open.markup, open.defs),
+    happyEyes: frame(happy.markup, happy.defs),
+  };
+}
+
+export function botPortrait(look: BotLook, happy = false): string {
+  const { pieces, eyes, frame } = drawBot(look);
+  const face = eyes(happy);
   return frame(
-    body
-      .replaceAll(LIMB_END, "</g>")
-      .replace(new RegExp(`${LIMB_START}[a-z]+${LIMB_NAME_END}`, "gu"), "<g>") + eyes(happy),
+    pieces.map(({ limb, markup }) => (limb === null ? markup : `<g>${markup}</g>`)).join("") +
+      face.markup,
+    pieces.map(({ defs }) => defs).join("") + face.defs,
   );
 }
 
-function drawBot(look: BotAppearance): {
-  readonly body: string;
-  readonly eyes: (happy: boolean) => string;
-  readonly frame: (markup: string) => string;
+/** The built-in drawings as pieces: `move` marks the limbs in their markup. */
+function builtInPieces(markup: string, character: number): ReadonlyArray<Piece> {
+  return markup.split(LIMB_START).flatMap((part): Piece[] => {
+    const [limbPart, rest] = part.includes(LIMB_END) ? part.split(LIMB_END) : ["", part];
+    const [name, drawn] = limbPart!.split(LIMB_NAME_END);
+    const result: Piece[] = [];
+    if (drawn !== undefined) {
+      const star = name === "star";
+      const limb = star ? "tuft" : (name as BotLimb);
+      result.push({
+        name: name!,
+        limb,
+        origin: star ? STAR_ORIGIN : (LIMB_ORIGINS[character]?.[limb] ?? [60, 60]),
+        markup: drawn,
+        defs: "",
+      });
+    }
+    if (rest !== undefined && rest !== "") {
+      result.push({ name: "body", limb: null, origin: [60, 60], markup: rest, defs: "" });
+    }
+    return result;
+  });
+}
+
+type Anchors = Record<BotAnchorName, BotAnchor>;
+
+/** The top of each built-in character's head, and how wide it is there. */
+const HEADS: ReadonlyArray<readonly [x: number, y: number, width: number]> = [
+  [59, 37, 64],
+  [60, 38, 50],
+  [60, 28, 70],
+  [60, 17, 80],
+  [60, 29, 70],
+  [61, 17, 84],
+  [60, 28, 68],
+  [60, 38, 64],
+  [60, 31, 52],
+  [62, 33, 50],
+  [60, 34, 78],
+  [60, 33, 56],
+];
+const MAX_RISE = 40;
+const NECK: BotAnchor = { x: 60, y: 92, width: 62 };
+/** The built-in star and scarf are drawn for this head and neck. */
+const DRAWN_FOR = { head: { x: 59, y: 37, width: 64 }, neck: NECK };
+
+/** How to move and size what was drawn around `from` so that it sits at `to`. */
+function fit(from: BotAnchor, to: BotAnchor) {
+  const scale = Math.max(0.4, Math.min(2.5, to.width / from.width));
+  const [x, y] = [to.x - from.x * scale, to.y - from.y * scale];
+  const round = (value: number) => Math.round(value * 1000) / 1000;
+  return {
+    place: (markup: string) =>
+      markup === "" || (scale === 1 && x === 0 && y === 0)
+        ? markup
+        : `<g transform="translate(${round(x)} ${round(y)}) scale(${round(scale)})">${markup}</g>`,
+    point: (at: readonly [number, number]) =>
+      [at[0] * scale + x, at[1] * scale + y] as readonly [number, number],
+  };
+}
+
+/** A custom drawing's pieces, in a bot's colors and placed on it. */
+function customPieces(
+  part: BotPart,
+  { gradients }: BotDrawing,
+  layers: ReadonlyArray<BotDrawingLayer>,
+  colors: Record<string, string>,
+  placed: ReturnType<typeof fit>,
+): ReadonlyArray<Piece> {
+  // Several drawings share one image, so each keeps its gradients apart by its own id.
+  const gradientId = (index: string) => `${part.id.replaceAll(/[^\w-]/gu, "-")}-${index}`;
+  const paint = (value: BotPaint) =>
+    value.startsWith("grad:") ? `url(#${gradientId(value.slice(5))})` : (colors[value] ?? value);
+  return layers.map(({ shapes, moves, pivot }) => ({
+    name: part.id,
+    limb: moves === undefined ? null : moves === "wave" ? "tuft" : "wing",
+    origin: placed.point([pivot?.x ?? 60, pivot?.y ?? 60]),
+    markup: placed.place(botShapeMarkup(shapes, paint)),
+    defs: gradients
+      .map((gradient, index) => ({ gradient, index: String(index) }))
+      .filter(({ index }) =>
+        shapes.some(({ fill, stroke }) => fill === `grad:${index}` || stroke === `grad:${index}`),
+      )
+      .map(({ gradient, index }) => botGradientMarkup(gradient, gradientId(index), paint))
+      .join(""),
+  }));
+}
+
+const isResting = (layer: BotDrawingLayer) => layer.when === undefined;
+
+/** Gradient ids repeat when two layers of one portrait share a gradient; one definition is enough. */
+const uniqueDefs = (defs: string) =>
+  [...new Set(defs.match(/<(linear|radial)Gradient[^]*?<\/\1Gradient>/gu) ?? [])].join("");
+
+function drawBot(look: BotLook): {
+  readonly pieces: ReadonlyArray<Piece>;
+  readonly eyes: (happy: boolean) => Pick<Piece, "markup" | "defs">;
+  readonly frame: (markup: string, defs: string) => string;
+  /** A point of the drawing as fractions of the portrait. */
+  readonly spot: (at: readonly [number, number]) => readonly [number, number];
 } {
+  const worn = (look.custom ?? []).flatMap((part) =>
+    part.art.type === "drawing" ? [{ part, art: part.art }] : [],
+  );
+  const own = worn.find(({ part }) => part.kind === "character");
+  const face = worn.find(({ part }) => part.kind === "face");
   const k = BOT_CHARACTERS.indexOf(look.character);
   const [light, base, shade, cap] = palette[look.color];
   const paint = "url(#body)",
@@ -489,37 +696,106 @@ function drawBot(look: BotAppearance): {
     front = path("M47 79L54 89L56 79M64 79L67 89L73 79", cap) + mirror(oval(39, 71, 5, 3, light));
     eyes = [47, 73, 60];
   }
+  if (own?.art.anchors.eyes !== undefined) {
+    const { x, y, width } = own.art.anchors.eyes;
+    eyes = [x - width / 2, x + width / 2, y];
+    parts = "";
+    front = "";
+  }
   const [xl, xr, yy] = eyes;
+  const [headX, headY, headWidth] = HEADS[k]!;
+  const anchors: Anchors = {
+    eyes: { x: (xl + xr) / 2, y: yy, width: xr - xl },
+    head: own?.art.anchors.head ?? { x: headX, y: headY, width: headWidth },
+    neck: own?.art.anchors.neck ?? NECK,
+  };
+  // The built-in characters wear these where they were drawn.
+  const place = (on: "head" | "neck", x: string) =>
+    own === undefined ? x : fit(DRAWN_FOR[on], anchors[on]).place(x);
   if (look.accessory === "Glasses") {
     const rim = Math.min(13, (xr - xl) / 2 - 1);
+    const lens = (x: number) =>
+      `<circle cx="${x}" cy="${yy}" r="${rim}" fill="#ffffff2b" stroke="${ink}" stroke-width="2.7"/>`;
     front +=
-      mirror(
-        `<circle cx="${xl}" cy="${yy}" r="${rim}" fill="#ffffff2b" stroke="${ink}" stroke-width="2.7"/>`,
-      ) + stroke(`M${xl + rim} ${yy}H${xr - rim}`, ink, 3);
+      (own === undefined ? mirror(lens(xl)) : lens(xl) + lens(xr)) +
+      stroke(`M${xl + rim} ${yy}H${xr - rim}`, ink, 3);
   }
   if (look.accessory === "Star")
     front += move(
       "star",
-      path(
-        "M90 22L94 32L105 33L97 41L99 51L90 46L80 51L82 41L74 33L85 32Z",
-        "#ffdf73",
-        'stroke="#fff2b8" stroke-width="1.7"',
+      place(
+        "head",
+        path(
+          "M90 22L94 32L105 33L97 41L99 51L90 46L80 51L82 41L74 33L85 32Z",
+          "#ffdf73",
+          'stroke="#fff2b8" stroke-width="1.7"',
+        ),
       ),
     );
   if (look.accessory === "Scarf")
-    front +=
+    front += place(
+      "neck",
       path("M32 88Q57 100 89 88L108 104L90 102L82 111L75 101Q55 106 32 97Z", "#ff7657") +
-      stroke("M42 94Q56 99 74 95", "#ffbb81", 3);
+        stroke("M42 94Q56 99 74 95", "#ffbb81", 3),
+    );
 
   const eye = (x: number, happy: boolean) =>
     happy
       ? stroke(`M${x - 5} ${yy + 2}q5 -11 10 0`, ink, 4)
       : oval(x, yy, 4.5, 8.1, ink) + oval(x - 1, yy - 3.6, 1.2, 1.5, "#ffffffce");
+  const colors: Record<string, string> = { light, base, shade, cap };
+  const still = fit(NECK, NECK);
+  // Whose eyes it has: a face it wears, then the ones its character was drawn with.
+  const seer = [face, own].find((worn) => worn?.art.layers.some((layer) => !isResting(layer)));
+  const seen =
+    face?.art.anchors.eyes === undefined ? still : fit(face.art.anchors.eyes, anchors.eyes);
+  const wornAt = worn.flatMap(({ part, art }) => {
+    const on = part.kind === "accessory" ? (Object.keys(art.anchors)[0] as BotAnchorName) : null;
+    const from = on === null ? undefined : art.anchors[on];
+    return on === null || from === undefined ? [] : [{ part, art, placed: fit(from, anchors[on]) }];
+  });
+  // A tall hat makes the whole bot a little smaller, so its tip is not cut off.
+  const rise = Math.max(
+    0,
+    ...wornAt.map(({ art, placed }) =>
+      Math.min(
+        MAX_RISE,
+        Math.ceil(-placed.point([0, botShapesTop(art.layers.flatMap(({ shapes }) => shapes))])[1]),
+      ),
+    ),
+  );
+  const size = 120 + rise;
+  const pieces = [
+    ...(own === undefined
+      ? []
+      : customPieces(own.part, own.art, own.art.layers.filter(isResting), colors, still)),
+    ...builtInPieces(parts + front, own === undefined ? k : -1),
+    ...(face === undefined
+      ? []
+      : customPieces(face.part, face.art, face.art.layers.filter(isResting), colors, seen)),
+    ...wornAt.flatMap(({ part, art, placed }) =>
+      customPieces(part, art, art.layers, colors, placed),
+    ),
+  ];
   return {
-    body: parts + front,
-    eyes: (happy) => eye(xl, happy) + eye(xr, happy),
-    frame: (markup) =>
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><defs><radialGradient id="body" gradientUnits="objectBoundingBox" cx="37%" cy="17%" r="87%"><stop stop-color="${light}"/><stop offset=".7" stop-color="${base}"/><stop offset="1" stop-color="${shade}"/></radialGradient></defs>${markup}</svg>`,
+    pieces,
+    eyes: (happy) => {
+      if (seer === undefined) return { markup: eye(xl, happy) + eye(xr, happy), defs: "" };
+      const drawn = customPieces(
+        seer.part,
+        seer.art,
+        seer.art.layers.filter((layer) => layer.when === (happy ? "happy" : "open")),
+        colors,
+        seer === face ? seen : still,
+      );
+      return {
+        markup: drawn.map(({ markup }) => markup).join(""),
+        defs: drawn.map(({ defs }) => defs).join(""),
+      };
+    },
+    spot: ([x, y]) => [(x + rise / 2) / size, (y + rise) / size],
+    frame: (markup, defs) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-rise / 2} ${-rise} ${size} ${size}" width="120" height="120"><defs><radialGradient id="body" gradientUnits="objectBoundingBox" cx="37%" cy="17%" r="87%"><stop stop-color="${light}"/><stop offset=".7" stop-color="${base}"/><stop offset="1" stop-color="${shade}"/></radialGradient>${uniqueDefs(defs)}</defs>${markup}</svg>`,
   };
 }
 
@@ -527,7 +803,7 @@ function drawBot(look: BotAppearance): {
 export const BOT_JOY_MS = 720;
 
 /** A bot settling onto its stage, played once when it is chosen or its look changes. */
-export const BOT_ARRIVAL: { readonly poses: ReadonlyArray<BotPose>; readonly duration: number } = {
+export const BOT_ARRIVAL: BotMotion = {
   poses: [pose(0, 14, 0, 0.72, 0.72), pose(0, -7, 0, 1.07, 1.07), pose(0, 1, 0, 1.02, 0.97), REST],
   duration: 380,
 };
@@ -535,24 +811,20 @@ export const BOT_ARRIVAL: { readonly poses: ReadonlyArray<BotPose>; readonly dur
 const WAVE = [REST, pose(0, 0, -21), pose(0, 0, 15), pose(0, 0, -6), REST];
 const FOLD = [REST, pose(0, 0, 0, 0.52), pose(0, 0, 0, 1.05), pose(0, 0, 0, 0.62), REST];
 /** One flutter of each limb: on hover, when touched, on arrival, and now and then at work. */
-export const BOT_LIMB_MOTION: Record<
-  BotLimb,
-  { readonly poses: ReadonlyArray<BotPose>; readonly duration: number }
-> = {
+export const BOT_LIMB_MOTION: Record<BotLimb, BotMotion> = {
   tuft: { poses: WAVE, duration: 580 },
   tentacle: { poses: WAVE, duration: 560 },
   wing: { poses: FOLD, duration: 620 },
 };
 /** How often a working bot flutters. Between flutters it holds still, so nothing repaints. */
 export const BOT_WORKING_EVERY_MS = 3200;
+/** A bot with its own working reaction plays it at every one of these flutters. */
+export const BOT_WORKING_REACTS_EVERY = 3;
 /** Eyes on the work: down and to the side. */
 export const BOT_WORKING_GAZE = { x: -3 / 120, y: 4 / 120, lean: 0 } as const;
 
 /** The hop a bot does when its work is finished. */
-export const BOT_DONE_MOTION: {
-  readonly poses: ReadonlyArray<BotPose>;
-  readonly duration: number;
-} = {
+const BOT_DONE_MOTION: BotMotion = {
   poses: [
     REST,
     pose(0, 6, 0, 1.12, 0.83),
@@ -653,7 +925,7 @@ export function botSpark(color: BotAppearance["color"]): string {
 
 const GESTURES_MAX = 3;
 /** Adds a gesture to the end of a bot's routine, or takes it out; one always remains. */
-export function toggleBotGesture(
+function toggleBotGesture(
   gestures: BotAppearance["gesture"],
   gesture: BotAppearance["gesture"][number],
 ): BotAppearance["gesture"] {
@@ -679,22 +951,136 @@ export function parseBotLook(text: string): BotAppearance | null {
   return Option.getOrNull(decodeLook(value, { onExcessProperty: "error" }));
 }
 
-export function sameBotLook(left: BotAppearance, right: BotAppearance): boolean {
-  return (
-    left.character === right.character &&
-    left.color === right.color &&
-    left.accessory === right.accessory &&
-    left.gesture.join() === right.gesture.join()
-  );
+/** Tells two looks apart, custom parts and their versions included. */
+export function botLookKey(look: BotLook): string {
+  return [
+    look.character,
+    look.color,
+    look.accessory,
+    look.gesture.join("+"),
+    ...(look.custom ?? []).map((part) => `${part.id}@${part.version}`),
+  ].join();
+}
+
+export function sameBotLook(left: BotLook, right: BotLook): boolean {
+  return botLookKey(left) === botLookKey(right);
+}
+
+/** What saves a look, or puts back the default one. */
+export function botLookInput(
+  look: BotLook | null,
+): Required<Pick<AgentProfilesUpdateInput, "appearance" | "customLook">> {
+  if (look === null) return { appearance: null, customLook: null };
+  const { character, color, accessory, gesture } = look;
+  return {
+    appearance: { character, color, accessory, gesture },
+    customLook: (look.custom ?? []).map((part) => part.id),
+  };
+}
+
+/** Adds a built-in move to a bot's reaction or takes it out, in place of any custom one. */
+export function toggleBotLookGesture(
+  look: BotLook,
+  gesture: BotAppearance["gesture"][number],
+): BotLook {
+  return {
+    ...look,
+    custom: look.custom?.filter((part) => part.kind !== "tap"),
+    gesture: toggleBotGesture(look.gesture, gesture),
+  };
+}
+
+/** Puts a custom part on, or takes off the one a bot already wears. */
+export function toggleBotPart(look: BotLook, part: BotLookPart): BotLook {
+  const custom = look.custom ?? [];
+  const rest = custom.filter((worn) => worn.id !== part.id);
+  return { ...look, custom: rest.length < custom.length ? rest : wearBotParts(custom, [part]) };
+}
+
+/** Puts back a part that `before` wore, where it was, and keeps what was chosen since. */
+export function restoreBotPart(look: BotLook, before: BotLook, part: BotLookPart): BotLook {
+  const now = look.custom ?? [];
+  const then = before.custom ?? [];
+  const has = (parts: ReadonlyArray<BotLookPart>, { id }: BotLookPart) =>
+    parts.some((other) => other.id === id);
+  if (!has(then, part)) return look;
+  const kept = then.filter((worn) => worn.id === part.id || has(now, worn));
+  return {
+    ...look,
+    custom: wearBotParts(
+      kept,
+      now.filter((worn) => !has(then, worn)),
+    ),
+  };
+}
+
+/** How a custom part looks on this bot, for the button that picks it. */
+export function botPartPreview(look: BotLook, part: BotLookPart): BotLook {
+  const plain: BotLook = { ...look, custom: wearBotParts(look.custom ?? [], [part]) };
+  return part.kind === "character" ? { ...plain, accessory: "None", custom: [part] } : plain;
+}
+
+export const botWears = (look: BotLook, kind: BotPartKind): boolean =>
+  look.custom?.some((part) => part.kind === kind) === true;
+
+/** The moment a custom part plays at, or null for one that is drawn. */
+export const botPartReaction = (part: BotLookPart): BotReaction | null =>
+  BOT_REACTIONS.find((reaction) => reaction === part.kind) ?? null;
+
+const PART_GROUPS: ReadonlyArray<{
+  readonly kinds: ReadonlyArray<BotPartKind>;
+  readonly label: string | Msg;
+}> = [
+  { kinds: ["character"], label: msg("Custom characters") },
+  { kinds: ["face"], label: msg("Custom faces") },
+  { kinds: ["accessory"], label: msg("Custom accessories") },
+  { kinds: BOT_REACTIONS, label: msg("Custom reactions") },
+];
+
+export interface BotPartGroup {
+  readonly label: string | Msg;
+  readonly parts: ReadonlyArray<BotLookPart>;
+}
+
+/** The custom parts to offer for a look. A picture is drawn whole, so nothing goes on top of it. */
+export function botPartGroups(
+  library: ReadonlyArray<BotLookPart>,
+  look: BotLook,
+): ReadonlyArray<BotPartGroup> {
+  const whole = botPicture(look) !== null;
+  return PART_GROUPS.flatMap(({ kinds, label }) => {
+    if (whole && !kinds.includes("character")) return [];
+    const parts = library.filter((part) => kinds.includes(part.kind));
+    return parts.length === 0 ? [] : [{ label, parts }];
+  });
+}
+
+export const BOT_REACTION_LABEL = {
+  tap: msg("When tapped"),
+  working: msg("While working"),
+  waiting: msg("When it needs you"),
+  done: msg("When it finishes"),
+  failed: msg("When something fails"),
+} as const satisfies Record<BotReaction, string>;
+
+/** What to ask a bot for, from a person's own words. */
+export function botLookRequest(wish: string): string {
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- prompt sent to the agent
+  return `Change your look: ${wish.trim()}. Draw it yourself if the built-in looks don't match, then put it on.`;
 }
 
 /** One line naming everything a look is made of. */
-export function botLookSummary(look: BotAppearance): string {
+export function botLookSummary(look: BotLook): string {
+  const custom = look.custom ?? [];
+  const named = (kind: BotPartKind) =>
+    custom.filter((part) => part.kind === kind).map((part) => part.name);
   return [
     look.color,
-    look.character,
+    named("character")[0] ?? look.character,
+    ...named("face"),
     ...(look.accessory === "None" ? [] : [look.accessory]),
-    look.gesture.join(" + "),
+    ...named("accessory"),
+    named("tap")[0] ?? look.gesture.join(" + "),
   ].join(" · ");
 }
 
@@ -740,7 +1126,7 @@ const IDEAS = [
 ] as const;
 
 /** Three ready-made looks, different on every `round`, none of them the one it has. */
-export function botLookIdeas(current: BotAppearance, round = 0): ReadonlyArray<BotLookIdea> {
+export function botLookIdeas(current: BotLook, round = 0): ReadonlyArray<BotLookIdea> {
   return IDEAS.map((idea) => {
     const at = (offset: number): BotAppearance => ({
       character: BOT_CHARACTERS[(idea.character + offset * 5) % BOT_CHARACTERS.length]!,

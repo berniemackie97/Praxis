@@ -5,6 +5,7 @@ import {
   type AgentSpawnPolicy,
   BOT_ORGANIZATION_MAX_GROUPS,
   type BotGroup,
+  type BotPartId,
   isAgentToolAccessSubset,
   isRuntimeModeAbove,
   narrowRuntimeMode,
@@ -85,12 +86,34 @@ const isSpawnPolicyWithin = (next: AgentSpawnPolicy, current: AgentSpawnPolicy) 
   next.maxChildDepth <= current.maxChildDepth &&
   next.maxChildren <= current.maxChildren;
 
+/**
+ * Why a bot may not redraw or remove a part of the shared library, or null when it may: that would
+ * change the look of every bot wearing it, archived ones included.
+ */
+export function botPartRefusal(
+  bot: ManagingBot | undefined,
+  partId: BotPartId,
+  profiles: ReadonlyArray<AgentProfile>,
+): string | null {
+  if (bot === undefined) return null;
+  const isShared = profiles.some(
+    ({ id, customLook }) =>
+      customLook?.includes(partId) === true && id !== bot.binding.profileId && !bot.led.has(id),
+  );
+  return isShared
+    ? `A bot that does not answer to you wears part ${partId}. Draw your own copy without its \`id\`.`
+    : null;
+}
+
 /** Why `manager` may not make this change to `target`, or null when it may. */
 export function botUpdateRefusal(
   manager: BotManager,
   target: AgentProfile,
   {
     appearance: _appearance,
+    wear: _wear,
+    draw: _draw,
+    removeParts: _removeParts,
     ...change
   }: Omit<OrchestratorMcpBotSaveInput, "botId" | "clientRequestId">,
 ): string | null {

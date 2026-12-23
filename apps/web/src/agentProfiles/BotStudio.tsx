@@ -7,11 +7,15 @@ import {
   botCharacterPreview,
   botLookBrief,
   botLookIdeas,
+  botLookInput,
+  type BotLook,
   botLookSummary,
+  botPicture,
   botTint,
+  botWears,
   parseBotLook,
   sameBotLook,
-  toggleBotGesture,
+  toggleBotLookGesture,
 } from "@t3tools/client-runtime/state/bot-appearance";
 import {
   BOT_ROLE_MAX_CHARS,
@@ -30,7 +34,7 @@ import {
   BOT_GESTURES,
   type AgentProfileSummary,
   type AgentProfilesUpdateInput,
-  type BotAppearance,
+  type BotReaction,
   type EnvironmentId,
   type ProjectId,
 } from "@t3tools/contracts";
@@ -44,7 +48,6 @@ import {
   PencilIcon,
   PlayIcon,
   RefreshCwIcon,
-  SquarePenIcon,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../components/ui/collapsible";
@@ -64,11 +67,12 @@ import { Toggle, ToggleGroup } from "../components/ui/toggle-group";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { agentProfilesCreateCommand, agentProfilesUpdateCommand } from "../state/agentProfiles";
-import { portraitSource } from "./BotAvatar";
+import { BotPortrait } from "./BotPicture";
 import { type BotCharacterHandle } from "./BotCharacter";
 import { BotStage } from "./BotStage";
 import { useAgentProfiles } from "./useAgentProfiles";
 import { BotModelField } from "./BotModelField";
+import { CustomLooks, DesignRequest } from "./CustomLooks";
 
 interface StudioProps {
   readonly profile: AgentProfileSummary;
@@ -156,10 +160,10 @@ export function BotStudioEditor({
   const lookChanged = !sameBotLook(look, current);
   const roleChanged = draft !== null && saved !== null && !sameBotRoleDraft(draft, saved);
 
-  const choose = (next: BotAppearance) => {
+  const choose = (next: BotLook, reaction?: BotReaction) => {
     setComparing(false);
     setLook(next);
-    requestAnimationFrame(() => stage.current?.play());
+    requestAnimationFrame(() => stage.current?.play(reaction));
   };
   const openTab = async (next: Tab) => {
     setTab(next);
@@ -172,7 +176,7 @@ export function BotStudioEditor({
   const save = async () => {
     const input: AgentProfilesUpdateInput = {
       profileId: profile.id,
-      ...(lookChanged ? { appearance: look } : {}),
+      ...(lookChanged ? botLookInput(look) : {}),
       ...(roleChanged ? botRoleInput(draft, saved) : {}),
     };
     setBusy(true);
@@ -181,13 +185,13 @@ export function BotStudioEditor({
     if (!done) return;
     close();
     if (!lookChanged) return;
-    const previous = profile.appearance ?? null;
+    const previous = botLookInput(profile.appearance ?? null);
     toastManager.add({
       type: "success",
       title: gt`${{ name: profile.name }} has a new look`,
       actionProps: {
         children: gt`Undo`,
-        onClick: () => void update({ profileId: profile.id, appearance: previous }),
+        onClick: () => void update({ profileId: profile.id, ...previous }),
       },
     });
   };
@@ -253,7 +257,19 @@ export function BotStudioEditor({
               {tab === "customize" ? (
                 <>
                   <CharacterGrid look={look} choose={choose} />
-                  <Customize look={look} choose={choose} />
+                  <CustomLooks
+                    environmentId={environmentId}
+                    look={look}
+                    choose={choose}
+                    change={setLook}
+                  />
+                  {botPicture(look) === null ? (
+                    <Customize look={look} choose={choose} />
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      <T>This character is a picture, with its own colors and reactions.</T>
+                    </p>
+                  )}
                 </>
               ) : tab === "design" ? (
                 <Design
@@ -321,7 +337,7 @@ export function BotStudioEditor({
 }
 
 function CompareButton(props: {
-  readonly look: BotAppearance;
+  readonly look: BotLook;
   readonly pressed: boolean;
   readonly onClick: () => void;
   readonly children: ReactNode;
@@ -333,7 +349,7 @@ function CompareButton(props: {
       className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-muted-foreground -outline-offset-2 hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
       onClick={props.onClick}
     >
-      <img alt="" className="size-5" src={portraitSource(props.look)} />
+      <BotPortrait look={props.look} className="size-5" />
       {props.children}
     </button>
   );
@@ -359,27 +375,24 @@ export function CharacterGrid({
   look,
   choose,
 }: {
-  readonly look: BotAppearance;
-  readonly choose: (look: BotAppearance) => void;
+  readonly look: BotLook;
+  readonly choose: (look: BotLook) => void;
 }) {
   const gt = useGT();
+  const wearsCharacter = botWears(look, "character");
   return (
-    <Field label={gt`Character`} value={look.character}>
+    <Field label={gt`Character`} value={wearsCharacter ? gt`Custom` : look.character}>
       <div className="flex min-w-0 gap-1 overflow-x-auto sm:grid sm:grid-cols-6">
         {BOT_CHARACTERS.map((character) => (
           <button
             type="button"
             key={character}
             aria-label={character}
-            aria-pressed={look.character === character}
+            aria-pressed={look.character === character && !wearsCharacter}
             className="grid aspect-square shrink-0 max-sm:size-12 cursor-pointer place-items-center rounded-xl bg-muted/40 transition-colors -outline-offset-2 hover:bg-accent aria-pressed:bg-accent aria-pressed:inset-ring-2 aria-pressed:inset-ring-primary"
             onClick={() => choose(botCharacterPreview(look, character))}
           >
-            <img
-              className="w-4/5 max-w-12"
-              alt=""
-              src={portraitSource(botCharacterPreview(look, character))}
-            />
+            <BotPortrait className="w-4/5 max-w-12" look={botCharacterPreview(look, character)} />
           </button>
         ))}
       </div>
@@ -391,10 +404,11 @@ export function Customize({
   look,
   choose,
 }: {
-  readonly look: BotAppearance;
-  readonly choose: (look: BotAppearance) => void;
+  readonly look: BotLook;
+  readonly choose: (look: BotLook) => void;
 }) {
   const gt = useGT();
+  const wearsReaction = botWears(look, "tap");
   return (
     <>
       <Field label={gt`Color`} value={look.color}>
@@ -435,19 +449,20 @@ export function Customize({
           ))}
         </ToggleGroup>
       </Field>
-      <Field label={gt`Reaction, up to three in order`} value={look.gesture.join(" + ")}>
+      <Field
+        label={gt`Reaction, up to three in order`}
+        value={wearsReaction ? gt`Custom` : look.gesture.join(" + ")}
+      >
         <div className="grid grid-cols-3 gap-1">
           {BOT_GESTURES.map((gesture) => {
-            const order = look.gesture.indexOf(gesture);
+            const order = wearsReaction ? -1 : look.gesture.indexOf(gesture);
             return (
               <Button
                 key={gesture}
                 size="sm"
                 variant={order === -1 ? "outline" : "secondary"}
                 aria-pressed={order !== -1}
-                onClick={() =>
-                  choose({ ...look, gesture: toggleBotGesture(look.gesture, gesture) })
-                }
+                onClick={() => choose(toggleBotLookGesture(look, gesture))}
               >
                 {gesture}
                 {order === -1 || look.gesture.length === 1 ? null : (
@@ -466,9 +481,9 @@ function Design(props: {
   readonly profile: AgentProfileSummary;
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId | null;
-  readonly current: BotAppearance;
-  readonly look: BotAppearance;
-  readonly choose: (look: BotAppearance) => void;
+  readonly current: BotLook;
+  readonly look: BotLook;
+  readonly choose: (look: BotLook) => void;
   readonly leave: () => void;
 }) {
   const { profile, projectId, current, look, choose } = props;
@@ -481,6 +496,18 @@ function Design(props: {
   const [invalid, setInvalid] = useState(false);
   return (
     <>
+      {projectId === null ? null : (
+        <DesignRequest
+          name={profile.name}
+          ask={(prompt) => {
+            props.leave();
+            void start(scopeProjectRef(props.environmentId, projectId), {
+              bot: { profileId: profile.id },
+              prompt,
+            });
+          }}
+        />
+      )}
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium">
           <T>Ready-made looks</T>
@@ -501,7 +528,7 @@ function Design(props: {
               className="flex min-w-0 cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-start transition-colors -outline-offset-2 hover:bg-accent/60 aria-pressed:bg-accent aria-pressed:inset-ring aria-pressed:inset-ring-primary/50"
               onClick={() => choose(idea.look)}
             >
-              <img alt="" className="size-11 shrink-0" src={portraitSource(idea.look)} />
+              <BotPortrait look={idea.look} className="size-11 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{m(idea.name)}</span>
                 <span className="block text-xs text-muted-foreground">
@@ -513,27 +540,6 @@ function Design(props: {
           );
         })}
       </div>
-      {projectId === null ? null : (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-          <p className="min-w-40 flex-1 text-xs text-muted-foreground">
-            {gt`${{ name: profile.name }} can also choose its own look in a new thread.`}
-          </p>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              props.leave();
-              void start(scopeProjectRef(props.environmentId, projectId), {
-                bot: { profileId: profile.id },
-                prompt: gt`Design a look that suits you and set it.`,
-              });
-            }}
-          >
-            <SquarePenIcon />
-            {gt`Ask ${{ name: profile.name }}`}
-          </Button>
-        </div>
-      )}
       <Collapsible>
         <CollapsibleTrigger className="text-xs text-muted-foreground hover:text-foreground">
           <T>Use a design from any model</T>
@@ -556,7 +562,7 @@ function Design(props: {
             <Textarea
               rows={3}
               aria-label={gt`Model design`}
-              placeholder={JSON.stringify(look)}
+              placeholder={JSON.stringify(botLookInput(look).appearance)}
               maxLength={600}
               value={recipe}
               onChange={(event) => {
@@ -690,7 +696,7 @@ export function StarterBots({
             }
             onClick={() => setSelected(item)}
           >
-            <img className="size-10" alt="" src={portraitSource(item.look)} />
+            <BotPortrait look={item.look} className="size-10" />
             {item.name}
           </button>
         ))}

@@ -619,6 +619,7 @@ const praxisMigrationEntries = [
     () => import("./PraxisMigrations/010_AgentProfileWorkflowStepIndex.ts"),
   ],
   [11, "BotOrganization", () => import("./PraxisMigrations/011_BotOrganization.ts")],
+  [12, "BotParts", () => import("./PraxisMigrations/012_BotParts.ts")],
 ] as const;
 
 export const praxisMigrationManifest = praxisMigrationEntries.map(

@@ -5,6 +5,8 @@ import {
   agentProfileSummaryOf,
   type AgentSpawnPolicy,
   type BotGroup,
+  type BotPart,
+  type BotPartId,
   isAgentProfileEligibleInProject,
   isRuntimeModeAbove,
   narrowRuntimeMode,
@@ -20,11 +22,20 @@ import {
   OrchestratorMcpFailure,
   type RuntimeMode,
 } from "@t3tools/contracts";
+import { botDrawingSource } from "@t3tools/shared/botArt";
 import { teamStanding, teamTree } from "@t3tools/shared/botTeams";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 
-import type { AgentProfileService } from "../argos/agentProfiles/AgentProfileService.ts";
+import type {
+  AgentProfileService,
+  BotPartDraft,
+} from "../argos/agentProfiles/AgentProfileService.ts";
+import { readBotArt, readBotPicture } from "../argos/agentProfiles/botArt.ts";
+import { BOT_DRAWING_GUIDE } from "../argos/agentProfiles/botDrawingGuide.ts";
 import {
+  botPartRefusal,
   botTeamsRefusal,
   botUpdateRefusal,
   editTeams,
@@ -48,12 +59,26 @@ const TEAM_WRITE_RETRIES = 3;
 const refuse = (code: OrchestratorMcpFailure["code"], message: string) =>
   new OrchestratorMcpFailure({ code, message });
 
+const INVALID_REQUESTS = new Set([
+  "BotOrganizationInvalidError",
+  "BotPartInvalidError",
+  "BotPartNotFoundError",
+]);
+
 const botFailure = (error: { readonly _tag: string; readonly message: string }) =>
   error._tag === "AgentProfileStoreError" || error._tag === "BotOrganizationConflictError"
     ? refuse("orchestration_error", error.message)
-    : error._tag === "BotOrganizationInvalidError"
+    : INVALID_REQUESTS.has(error._tag)
       ? refuse("invalid_request", error.message)
       : refuse("capability_denied", error.message);
+
+/** A part as an agent would write it, so it can be changed and saved again. */
+const artSourceOf = ({ art }: BotPart) => {
+  if (art.type === "drawing") return botDrawingSource(art);
+  if (art.type === "picture") return "A picture sheet. Its file is not kept.";
+  const { type: _type, ...move } = art;
+  return JSON.stringify(move);
+};
 
 const outlineOf = ({ id, name, parentId, tiers }: BotGroup) => ({
   id,
@@ -62,7 +87,7 @@ const outlineOf = ({ id, name, parentId, tiers }: BotGroup) => ({
   tiers: tiers.map((tier) => ({ id: tier.id, name: tier.name })),
 });
 
-export const make = (dependencies: {
+export const make = Effect.fn("BotTools.make")(function* (dependencies: {
   readonly agentProfiles: AgentProfileService["Service"];
   readonly maxRuntimeMode: RuntimeMode | undefined;
   readonly loadThread: (
@@ -76,8 +101,9 @@ export const make = (dependencies: {
     scope: McpThreadInvocationScope,
     clientRequestId: string | undefined,
   ) => Effect.Effect<string, OrchestratorMcpFailure>;
-}) => {
+}) {
   const { agentProfiles, maxRuntimeMode, loadThread } = dependencies;
+  const fileSystem = yield* FileSystem.FileSystem;
 
   /** A bot caller keeps its thread's binding, but only while it is still eligible in the project. */
   const assertEligible = (profile: AgentProfile, thread: CallerThread) =>
@@ -159,6 +185,7 @@ export const make = (dependencies: {
       name,
       instructions,
       appearance: input.appearance ?? undefined,
+      customLook: input.wear,
       description: input.description ?? undefined,
       modelPreference: input.modelPreference ?? undefined,
       toolAccess: input.toolAccess ?? undefined,
@@ -209,7 +236,14 @@ export const make = (dependencies: {
   const changeBot = Effect.fn("BotTools.change")(function* (
     { thread, binding, runtimeMode }: Effect.Success<ReturnType<typeof loadWriter>>,
     botId: AgentProfileId,
-    { archived, ...change }: Omit<OrchestratorMcpBotSaveInput, "botId" | "clientRequestId">,
+    {
+      archived,
+      wear,
+      draw: _draw,
+      removeParts,
+      ...change
+    }: Omit<OrchestratorMcpBotSaveInput, "botId" | "clientRequestId">,
+    drafts: ReadonlyArray<BotPartDraft>,
   ) {
     const target = yield* readBot(botId);
     if (binding !== undefined) yield* assertEligible(target, thread);
@@ -220,7 +254,9 @@ export const make = (dependencies: {
     });
     if (refusal !== null) return yield* refuse("capability_denied", refusal);
 
-    const changesFields = Object.values(change).some((value) => value !== undefined);
+    const changesFields =
+      drafts.length > 0 ||
+      Object.values({ ...change, wear, removeParts }).some((value) => value !== undefined);
     if (archived !== undefined && changesFields) {
       return yield* refuse(
         "invalid_request",
@@ -229,27 +265,103 @@ export const make = (dependencies: {
     }
     return yield* (
       archived === undefined
-        ? agentProfiles.update({ ...change, profileId: botId })
+        ? agentProfiles.update({ ...change, customLook: wear, profileId: botId }, drafts)
         : archived
           ? agentProfiles.archive(botId)
           : agentProfiles.unarchive(botId)
     ).pipe(Effect.mapError(botFailure));
   });
 
+  /** The parts a request draws, once every part it names is one the caller may use that way. */
+  const readDrafts = Effect.fn("BotTools.readDrafts")(function* (
+    { thread, runtimeMode }: Effect.Success<ReturnType<typeof loadWriter>>,
+    { wear = [], draw = [], removeParts = [] }: OrchestratorMcpBotSaveInput,
+  ) {
+    const changed = [...draw.flatMap(({ id }) => id ?? []), ...removeParts];
+    if (wear.length > 0 || changed.length > 0) {
+      const { parts } = yield* agentProfiles.partIndex.pipe(Effect.mapError(botFailure));
+      const unknown = [...wear, ...changed].find((id) => !parts.has(id));
+      if (unknown !== undefined) {
+        return yield* refuse("invalid_request", `Look part ${unknown} is not in the library.`);
+      }
+      const retyped = draw.find(({ id, kind }) => id !== undefined && parts.get(id)?.kind !== kind);
+      if (retyped !== undefined) {
+        return yield* refuse("invalid_request", `Part ${retyped.id} is of another kind.`);
+      }
+    }
+    if (changed.length > 0) {
+      const teams = yield* readTeams;
+      const bot = managerOf(thread, teams);
+      for (const id of changed) {
+        const refusal = botPartRefusal(bot, id, teams.profiles);
+        if (refusal !== null) return yield* refuse("capability_denied", refusal);
+      }
+    }
+    return yield* Effect.forEach(
+      draw,
+      Effect.fnUntraced(function* ({ id, kind, name, art }) {
+        if (kind !== "character" || art.trimStart().startsWith("<")) {
+          const drawn = yield* readBotArt(kind, art).pipe(Effect.mapError(botFailure));
+          return { id, kind, name, art: drawn } satisfies BotPartDraft;
+        }
+        // The server reads this file for the caller, who may not be allowed to read it itself.
+        if (runtimeMode !== "full-access") {
+          return yield* refuse(
+            "capability_denied",
+            "Only full-access threads may pass a picture's path. Draw the character as SVG.",
+          );
+        }
+        const read = yield* readBotPicture(art.trim()).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.mapError(botFailure),
+        );
+        return { id, kind, name, ...read } satisfies BotPartDraft;
+      }),
+    );
+  });
+
+  const savedBot = Effect.fn("BotTools.savedBot")(function* (
+    bot: AgentProfile,
+    removeParts: ReadonlyArray<BotPartId> = [],
+  ) {
+    yield* Effect.forEach(
+      removeParts,
+      (partId) => agentProfiles.setPartRemoved({ partId, removed: true }),
+      { discard: true },
+    );
+    if (bot.customLook === undefined) return { bot } satisfies OrchestratorMcpBotResult;
+    const parts = yield* agentProfiles.parts(bot.customLook);
+    return {
+      bot,
+      wears: parts.map(({ id, kind, name }) => ({ id, kind, name })),
+    } satisfies OrchestratorMcpBotResult;
+  }, Effect.mapError(botFailure));
+
   const botSave = Effect.fn("BotTools.save")(function* (
     callerScope: McpInvocationScope,
     input: OrchestratorMcpBotSaveInput,
   ) {
     const writer = yield* loadWriter(callerScope, "bot_save");
+    const drafts = yield* readDrafts(writer, input);
     if (input.botId === undefined) {
-      return { bot: yield* createBot(writer, input) } satisfies OrchestratorMcpBotResult;
+      const bot = yield* createBot(writer, input);
+      // A repeated request gets the bot it made before, which may have changed since.
+      const isNew = DateTime.Equivalence(bot.createdAt, bot.updatedAt);
+      return yield* savedBot(
+        isNew && drafts.length > 0
+          ? yield* agentProfiles
+              .update({ profileId: bot.id }, drafts)
+              .pipe(Effect.mapError(botFailure))
+          : bot,
+        input.removeParts,
+      );
     }
     const { botId: named, clientRequestId: _requestId, ...change } = input;
     const botId = named === "self" ? writer.binding?.profileId : named;
     if (botId === undefined) {
       return yield* refuse("invalid_request", "This thread does not run as a bot. Name one.");
     }
-    return { bot: yield* changeBot(writer, botId, change) } satisfies OrchestratorMcpBotResult;
+    return yield* savedBot(yield* changeBot(writer, botId, change, drafts), input.removeParts);
   });
 
   const botOrganize = Effect.fn("BotTools.organize")(function* (
@@ -315,6 +427,7 @@ export const make = (dependencies: {
       };
     };
     const query = input.query?.toLowerCase();
+    const { parts } = yield* agentProfiles.partIndex.pipe(Effect.mapError(botFailure));
     const bots = profiles.flatMap((profile) => {
       if (profile.archivedAt != null && input.includeArchived !== true) return [];
       // A bot assigned elsewhere is not this bot's to use; an ordinary thread manages them all.
@@ -326,12 +439,40 @@ export const make = (dependencies: {
         (text) => query === undefined || text?.toLowerCase().includes(query) === true,
       );
       if (!matches) return [];
-      return [{ ...agentProfileSummaryOf(profile), ...(team === undefined ? {} : { team }) }];
+      return [
+        { ...agentProfileSummaryOf(profile, parts), ...(team === undefined ? {} : { team }) },
+      ];
     });
     return {
       bots,
       groups: organization.groups.map(outlineOf),
     } satisfies OrchestratorMcpBotListResult;
+  });
+
+  const drawingHelp = Effect.fn("BotTools.drawingHelp")(function* (
+    thread: CallerThread,
+    { customLook = [] }: AgentProfile,
+  ) {
+    const parts = yield* agentProfiles.parts().pipe(Effect.mapError(botFailure));
+    const teams = yield* readTeams;
+    const bot = managerOf(thread, teams);
+    return {
+      guide: BOT_DRAWING_GUIDE,
+      wears: customLook
+        .flatMap((id) => parts.find((part) => part.id === id) ?? [])
+        .map((part) => ({
+          id: part.id,
+          kind: part.kind,
+          name: part.name,
+          art: artSourceOf(part),
+        })),
+      library: parts.map(({ id, kind, name }) => ({
+        id,
+        kind,
+        name,
+        editable: botPartRefusal(bot, id, teams.profiles) === null,
+      })),
+    } satisfies OrchestratorMcpBotGetResult["drawing"];
   });
 
   const botGet = Effect.fn("BotTools.get")(function* (
@@ -360,19 +501,20 @@ export const make = (dependencies: {
         readsInstructions = managerOf(thread, yield* readTeams)?.led.has(botId) === true;
       }
     }
+    const { parts } = yield* agentProfiles.partIndex.pipe(Effect.mapError(botFailure));
+    const summaryOf = (profile: AgentProfile) => agentProfileSummaryOf(profile, parts);
     return {
-      bot: agentProfileSummaryOf(lineage.profile),
+      bot: summaryOf(lineage.profile),
       ...(readsInstructions ? { instructions: lineage.profile.instructions } : {}),
       parent:
-        lineage.parent !== null && isVisible(lineage.parent)
-          ? agentProfileSummaryOf(lineage.parent)
-          : null,
-      children: lineage.children.filter(isVisible).map(agentProfileSummaryOf),
+        lineage.parent !== null && isVisible(lineage.parent) ? summaryOf(lineage.parent) : null,
+      children: lineage.children.filter(isVisible).map(summaryOf),
       auditEvents: lineage.auditEvents,
+      ...(input.drawing === true ? { drawing: yield* drawingHelp(thread, lineage.profile) } : {}),
     } satisfies OrchestratorMcpBotGetResult;
   });
 
   return { botSave, botOrganize, botList, botGet };
-};
+});
 
-export type BotTools = ReturnType<typeof make>;
+export type BotTools = Effect.Success<ReturnType<typeof make>>;

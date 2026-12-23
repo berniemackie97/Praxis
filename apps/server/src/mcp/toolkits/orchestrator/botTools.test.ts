@@ -25,7 +25,9 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import { McpSchema } from "effect/ai";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
@@ -565,6 +567,130 @@ describe("bot tools", () => {
       }
       expect(yield* service.botList(callerScope, {})).toEqual(before);
     }).pipe(
+      Effect.provide(Mcp.layer.pipe(Layer.provide(caller.layer), Layer.provideMerge(layerCore))),
+    );
+  });
+
+  it.effect("bots draw looks for themselves and the bots below them, and share a library", () => {
+    const caller = testCaller();
+    return Effect.gen(function* () {
+      const service = yield* Mcp.OrchestratorMcpService;
+      const profiles = yield* AgentProfileService.AgentProfileService;
+      const make = (name: string) =>
+        Effect.map(
+          service.botSave(callerScope, { name, instructions: `${name} job.` }),
+          ({ bot }) => bot,
+        );
+      const nana = yield* make("Nana");
+      const other = yield* make("Other");
+      const scarf = (color: string) => ({
+        kind: "accessory" as const,
+        name: "Scarf",
+        art: `<svg viewBox="0 0 120 120" data-neck="60 92 62"><path d="M30 86L90 86L90 97Z" fill="${color}"/></svg>`,
+      });
+      const wave = { kind: "tap" as const, name: "Wave", art: '{"ms":600,"poses":[{"rotate":9}]}' };
+      caller.agentProfile = bindingOf(nana);
+
+      const saved = yield* service.botSave(callerScope, {
+        botId: self,
+        draw: [scarf("#f00"), wave],
+      });
+      expect(saved.wears).toMatchObject([{ kind: "accessory" }, { kind: "tap" }]);
+      const [scarfId, waveId] = saved.wears!.map(({ id }) => id);
+
+      // Refused art changes nothing, and a bot is told what may not be in it.
+      const refused = yield* service
+        .botSave(callerScope, {
+          botId: self,
+          draw: [wave, { ...scarf("#f00"), art: "<svg><script/></svg>" }],
+        })
+        .pipe(Effect.flip);
+      expect(refused).toMatchObject({ code: "invalid_request" });
+      expect(yield* profiles.parts()).toHaveLength(2);
+
+      // What it reads back is what it would save again.
+      const help = (yield* service.botGet(callerScope, { drawing: true })).drawing!;
+      expect(help.library.map(({ id, editable }) => [id, editable])).toEqual([
+        [scarfId, true],
+        [waveId, true],
+      ]);
+      const recolored = help.wears[0]!.art.replace("#f00", "#00f");
+      yield* service.botSave(callerScope, {
+        botId: self,
+        draw: [{ id: scarfId, kind: "accessory", name: "Blue scarf", art: recolored }],
+      });
+      expect(yield* profiles.parts([scarfId!])).toMatchObject([
+        { name: "Blue scarf", art: { layers: [{ shapes: [{ fill: "#00f" }] }] } },
+      ]);
+
+      // Once a bot it does not lead wears a part, it may no longer change that part.
+      yield* profiles.update({ profileId: other.id, customLook: [scarfId!] });
+      for (const change of [
+        { removeParts: [scarfId!] },
+        { draw: [{ ...scarf("#0f0"), id: scarfId! }] },
+      ]) {
+        expect(yield* refusalCode(service.botSave(callerScope, { botId: self, ...change }))).toBe(
+          "capability_denied",
+        );
+      }
+
+      // An app that knows only built-in looks still gets the look it picked.
+      const plain = {
+        character: "Fox",
+        color: "Coral",
+        accessory: "Star",
+        gesture: ["Hop"],
+      } as const;
+      yield* profiles.update({ profileId: nana.id, appearance: plain });
+      expect((yield* profiles.get(nana.id)).customLook).toBeUndefined();
+      yield* profiles.update({ profileId: nana.id, customLook: [scarfId!, waveId!] });
+      yield* profiles.update({ profileId: nana.id, appearance: { ...plain, color: "Honey" } });
+      expect((yield* profiles.get(nana.id)).customLook).toEqual([scarfId, waveId]);
+
+      // The owner may remove anything, and undo it; bots skip a part while it is gone.
+      caller.agentProfile = undefined;
+      const wornBy = Effect.map(service.botList(callerScope, { query: "nana" }), ({ bots }) =>
+        bots[0]!.customParts!.map(({ id }) => id),
+      );
+      yield* service.botSave(callerScope, { botId: nana.id, removeParts: [scarfId!] });
+      expect(yield* wornBy).toEqual([waveId]);
+      yield* profiles.setPartRemoved({ partId: scarfId!, removed: false });
+      expect(yield* wornBy).toEqual([scarfId, waveId]);
+
+      // The server would read a picture's file for a thread that must ask before it reads one.
+      caller.runtimeMode = "approval-required";
+      expect(
+        yield* refusalCode(
+          service.botSave(callerScope, {
+            botId: nana.id,
+            draw: [{ kind: "character", name: "Pet", art: "/etc/hosts" }],
+          }),
+        ),
+      ).toBe("capability_denied");
+      caller.runtimeMode = "full-access";
+      const fs = yield* FileSystem.FileSystem;
+      const sheet = `${yield* fs.makeTempDirectoryScoped({ prefix: "t3-bot-picture-" })}/pet.png`;
+      const png = new Uint8Array(24);
+      png.set([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
+      ]);
+      const draw = [{ kind: "character" as const, name: "Pet", art: sheet }];
+      new DataView(png.buffer).setUint32(16, 1536);
+      yield* fs.writeFile(sheet, png);
+      expect(yield* refusalCode(service.botSave(callerScope, { botId: nana.id, draw }))).toBe(
+        "invalid_request",
+      );
+      new DataView(png.buffer).setUint32(20, 1872);
+      yield* fs.writeFile(sheet, png);
+      const pictured = yield* service.botSave(callerScope, { botId: nana.id, draw });
+      const pet = pictured.wears!.find(({ kind }) => kind === "character")!;
+      const [part] = yield* profiles.parts([pet.id]);
+      expect(part?.art).toEqual({ type: "picture", rows: 9 });
+      expect(
+        Option.getOrThrow(yield* profiles.picture({ partId: pet.id, version: part!.version })),
+      ).toEqual(png);
+    }).pipe(
+      Effect.scoped,
       Effect.provide(Mcp.layer.pipe(Layer.provide(caller.layer), Layer.provideMerge(layerCore))),
     );
   });

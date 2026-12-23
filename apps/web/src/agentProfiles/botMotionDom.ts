@@ -1,10 +1,8 @@
 import {
   BOT_LIMB_MOTION,
-  botMotion,
   type BotLimb,
   type BotPose,
 } from "@t3tools/client-runtime/state/bot-appearance";
-import type { BotAppearance } from "@t3tools/contracts";
 
 /** Read from the element's own window, which a popped-out thread does not share. */
 export function prefersLessMotion(el: Element): boolean {
@@ -28,14 +26,6 @@ export function playBotPoses(
   el.getAnimations().forEach((animation) => animation.cancel());
   el.animate(botKeyframes(poses), { duration, easing: "ease-in-out" });
   return true;
-}
-
-export function playBotGesture(
-  el: Element | null | undefined,
-  gesture: BotAppearance["gesture"],
-): boolean {
-  const { poses, duration } = botMotion(gesture);
-  return playBotPoses(el, poses, duration);
 }
 
 /** Leaves bend, wings fold and tentacles ripple once, whatever the body is doing. */

@@ -1,7 +1,8 @@
-import type { AgentProfileSummary, BotAppearance } from "@t3tools/contracts";
-import { botAppearance, botPortrait } from "@t3tools/client-runtime/state/bot-appearance";
+import type { AgentProfileSummary } from "@t3tools/contracts";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import type { BotActivity } from "@t3tools/client-runtime/state/bot-conversations";
 import { cn } from "../lib/utils";
+import { BotPortrait } from "./BotPicture";
 
 const SIZES = {
   xs: "size-4",
@@ -10,14 +11,6 @@ const SIZES = {
   lg: "size-7",
   xl: "size-9",
 } as const;
-
-export function svgSource(svg: string): string {
-  return "data:image/svg+xml," + encodeURIComponent(svg);
-}
-
-export function portraitSource(look: BotAppearance): string {
-  return svgSource(botPortrait(look));
-}
 
 export function BotAvatar(props: {
   readonly profile: Pick<AgentProfileSummary, "id" | "name" | "appearance">;
@@ -36,12 +29,7 @@ export function BotAvatar(props: {
         props.className,
       )}
     >
-      <img
-        src={portraitSource(botAppearance(props.profile))}
-        alt=""
-        draggable={false}
-        className="size-full"
-      />
+      <BotPortrait look={botAppearance(props.profile)} className="size-full" />
       {activity === "idle" ? null : (
         <span
           className={cn(

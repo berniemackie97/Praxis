@@ -581,6 +581,12 @@ import {
   BotOrganization,
   BotOrganizeError,
 } from "./agentProfile.ts";
+import {
+  BotPartNotFoundError,
+  BotPartSetRemovedInput,
+  BotPartsGetInput,
+  BotPartsGetResult,
+} from "./botLooks.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -744,6 +750,8 @@ export const WS_METHODS = {
   agentProfilesUnarchive: "agentProfiles.unarchive",
   agentProfilesOrganize: "agentProfiles.organize",
   agentProfilesSubscribe: "agentProfiles.subscribe",
+  agentProfilesPartsGet: "agentProfiles.partsGet",
+  agentProfilesPartSetRemoved: "agentProfiles.partSetRemoved",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
   serverPrepareAcpRegistryAgent: "server.prepareAcpRegistryAgent",
   serverUninstallAcpRegistryManagedBinary: "server.uninstallAcpRegistryManagedBinary",
@@ -1420,6 +1428,18 @@ const WsAgentProfilesSubscribeRpc = Rpc.make(WS_METHODS.agentProfilesSubscribe, 
   success: AgentProfilesSubscribeResult,
   error: AgentProfileRpcErrorUnion,
   stream: true,
+});
+
+const WsAgentProfilesPartsGetRpc = Rpc.make(WS_METHODS.agentProfilesPartsGet, {
+  payload: BotPartsGetInput,
+  success: BotPartsGetResult,
+  error: AgentProfileRpcErrorUnion,
+});
+
+const WsAgentProfilesPartSetRemovedRpc = Rpc.make(WS_METHODS.agentProfilesPartSetRemoved, {
+  payload: BotPartSetRemovedInput,
+  success: Schema.Struct({}),
+  error: Schema.Union([AgentProfileRpcErrorUnion, BotPartNotFoundError]),
 });
 
 const WsServerCheckSecretSourceRpc = Rpc.make(WS_METHODS.serverCheckSecretSource, {
@@ -3096,6 +3116,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentProfilesUnarchiveRpc,
   WsAgentProfilesOrganizeRpc,
   WsAgentProfilesSubscribeRpc,
+  WsAgentProfilesPartsGetRpc,
+  WsAgentProfilesPartSetRemovedRpc,
   WsServerSearchAcpRegistryRpc,
   WsServerPrepareAcpRegistryAgentRpc,
   WsServerUninstallAcpRegistryManagedBinaryRpc,

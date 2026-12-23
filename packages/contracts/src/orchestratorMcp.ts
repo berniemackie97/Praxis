@@ -16,6 +16,14 @@ import {
   BotTier,
 } from "./agentProfile.ts";
 import {
+  BOT_PART_ART_MAX_CHARS,
+  BotPart,
+  BotPartId,
+  BotPartKind,
+  BotPartName,
+  BotWornParts,
+} from "./botLooks.ts";
+import {
   ContextTransferId,
   EnvironmentId,
   GitRefName,
@@ -417,7 +425,11 @@ export type OrchestratorMcpCreateThreadsResult = typeof OrchestratorMcpCreateThr
 
 // Bots and their teams. An ordinary thread manages every bot within its own runtime mode; a bot
 // manages itself, the bots it created and the bots below it in the teams.
-const { profileId: _profileId, ...botFields } = AgentProfilesUpdateInput.fields;
+const {
+  profileId: _profileId,
+  customLook: _customLook,
+  ...botFields
+} = AgentProfilesUpdateInput.fields;
 
 export const OrchestratorMcpBotSaveInput = Schema.Struct({
   botId: Schema.optional(AgentProfileId).annotate({
@@ -434,12 +446,38 @@ export const OrchestratorMcpBotSaveInput = Schema.Struct({
   projectIds: botFields.projectIds.annotate({
     description: "Limits the bot to these projects.",
   }),
+  wear: Schema.optional(BotWornParts).annotate({
+    description: "Ids of custom look parts, replacing all it wears.",
+  }),
+  draw: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        id: Schema.optional(BotPartId).annotate({ description: "Redraws this part." }),
+        kind: BotPartKind,
+        name: BotPartName,
+        art: Schema.String.check(Schema.isMaxLength(BOT_PART_ART_MAX_CHARS)),
+      }),
+    ).check(Schema.isMaxLength(8)),
+  ).annotate({
+    description: "New look parts to put on. First read `bot_get` with `drawing: true`.",
+  }),
+  removeParts: Schema.optional(Schema.Array(BotPartId)),
   archived: Schema.optional(Schema.Boolean),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
 });
 export type OrchestratorMcpBotSaveInput = typeof OrchestratorMcpBotSaveInput.Type;
 
-export const OrchestratorMcpBotResult = Schema.Struct({ bot: AgentProfile });
+const OrchestratorMcpBotPart = Schema.Struct({
+  id: BotPart.fields.id,
+  kind: BotPart.fields.kind,
+  name: BotPart.fields.name,
+});
+
+export const OrchestratorMcpBotResult = Schema.Struct({
+  bot: AgentProfile,
+  /** The custom look parts it now wears. */
+  wears: Schema.optional(Schema.Array(OrchestratorMcpBotPart)),
+});
 export type OrchestratorMcpBotResult = typeof OrchestratorMcpBotResult.Type;
 
 /** A team as agents see it. Members are on the bots, so a large team is not listed twice. */
@@ -531,6 +569,9 @@ export const OrchestratorMcpBotGetInput = Schema.Struct({
   botId: Schema.optional(AgentProfileId).annotate({
     description: "Defaults to the bot running this thread.",
   }),
+  drawing: Schema.optional(Schema.Boolean).annotate({
+    description: "Adds how to draw custom looks, its own art, and the library.",
+  }),
 });
 export type OrchestratorMcpBotGetInput = typeof OrchestratorMcpBotGetInput.Type;
 
@@ -541,6 +582,17 @@ export const OrchestratorMcpBotGetResult = Schema.Struct({
   parent: Schema.NullOr(AgentProfileSummary),
   children: Schema.Array(AgentProfileSummary),
   auditEvents: Schema.Array(AgentProfileAuditEvent),
+  drawing: Schema.optional(
+    Schema.Struct({
+      guide: Schema.String,
+      /** The art of the parts this bot wears, as an agent would write it. */
+      wears: Schema.Array(Schema.Struct({ ...OrchestratorMcpBotPart.fields, art: Schema.String })),
+      /** Every part any bot may wear. `editable` is false when a bot the caller does not lead wears it. */
+      library: Schema.Array(
+        Schema.Struct({ ...OrchestratorMcpBotPart.fields, editable: Schema.Boolean }),
+      ),
+    }),
+  ),
 });
 export type OrchestratorMcpBotGetResult = typeof OrchestratorMcpBotGetResult.Type;
 

@@ -2,6 +2,7 @@ import {
   botMentionSource,
   type AgentProfileId,
   type AgentProfileSummary,
+  type BotReaction,
   type MemoryRememberInput,
   type NodeId,
   type OrchestrationV2ThreadProjection,
@@ -492,14 +493,23 @@ export function restoreBotReview(
   return dismissed.filter((id) => id !== taskId);
 }
 
-export type BotCompanionMood = "needs-you" | "working" | "done" | "idle";
+export type BotCompanionMood = "needs-you" | "working" | "done" | "failed" | "idle";
 
 export const BOT_COMPANION_MOOD_LABEL = {
   "needs-you": msg({ context: "what a bot companion is doing" })`needs you`,
   working: msg({ context: "what a bot companion is doing" })`working`,
   done: msg({ context: "what a bot companion is doing" })`done`,
+  failed: msg({ context: "what a bot companion is doing" })`failed`,
   idle: msg({ context: "what a bot companion is doing" })`here`,
 } as const;
+
+/** What a companion does once when it moves into a mood; it does nothing when it turns idle. */
+export const BOT_MOOD_REACTION = {
+  "needs-you": "waiting",
+  working: "working",
+  done: "done",
+  failed: "failed",
+} as const satisfies Record<Exclude<BotCompanionMood, "idle">, BotReaction>;
 
 /** The bot that keeps a thread company: its own, else the last one called in, else the first. */
 export function botCompanion(input: {
@@ -530,7 +540,9 @@ export function botCompanion(input: {
       : reviews.some((review) => review.state === "changes")
         ? "needs-you"
         : last !== undefined
-          ? "done"
+          ? last.state === "failed" && !last.stopped
+            ? "failed"
+            : "done"
           : "idle";
   return { profile, mood };
 }

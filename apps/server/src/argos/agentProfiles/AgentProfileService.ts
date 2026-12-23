@@ -18,6 +18,14 @@ import {
   AgentProfilesUpdateInput,
   type BotOrganization,
   type BotOrganizeError,
+  type BotPart,
+  BotPartId,
+  type BotPartInvalidError,
+  type BotPartKind,
+  type BotPartNotFoundError,
+  type BotPartSetRemovedInput,
+  type BotWornParts,
+  wearBotParts,
   type AgentProfilesSubscribeResult,
   type AgentSpawnPolicy,
   agentProfileSummaryOf,
@@ -47,7 +55,7 @@ import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import * as AgentProfileStore from "./AgentProfileStore.ts";
-import type { AgentProfileSpawnRecord } from "./AgentProfileStore.ts";
+import type { AgentProfileSpawnRecord, BotPartIndex, StoredBotPart } from "./AgentProfileStore.ts";
 
 /** The successful half of the narrowing table, with a binding only when a profile applied. */
 export type ResolvedAgentProfile = Extract<AgentProfileResolution, { readonly ok: true }>;
@@ -59,6 +67,56 @@ export interface AgentProfileLineage {
   readonly children: ReadonlyArray<AgentProfile>;
   readonly auditEvents: ReadonlyArray<AgentProfileAuditEvent>;
 }
+
+/** A custom part an agent drew. With an `id` it replaces that part on every bot wearing it. */
+export interface BotPartDraft {
+  readonly id?: BotPartId | undefined;
+  readonly kind: BotPart["kind"];
+  readonly name: BotPart["name"];
+  readonly art: BotPart["art"];
+  /** The sheet of a picture character. */
+  readonly picture?: Uint8Array | undefined;
+}
+
+/**
+ * A new built-in look takes off the custom parts it replaces, so an app that only knows built-in
+ * looks still shows what the person just picked. A new color alone keeps them all.
+ */
+const coveredByAppearance = (
+  previous: BotAppearance | undefined,
+  next: BotAppearance | null,
+): ReadonlySet<BotPartKind> => {
+  const changed = (key: "character" | "accessory" | "gesture") =>
+    previous === undefined || next === null || String(previous[key]) !== String(next[key]);
+  return new Set<BotPartKind>([
+    ...(changed("character") ? (["character", "face"] as const) : []),
+    ...(changed("accessory") ? (["accessory"] as const) : []),
+    ...(changed("gesture") ? (["tap"] as const) : []),
+  ]);
+};
+
+/** What a bot wears after an edit, or its unchanged set when the edit is not about its look. */
+const wornAfter = (
+  current: AgentProfile,
+  input: Pick<AgentProfilesUpdateInput, "appearance" | "customLook">,
+  drawn: ReadonlyArray<BotPartId>,
+  library: BotPartIndex["parts"],
+): BotWornParts | undefined => {
+  if (input.appearance === undefined && input.customLook === undefined && drawn.length === 0) {
+    return current.customLook;
+  }
+  const covered =
+    input.appearance === undefined || input.customLook !== undefined
+      ? new Set<BotPartKind>()
+      : coveredByAppearance(current.appearance, input.appearance);
+  const kept = (input.customLook === undefined ? current.customLook : input.customLook) ?? [];
+  const parts = [...kept, ...drawn].flatMap((id) => {
+    const part = library.get(id);
+    return part === undefined || (kept.includes(id) && covered.has(part.kind)) ? [] : [part];
+  });
+  const worn = wearBotParts([], parts).map((part) => part.id);
+  return worn.length === 0 ? undefined : worn;
+};
 
 /** One membership per project: a duplicate in the request is the same pair, not an error. */
 const uniqueProjectIds = (projectIds: ReadonlyArray<ProjectId>): ReadonlyArray<ProjectId> => [
@@ -110,6 +168,7 @@ const agentProfileSpawnFingerprint = (input: {
     canonicalAccess(input.request.toolAccess),
     // Only when present, so a receipt written before looks existed still matches its retry.
     ...(input.request.appearance === undefined ? [] : [canonicalLook(input.request.appearance)]),
+    ...(input.request.customLook === undefined ? [] : [{ customLook: input.request.customLook }]),
   ]);
 
 /** The stored parent as its calling thread may use it: the narrower of the two in every limit. */
@@ -160,15 +219,28 @@ export class AgentProfileService extends Context.Service<
     readonly create: (
       input: AgentProfilesCreateInput & { readonly createdBy: AgentProfileCreator },
     ) => Effect.Effect<AgentProfile, AgentProfileNameConflictError | AgentProfileStoreError>;
+    /** Edits a bot, and puts on it the parts drawn for it in the same transaction. */
     readonly update: (
       input: AgentProfilesUpdateInput,
+      drafts?: ReadonlyArray<BotPartDraft>,
     ) => Effect.Effect<
       AgentProfile,
+      | BotPartInvalidError
       | AgentProfileNotFoundError
       | AgentProfileArchivedError
       | AgentProfileNameConflictError
       | AgentProfileStoreError
     >;
+    /** The custom looks any bot may wear, with their art, or only the named ones. */
+    readonly parts: (
+      ids?: ReadonlyArray<BotPartId>,
+    ) => Effect.Effect<ReadonlyArray<BotPart>, AgentProfileStoreError>;
+    readonly partIndex: Effect.Effect<BotPartIndex, AgentProfileStoreError>;
+    /** The image of a picture character, while that version of it is in the library. */
+    readonly picture: AgentProfileStore.AgentProfileStore["Service"]["picture"];
+    readonly setPartRemoved: (
+      input: BotPartSetRemovedInput,
+    ) => Effect.Effect<void, BotPartNotFoundError | AgentProfileStoreError>;
     readonly archive: (
       profileId: AgentProfileId,
     ) => Effect.Effect<AgentProfile, AgentProfileNotFoundError | AgentProfileStoreError>;
@@ -269,11 +341,14 @@ const make = Effect.gen(function* () {
 
   const newAuditEventId = Effect.map(random.uuidV4(), (id) => `agent-profile-event:${id}`);
 
-  const snapshot = Effect.all({
-    profiles: store
-      .list({ includeArchived: true })
-      .pipe(Effect.map((profiles) => profiles.map(agentProfileSummaryOf))),
-    organization: store.organization,
+  const snapshot = Effect.gen(function* () {
+    const library = yield* store.partIndex;
+    const profiles = yield* store.list({ includeArchived: true });
+    return {
+      profiles: profiles.map((profile) => agentProfileSummaryOf(profile, library.parts)),
+      organization: yield* store.organization,
+      libraryVersion: library.version,
+    } satisfies AgentProfilesSubscribeResult;
   });
 
   // A subscriber that misses this still lists on its next mount; never fail the write for it.
@@ -358,6 +433,7 @@ const make = Effect.gen(function* () {
         id: AgentProfileId.make(`profile:${yield* random.uuidV4()}`),
         name: input.name,
         ...(input.appearance === undefined ? {} : { appearance: input.appearance }),
+        ...(input.customLook === undefined ? {} : { customLook: input.customLook }),
         ...(input.description === undefined ? {} : { description: input.description }),
         instructions: input.instructions,
         ...(input.modelPreference === undefined ? {} : { modelPreference: input.modelPreference }),
@@ -377,9 +453,15 @@ const make = Effect.gen(function* () {
       return profile;
     }),
 
-    update: Effect.fn("AgentProfileService.update")(function* (input) {
+    update: Effect.fn("AgentProfileService.update")(function* (input, drafts = []) {
       const now = yield* DateTime.now;
-      const change = (current: AgentProfile): AgentProfile => ({
+      const parts = yield* Effect.forEach(drafts, ({ id, picture, ...draft }) =>
+        Effect.map(random.uuidV4(), (uuid): StoredBotPart => ({
+          part: { id: id ?? BotPartId.make(`look:${uuid}`), version: uuid.slice(0, 8), ...draft },
+          picture,
+        })),
+      );
+      const change = (current: AgentProfile, library: BotPartIndex["parts"]): AgentProfile => ({
         ...current,
         ...(input.name === undefined ? {} : { name: input.name }),
         ...(input.description === undefined
@@ -406,12 +488,35 @@ const make = Effect.gen(function* () {
           ? {}
           : { projectIds: uniqueProjectIds(input.projectIds) }),
         ...(input.appearance === undefined ? {} : { appearance: input.appearance ?? undefined }),
+        customLook: wornAfter(
+          current,
+          input,
+          parts.map(({ part }) => part.id),
+          library,
+        ),
         ...(input.orchestration === undefined ? {} : { orchestration: input.orchestration }),
         updatedAt: now,
       });
-      const updated = yield* store.update({ profileId: input.profileId, change });
+      const updated = yield* store.update({
+        profileId: input.profileId,
+        parts,
+        change,
+        at: now,
+      });
       yield* announce;
       return updated;
+    }),
+
+    partIndex: store.partIndex,
+    picture: store.picture,
+
+    parts: Effect.fn("AgentProfileService.parts")(function* (ids) {
+      return yield* store.parts(ids);
+    }),
+
+    setPartRemoved: Effect.fn("AgentProfileService.setPartRemoved")(function* (input) {
+      yield* store.setPartRemoved({ ...input, at: yield* DateTime.now });
+      yield* announce;
     }),
 
     archive: Effect.fn("AgentProfileService.archive")(function* (profileId) {
@@ -621,6 +726,7 @@ const make = Effect.gen(function* () {
               id: childId,
               name: input.name,
               ...(input.appearance === undefined ? {} : { appearance: input.appearance }),
+              ...(input.customLook === undefined ? {} : { customLook: input.customLook }),
               ...(input.description === undefined ? {} : { description: input.description }),
               instructions: input.instructions,
               ...(modelPreference === undefined ? {} : { modelPreference }),
