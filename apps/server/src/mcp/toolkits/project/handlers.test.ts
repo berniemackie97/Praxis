@@ -642,7 +642,7 @@ it.effect("t3_thread_launch maps project-scope profile denial to capability_deni
           parentProfileId: null,
           requestedProfileId: agentProfileId,
           reason: "project-scope",
-          detail: `Agent profile ${agentProfileId} is not assigned to project project:client-target, so it cannot work in this thread.`,
+          detail: `Bot ${agentProfileId} is not assigned to project project:client-target, so it cannot work in this thread.`,
         }),
       });
       const refused = yield* call("t3_thread_launch", {

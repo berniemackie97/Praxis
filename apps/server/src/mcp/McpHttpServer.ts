@@ -276,7 +276,7 @@ const invalidModeLimit = HttpServerResponse.jsonUnsafe(
 const toolAccessUnavailable = HttpServerResponse.jsonUnsafe(
   {
     error: "tool_access_unavailable",
-    message: "This thread's agent profile could not be read. Try again shortly.",
+    message: "This thread's bot could not be read. Try again shortly.",
   },
   { status: 503, headers: { "cache-control": "no-store" } },
 );

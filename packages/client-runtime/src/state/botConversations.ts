@@ -16,12 +16,15 @@ import {
   type ScopedProjectRef,
   type ProjectId,
 } from "@t3tools/contracts";
+import { moveBots, removeGroup, saveGroup, teamChildren, teamTree } from "@t3tools/shared/botTeams";
 import { msg } from "gt-i18n";
 
 import { rankBots } from "./botCallIns.ts";
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 import { isScratchProject } from "./projects.ts";
 import { resolveThreadListStatus } from "./threadStatus.ts";
+
+export { moveBots, removeGroup, saveGroup, teamTree };
 
 /**
  * The sidebar's bot rows. A bot's conversation is derived, never stored: the newest listed thread
@@ -47,29 +50,6 @@ export function sidebarBots(
     .sort(compareBotsForList);
 }
 
-function teamChildren(groups: readonly BotGroup[]) {
-  const children = new Map<string | null, BotGroup[]>();
-  for (const group of groups) {
-    const list = children.get(group.parentId) ?? [];
-    list.push(group);
-    children.set(group.parentId, list);
-  }
-  return children;
-}
-
-export function teamTree(groups: readonly BotGroup[], children = teamChildren(groups)) {
-  const rows: { group: BotGroup; depth: number; path: string }[] = [];
-  function visit(parent: string | null, depth: number, prefix: string) {
-    for (const group of children.get(parent) ?? []) {
-      const path = prefix + group.name;
-      rows.push({ group, depth, path });
-      visit(group.id, depth + 1, path + " / ");
-    }
-  }
-  visit(null, 0, "");
-  return rows;
-}
-
 export function parentChoices(groups: readonly BotGroup[], id: string) {
   const excluded = new Set([id]);
   return teamTree(groups).filter(({ group }) => {
@@ -93,17 +73,6 @@ export function groupDraft(groups: readonly BotGroup[], draft: BotGroup) {
   return { group: { ...draft, name, tiers }, valid, conflict };
 }
 
-export function saveGroup(groups: readonly BotGroup[], group: BotGroup) {
-  return groups.some((g) => g.id === group.id)
-    ? groups.map((g) => (g.id === group.id ? group : g))
-    : [...groups, group];
-}
-
-export function removeGroup(groups: readonly BotGroup[], id: string) {
-  const parentId = groups.find((g) => g.id === id)?.parentId ?? null;
-  return groups.filter((g) => g.id !== id).map((g) => (g.parentId === id ? { ...g, parentId } : g));
-}
-
 export function removeTier(group: BotGroup, id: string): BotGroup {
   const tier = group.tiers.find((t) => t.id === id);
   return tier
@@ -121,33 +90,6 @@ export function reorderTier(group: BotGroup, id: string, direction: 1 | -1): Bot
   if (index < 0 || !tiers[index + direction]) return group;
   tiers.splice(index + direction, 0, ...tiers.splice(index, 1));
   return { ...group, tiers };
-}
-
-export function moveBots(
-  groups: readonly BotGroup[],
-  ids: readonly AgentProfileId[],
-  groupId: string | null,
-  tierId: string | null = null,
-) {
-  const target = groups.find((g) => g.id === groupId);
-  if (
-    (groupId !== null && !target) ||
-    (tierId !== null && !target?.tiers.some((t) => t.id === tierId))
-  )
-    return groups;
-  const moving = new Set(ids);
-  function assign(current: readonly AgentProfileId[], destination: boolean) {
-    const remaining = current.filter((id) => !moving.has(id));
-    return destination ? [...remaining, ...moving] : remaining;
-  }
-  return groups.map((g) => ({
-    ...g,
-    botIds: assign(g.botIds, g.id === groupId && tierId === null),
-    tiers: g.tiers.map((t) => ({
-      ...t,
-      botIds: assign(t.botIds, g.id === groupId && t.id === tierId),
-    })),
-  }));
 }
 
 export function teamRoster(groups: readonly BotGroup[], bots: readonly AgentProfileSummary[]) {

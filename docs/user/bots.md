@@ -1,12 +1,15 @@
-# Bots and agent profiles
+# Bots
 
-A bot is a saved agent profile: a name, job instructions and a small set of limits. Starting a
-conversation with a bot opens an ordinary thread that runs as that profile, and the thread keeps a
-copy of the profile from when it started, so editing the bot later never changes a live
+A bot is a saved agent with a name, job instructions, its own memory and a small set of limits.
+Starting a conversation with a bot opens an ordinary thread that runs as that bot. The thread keeps
+a copy of the bot's settings from when it started, so editing the bot later never changes a live
 conversation. Start a fresh conversation to pick up the edit.
 
+A bot stays the same bot on any model. Switch the model or provider mid-conversation and it keeps
+its name, instructions and memory.
+
 Bots are optional. Ordinary threads work the same whether or not you use them. To hide every bot,
-review, mention and companion, turn off **Use bots** in **Settings → Agent profiles**, or in
+review, mention and companion, turn off **Use bots** in **Settings → Bots**, or in
 **Settings → Agents → Bots** on mobile. Your threads, drafts and bots are kept and come back when you
 turn it on. The setting applies to the browser, app or phone you change it on.
 
@@ -43,7 +46,7 @@ Open the bots picker beside the attach button, or choose **+** → **Bots** on m
 - **New task** opens a separate draft with that bot and no history from this thread.
 
 You can also type `@` and the bot's name on any device. To hide only the web and desktop button and the `@` suggestions, turn off **Bot picker in
-chat** in **Settings → Agent profiles**.
+chat** in **Settings → Bots**.
 
 ## Reviews and rechecks
 
@@ -79,11 +82,11 @@ one again, or clear it. Clearing the last one removes the line.
 
 A bot can sit over the open conversation and show whether the thread is working, done or needs you.
 Drag it anywhere, and click or tap it to play its reaction. It is off until you turn on **Bot
-companion** in **Settings → Agent profiles**, or in **Settings → Agents → Bots** on mobile.
+companion** in **Settings → Bots**, or in **Settings → Agents → Bots** on mobile.
 
 ## Teams and sidebar shortcuts
 
-Open **Teams** from the command palette or **Settings → Agent profiles**. Turn on **Show bots in the sidebar** for
+Open **Teams** from the command palette or **Settings → Bots**. Turn on **Show bots in the sidebar** for
 a shortcut above your threads. Small rosters also show direct chats. Search by bot name,
 role, group or tier. Select a bot to open its chat and choose a project if prompted.
 
@@ -99,16 +102,34 @@ while the panel is open, until another edit is saved.
 Groups can be empty. Removing a tier keeps its bots in the group. Deleting a group sends
 its bots to **Ungrouped** and moves its subgroups up one level. These changes sync across
 devices connected to the same environment. They leave chats, projects, helpers and permissions
-alone.
+alone, but they do decide which bots a bot may manage.
 
 On mobile, open **Settings → Agents → Bots** to manage teams.
 
 Mention a bot in a message with `@` and its name to call it into the current turn as a delegated
 helper. The helper runs with the same limits as the thread that called it.
 
+## Let agents manage your bots
+
+Ask any agent to create, change, retire or organize bots, such as "make a reviewer for each app and
+put them under Quality". It works within the permission mode of its thread, so a supervised thread
+can't rewrite a bot that may run with full access.
+
+A bot can do this too, within its place in your teams. A group leads its subgroups, and a higher tier
+leads the lower ones.
+
+- It can change itself and the bots below it, and arrange the groups under its own. It also manages
+  the helpers it created until you give them a place in a team.
+- It can't change the bots beside or above it, move itself, or take in ungrouped bots it didn't create.
+- It can only tighten limits, never loosen them, and it can't change which projects a bot works in.
+  It can't rewrite a bot that has tools it lacks.
+
+When a bot gives work to a bot below it, that bot runs on its own model. Permissions, tools and
+helper limits still come from the bot that asked.
+
 ## Appearance and role
 
-Open **Edit bot** from the picker, **Settings → Agent profiles**, or the mobile **Bots** list. Nothing is
+Open **Edit bot** from the picker, **Settings → Bots**, or the mobile **Bots** list. Nothing is
 saved until you apply it, and you can switch between **Current** and **Preview** to compare.
 
 - **Customize** changes the character, color, accessory and reaction.
@@ -117,13 +138,12 @@ saved until you apply it, and you can switch between **Current** and **Preview**
   JSON it answers with.
 - **Role** changes the bot's name, role, description and instructions.
 
-Select a bot on its stage to play its reaction. A bot can change its own look in a conversation with
-it, but not another bot's.
+Select a bot on its stage to play its reaction. A bot can also change its own look in a conversation
+with it.
 
 ## Projects
 
-A bot can work in no project, one project, or several. Assign projects in **Settings → Agent
-profiles** (or from the bot's project row on mobile).
+A bot can work in no project, one project, or several. Assign projects in **Settings → Bots** (or from the bot's project row on mobile).
 
 - A bot with no project is unassigned: it is offered everywhere.
 - A bot assigned to projects is offered only in those projects. A thread in another project
@@ -136,7 +156,7 @@ profiles** (or from the bot's project row on mobile).
 Any bot can orchestrate a task: the bot running the coordinating thread plans, starts helpers and
 watches them within its limits. Being a lead is a property of the task, not of the bot.
 
-The **Orchestration** setting on a profile is a hint only:
+The **Orchestration** setting on a bot is a hint only:
 
 - **Preferred orchestrator** sorts first in bot lists and is marked with a star.
 - **Can orchestrate** is the default.
@@ -146,13 +166,13 @@ The hint never grants or refuses anything. What a bot can actually start comes f
 
 ## Limits
 
-A bot's profile decides what it may start:
+A bot's limits decide what it may start:
 
 - **Permission ceiling.** The highest permission mode its new threads may use. A bot never raises
   the mode of the thread that runs it.
 - **Helper depth.** How many levels of helpers may exist below it.
-- **Helper count.** How many live helper bots it may create with `bot_create`. This counts created
-  bot profiles only: delegating a task, calling a bot into a turn, or starting another thread
+- **Helper count.** How many live helper bots it may create. This counts created
+  bots only: delegating a task, calling a bot into a turn, or starting another thread
   does not use up a helper slot.
 
 An archived bot keeps its existing conversations usable, but it cannot create more helpers. Its
@@ -160,7 +180,7 @@ place in a parent's helper count is freed, and restoring it takes the slot back.
 
 ## Where bots live
 
-Agent profiles belong to one environment (one Praxis server), stored in its local database.
+Bots belong to one environment (one Praxis server), stored in its local database.
 Another environment has its own bots, and a bot id from one is simply not found in the other. A
 thread that runs as a bot therefore stays in its environment: moving it to a linked machine is
-refused until it is no longer bound to the profile.
+refused while it is bound to the bot.

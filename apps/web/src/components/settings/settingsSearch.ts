@@ -113,7 +113,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers"),
-  "/settings/agents": msg("Agent profiles"),
+  "/settings/agents": msg("Bots"),
   "/settings/memory": msg("Memory"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
@@ -1371,8 +1371,9 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "agent-profiles",
-    title: msg("Agent profiles"),
+    title: msg("Bots"),
     to: "/settings/agents",
+    searchTerms: [msg("agent profiles teams instructions model permissions create")],
     scope: "environment",
   },
   {

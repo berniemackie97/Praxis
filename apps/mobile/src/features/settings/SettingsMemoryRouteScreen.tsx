@@ -178,10 +178,10 @@ function MemoryEnvironmentSection(props: {
         </View>
         {scopeChoice === "personal" ? null : (
           <RNTextInput
-            accessibilityLabel={scopeChoice === "project" ? gt`Project id` : gt`Bot profile id`}
+            accessibilityLabel={scopeChoice === "project" ? gt`Project id` : gt`Bot id`}
             value={scopeRef}
             onChangeText={setScopeRef}
-            placeholder={scopeChoice === "project" ? gt`Project id` : gt`Bot profile id`}
+            placeholder={scopeChoice === "project" ? gt`Project id` : gt`Bot id`}
             placeholderTextColorClassName="accent-foreground-muted"
             className="min-h-8 font-sans text-base text-foreground"
           />

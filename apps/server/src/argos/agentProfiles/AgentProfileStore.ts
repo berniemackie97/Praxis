@@ -562,7 +562,7 @@ const make = Effect.gen(function* () {
               return yield* new AgentProfileSpawnDeniedError({
                 parentProfileId: input.parentProfileId,
                 reason: "child-limit",
-                detail: `Agent profile ${input.parentProfileId} has no child slots left.`,
+                detail: `Bot ${input.parentProfileId} has no child slots left.`,
               });
             }
             yield* insertProfile(record.child, "spawn");

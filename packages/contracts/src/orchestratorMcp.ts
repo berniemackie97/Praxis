@@ -7,10 +7,14 @@ import {
   AgentProfile,
   AgentProfileAuditEvent,
   AgentProfileChildCreateInput,
-  BotAppearance,
   AgentProfileId,
   AgentProfileInstructions,
   AgentProfileSummary,
+  AgentProfilesUpdateInput,
+  BOT_GROUP_MAX_TIERS,
+  BOT_ORGANIZATION_MAX_GROUPS,
+  BotGroup,
+  BotTier,
 } from "./agentProfile.ts";
 import {
   ContextTransferId,
@@ -232,12 +236,10 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
     }),
   ),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
-  agentProfileId: Schema.optional(
-    AgentProfileId.annotate({
-      description:
-        "Optional Argos agent profile for the child. It only narrows your mode, tools and spawn budget; a missing or archived profile is refused.",
-    }),
-  ),
+  agentProfileId: Schema.optional(AgentProfileId).annotate({
+    description:
+      "A bot from `bot_list` to run the child, with its own instructions and memory, within your mode, tools and spawn budget.",
+  }),
 });
 export type OrchestratorMcpDelegateTaskInput = typeof OrchestratorMcpDelegateTaskInput.Type;
 
@@ -414,49 +416,133 @@ export const OrchestratorMcpCreateThreadsResult = Schema.Struct({
 });
 export type OrchestratorMcpCreateThreadsResult = typeof OrchestratorMcpCreateThreadsResult.Type;
 
-// Bots creating bots. Only a thread running a profile may call these: bot_create needs a profile
-// whose spawn policy still allows children, while bot_list and bot_get read the profiles eligible
-// in the caller's project. bot_get returns instructions only for the caller's lineage.
+// Bots and their teams. An ordinary thread manages every bot within its own runtime mode; a bot
+// manages itself, the bots it created and the bots below it in the teams.
+const botModelDescription = "`instanceId` and `model` from `orchestrator_capabilities`.";
+
 export const OrchestratorMcpBotCreateInput = Schema.Struct({
   ...AgentProfileChildCreateInput.fields,
+  modelPreference: AgentProfileChildCreateInput.fields.modelPreference.annotate({
+    description: botModelDescription,
+  }),
+  projectIds: Schema.optional(
+    Schema.Array(ProjectId).annotate({
+      description: "Limits the bot to these projects. A bot's child always shares its projects.",
+    }),
+  ),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
 });
 export type OrchestratorMcpBotCreateInput = typeof OrchestratorMcpBotCreateInput.Type;
 
-export const OrchestratorMcpBotCreateResult = Schema.Struct({
-  profile: AgentProfile,
-  auditEvent: AgentProfileAuditEvent,
+export const OrchestratorMcpBotResult = Schema.Struct({ bot: AgentProfile });
+export type OrchestratorMcpBotResult = typeof OrchestratorMcpBotResult.Type;
+
+const { profileId: _profileId, ...botUpdateFields } = AgentProfilesUpdateInput.fields;
+
+export const OrchestratorMcpBotUpdateInput = Schema.Struct({
+  botId: Schema.optional(AgentProfileId).annotate({
+    description: "Defaults to the bot running this thread.",
+  }),
+  ...botUpdateFields,
+  modelPreference: botUpdateFields.modelPreference.annotate({
+    description: botModelDescription,
+  }),
+  archived: Schema.optional(
+    Schema.Boolean.annotate({
+      description: "`true` retires the bot, `false` restores it. Pass it alone.",
+    }),
+  ),
 });
-export type OrchestratorMcpBotCreateResult = typeof OrchestratorMcpBotCreateResult.Type;
+export type OrchestratorMcpBotUpdateInput = typeof OrchestratorMcpBotUpdateInput.Type;
 
-export const OrchestratorMcpBotSetLookInput = Schema.Struct({ appearance: BotAppearance });
-export type OrchestratorMcpBotSetLookInput = typeof OrchestratorMcpBotSetLookInput.Type;
+/** A team as agents see it. Members are on the bots, so a large team is not listed twice. */
+export const OrchestratorMcpBotGroup = Schema.Struct({
+  id: BotGroup.fields.id,
+  name: BotGroup.fields.name,
+  parentId: BotGroup.fields.parentId,
+  tiers: Schema.Array(Schema.Struct({ id: BotTier.fields.id, name: BotTier.fields.name })),
+});
+export type OrchestratorMcpBotGroup = typeof OrchestratorMcpBotGroup.Type;
 
-export const OrchestratorMcpBotSetLookResult = Schema.Struct({ profile: AgentProfileSummary });
-export type OrchestratorMcpBotSetLookResult = typeof OrchestratorMcpBotSetLookResult.Type;
+const botTeamsInputLimit = Schema.isMaxLength(BOT_ORGANIZATION_MAX_GROUPS);
+
+export const OrchestratorMcpBotOrganizeInput = Schema.Struct({
+  groups: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        id: BotGroup.fields.id,
+        name: Schema.optional(BotGroup.fields.name),
+        parentId: Schema.optional(BotGroup.fields.parentId),
+        tiers: Schema.optional(
+          OrchestratorMcpBotGroup.fields.tiers
+            .check(Schema.isMaxLength(BOT_GROUP_MAX_TIERS))
+            .annotate({
+              description: "The full list, highest first. Keep an `id` to keep its bots there.",
+            }),
+        ),
+      }),
+    ).check(botTeamsInputLimit),
+  ).annotate({
+    description:
+      "`id` names an existing group, or a new one by an id you choose. `parentId` null is the top level.",
+  }),
+  moves: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        botIds: Schema.Array(AgentProfileId),
+        groupId: Schema.NullOr(BotGroup.fields.id).annotate({
+          description: "`null` takes the bots out of their team.",
+        }),
+        tierId: Schema.optional(Schema.NullOr(BotTier.fields.id)),
+      }),
+    ).check(botTeamsInputLimit),
+  ),
+  deleteGroupIds: Schema.optional(Schema.Array(BotGroup.fields.id).check(botTeamsInputLimit)),
+});
+export type OrchestratorMcpBotOrganizeInput = typeof OrchestratorMcpBotOrganizeInput.Type;
+
+export const OrchestratorMcpBotOrganizeResult = Schema.Struct({
+  groups: Schema.Array(OrchestratorMcpBotGroup),
+});
+export type OrchestratorMcpBotOrganizeResult = typeof OrchestratorMcpBotOrganizeResult.Type;
 
 export const OrchestratorMcpBotListInput = Schema.Struct({
+  query: Schema.optional(TrimmedNonEmptyString).annotate({
+    description: "Matches name, description or team.",
+  }),
   includeArchived: Schema.optional(Schema.Boolean),
 });
 export type OrchestratorMcpBotListInput = typeof OrchestratorMcpBotListInput.Type;
 
+export const OrchestratorMcpListedBot = Schema.Struct({
+  ...AgentProfileSummary.fields,
+  /** Absent when the bot is in no team. */
+  team: Schema.optional(
+    Schema.Struct({
+      groupId: BotGroup.fields.id,
+      tierId: Schema.NullOr(BotTier.fields.id),
+      path: Schema.String,
+      /** Where this bot stands to the calling bot. */
+      relation: Schema.optional(Schema.Literals(["above", "peer", "below"])),
+    }),
+  ),
+});
+export type OrchestratorMcpListedBot = typeof OrchestratorMcpListedBot.Type;
+
 export const OrchestratorMcpBotListResult = Schema.Struct({
-  profiles: Schema.Array(AgentProfileSummary),
+  bots: Schema.Array(OrchestratorMcpListedBot),
+  groups: Schema.Array(OrchestratorMcpBotGroup),
 });
 export type OrchestratorMcpBotListResult = typeof OrchestratorMcpBotListResult.Type;
 
 export const OrchestratorMcpBotGetInput = Schema.Struct({
-  /** Defaults to the calling thread's own profile. */
-  profileId: Schema.optional(AgentProfileId),
+  botId: OrchestratorMcpBotUpdateInput.fields.botId,
 });
 export type OrchestratorMcpBotGetInput = typeof OrchestratorMcpBotGetInput.Type;
 
 export const OrchestratorMcpBotGetResult = Schema.Struct({
-  profile: AgentProfileSummary,
-  /**
-   * The profile's full instructions. Present only for the caller's own lineage (itself, its
-   * ancestors and its descendants); every other bot is a summary.
-   */
+  bot: AgentProfileSummary,
+  /** Absent when the calling bot neither shares this bot's lineage nor leads it. */
   instructions: Schema.optional(AgentProfileInstructions),
   parent: Schema.NullOr(AgentProfileSummary),
   children: Schema.Array(AgentProfileSummary),

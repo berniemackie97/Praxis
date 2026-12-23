@@ -35,6 +35,7 @@ import {
   sameModelSelection,
   type ThreadId,
 } from "@t3tools/contracts";
+import { teamStanding } from "@t3tools/shared/botTeams";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -150,6 +151,7 @@ export class AgentProfileService extends Context.Service<
      * own thread.
      */
     readonly changes: Stream.Stream<AgentProfilesSubscribeResult, AgentProfileStoreError>;
+    readonly organization: Effect.Effect<BotOrganization, AgentProfileStoreError>;
     /** Replaces the bot teams. Refuses a stale revision and any invalid arrangement. */
     readonly organize: (input: BotOrganization) => Effect.Effect<BotOrganization, BotOrganizeError>;
     readonly get: (
@@ -183,6 +185,8 @@ export class AgentProfileService extends Context.Service<
      */
     readonly resolve: (input: {
       readonly parent: AgentAuthority;
+      /** The bot running the parent thread, if any. */
+      readonly parentProfileId?: AgentProfileId | undefined;
       readonly profileId?: AgentProfileId | undefined;
       readonly projectId: ProjectId | null;
     }) => Effect.Effect<
@@ -192,6 +196,15 @@ export class AgentProfileService extends Context.Service<
       | AgentProfileSpawnDeniedError
       | AgentProfileStoreError
     >;
+    /**
+     * What `parent` holds over `requested`. A lead gives work to a bot below it in the teams as
+     * that bot, on its own model, so the lead's pin does not apply. Every other limit does.
+     */
+    readonly authorityOver: (input: {
+      readonly parent: AgentAuthority;
+      readonly parentProfileId: AgentProfileId | undefined;
+      readonly requested: AgentProfile | undefined;
+    }) => Effect.Effect<AgentAuthority, AgentProfileStoreError>;
     /**
      * Refuses a message that names a bot its thread may not call in, before anything is sent.
      * `callerPolicy` is the thread's own spawn budget, absent when no bot runs there;
@@ -300,6 +313,24 @@ const make = Effect.gen(function* () {
     }
   });
 
+  const authorityOver: AgentProfileService["Service"]["authorityOver"] = Effect.fn(
+    "AgentProfileService.authorityOver",
+  )(function* ({ parent, parentProfileId, requested }) {
+    if (
+      parentProfileId === undefined ||
+      parent.modelPreference === undefined ||
+      requested?.modelPreference === undefined
+    ) {
+      return parent;
+    }
+    const { groups } = yield* store.organization;
+    if (teamStanding(groups, parentProfileId)?.relations.get(requested.id) !== "below") {
+      return parent;
+    }
+    const { modelPreference: _pin, ...unpinned } = parent;
+    return unpinned;
+  });
+
   const denied = (
     parentProfileId: AgentProfileId,
     reason: AgentProfileSpawnDeniedError["reason"],
@@ -329,6 +360,7 @@ const make = Effect.gen(function* () {
       const profile: AgentProfile = {
         id: AgentProfileId.make(`profile:${yield* random.uuidV4()}`),
         name: input.name,
+        ...(input.appearance === undefined ? {} : { appearance: input.appearance }),
         ...(input.description === undefined ? {} : { description: input.description }),
         instructions: input.instructions,
         ...(input.modelPreference === undefined ? {} : { modelPreference: input.modelPreference }),
@@ -417,6 +449,8 @@ const make = Effect.gen(function* () {
       return restored;
     }),
 
+    organization: store.organization,
+
     organize: Effect.fn("AgentProfileService.organize")(function* (input) {
       const organization = yield* store.organize(input);
       yield* announce;
@@ -432,11 +466,16 @@ const make = Effect.gen(function* () {
           reason: "project-scope",
           detail:
             input.projectId === null
-              ? `Agent profile ${requested.id} is restricted to specific projects and cannot work in a thread without a project.`
-              : `Agent profile ${requested.id} is not assigned to project ${input.projectId}, so it cannot work in this thread.`,
+              ? `Bot ${requested.id} is restricted to specific projects and cannot work in a thread without a project.`
+              : `Bot ${requested.id} is not assigned to project ${input.projectId}, so it cannot work in this thread.`,
         });
       }
-      const resolution = resolveAgentProfile({ parent: input.parent, requested });
+      const parent = yield* authorityOver({
+        parent: input.parent,
+        parentProfileId: input.parentProfileId,
+        requested,
+      });
+      const resolution = resolveAgentProfile({ parent, requested });
       if (!resolution.ok) {
         // The pure table only refuses an archived profile.
         return yield* new AgentProfileArchivedError({
@@ -445,6 +484,8 @@ const make = Effect.gen(function* () {
       }
       return resolution;
     }),
+
+    authorityOver,
 
     assertCallable: Effect.fn("AgentProfileService.assertCallable")(function* (input) {
       const refusal =
@@ -462,8 +503,8 @@ const make = Effect.gen(function* () {
             reason: "project-scope",
             detail:
               input.projectId === null
-                ? `Agent profile ${profileId} is restricted to specific projects and cannot be called into a thread without a project.`
-                : `Agent profile ${profileId} is not assigned to project ${input.projectId}, so it cannot be called into this thread.`,
+                ? `Bot ${profileId} is restricted to specific projects and cannot be called into a thread without a project.`
+                : `Bot ${profileId} is not assigned to project ${input.projectId}, so it cannot be called into this thread.`,
           });
         }
       }
@@ -504,8 +545,8 @@ const make = Effect.gen(function* () {
                 parentProfileId,
                 "project-scope",
                 callerProjectId === null
-                  ? `Agent profile ${parentProfileId} is restricted to specific projects and cannot create bots from a thread without a project.`
-                  : `Agent profile ${parentProfileId} is not assigned to project ${callerProjectId}, so it cannot create bots from this thread.`,
+                  ? `Bot ${parentProfileId} is restricted to specific projects and cannot create bots from a thread without a project.`
+                  : `Bot ${parentProfileId} is not assigned to project ${callerProjectId}, so it cannot create bots from this thread.`,
               );
             }
             const parent = withinCallerAuthority(storedParent, callerAuthority);
@@ -524,21 +565,21 @@ const make = Effect.gen(function* () {
               return yield* denied(
                 parentProfileId,
                 "ancestor-archived",
-                `Agent profile ${archivedAncestor.id} above ${parentProfileId} is archived, so this bot may not create more bots.`,
+                `Bot ${archivedAncestor.id} above ${parentProfileId} is archived, so this bot may not create more bots.`,
               );
             }
             if (parent.depth >= AGENT_PROFILE_MAX_CHILD_DEPTH) {
               return yield* denied(
                 parentProfileId,
                 "depth-limit",
-                `Agent profile ${parentProfileId} is already the deepest allowed bot.`,
+                `Bot ${parentProfileId} is already the deepest allowed bot.`,
               );
             }
             if (liveChildren >= parent.spawnPolicy.maxChildren) {
               return yield* denied(
                 parentProfileId,
                 "child-limit",
-                `Agent profile ${parentProfileId} has ${liveChildren} live children, its maximum.`,
+                `Bot ${parentProfileId} has ${liveChildren} live children, its maximum.`,
               );
             }
             const spawnPolicy =
@@ -568,7 +609,7 @@ const make = Effect.gen(function* () {
               return yield* denied(
                 parentProfileId,
                 "model-not-allowed",
-                `Agent profile ${parentProfileId} is pinned to ${parent.modelPreference.model}; a child may inherit it but not pick another.`,
+                `Bot ${parentProfileId} is pinned to ${parent.modelPreference.model}; a child may inherit it but not pick another.`,
               );
             }
             const modelPreference = input.modelPreference ?? parent.modelPreference;

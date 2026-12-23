@@ -154,7 +154,7 @@ it("updates rows live from the summary stream and loads full instructions on Edi
   );
   // The checkbox is an unstyled zero-width span in the test browser, so click it directly.
   (screen.getByRole("checkbox", { name: "Alpha" }).element() as HTMLElement).click();
-  await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+  await userEvent.click(screen.getByRole("button", { name: "Save bot" }));
   expect(state.update).toHaveBeenCalledWith(
     expect.objectContaining({
       input: expect.objectContaining({
@@ -174,7 +174,7 @@ it("updates rows live from the summary stream and loads full instructions on Edi
   const removedCheckbox = screen.getByRole("checkbox", { name: `${removedProject} (removed)` });
   await expect.element(removedCheckbox).toBeVisible();
   (removedCheckbox.element() as HTMLElement).click();
-  await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+  await userEvent.click(screen.getByRole("button", { name: "Save bot" }));
   expect(state.update).toHaveBeenCalledWith(
     expect.objectContaining({
       input: expect.objectContaining({

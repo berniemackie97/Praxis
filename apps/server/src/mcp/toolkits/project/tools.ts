@@ -202,12 +202,10 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
       }),
     ),
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
-    agentProfileId: Schema.optional(
-      AgentProfileId.annotate({
-        description:
-          "Optional Argos agent profile for the new thread. It only narrows your mode, tools and spawn budget; a missing or archived profile is refused.",
-      }),
-    ),
+    agentProfileId: Schema.optional(AgentProfileId).annotate({
+      description:
+        "A bot from `bot_list` to run the new thread, within your mode, tools and spawn budget.",
+    }),
     notifyOnCompletion: Schema.optional(
       Schema.Boolean.annotate({
         description:

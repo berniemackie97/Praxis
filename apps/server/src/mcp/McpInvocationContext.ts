@@ -247,13 +247,6 @@ export const hiddenFromOutsideClients = (): boolean => {
   return scope === undefined || scope.thread !== undefined;
 };
 
-/** `hiddenFromOutsideClients`, and hidden from a thread that runs as no bot. */
-export const hiddenFromNonBots = (): boolean => {
-  const fiber = Fiber.getCurrent();
-  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope === undefined || (scope.thread !== undefined && scope.capabilities.has("bot"));
-};
-
 export const hiddenWithoutMemory = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);

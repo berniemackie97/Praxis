@@ -1708,7 +1708,7 @@ const make = Effect.gen(function* () {
                 parentProfileId: callerStored.id,
                 requestedProfileId: input.agentProfileId ?? callerStored.id,
                 reason: "project-scope",
-                detail: `Agent profile ${callerStored.id} is not assigned to project ${input.projectId}, so it cannot launch a thread there.`,
+                detail: `Bot ${callerStored.id} is not assigned to project ${input.projectId}, so it cannot launch a thread there.`,
               }),
             );
           }
@@ -1716,6 +1716,7 @@ const make = Effect.gen(function* () {
         const resolved = yield* agentProfiles
           .resolve({
             parent: launchAuthority,
+            parentProfileId: input.agentInheritedProfile?.profileId,
             profileId: input.agentProfileId,
             projectId: input.projectId,
           })

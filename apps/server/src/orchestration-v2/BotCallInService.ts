@@ -244,7 +244,12 @@ const make = Effect.gen(function* () {
       // A bot archived or deleted since the send gets a notice in the thread: retrying cannot
       // bring it back, and the person who mentioned it should not be left guessing.
       const resolved = yield* profiles
-        .resolve({ parent: authority, profileId: input.profileId, projectId: thread.projectId })
+        .resolve({
+          parent: authority,
+          parentProfileId: parentBinding?.profileId,
+          profileId: input.profileId,
+          projectId: thread.projectId,
+        })
         .pipe(
           Effect.catchTags({
             AgentProfileSpawnDeniedError: (error) =>
@@ -284,7 +289,7 @@ const make = Effect.gen(function* () {
       if (resolved.binding === null) {
         return yield* new BotCallInDeniedError({
           profileId: input.profileId,
-          detail: `Agent profile ${input.profileId} could not be resolved.`,
+          detail: `Bot ${input.profileId} could not be resolved.`,
         });
       }
 

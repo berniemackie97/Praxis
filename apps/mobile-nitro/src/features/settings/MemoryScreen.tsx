@@ -159,9 +159,7 @@ function MemoryEnvironmentSection(props: {
       {scopeChoice === "personal" ? null : (
         <View layout={{ paddingLeft: 18, paddingRight: 18, paddingTop: 8, paddingBottom: 8 }}>
           <TextInput
-            placeholder={
-              scopeChoice === "project" ? m(msg("Project id")) : m(msg("Bot profile id"))
-            }
+            placeholder={scopeChoice === "project" ? m(msg("Project id")) : m(msg("Bot id"))}
             onTextChanged={(change) => setScopeRef(change.text)}
             layout={{ minHeight: 32 }}
           />

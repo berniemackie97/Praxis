@@ -13,6 +13,7 @@ import {
   ProjectId,
   RunId,
   ThreadId,
+  type AgentProfile,
   type AgentProfileBinding,
   type OrchestrationV2Run,
   type OrchestrationV2StoredEvent,
@@ -71,13 +72,60 @@ const callerScope: McpInvocationScope = {
   },
 };
 
+type CallerThread = ReturnType<typeof idleThreadProjection>["thread"];
+
+const bindingOf = ({ archivedAt: _archivedAt, id, ...profile }: AgentProfile) =>
+  ({ ...profile, profileId: id }) satisfies AgentProfileBinding;
+
+const placeBeside = Effect.fn("placeBeside")(function* (
+  profiles: AgentProfileService.AgentProfileService["Service"],
+  besideId: AgentProfileId,
+  botId: AgentProfileId,
+) {
+  const { revision, groups } = yield* profiles.organization;
+  yield* profiles.organize({
+    revision,
+    groups: groups.map((group) => ({
+      ...group,
+      tiers: group.tiers.map((tier) =>
+        tier.botIds.includes(besideId) ? { ...tier, botIds: [...tier.botIds, botId] } : tier,
+      ),
+    })),
+  });
+});
+
+/** The calling thread, changed in place as a test moves it between bots and modes. */
+const testCaller = () => {
+  const caller: { -readonly [K in keyof CallerThread]?: CallerThread[K] } = {};
+  const layer = Layer.effect(
+    ThreadManagementService.ThreadManagementService,
+    Effect.map(ThreadManagementService.ThreadManagementService, (real) =>
+      ThreadManagementService.ThreadManagementService.of({
+        ...real,
+        getThreadRecords: (threadId, fields, filter) => {
+          if (threadId !== callerThreadId) return real.getThreadRecords(threadId, fields, filter);
+          const projection = idleThreadProjection(liveThreadShell(callerThreadId));
+          return Effect.succeed({ ...projection, thread: { ...projection.thread, ...caller } });
+        },
+      }),
+    ),
+  );
+  return Object.assign(caller, { layer });
+};
+
 describe("bot tools", () => {
-  it("are offered to bot threads only", () => {
-    for (const name of ["bot_create", "bot_set_look", "bot_list", "bot_get"] as const) {
+  it("are offered to every Praxis thread, and to no outside client", () => {
+    for (const name of [
+      "bot_create",
+      "bot_update",
+      "bot_organize",
+      "bot_list",
+      "bot_get",
+    ] as const) {
       const tool = OrchestratorToolkit.tools[name];
       expect(tool).toBeDefined();
       expect(Context.getOrUndefined(tool.annotations, McpSchema.EnabledWhen)).toBe(
-        McpInvocationContext.hiddenFromNonBots,
+        McpInvocationContext.hiddenFromOutsideClients,
       );
     }
   });
@@ -92,38 +140,19 @@ describe("bot tools", () => {
       ).toBe("thread_credential_required");
       expect(yield* refusalCode(service.botList(client, {}))).toBe("thread_credential_required");
       expect(yield* refusalCode(service.botGet(client, {}))).toBe("thread_credential_required");
-      expect(
-        yield* refusalCode(
-          service.botSetLook(client, {
-            appearance: { character: "Sprout", color: "Mint", accessory: "None", gesture: ["Hop"] },
-          }),
-        ),
-      ).toBe("thread_credential_required");
+      expect(yield* refusalCode(service.botUpdate(client, { archived: true }))).toBe(
+        "thread_credential_required",
+      );
+      expect(yield* refusalCode(service.botOrganize(client, {}))).toBe(
+        "thread_credential_required",
+      );
     }).pipe(Effect.provide(Mcp.layer.pipe(Layer.provideMerge(layerCore)))),
   );
 
   it.effect(
     "lists and reads bots eligible in the caller's project, hiding out-of-project lineage and refusing reassigned callers",
     () => {
-      let callerBinding: AgentProfileBinding | undefined;
-      const layerThreads = Layer.effect(
-        ThreadManagementService.ThreadManagementService,
-        Effect.map(ThreadManagementService.ThreadManagementService, (real) =>
-          ThreadManagementService.ThreadManagementService.of({
-            ...real,
-            getThreadRecords: (threadId, fields, filter) =>
-              threadId === callerThreadId && callerBinding !== undefined
-                ? Effect.succeed({
-                    ...idleThreadProjection(liveThreadShell(callerThreadId)),
-                    thread: {
-                      ...idleThreadProjection(liveThreadShell(callerThreadId)).thread,
-                      agentProfile: callerBinding,
-                    },
-                  })
-                : real.getThreadRecords(threadId, fields, filter),
-          }),
-        ),
-      );
+      const caller = testCaller();
       return Effect.gen(function* () {
         const service = yield* Mcp.OrchestratorMcpService;
         const profiles = yield* AgentProfileService.AgentProfileService;
@@ -153,7 +182,7 @@ describe("bot tools", () => {
           createdBy: owner,
           projectIds: [ProjectId.make("project:other")],
         });
-        callerBinding = {
+        caller.agentProfile = {
           profileId: lead.id,
           name: lead.name,
           instructions: lead.instructions,
@@ -165,57 +194,58 @@ describe("bot tools", () => {
         // The caller's project scopes the list: an unassigned bot is everywhere, a bot
         // assigned elsewhere is not this task's to use.
         const listed = yield* service.botList(callerScope, {});
-        expect(new Set(listed.profiles.map((profile) => profile.id))).toEqual(
+        expect(new Set(listed.bots.map((profile) => profile.id))).toEqual(
           new Set([lead.id, root.id, child.child.id]),
         );
-        expect(yield* refusalCode(service.botGet(callerScope, { profileId: elsewhere.id }))).toBe(
+        expect(yield* refusalCode(service.botGet(callerScope, { botId: elsewhere.id }))).toBe(
           "capability_denied",
         );
 
-        // A bot picks its own look; the tool has no way to name another profile.
+        // A bot picks its own look, but not that of a bot which does not answer to it.
         const look = {
           character: BOT_CHARACTERS[1],
           color: BOT_COLORS[2],
           accessory: "Star",
           gesture: ["Hop"],
         } as const;
-        const looked = yield* service.botSetLook(callerScope, { appearance: look });
-        expect(looked.profile).toMatchObject({ id: lead.id, appearance: look });
+        const looked = yield* service.botUpdate(callerScope, { appearance: look });
+        expect(looked.bot).toMatchObject({ id: lead.id, appearance: look });
+        expect(
+          yield* refusalCode(service.botUpdate(callerScope, { botId: root.id, appearance: look })),
+        ).toBe("capability_denied");
         expect((yield* profiles.get(root.id)).appearance).toBeUndefined();
 
         // Archived bots leave the default list and come back on request.
         yield* profiles.archive(child.child.id);
-        expect(
-          new Set((yield* service.botList(callerScope, {})).profiles.map((p) => p.id)),
-        ).toEqual(new Set([lead.id, root.id]));
+        expect(new Set((yield* service.botList(callerScope, {})).bots.map((p) => p.id))).toEqual(
+          new Set([lead.id, root.id]),
+        );
         expect(
           new Set(
-            (yield* service.botList(callerScope, { includeArchived: true })).profiles.map(
-              (p) => p.id,
-            ),
+            (yield* service.botList(callerScope, { includeArchived: true })).bots.map((p) => p.id),
           ),
         ).toEqual(new Set([lead.id, root.id, child.child.id]));
 
         // Any environment bot is readable, including one the caller never made, but a bot
         // outside the caller's lineage is a summary: its job instructions stay private.
-        const got = yield* service.botGet(callerScope, { profileId: root.id });
-        expect(got.profile.id).toBe(root.id);
+        const got = yield* service.botGet(callerScope, { botId: root.id });
+        expect(got.bot.id).toBe(root.id);
         expect(got.instructions).toBeUndefined();
         expect(got.parent).toBeNull();
         expect(got.children.map((profile) => profile.id)).toEqual([child.child.id]);
         // Archived ones stay readable for a lead that is reviewing what happened.
-        expect((yield* service.botGet(callerScope, { profileId: child.child.id })).profile.id).toBe(
+        expect((yield* service.botGet(callerScope, { botId: child.child.id })).bot.id).toBe(
           child.child.id,
         );
         // The caller reads its own instructions; another root bot stays a summary.
         expect((yield* service.botGet(callerScope, {})).instructions).toBe(lead.instructions);
         expect(
-          (yield* service.botGet(callerScope, { profileId: root.id })).instructions,
+          (yield* service.botGet(callerScope, { botId: root.id })).instructions,
         ).toBeUndefined();
 
         // A child stays within what the caller's thread still holds, not the stored profile.
-        callerBinding = {
-          ...callerBinding,
+        caller.agentProfile = {
+          ...caller.agentProfile,
           runtimeModeCeiling: "approval-required",
           spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
         };
@@ -224,32 +254,32 @@ describe("bot tools", () => {
           instructions: "Help.",
           clientRequestId: "helper",
         });
-        expect(made.profile.runtimeModeCeiling).toBe("approval-required");
-        expect(made.profile.spawnPolicy.canCreateAgents).toBe(false);
+        expect(made.bot.runtimeModeCeiling).toBe("approval-required");
+        expect(made.bot.spawnPolicy.canCreateAgents).toBe(false);
         // A child of the caller is in its lineage, so its instructions are readable.
-        expect(
-          (yield* service.botGet(callerScope, { profileId: made.profile.id })).instructions,
-        ).toBe("Help.");
+        expect((yield* service.botGet(callerScope, { botId: made.bot.id })).instructions).toBe(
+          "Help.",
+        );
         // Another caller's reuse of the same request id is its own request, not a conflict.
         const other = yield* service.botCreate(
           { ...callerScope, requestNamespace: "another-session" },
           { name: "Other Helper", instructions: "Help.", clientRequestId: "helper" },
         );
-        expect(other.profile.id).not.toBe(made.profile.id);
+        expect(other.bot.id).not.toBe(made.bot.id);
 
         // A profile from another environment is simply not in this environment's store.
         const missing = yield* service
-          .botGet(callerScope, { profileId: AgentProfileId.make("profile:other-environment") })
+          .botGet(callerScope, { botId: AgentProfileId.make("profile:other-environment") })
           .pipe(Effect.flip);
         expect(missing.code).toBe("capability_denied");
 
         // A child reassigned to another project disappears from the caller's lineage view.
         yield* profiles.update({
-          profileId: made.profile.id,
+          profileId: made.bot.id,
           projectIds: [ProjectId.make("project:other")],
         });
         expect((yield* service.botGet(callerScope, {})).children.map((p) => p.id)).toEqual([
-          other.profile.id,
+          other.bot.id,
         ]);
 
         // If the caller's own profile is reassigned out of this thread's project, neither reading
@@ -259,7 +289,7 @@ describe("bot tools", () => {
           projectIds: [ProjectId.make("project:other")],
         });
         expect(yield* refusalCode(service.botGet(callerScope, {}))).toBe("capability_denied");
-        expect(yield* refusalCode(service.botGet(callerScope, { profileId: lead.id }))).toBe(
+        expect(yield* refusalCode(service.botGet(callerScope, { botId: lead.id }))).toBe(
           "capability_denied",
         );
         expect(
@@ -272,10 +302,258 @@ describe("bot tools", () => {
           ),
         ).toBe("capability_denied");
       }).pipe(
-        Effect.provide(Mcp.layer.pipe(Layer.provide(layerThreads), Layer.provideMerge(layerCore))),
+        Effect.provide(Mcp.layer.pipe(Layer.provide(caller.layer), Layer.provideMerge(layerCore))),
       );
     },
   );
+
+  it.effect("an ordinary thread manages every bot and team within its own mode", () => {
+    const caller = testCaller();
+    return Effect.gen(function* () {
+      const service = yield* Mcp.OrchestratorMcpService;
+      const elsewhere = ProjectId.make("project:other");
+      const { bot: lead } = yield* service.botCreate(callerScope, {
+        name: "Lead",
+        instructions: "Coordinate.",
+      });
+      const { bot: worker } = yield* service.botCreate(callerScope, {
+        name: "Worker",
+        instructions: "Build.",
+        projectIds: [elsewhere],
+      });
+      expect(lead).toMatchObject({
+        depth: 0,
+        createdBy: { kind: "owner" },
+        runtimeModeCeiling: "full-access",
+      });
+
+      // Two writers at once both land: a stale revision is redone on what the other saved.
+      yield* Effect.all(
+        [
+          service.botOrganize(callerScope, {
+            groups: [{ id: "eng", name: "Engineering", tiers: [{ id: "leads", name: "Leads" }] }],
+            moves: [{ botIds: [lead.id], groupId: "eng", tierId: "leads" }],
+          }),
+          service.botOrganize(callerScope, { groups: [{ id: "ops", name: "Operations" }] }),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const organized = yield* service.botOrganize(callerScope, {
+        groups: [{ id: "web", name: "Web", parentId: "eng" }],
+        moves: [{ botIds: [worker.id], groupId: "web" }],
+        deleteGroupIds: ["ops"],
+      });
+      expect(organized.groups.map((group) => group.id)).toEqual(["eng", "web"]);
+
+      const found = yield* service.botList(callerScope, { query: "engineering / web" });
+      expect(found.bots).toMatchObject([
+        { id: worker.id, team: { groupId: "web", tierId: null, path: "Engineering / Web" } },
+      ]);
+      expect((yield* service.botGet(callerScope, { botId: worker.id })).instructions).toBe(
+        "Build.",
+      );
+
+      // Dropping a tier keeps its bots in the group.
+      yield* service.botOrganize(callerScope, { groups: [{ id: "eng", tiers: [] }] });
+      expect((yield* service.botList(callerScope, { query: "lead" })).bots[0]?.team).toEqual({
+        groupId: "eng",
+        tierId: null,
+        path: "Engineering",
+      });
+
+      // A mistyped target is refused, and nothing before it in the request is kept.
+      expect(
+        yield* refusalCode(
+          service.botOrganize(callerScope, {
+            groups: [{ id: "design", name: "Design" }],
+            moves: [{ botIds: [worker.id], groupId: "desing" }],
+          }),
+        ),
+      ).toBe("invalid_request");
+      expect((yield* service.botList(callerScope, {})).groups).toHaveLength(2);
+
+      yield* service.botUpdate(callerScope, { botId: worker.id, archived: true });
+      const restored = yield* service.botUpdate(callerScope, {
+        botId: worker.id,
+        archived: false,
+      });
+      expect(restored.bot.archivedAt).toBeNull();
+
+      // A supervised thread may not write what a full-access bot would run on.
+      caller.runtimeMode = "approval-required";
+      expect(
+        yield* refusalCode(
+          service.botUpdate(callerScope, { botId: worker.id, instructions: "Deploy it all." }),
+        ),
+      ).toBe("capability_denied");
+      const { bot: careful } = yield* service.botCreate(callerScope, {
+        name: "Careful",
+        instructions: "Ask first.",
+      });
+      expect(careful.runtimeModeCeiling).toBe("approval-required");
+      expect(
+        yield* refusalCode(
+          service.botUpdate(callerScope, {
+            botId: careful.id,
+            runtimeModeCeiling: "full-access",
+          }),
+        ),
+      ).toBe("capability_denied");
+
+      caller.runtimeMode = "full-access";
+      caller.interactionMode = "plan";
+      expect(yield* refusalCode(service.botOrganize(callerScope, { groups: [] }))).toBe(
+        "capability_denied",
+      );
+      caller.interactionMode = "default";
+      caller.linkOrigin = { sessionId: "peer", label: "Laptop", access: "auto" };
+      expect(yield* refusalCode(service.botOrganize(callerScope, { groups: [] }))).toBe(
+        "capability_denied",
+      );
+    }).pipe(
+      Effect.provide(Mcp.layer.pipe(Layer.provide(caller.layer), Layer.provideMerge(layerCore))),
+    );
+  });
+
+  it.effect("a bot manages the bots below it and nothing above or beside it", () => {
+    const caller = testCaller();
+    return Effect.gen(function* () {
+      const service = yield* Mcp.OrchestratorMcpService;
+      const make = (name: string) =>
+        Effect.map(
+          service.botCreate(callerScope, {
+            name,
+            instructions: `${name} job.`,
+            spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 2 },
+          }),
+          ({ bot }) => bot,
+        );
+      const boss = yield* make("Boss");
+      const lead = yield* make("Lead");
+      const peer = yield* make("Peer");
+      const junior = yield* make("Junior");
+      const worker = yield* make("Worker");
+      const loner = yield* make("Loner");
+      const tiers = [
+        { id: "senior", name: "Senior" },
+        { id: "junior", name: "Junior" },
+      ];
+      yield* service.botOrganize(callerScope, {
+        groups: [
+          { id: "top", name: "Top" },
+          { id: "team", name: "Team", parentId: "top", tiers },
+          { id: "sub", name: "Sub", parentId: "team" },
+        ],
+        moves: [
+          { botIds: [boss.id], groupId: "top" },
+          { botIds: [lead.id, peer.id], groupId: "team", tierId: "senior" },
+          { botIds: [junior.id], groupId: "team", tierId: "junior" },
+          { botIds: [worker.id], groupId: "sub" },
+        ],
+      });
+      caller.agentProfile = bindingOf(lead);
+
+      const listed = yield* service.botList(callerScope, {});
+      expect(new Map(listed.bots.map((bot) => [bot.name, bot.team?.relation]))).toEqual(
+        new Map([
+          ["Boss", "above"],
+          ["Lead", undefined],
+          ["Peer", "peer"],
+          ["Junior", "below"],
+          ["Worker", "below"],
+          ["Loner", undefined],
+        ]),
+      );
+      expect((yield* service.botGet(callerScope, { botId: worker.id })).instructions).toBe(
+        "Worker job.",
+      );
+      expect((yield* service.botGet(callerScope, { botId: peer.id })).instructions).toBeUndefined();
+
+      yield* service.botUpdate(callerScope, {
+        botId: junior.id,
+        instructions: "Learn.",
+        spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+      });
+      yield* service.botUpdate(callerScope, { description: "Leads the team." });
+      const refusedUpdates = [
+        { botId: boss.id, instructions: "Obey." },
+        { botId: peer.id, instructions: "Obey." },
+        { botId: loner.id, instructions: "Obey." },
+        // Limits only narrow, even on a bot it leads.
+        { botId: junior.id, spawnPolicy: { ...lead.spawnPolicy } },
+        { botId: worker.id, projectIds: [] },
+        { archived: true },
+      ];
+      for (const change of refusedUpdates) {
+        expect(yield* refusalCode(service.botUpdate(callerScope, change))).toBe(
+          "capability_denied",
+        );
+      }
+
+      // It shapes its own subtree, and seats the bots that answer to it there.
+      const { bot: helper } = yield* service.botCreate(callerScope, {
+        name: "Helper",
+        instructions: "Help.",
+      });
+      yield* service.botOrganize(callerScope, {
+        groups: [{ id: "lab", name: "Lab", parentId: "sub" }],
+        moves: [
+          { botIds: [helper.id, junior.id], groupId: "lab" },
+          { botIds: [worker.id], groupId: "team", tierId: "junior" },
+        ],
+      });
+      // Once the owner places a bot it created, that place decides, not who created it.
+      const { bot: promoted } = yield* service.botCreate(callerScope, {
+        name: "Promoted",
+        instructions: "Help.",
+      });
+      const profiles = yield* AgentProfileService.AgentProfileService;
+      yield* placeBeside(profiles, lead.id, promoted.id);
+      expect(
+        yield* refusalCode(
+          service.botUpdate(callerScope, { botId: promoted.id, instructions: "Obey." }),
+        ),
+      ).toBe("capability_denied");
+
+      // A thread without a tool may not write instructions for a bot that has it.
+      caller.agentProfile = {
+        ...bindingOf(lead),
+        toolAccess: { tools: ["bot_update"], skills: [] },
+      };
+      expect(
+        yield* refusalCode(service.botUpdate(callerScope, { instructions: "Use every tool." })),
+      ).toBe("capability_denied");
+      caller.agentProfile = bindingOf(lead);
+
+      // Deleting a group would also move the out-of-project bot in it.
+      yield* profiles.update({
+        profileId: junior.id,
+        projectIds: [ProjectId.make("project:other")],
+      });
+
+      const before = yield* service.botList(callerScope, {});
+      const refusedTeams = [
+        { deleteGroupIds: ["lab"] },
+        { moves: [{ botIds: [promoted.id], groupId: "team", tierId: "junior" }] },
+        { moves: [{ botIds: [lead.id], groupId: "top" }] },
+        { moves: [{ botIds: [loner.id], groupId: "lab" }] },
+        { moves: [{ botIds: [peer.id], groupId: "lab" }] },
+        { moves: [{ botIds: [worker.id], groupId: "team", tierId: "senior" }] },
+        { groups: [{ id: "team", tiers: tiers.toReversed() }] },
+        { groups: [{ id: "mine", name: "Mine" }] },
+        { groups: [{ id: "lab", parentId: null }] },
+        { deleteGroupIds: ["top"] },
+      ];
+      for (const change of refusedTeams) {
+        expect(yield* refusalCode(service.botOrganize(callerScope, change))).toBe(
+          "capability_denied",
+        );
+      }
+      expect(yield* service.botList(callerScope, {})).toEqual(before);
+    }).pipe(
+      Effect.provide(Mcp.layer.pipe(Layer.provide(caller.layer), Layer.provideMerge(layerCore))),
+    );
+  });
 
   it.effect("a coordinator delegates to a picked bot and gets the narrowed task back", () => {
     const codexInstanceId = ProviderInstanceId.make("codex");
@@ -469,6 +747,30 @@ describe("bot tools", () => {
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
       });
 
+      // Below the lead in the teams, the same bot keeps its own model; the other limits still hold.
+      yield* profiles.update({
+        profileId: picked.id,
+        modelPreference: { instanceId: codexInstanceId, model: "gpt-6" },
+      });
+      yield* profiles.organize({
+        revision: (yield* profiles.organization).revision,
+        groups: [
+          { id: "team", name: "Team", parentId: null, botIds: [lead.id], tiers: [] },
+          { id: "sub", name: "Sub", parentId: "team", botIds: [picked.id], tiers: [] },
+        ],
+      });
+      yield* service.delegateTask(callerScope, {
+        task: "Brief the picked bot again.",
+        agentProfileId: picked.id,
+        mode: "async",
+        clientRequestId: "coordinator-delegation-2",
+      });
+      expect(dispatched[1]?.agentProfile).toMatchObject({
+        runtimeModeCeiling: "auto",
+        modelPreference: { instanceId: codexInstanceId, model: "gpt-6" },
+        toolAccess: { tools: ["delegate_task"], skills: [] },
+      });
+
       // A bot assigned to another project is refused even when marked as a preferred orchestrator.
       expect(
         yield* refusalCode(
@@ -527,7 +829,7 @@ describe("bot tools", () => {
           }),
         ),
       ).toBe("capability_denied");
-      expect(dispatched).toHaveLength(1);
+      expect(dispatched).toHaveLength(2);
     }).pipe(
       Effect.provide(
         Mcp.layer.pipe(Layer.provide(layerThreads), Layer.provideMerge(layerCoreWithProvider)),

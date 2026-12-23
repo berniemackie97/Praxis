@@ -239,9 +239,10 @@ Until the Rust core reaches cross-platform and live-provider parity, `apps/serve
 5. **Server-side capability enforcement** (`RuntimePolicy.ts`, `ThreadCapabilitiesService.ts`, `McpToolAccess.ts`) ensuring personal/knowledge/workforce threads do not inherit coding-harness permissions.
 6. **Thin pillar adapters**: `apps/server/src/knowledge/LogosKnowledgeClient.ts` (and future `src/logos/` and `src/argos/` services) translate authenticated Techne WS/MCP requests into Rust core `/v1/*` calls without duplicating canonical Logos or Argos state.
 
-### Agent Profile Storage
+### Bot Storage
 
-Agent profiles are stored by the Techne server in its local SQLite database
+"Bot" is the one name people and models see. Code and the wire keep the older `AgentProfile` names for
+the same thing. Bots are stored by the Techne server in its local SQLite database
 (`apps/server/src/argos/agentProfiles/AgentProfileStore.ts`), not in the Praxis Rust core. This is
 the MVP authority: a profile, its lineage, audit rows and spawn receipts are local to one
 environment, which is why a profile id from another environment is simply not found. The Rust
@@ -250,7 +251,7 @@ Effect client and the local store becomes an import source, never a second autho
 
 ### Bot Permission Modes
 
-A bot has one ceiling: the highest mode its threads may run in. The owner moves it up or down, for new threads in **Settings → Agent profiles**, or for one running thread by changing that thread's mode, which raises its ceiling when the new mode is above it. An agent never raises a ceiling, whatever its own mode: the bots it creates and the threads it starts stay at or below the mode it runs in now. An administrator's `limits.maxRuntimeMode` still caps both.
+A bot has one ceiling: the highest mode its threads may run in. The owner moves it up or down, for new threads in **Settings → Bots**, or for one running thread by changing that thread's mode, which raises its ceiling when the new mode is above it. An ordinary thread acts for the owner, so `bot_create` and `bot_update` may set a ceiling up to the mode that thread runs in. A bot never raises a ceiling, its own or another's. Every bot an agent creates and every thread it starts stays at or below the mode it runs in now, and an agent may not rewrite a bot whose ceiling is above that mode, because the new instructions would later run there. For the same reason a bot may not rewrite one with tools it lacks. Arranging teams is not limited by mode: whoever ends up leading a bot still needs that mode to change it. An administrator's `limits.maxRuntimeMode` still caps both.
 
 ### Bot Organization
 
@@ -259,6 +260,16 @@ A bot is an identity, not a slot in a hierarchy. It may belong to no project, on
 means unassigned/global. Project membership is organizational scope only. The server enforces it
 where a bot is chosen (thread launch, bot call-in, `bot_list`/`bot_get`), not just in pickers, but it
 never widens or narrows a bot's authority.
+
+Teams do carry authority, over bots only: a group leads its subgroups and a higher tier leads lower
+ones. A bot may manage and arrange the bots it leads, and those it created until they get a place in a team, and `botTeamsRefusal` judges the
+whole resulting arrangement, not each step, so no mix of moves can put a bot above where the owner
+placed it. A led bot given work keeps its own model, but takes its mode, tools and spawn budget from
+the thread that asked. Spawn lineage stays separate: moving a bot between teams never changes it.
+
+A bot's identity is its id, never a model. Instructions travel with the thread and are sent again to
+each new provider session, and Logos memory is scoped by bot id, so both survive a model or provider
+switch. New per-bot state belongs behind that same id.
 
 Orchestration is hierarchical and scoped to a task: the bot running a coordinating thread is that
 task's orchestrator, planning and spawning helpers within its authority. There is no global lead bot
