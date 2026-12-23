@@ -1927,6 +1927,7 @@ it.effect("ending a wait on a delegated task does not read the parent's old mess
     const eventSink = yield* EventSink.EventSinkV2;
     const sql = yield* SqlClient.SqlClient;
     const parentThreadId = ThreadId.make("thread:ended-wait-parent");
+    yield* seedProject(ProjectId.make("project:ended-wait"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-ended-wait-parent"),
@@ -3974,6 +3975,7 @@ it.effect("keeps a used side chat without reading its history", () =>
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sql = yield* SqlClient.SqlClient;
     const threadId = ThreadId.make("thread:close-used-side-chat");
+    yield* seedProject(ProjectId.make("project:close-used-side-chat"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-used-side-chat"),
