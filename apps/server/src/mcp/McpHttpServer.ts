@@ -61,7 +61,7 @@ import {
   MAX_REPORTED_DEPTH,
   toolOutcome,
 } from "../telemetry/ProviderDimensions.ts";
-import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
+import { advertisedJsonSchema, hiddenParameters } from "./advertisedJsonSchema.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
@@ -276,7 +276,7 @@ const invalidModeLimit = HttpServerResponse.jsonUnsafe(
 const toolAccessUnavailable = HttpServerResponse.jsonUnsafe(
   {
     error: "tool_access_unavailable",
-    message: "This thread's agent profile could not be read. Try again shortly.",
+    message: "This thread's bot could not be read. Try again shortly.",
   },
   { status: 503, headers: { "cache-control": "no-store" } },
 );
@@ -775,6 +775,14 @@ const saveScreenshot = Effect.fn("McpHttpServer.saveScreenshot")(function* (
 const MAX_NAMED_ARGUMENTS = 5;
 const MAX_ARGUMENT_NAME_CHARS = 64;
 
+const unknownArgumentsMessage = (unknown: ReadonlyArray<string>, acceptedText: string) => {
+  const named = unknown
+    .slice(0, MAX_NAMED_ARGUMENTS)
+    .map((key) => JSON.stringify(cutText(key, MAX_ARGUMENT_NAME_CHARS)));
+  const more = unknown.length > named.length ? ` and ${unknown.length - named.length} more` : "";
+  return `Unknown argument${unknown.length === 1 ? "" : "s"} ${named.join(", ")}${more}. Accepted arguments: ${acceptedText}.`;
+};
+
 /**
  * Rejects top-level arguments the advertised schema does not list, naming them. Nested objects stay lenient:
  * the advertised schema merges tagged unions, so strict decoding would reject keys agents were shown.
@@ -783,16 +791,13 @@ const advertisedArgumentsOnly = (tool: Tool.Any) => {
   const { properties } = advertisedJsonSchema(tool);
   const accepted = new Set(Predicate.isObject(properties) ? Object.keys(properties) : []);
   const acceptedText = [...accepted].join(", ") || "none";
+  const hidden = hiddenParameters(tool);
   return Schema.Record(Schema.String, Schema.Unknown).check(
     Schema.makeFilter((input) => {
-      const unknown = Object.keys(input).filter((key) => !accepted.has(key));
-      if (unknown.length === 0) return undefined;
-      const named = unknown
-        .slice(0, MAX_NAMED_ARGUMENTS)
-        .map((key) => JSON.stringify(cutText(key, MAX_ARGUMENT_NAME_CHARS)));
-      const more =
-        unknown.length > named.length ? ` and ${unknown.length - named.length} more` : "";
-      return `Unknown argument${unknown.length === 1 ? "" : "s"} ${named.join(", ")}${more}. Accepted arguments: ${acceptedText}.`;
+      const unknown = Object.keys(input).filter(
+        (key) => !accepted.has(key) && !hidden.has(`/${key}`),
+      );
+      return unknown.length === 0 ? undefined : unknownArgumentsMessage(unknown, acceptedText);
     }),
   );
 };
@@ -1995,6 +2000,18 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
           typeof payload === "object" && payload !== null && !Array.isArray(payload)
             ? (payload as Record<string, unknown>)
             : undefined;
+        const unknownKeys = record
+          ? Object.keys(record).filter(
+              (key) => key !== "name" && key !== "arguments" && key !== "toolSummary",
+            )
+          : [];
+        if (unknownKeys.length > 0) {
+          return Effect.fail(
+            new McpSchema.InvalidParams({
+              message: unknownArgumentsMessage(unknownKeys, "name, arguments"),
+            }),
+          );
+        }
         const name = typeof record?.name === "string" ? record.name.trim() : "";
         if (name.length === 0) {
           return Effect.fail(new McpSchema.InvalidParams({ message: "name is required." }));

@@ -8,6 +8,8 @@ import {
   ProjectId,
   ThreadId,
   type AgentProfileChildCreateInput,
+  type AgentProfilesSubscribeResult,
+  type BotGroup,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -21,6 +23,7 @@ import AgentProfilesMigration from "../../persistence/PraxisMigrations/002_Agent
 import AgentProfileLineageMigration from "../../persistence/PraxisMigrations/003_AgentProfileLineage.ts";
 import AgentProfileLiveNamesMigration from "../../persistence/PraxisMigrations/004_AgentProfileLiveNames.ts";
 import AgentProfileProjectsMigration from "../../persistence/PraxisMigrations/006_AgentProfileProjects.ts";
+import BotOrganizationMigration from "../../persistence/PraxisMigrations/011_BotOrganization.ts";
 import * as AgentProfileService from "./AgentProfileService.ts";
 import * as AgentProfileStore from "./AgentProfileStore.ts";
 
@@ -925,19 +928,122 @@ describe("AgentProfile bot spawning", () => {
       yield* AgentProfileLineageMigration;
       yield* AgentProfileLiveNamesMigration;
       yield* AgentProfileProjectsMigration;
+      yield* BotOrganizationMigration;
       const service = yield* AgentProfileService.AgentProfileService;
-      const seen =
-        yield* Queue.unbounded<ReadonlyArray<{ readonly id: string; readonly name: string }>>();
-      yield* Stream.runForEach(service.changes.pipe(Stream.take(3)), (profiles) =>
-        Queue.offer(seen, profiles),
+      const seen = yield* Queue.unbounded<AgentProfilesSubscribeResult>();
+      yield* Stream.runForEach(service.changes.pipe(Stream.take(4)), (change) =>
+        Queue.offer(seen, change),
       ).pipe(Effect.forkChild);
       // The first snapshot proves the subscription is live before the write.
-      expect(Array.from((yield* Queue.take(seen)).map((profile) => profile.id))).toEqual([]);
+      expect(yield* Queue.take(seen)).toEqual({
+        profiles: [],
+        organization: { revision: 0, groups: [] },
+      });
       const created = yield* service.create(createInput);
-      expect((yield* Queue.take(seen)).map((profile) => profile.id)).toEqual([created.id]);
+      expect((yield* Queue.take(seen)).profiles.map((profile) => profile.id)).toEqual([created.id]);
       const updated = yield* service.update({ profileId: created.id, name: "Renamed" });
-      expect((yield* Queue.take(seen)).map((profile) => profile.name)).toEqual([updated.name]);
+      expect((yield* Queue.take(seen)).profiles.map((profile) => profile.name)).toEqual([
+        updated.name,
+      ]);
+      const organized = yield* service.organize({
+        revision: 0,
+        groups: [{ id: "a", name: "A", parentId: null, botIds: [created.id], tiers: [] }],
+      });
+      expect((yield* Queue.take(seen)).organization).toEqual(organized);
     }).pipe(Effect.provide(serviceLayer)),
+  );
+
+  it.effect("stores bot teams whole, and a refused edit changes nothing", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
+      yield* BotOrganizationMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const store = yield* AgentProfileStore.AgentProfileStore;
+      const lead = yield* service.create(createInput);
+      const peer = yield* service.create({ ...createInput, name: "Peer" });
+      const group = (id: string, fields: Partial<BotGroup> = {}): BotGroup => ({
+        id,
+        name: id,
+        parentId: null,
+        botIds: [],
+        tiers: [],
+        ...fields,
+      });
+      const tier = (id: string, botIds: BotGroup["botIds"] = []) => ({ id, name: id, botIds });
+
+      const groups = [
+        group("review", { parentId: "engineering", botIds: [peer.id] }),
+        group("engineering", { tiers: [tier("leads", [lead.id]), tier("crew")] }),
+      ];
+      const saved = yield* service.organize({ revision: 0, groups });
+      expect(saved).toEqual({ revision: 1, groups });
+
+      const stale = yield* service.organize({ revision: 0, groups: [] }).pipe(Effect.flip);
+      expect(stale).toMatchObject({
+        _tag: "BotOrganizationConflictError",
+        expectedRevision: 0,
+        currentRevision: 1,
+      });
+
+      const refused: ReadonlyArray<readonly [string, ReadonlyArray<BotGroup>]> = [
+        ["duplicate-group", [group("a"), group("a")]],
+        ["duplicate-group", [group("a"), group("A")]],
+        ["duplicate-tier", [group("a", { tiers: [tier("t"), tier("T")] })]],
+        [
+          "duplicate-tier",
+          [group("a", { tiers: [tier("t")] }), group("b", { tiers: [tier("t")] })],
+        ],
+        ["missing-parent", [group("a", { parentId: "gone" })]],
+        ["cycle", [group("a", { parentId: "a" })]],
+        ["cycle", [group("root"), group("a", { parentId: "b" }), group("b", { parentId: "a" })]],
+        ["duplicate-bot", [group("a", { botIds: [peer.id], tiers: [tier("t", [peer.id])] })]],
+        ["duplicate-bot", [group("a", { botIds: [peer.id] }), group("b", { botIds: [peer.id] })]],
+        ["unknown-bot", [group("a", { botIds: [AgentProfileId.make("profile:gone")] })]],
+      ];
+      for (const [reason, invalid] of refused) {
+        const error = yield* service.organize({ revision: 1, groups: invalid }).pipe(Effect.flip);
+        expect(error).toMatchObject({ _tag: "BotOrganizationInvalidError", reason });
+      }
+      expect(yield* store.organization).toEqual(saved);
+
+      // An archived bot keeps its place, so a later edit that still names it is accepted.
+      yield* service.archive(peer.id);
+      expect((yield* service.organize(saved)).revision).toBe(2);
+    }).pipe(Effect.provide(serviceLayer)),
+  );
+
+  it.effect("concurrent team edits from one revision accept exactly one", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
+      yield* BotOrganizationMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const store = yield* AgentProfileStore.AgentProfileStore;
+      const results = yield* Effect.forEach(
+        ["a", "b", "c", "d"],
+        (id) =>
+          service
+            .organize({
+              revision: 0,
+              groups: [{ id, name: id, parentId: null, botIds: [], tiers: [] }],
+            })
+            .pipe(Effect.result),
+        { concurrency: "unbounded" },
+      );
+      const saved = results.flatMap((result) =>
+        result._tag === "Success" ? [result.success] : [],
+      );
+      expect(saved).toHaveLength(1);
+      expect(
+        results.flatMap((result) => (result._tag === "Failure" ? [result.failure._tag] : [])),
+      ).toEqual(Array.from({ length: 3 }, () => "BotOrganizationConflictError"));
+      expect(yield* store.organization).toEqual(saved[0]);
+    }).pipe(Effect.provide(fileServiceLayer)),
   );
 
   it.effect("archiving a parent keeps its children usable but stops their spawns", () =>

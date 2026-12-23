@@ -74,7 +74,7 @@ export class RuntimePolicyCapabilityUnsupportedError extends Schema.TaggedError<
 ) {
   override get message(): string {
     const driverLabel = this.driver ?? this.providerInstanceId;
-    return `Provider '${driverLabel}' cannot enforce ${this.projectKind} workspace capability restrictions (no filesystem or terminal access). Restricted execution is unavailable for this provider until its boundary is verified; use Replay (dev) for deterministic local testing or a repository workspace.`;
+    return `Provider '${driverLabel}' cannot enforce ${this.projectKind} workspace capability restrictions (no filesystem or terminal access). Start a new thread in a project to use this provider.`;
   }
 }
 
@@ -330,7 +330,7 @@ export const layerFromProjectStore: Layer.Layer<
         if (input.includeWorkspace === false)
           return ProviderAdapter.ProviderAdapterRuntimePolicy.make({ ...policy, capabilities });
         // The turn can still run in its own cwd, as a single-folder thread does.
-        const workspace = yield* workspaceFolders
+        const readWorkspace = workspaceFolders
           .forThread({
             projectId: input.thread.projectId,
             worktreePath: input.thread.worktreePath,
@@ -343,15 +343,20 @@ export const layerFromProjectStore: Layer.Layer<
             ),
           );
         // A GitHub token set on the provider instance itself names who that agent is.
-        const instanceSetsToken = yield* serverSettings.getSettings.pipe(
+        const readEnvironment = serverSettings.getSettings.pipe(
           Effect.map((settings) =>
             (settings.providerInstances[input.modelSelection.instanceId]?.environment ?? []).some(
               (variable) => variable.name === "GH_TOKEN" || variable.name === "GITHUB_TOKEN",
             ),
           ),
           Effect.orElseSucceed(() => false),
+          Effect.flatMap((instanceSetsToken) =>
+            instanceSetsToken ? Effect.succeed({}) : agentEnvironment.forCheckout(cwd),
+          ),
         );
-        const environment = instanceSetsToken ? {} : yield* agentEnvironment.forCheckout(cwd);
+        const [workspace, environment] = yield* Effect.all([readWorkspace, readEnvironment], {
+          concurrency: 2,
+        });
         return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
           ...policy,
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),

@@ -72,19 +72,14 @@ export function parentTextForBotCallIns(
   return (result + text.slice(cursor)).trim();
 }
 
-/**
- * The bots the `@` menu offers for a query, best first: an exact name, then a name that starts
- * with the query, then any other name or job that contains it. Archived bots never reach here;
- * the list already drops them, and the server refuses one by id anyway.
- */
-export function matchComposerBotItems(input: {
-  readonly profiles: ReadonlyArray<AgentProfileSummary>;
-  readonly query: string;
-  readonly limit?: number;
-}): ComposerBotItem[] {
-  const query = input.query.trim().toLowerCase();
+export function rankBots(
+  profiles: readonly AgentProfileSummary[],
+  search: string,
+  membership?: ReadonlyMap<AgentProfileId, { readonly path: string }>,
+) {
+  const query = search.trim().toLowerCase();
   const ranked: Array<{ profile: AgentProfileSummary; rank: number }> = [];
-  for (const profile of input.profiles) {
+  for (const profile of profiles) {
     const name = profile.name.toLowerCase();
     const job = (profile.description ?? "").toLowerCase();
     const rank =
@@ -96,14 +91,27 @@ export function matchComposerBotItems(input: {
             ? 2
             : job.includes(query)
               ? 3
-              : -1;
+              : membership?.get(profile.id)?.path.toLowerCase().includes(query)
+                ? 4
+                : -1;
     if (rank >= 0) ranked.push({ profile, rank });
   }
-  return ranked
-    .sort(
-      (left, right) =>
-        left.rank - right.rank || left.profile.name.localeCompare(right.profile.name),
-    )
+  return ranked.sort(
+    (left, right) => left.rank - right.rank || left.profile.name.localeCompare(right.profile.name),
+  );
+}
+
+/**
+ * The bots the `@` menu offers for a query, best first: an exact name, then a name that starts
+ * with the query, then any other name or job that contains it. Archived bots never reach here;
+ * the list already drops them, and the server refuses one by id anyway.
+ */
+export function matchComposerBotItems(input: {
+  readonly profiles: ReadonlyArray<AgentProfileSummary>;
+  readonly query: string;
+  readonly limit?: number;
+}): ComposerBotItem[] {
+  return rankBots(input.profiles, input.query)
     .slice(0, input.limit ?? BOT_MENTION_RESULT_LIMIT)
     .map(({ profile }) => ({
       id: `bot:${profile.id}`,

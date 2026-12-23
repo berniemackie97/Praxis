@@ -2,17 +2,21 @@ import {
   botActivity,
   botRowMeta,
   groupedSidebarBots,
+  filterSidebarBotsForProjects,
+  sidebarBots,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import type { AgentProfileSummary, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { part, plural, useGT, useMessages } from "gt-react";
-import { PlusIcon, StarIcon } from "lucide-react";
+import { PlusIcon, StarIcon, UsersIcon } from "lucide-react";
 
 import { SidebarMenuButton } from "../components/ui/sidebar";
-import { useProjects } from "../state/entities";
+import { useProjects, useQuietThreadShells } from "../state/entities";
 import { BotAvatar } from "./BotAvatar";
-import { useBotConversation } from "./useBotConversation";
+import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
+import { Button } from "../components/ui/button";
+import { openTeams } from "./BotDirectory";
 
 function BotRow(props: {
   readonly bot: AgentProfileSummary;
@@ -25,24 +29,27 @@ function BotRow(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const conversation = useBotConversation({
-    environmentId: props.environmentId,
-    profileId: props.bot.id,
-    projectId: props.projectId,
-  });
+  const threads = useQuietThreadShells();
+  const thread =
+    props.projectId === null
+      ? null
+      : botChatThread({
+          threads,
+          environmentId: props.environmentId,
+          profileId: props.bot.id,
+          projectId: props.projectId,
+        });
   const meta = botRowMeta({
     profile: props.bot,
     profiles: props.profiles,
-    thread: conversation.thread,
+    thread,
   });
-  const activity = botActivity(conversation.thread);
+  const activity = botActivity(thread);
   const threadKey =
-    conversation.thread === null
-      ? null
-      : scopedThreadKey(scopeThreadRef(conversation.thread.environmentId, conversation.thread.id));
+    thread === null ? null : scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
   const preview =
     meta.lastMessage === null
-      ? (meta.title ?? (conversation.pending ? gt`Looking for its conversation…` : gt`Direct chat`))
+      ? (meta.title ?? gt`Direct chat`)
       : meta.lastMessage.role === "user"
         ? gt`You: ${{ message: meta.lastMessage.text }}`
         : meta.lastMessage.text;
@@ -102,11 +109,6 @@ function BotRow(props: {
   );
 }
 
-/**
- * The bots above the thread lists: each is a person-like row for one ongoing conversation, with
- * New bot at the end. Rows are ordinary sidebar rows, so spacing and hover match the thread list.
- * They are grouped by the projects they work in, unassigned first; there is no lead bot.
- */
 export function SidebarBots(props: {
   readonly environmentId: EnvironmentId | null;
   readonly profiles: ReadonlyArray<AgentProfileSummary>;
@@ -126,55 +128,80 @@ export function SidebarBots(props: {
   const projectNames = new Map(
     environmentProjects.map((project) => [project.id, project.name] as const),
   );
-  const groups = groupedSidebarBots(props.profiles, environmentProjects, props.projectIds);
-
+  const bots = sidebarBots(filterSidebarBotsForProjects(props.profiles, props.projectIds));
+  const roster = () => {
+    const groups = groupedSidebarBots(bots, environmentProjects, props.projectIds);
+    return (
+      <ul aria-label={gt`Bots`} className="flex flex-col gap-px">
+        {groups.map((group) => (
+          <li key={group.projectId ?? "unassigned"} className="contents">
+            {group.projectId === null && groups.length === 1 ? null : (
+              <div
+                data-bot-group={group.projectId ?? "unassigned"}
+                className="px-2 pt-2 pb-0.5 text-2xs font-medium text-sidebar-muted-foreground"
+              >
+                {group.projectId === null
+                  ? gt`Unassigned`
+                  : (projectNames.get(group.projectId) ?? group.projectId)}
+              </div>
+            )}
+            <ul className="flex flex-col gap-px">
+              {group.bots.map((bot) => (
+                <BotRow
+                  key={bot.id}
+                  bot={bot}
+                  profiles={props.profiles}
+                  environmentId={environmentId}
+                  projectId={group.projectId ?? props.defaultProjectId}
+                  chatProject={
+                    group.projectId === null && props.defaultProjectId
+                      ? projectNames.get(props.defaultProjectId)
+                      : undefined
+                  }
+                  activeThreadKey={props.activeThreadKey}
+                  onOpenBot={props.onOpenBot}
+                />
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    );
+  };
   return (
-    <ul aria-label={gt`Bots`} className="mb-3 flex flex-col gap-px">
-      {groups.map((group) => (
-        <li key={group.projectId ?? "unassigned"} className="contents">
-          {group.projectId === null && groups.length === 1 ? null : (
-            <div
-              data-bot-group={group.projectId ?? "unassigned"}
-              className="px-2 pt-2 pb-0.5 text-2xs font-medium text-sidebar-muted-foreground"
-            >
-              {group.projectId === null
-                ? gt`Unassigned`
-                : (projectNames.get(group.projectId) ?? group.projectId)}
-            </div>
-          )}
-          <ul className="flex flex-col gap-px">
-            {group.bots.map((bot) => (
-              <BotRow
-                key={bot.id}
-                bot={bot}
-                profiles={props.profiles}
-                environmentId={environmentId}
-                projectId={group.projectId ?? props.defaultProjectId}
-                chatProject={
-                  group.projectId === null && props.defaultProjectId
-                    ? projectNames.get(props.defaultProjectId)
-                    : undefined
-                }
-                activeThreadKey={props.activeThreadKey}
-                onOpenBot={props.onOpenBot}
-              />
-            ))}
-          </ul>
-        </li>
-      ))}
-      <li>
+    <div className="mb-2">
+      <div className="flex items-center">
         <SidebarMenuButton
           type="button"
-          data-bot-row="new"
-          onClick={props.onNewBot}
-          className="h-auto items-center"
+          onClick={() =>
+            openTeams({
+              environmentId,
+              defaultProjectId: props.defaultProjectId,
+              projectIds: props.projectIds,
+              onOpenBot: props.onOpenBot,
+              onNewBot: props.onNewBot,
+            })
+          }
+          aria-haspopup="dialog"
         >
-          <span className="inline-grid size-7 shrink-0 place-items-center rounded-full border border-sidebar-border border-dashed">
-            <PlusIcon aria-hidden className="size-3.5" />
-          </span>
-          <span className="font-medium text-sidebar-muted-foreground">{gt`New bot`}</span>
+          <UsersIcon />
+          <span>{gt`Teams`}</span>
+          <span className="ms-auto text-xs text-sidebar-muted-foreground">{bots.length}</span>
         </SidebarMenuButton>
-      </li>
-    </ul>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          data-bot-row="new"
+          aria-label={gt`New bot`}
+          title={gt`New bot`}
+          onClick={() => props.onNewBot()}
+        >
+          <PlusIcon />
+        </Button>
+      </div>
+      {bots.reduce((count, bot) => count + Math.max(1, bot.projectIds.length), 0) <= 4
+        ? roster()
+        : null}
+    </div>
   );
 }

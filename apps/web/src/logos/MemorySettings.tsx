@@ -186,7 +186,7 @@ export function MemorySettings() {
             {scopeKind === "personal" ? null : (
               <>
                 <Label htmlFor="memory-scope-ref">
-                  {scopeKind === "project" ? <T>Project id</T> : <T>Bot profile id</T>}
+                  {scopeKind === "project" ? <T>Project id</T> : <T>Bot id</T>}
                 </Label>
                 <Input
                   id="memory-scope-ref"

@@ -16,7 +16,7 @@ between them is derived, not stored.
 | Ring                        | `status`, `activeRunId` and `pendingRuntimeRequest` on that shell, through the status rules thread rows use                            |
 | New bot                     | `agentProfiles.create`, then a thread launch with `agentProfileId`                                                                     |
 | Can bring in helpers        | `spawnPolicy.canCreateAgents`. Depth and child limits keep the form's current defaults (2 and 4).                                      |
-| A helper appearing          | The bot's `bot_create` and `delegate_task` calls, already in the timeline                                                              |
+| A helper appearing          | The bot's `bot_save` and `delegate_task` calls, already in the timeline                                                                |
 | A helper's name             | The child shell's `agentProfile.name`, through the subagent's `childThreadId`                                                          |
 | A helper's progress, result | `OrchestrationV2Subagent.progress`, `status` and `result`                                                                              |
 | Helpers of a bot            | Listed profiles whose `parentProfileId` is the bot's id (`agentProfileLineage`)                                                        |
@@ -45,15 +45,14 @@ wants a "why does this helper exist" view later, that is one read-only RPC over 
 
 ## Limits to design around
 
-| Limit today                                                                         | What A does                                                                                       |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Profiles have no subscription. The client learns about changes only by asking.      | Refresh the shared list on connect, after its own writes, and when a `bot_create` call completes. |
-| `bot_create` works only in a thread started with a profile.                         | Only bots can make helpers. The first bot is always made by a person.                             |
-| Launching with a profile ignores `modelPreference`; only delegation applies it.     | The client copies it into the draft's model selection.                                            |
-| A bot with a pinned model pins its helpers to it.                                   | Save `modelPreference` only when a person picks a model for the bot.                              |
-| Helpers hold a place in the bot's budget until archived, and no tool archives them. | **Let go** in the popover. See the owner questions.                                               |
-| Profiles belong to one environment.                                                 | List the primary environment's bots. Others are deferred.                                         |
-| A thread in the Personal project has no file or terminal access.                    | A bot's conversation opens in the current project, not in Personal.                               |
+| Limit today                                                                         | What A does                                                                                     |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Profiles have no subscription. The client learns about changes only by asking.      | Refresh the shared list on connect, after its own writes, and when a `bot_save` call completes. |
+| Launching with a profile ignores `modelPreference`; only delegation applies it.     | The client copies it into the draft's model selection.                                          |
+| A bot with a pinned model pins its helpers to it.                                   | Save `modelPreference` only when a person picks a model for the bot.                            |
+| Helpers hold a place in the bot's budget until archived, and no tool archives them. | **Let go** in the popover. See the owner questions.                                             |
+| Profiles belong to one environment.                                                 | List the primary environment's bots. Others are deferred.                                       |
+| A thread in the Personal project has no file or terminal access.                    | A bot's conversation opens in the current project, not in Personal.                             |
 
 ## Ownership
 

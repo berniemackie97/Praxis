@@ -1,20 +1,10 @@
 {
   "a296e790f9a214aa": ["Mudar para ", ["requestedApp"], "?"],
-  "0ce4afa127b42905": [
-    "Ao mudar, ",
-    ["runningApp"],
-    " será fechado. Os comandos nos terminais locais vão parar, e os agentes em execução podem ser interrompidos."
-  ],
+  "0ce4afa127b42905": ["Ao mudar, ", ["runningApp"], " será fechado. Os comandos nos terminais locais vão parar, e os agentes em execução podem ser interrompidos."],
   "ca6445ddae9080f7": ["Mudar para ", ["requestedApp"]],
   "a1f25b9eb19f653d": ["Não é possível mudar para ", ["requestedApp"]],
   "e596d72661bcd5cc": "Verifique se o aplicativo ainda está instalado e se você tem permissão para abri-lo.",
-  "bc6141a0927f0417": [
-    "Depois desta mensagem, ",
-    ["runningApp"],
-    " será fechado. Abra ",
-    ["requestedApp"],
-    " manualmente para continuar."
-  ],
+  "bc6141a0927f0417": ["Depois desta mensagem, ", ["runningApp"], " será fechado. Abra ", ["requestedApp"], " manualmente para continuar."],
   "be9c862bf6362cf6": "Digite o caminho completo de uma pasta de compilação com index.html.",
   "2fcf62b16083c240": "Não foi possível salvar a preferência da interface",
   "e65bbe9fcd576a10": "OK",
@@ -61,10 +51,7 @@
   "68efd8afc5acda41": "Permitir",
   "b99b41c2bbd45a69": "Bloquear",
   "50f30c68d9047924": [["origin"], " quer saber sua localização"],
-  "d2531b5fc19c58b3": [
-    ["origin"],
-    " quer ver textos e imagens copiados para a área de transferência"
-  ],
+  "d2531b5fc19c58b3": [["origin"], " quer ver textos e imagens copiados para a área de transferência"],
   "3dc72d36f773ee32": "Sair",
   "21da1557b49dac2b": "Permanecer",
   "91e43e48467582a4": "Sair desta página?",
@@ -85,17 +72,7 @@
   "2a756fa33474e953": "Reiniciar",
   "ff98238d55935e08": "Falha ao verificar atualizações",
   "fd5639b545281ae6": "Não foi possível verificar atualizações.",
-  "e370358afa225f8f": [
-    "Esta build ",
-    ["build"],
-    " não consegue se atualizar sozinha pelo canal ",
-    ["saved"],
-    ". Volte o canal de atualização para ",
-    ["build"],
-    " ou use Revisar ao lado de Canal de atualização para tentar de novo a mudança para ",
-    ["saved"],
-    "."
-  ],
+  "e370358afa225f8f": ["Esta build ", ["build"], " não consegue se atualizar sozinha pelo canal ", ["saved"], ". Volte o canal de atualização para ", ["build"], " ou use Revisar ao lado de Canal de atualização para tentar de novo a mudança para ", ["saved"], "."],
   "1f5f812f6dfbddce": "Ocorreu um erro desconhecido. Tente novamente mais tarde.",
   "21f3082feec7a4a3": "Atualizações indisponíveis",
   "f50c240922fc42a6": "As atualizações automáticas não estão disponíveis no momento.",
@@ -166,12 +143,7 @@
   "d89943cfd9dc60a0": "Digite a URL raiz de um servidor de desenvolvimento do Praxis ativo neste dispositivo, na sua rede local ou na sua tailnet.",
   "ca794c3f2b2df849": "A política gerenciada da sua organização impediu o Praxis de iniciar. Envie os detalhes abaixo para o administrador de TI.",
   "903eb94cf9975a04": "Esta versão do Praxis não é compatível com o histórico de migrações do banco de dados. Use a versão que gravou dados nele pela última vez ou instale uma atualização compatível.",
-  "520453abb3064015": [
-    "Versão ",
-    ["version"],
-    ". O Praxis tenta novamente em segundo plano. Logs: ",
-    ["logDir"]
-  ],
+  "520453abb3064015": ["Versão ", ["version"], ". O Praxis tenta novamente em segundo plano. Logs: ", ["logDir"]],
   "a3764196e03b52b2": "O Praxis não pôde iniciar",
   "a90a4b189fa19af4": "O Praxis vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "2888d3877b1ef0f3": "Usando o backend do Windows para que o Praxis possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
@@ -181,26 +153,8 @@
     ["flag"],
     "` em cada comando. Depois, reabra o Praxis. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
-  "d6ab958bdfedfa01": [
-    "O serviço em segundo plano do Praxis está usando este Praxis home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    ", versão ",
-    ["version"],
-    "). Pare-o com `",
-    ["command"],
-    "` e reabra o Praxis. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
-  "6727ce86b9b645e8": [
-    "O serviço em segundo plano do Praxis está usando este Praxis home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    "). Pare-o com `",
-    ["command"],
-    "` e reabra o Praxis. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
+  "d6ab958bdfedfa01": ["O serviço em segundo plano do Praxis está usando este Praxis home (PID ", ["pid"], ", porta ", ["port"], ", versão ", ["version"], "). Pare-o com `", ["command"], "` e reabra o Praxis. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."],
+  "6727ce86b9b645e8": ["O serviço em segundo plano do Praxis está usando este Praxis home (PID ", ["pid"], ", porta ", ["port"], "). Pare-o com `", ["command"], "` e reabra o Praxis. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."],
   "7f6890f4b42805f6": [
     "Outro servidor do Praxis (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este Praxis home (PID ",
     ["pid"],
@@ -224,22 +178,14 @@
   "4de2838f7bc3874f": "O macOS impediu o Praxis de usar sua câmera",
   "4adbd5ad36a0feab": "O Praxis não conseguiu salvar esta aprovação, então a página continua bloqueada. Verifique se o disco não está cheio e se a pasta de dados permite gravação e tente novamente.",
   "82de18aeff2af296": "Permita o Praxis em Ajustes do Sistema › Privacidade e Segurança e reinicie o Praxis.",
-  "92254e5f903f9fb6": [
-    ["appName"],
-    " ",
-    ["version"],
-    " is currently the newest version available."
-  ],
+  "92254e5f903f9fb6": [["appName"], " ", ["version"], " is currently the newest version available."],
   "230f9f5c34363742": ["A new version of ", ["appName"], " is available."],
   "b4e22d0d92679803": ["You're running ", ["appName"], " ", ["version"], "."],
   "c51760e2290d7f04": ["A new version of ", ["appName"], " is already downloading."],
   "93a39494d5d371fc": [["appName"], " ", ["version"], " is already downloading."],
   "74f47fb1cc69e54b": ["A new version of ", ["appName"], " is ready to install."],
   "81ebc27c4e7ed076": [["appName"], " ", ["version"], " is ready to install."],
-  "bf9b1af0f57128a6": [
-    ["appName"],
-    " will restart to install it. Any running tasks will be interrupted."
-  ],
+  "bf9b1af0f57128a6": [["appName"], " will restart to install it. Any running tasks will be interrupted."],
   "8ad8776fe9029c35": "O Praxis carregará esta interface ao iniciar. Você pode voltar à anterior em Exibir.",
   "e0c9d02154d4a745": "Use por sua conta e risco. O Praxis é fornecido sem nenhuma garantia.",
   "4caaafb5bd6e5556": "Informações legais",

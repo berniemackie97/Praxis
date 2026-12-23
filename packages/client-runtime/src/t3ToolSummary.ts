@@ -2717,15 +2717,19 @@ export function summarizeT3ToolCalls(
       break;
     }
     case "bot-create": {
-      label = done ? "Created a child bot" : "Creating a child bot";
+      label = done ? "Created a bot" : "Creating a bot";
       break;
     }
     case "bot-list": {
       label = done ? "Listed bots" : "Listing bots";
       break;
     }
-    case "bot-set-look": {
-      label = done ? "Changed its look" : "Changing its look";
+    case "bot-save": {
+      label = done ? "Saved a bot" : "Saving a bot";
+      break;
+    }
+    case "bot-organize": {
+      label = done ? "Organized bot teams" : "Organizing bot teams";
       break;
     }
     case "bot-get": {

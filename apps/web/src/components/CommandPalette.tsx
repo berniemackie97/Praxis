@@ -65,6 +65,7 @@ import {
   AppWindowIcon,
   ArrowLeftIcon,
   BotIcon,
+  UsersIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
@@ -139,7 +140,6 @@ import { sourceControlEnvironment } from "../state/sourceControl";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
-import { usePersonalProject } from "../hooks/usePersonalProject";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
@@ -151,8 +151,9 @@ import {
   sidebarBots,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import { BotAvatar } from "../agentProfiles/BotAvatar";
+import { openTeams } from "../agentProfiles/BotDirectory";
 import { openCreateBot } from "../agentProfiles/CreateBotDialog";
-import { pickTriageEnvironment } from "../lib/triageTarget";
+import { pickTriageEnvironment } from "@t3tools/client-runtime/state/triage-target";
 import { useNewProject } from "../hooks/useNewProject";
 import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
@@ -563,9 +564,7 @@ function OpenCommandPaletteDialog(props: {
     if (value === "action:open-thread-pull-requests") preloadThreadPullRequestsPanel();
   }
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);
-  const boringSidebarEnabled = useClientSettings((settings) =>
-    settings.labsWarningAccepted ? settings.boringSidebarEnabled : null,
-  );
+  const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
   const moveWorkspace = useAtomCommand(projectEnvironment.moveThreadWorkspace, {
     reportFailure: false,
   });
@@ -578,7 +577,6 @@ function OpenCommandPaletteDialog(props: {
   const updateProject = useOrchestrationCommand(projectEnvironment.update, {
     label: "project unarchive",
   });
-  const { personalEnvironmentId, startPersonalThread } = usePersonalProject();
   const { scratchEnvironmentId, scratchWorkspaceRootFor, startScratchThread } = useScratchProject();
   const startTriage = useStartTriage();
   const lookupRepository = useAtomQueryRunner(sourceControlEnvironment.repository, {
@@ -988,7 +986,6 @@ function OpenCommandPaletteDialog(props: {
   const currentProjectEnvironmentId =
     activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null;
   const currentProjectId = activeThread?.projectId ?? activeDraftThread?.projectId ?? null;
-  const personalTargetEnvironmentId = personalEnvironmentId(currentProjectEnvironmentId);
   const scratchTargetEnvironmentId = scratchEnvironmentId(currentProjectEnvironmentId);
   const supportsTriage = (environmentId: EnvironmentId | null) =>
     environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
@@ -1210,6 +1207,7 @@ function OpenCommandPaletteDialog(props: {
   const {
     threadItems: allThreadItems,
     threadMessageItems,
+    leadingMessageValue,
     now: searchNow,
     isSearchPending: isThreadSearchPending,
     isSearchFailed: isThreadSearchFailed,
@@ -1684,6 +1682,20 @@ function OpenCommandPaletteDialog(props: {
     projects,
   );
 
+  if (botsEnabled && primaryEnvironmentId !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:teams",
+      searchTerms: ["bots", "teams", "groups", "tiers"],
+      title: gt`Teams`,
+      icon: <UsersIcon className={ITEM_ICON_CLASS} />,
+      run: async () =>
+        openTeams({
+          environmentId: primaryEnvironmentId,
+          defaultProjectId: botProjectRef?.projectId ?? null,
+        }),
+    });
+  }
   if (botsEnabled && primaryEnvironmentId !== null && botProjectRef !== null) {
     if (paletteBots.length > 0) {
       actionItems.push({
@@ -1734,25 +1746,6 @@ function OpenCommandPaletteDialog(props: {
       run: async () => {
         openCreateBot(botProjectRef);
       },
-    });
-  }
-
-  if (personalTargetEnvironmentId !== null) {
-    actionItems.push({
-      kind: "action",
-      value: "action:new-personal-conversation",
-      searchTerms: [
-        "personal",
-        "assistant",
-        "chat",
-        "conversation",
-        "general",
-        "new thread",
-        "no git",
-      ],
-      title: gt`New personal conversation`,
-      icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
-      run: () => startPersonalThread(personalTargetEnvironmentId),
     });
   }
 
@@ -2128,21 +2121,19 @@ function OpenCommandPaletteDialog(props: {
 
   actionItems.push(themeEditorItem);
 
-  if (boringSidebarEnabled !== null) {
-    actionItems.push({
-      kind: "action",
-      value: "action:toggle-boring-sidebar",
-      title: boringSidebarEnabled ? gt`Turn off boring sidebar` : gt`Turn on boring sidebar`,
-      searchTerms: [
-        "toggle boring sidebar",
-        "group by project",
-        "project folders",
-        gt`Boring sidebar (group by project)`,
-      ],
-      icon: <FolderIcon className={ITEM_ICON_CLASS} />,
-      run: () => updateClientSettings({ boringSidebarEnabled: !boringSidebarEnabled }),
-    });
-  }
+  actionItems.push({
+    kind: "action",
+    value: "action:toggle-boring-sidebar",
+    title: boringSidebarEnabled ? gt`Turn off boring sidebar` : gt`Turn on boring sidebar`,
+    searchTerms: [
+      "toggle boring sidebar",
+      "group by project",
+      "project folders",
+      gt`Boring sidebar (group by project)`,
+    ],
+    icon: <FolderIcon className={ITEM_ICON_CLASS} />,
+    run: () => updateClientSettings({ boringSidebarEnabled: !boringSidebarEnabled }),
+  });
 
   if (environments.some((environment) => environment.serverConfig !== null)) {
     actionItems.push({
@@ -2399,6 +2390,7 @@ function OpenCommandPaletteDialog(props: {
             )
           : allThreadItems,
       threadMessageItems: isLinkedThreadSearch ? [] : threadMessageItems,
+      leadingMessageValue,
       now: searchNow,
     },
     messages,

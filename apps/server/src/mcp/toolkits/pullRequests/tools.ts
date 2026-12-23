@@ -1,4 +1,5 @@
 import {
+  clampedPositiveInt,
   GitCommandFailureReason,
   GitManagerFailureReason,
   McpCapabilityUnavailableError,
@@ -716,6 +717,7 @@ export const ListPullRequestsResult = Schema.Struct({
   ),
   truncated: Schema.Boolean,
   nextCursor: Schema.NullOr(Schema.String),
+  note: Schema.optional(Schema.String),
 });
 export type ListPullRequestsResult = typeof ListPullRequestsResult.Type;
 
@@ -790,7 +792,7 @@ const ListPullRequestsTool = Tool.make("pull_request_list", {
     state: Schema.optional(PullRequestListState.annotate({ description: "Default: open." })),
     involvement: Schema.optional(PullRequestInvolvement),
     query: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
-    limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
+    limit: Schema.optional(clampedPositiveInt(100)).annotate({ description: "Max 100." }),
     cursor: Schema.optional(TrimmedNonEmptyString),
   }),
   success: ListPullRequestsResult,
@@ -804,10 +806,7 @@ const ListPullRequestsTool = Tool.make("pull_request_list", {
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
 
-const UpdateNames = Schema.Array(TrimmedNonEmptyString).check(
-  Schema.isMinLength(1),
-  Schema.isMaxLength(25),
-);
+const UpdateNames = Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(25));
 
 const CreatePullRequestTool = Tool.make("pull_request_create", {
   description:
@@ -979,11 +978,9 @@ const CheckLogsTool = Tool.make("ci_logs", {
   parameters: Schema.Struct({
     ...ThreadPullRequestInput.fields,
     check: Schema.optional(TrimmedNonEmptyString),
-    tailLines: Schema.optional(
-      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2000 })).annotate({
-        description: "Default: 200.",
-      }),
-    ),
+    tailLines: Schema.optional(clampedPositiveInt(2000)).annotate({
+      description: "Default: 200, max 2000.",
+    }),
   }),
   success: CheckLogsResult,
   failure: PullRequestToolError,

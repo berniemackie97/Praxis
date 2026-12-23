@@ -28,21 +28,10 @@ vi.mock("../state/entities", () => ({
   useQuietThreadShells: () => state.threads,
   useProjects: () => state.projects,
 }));
-vi.mock("../state/threads", async () => {
-  const { Atom: ReactivityAtom } = await import("effect/reactivity");
-  const empty = ReactivityAtom.make({ reads: [], frontier: null, status: "ready" as const });
-  return {
-    olderSettledThreads: {
-      pagesAtom: () => empty,
-      pageRowsAtom: () => empty,
-      rowsKey: () => "rows",
-    },
-    threadFamilies: { mountRows: () => () => {} },
-  };
-});
 vi.mock(import("../state/agentProfiles"), async (original) => ({
   ...(await original()),
   agentProfileAtoms: {
+    ...(await original()).agentProfileAtoms,
     profiles: () => state.profilesAtom!,
   },
 }));

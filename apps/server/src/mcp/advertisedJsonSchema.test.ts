@@ -2,8 +2,10 @@ import { expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 import { Tool } from "effect/ai";
 
-import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
+import { advertisedJsonSchema, hiddenParameters } from "./advertisedJsonSchema.ts";
+import { McpAttachmentInput } from "./toolkits/attachment/input.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
+import { PreviewToolkit } from "./toolkits/preview/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
@@ -109,7 +111,6 @@ it("advertises instanceId as a required string wherever an agent picks a model",
   for (const [tool, key] of [
     [ProjectToolkit.tools.t3_thread_launch, "modelSelection"],
     [ThreadToolkit.tools.t3_thread_configure, "modelSelection"],
-    [ProjectToolkit.tools.t3_project_create, "defaultModelSelection"],
     [ProjectToolkit.tools.t3_project_update, "defaultModelSelection"],
   ] as const) {
     const selection = advertisedOptions(tool, [key]);
@@ -135,4 +136,72 @@ it("advertises null for t3_queue beforeRunId, which moves a queued message to th
   expect(schema.properties.beforeRunId).toEqual({
     anyOf: [{ type: "string" }, { type: "null" }],
   });
+});
+
+it("advertises null for the nested model selection ids t3_thread_import accepts as null", () => {
+  expect(
+    advertisedOptions(ProjectToolkit.tools.t3_thread_import, ["modelSelection"]),
+  ).toMatchObject({
+    properties: {
+      provider: { anyOf: [{ type: "string" }, { type: "null" }] },
+      instanceId: { anyOf: [{ type: "string" }, { type: "null" }] },
+      model: { type: "string" },
+    },
+    required: ["model"],
+  });
+});
+
+it("shows limits that say something, hides unadvertised parameters, and folds unions that share no property", () => {
+  const tool = Tool.make("example", {
+    parameters: Schema.Struct({
+      count: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 9 })),
+      notes: Schema.Array(Schema.NonEmptyString.check(Schema.isMaxLength(300))).check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(20),
+      ),
+      secret: Schema.Union([
+        Schema.String,
+        Schema.Struct({ ref: Schema.String }),
+        Schema.Struct({ stored: Schema.Boolean }),
+      ]),
+      legacy: Schema.optional(Schema.String).annotateKey({ advertised: false }),
+    }),
+  });
+
+  expect(advertisedJsonSchema(tool)).toEqual({
+    type: "object",
+    properties: {
+      count: { type: "integer", maximum: 9 },
+      notes: { type: "array", items: { type: "string", maxLength: 300 }, maxItems: 20 },
+      secret: {
+        anyOf: [
+          { type: "string" },
+          { type: "object", properties: { ref: { type: "string" }, stored: { type: "boolean" } } },
+        ],
+      },
+    },
+    required: ["count", "notes", "secret"],
+  });
+  expect([...hiddenParameters(tool)]).toEqual(["/legacy"]);
+});
+
+const decodeNavigate = Schema.decodeUnknownSync(
+  Schema.toCodecJson(PreviewToolkit.tools.preview_navigate.parametersSchema),
+);
+const decodeAttachment = Schema.decodeUnknownSync(Schema.toCodecJson(McpAttachmentInput));
+
+it("still accepts the shapes it stopped advertising", () => {
+  const shown = advertisedOptions(PreviewToolkit.tools.preview_navigate, ["target"]);
+  expect(shown).toHaveProperty("properties.port");
+  expect(shown).not.toHaveProperty("properties.url");
+  const site: unknown = { target: { kind: "url", url: "https://example.com/" } };
+  expect(decodeNavigate(site)).toEqual(site);
+  const port: unknown = { target: { kind: "environment-port", port: 3000, path: null } };
+  expect(decodeNavigate(port)).toEqual({ target: { kind: "environment-port", port: 3000 } });
+
+  const file = { type: "file", id: "a", name: "a.txt", mimeType: "text/plain", sizeBytes: 1 };
+  const pasted: unknown = { ...file, source: { _tag: "pasted-text" } };
+  expect(decodeAttachment(pasted)).toEqual(pasted);
+  const plain: unknown = { ...file, source: null };
+  expect(decodeAttachment(plain)).toEqual(file);
 });

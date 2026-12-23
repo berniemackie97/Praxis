@@ -9,7 +9,8 @@ export type T3McpToolSummaryAction =
   | "capabilities"
   | "delegate"
   | "bot-create"
-  | "bot-set-look"
+  | "bot-save"
+  | "bot-organize"
   | "bot-list"
   | "bot-get"
   | "task-status"
@@ -242,9 +243,10 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "capabilities",
   ),
   delegate_task: tool(["Delegate", "Delegating", "Delegated", "a child task"], "delegate"),
-  bot_create: tool(["Create", "Creating", "Created", "a child bot"], "bot-create"),
+  bot_create: tool(["Create", "Creating", "Created", "a bot"], "bot-create"),
   bot_list: tool(["List", "Listing", "Listed", "bots"], "bot-list"),
-  bot_set_look: tool(["Change", "Changing", "Changed", "its look"], "bot-set-look"),
+  bot_save: tool(["Save", "Saving", "Saved", "a bot"], "bot-save"),
+  bot_organize: tool(["Organize", "Organizing", "Organized", "bot teams"], "bot-organize"),
   bot_get: tool(["Read", "Reading", "Read", "a bot"], "bot-get"),
   task_status: tool(["Get", "Getting", "Got", "delegated task status"], "task-status"),
   task_cancel: tool(
@@ -620,6 +622,13 @@ export function resolveT3McpToolDefinition(
     if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
   }
   if (name === "t3_mcp_server_update" && fields?.server === null) return MCP_SERVER_REMOVE;
+  if (
+    name === "t3_thread_configure" &&
+    fields &&
+    (fields.modelSelection ?? asSummaryInput(fields.args)?.modelSelection) === undefined
+  ) {
+    return T3_MCP_TOOLS.t3_thread_configuration!;
+  }
   const action = fields?.action;
   const actionTool = typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined;
   return actionTool !== undefined && Object.hasOwn(T3_MCP_TOOLS, actionTool)
@@ -631,8 +640,6 @@ export function resolveT3McpToolDefinition(
 const ACTION_SUMMARIES: Readonly<
   Record<string, (input: SummaryInput) => T3McpToolSummaryAction | undefined>
 > = {
-  t3_thread_configure: ({ modelSelection }) =>
-    modelSelection === undefined ? "thread-configuration" : "thread-configure",
   schedule_task: ({ scheduledTaskId }) =>
     scheduledTaskId === undefined ? "schedule-create" : "schedule-update",
 };

@@ -1,29 +1,15 @@
 {
   "a296e790f9a214aa": ["Byt till ", ["requestedApp"], "?"],
-  "0ce4afa127b42905": [
-    "Vid bytet stängs ",
-    ["runningApp"],
-    ". Kommandon i lokala terminaler stoppas, och agenter som körs kan avbrytas."
-  ],
+  "0ce4afa127b42905": ["Vid bytet stängs ", ["runningApp"], ". Kommandon i lokala terminaler stoppas, och agenter som körs kan avbrytas."],
   "ca6445ddae9080f7": ["Byt till ", ["requestedApp"]],
   "a1f25b9eb19f653d": ["Det går inte att byta till ", ["requestedApp"]],
   "e596d72661bcd5cc": "Kontrollera att appen fortfarande är installerad och att du har behörighet att öppna den.",
-  "bc6141a0927f0417": [
-    "Efter det här meddelandet stängs ",
-    ["runningApp"],
-    ". Öppna ",
-    ["requestedApp"],
-    " själv för att fortsätta."
-  ],
+  "bc6141a0927f0417": ["Efter det här meddelandet stängs ", ["runningApp"], ". Öppna ", ["requestedApp"], " själv för att fortsätta."],
   "be9c862bf6362cf6": "Ange hela sökvägen till en byggmapp med index.html.",
   "2fcf62b16083c240": "Det gick inte att spara valet av gränssnitt",
   "e65bbe9fcd576a10": "OK",
   "0d4569fb5cff90e0": "Söker efter en nyare version…",
-  "be924a534cb8ecc5": [
-    "Version ",
-    ["version"],
-    " är tillgänglig. Den kan innehålla en korrigering."
-  ],
+  "be924a534cb8ecc5": ["Version ", ["version"], " är tillgänglig. Den kan innehålla en korrigering."],
   "72dea87608e4858d": ["Uppdatera till ", ["version"]],
   "6c20f0e321c37953": ["Laddar ner ", ["version"], "."],
   "c94fd55a1205c79a": ["Laddar ner ", ["version"], " (", ["percent"], " %)."],
@@ -86,17 +72,7 @@
   "2a756fa33474e953": "Starta om",
   "ff98238d55935e08": "Sökningen efter uppdateringar misslyckades",
   "fd5639b545281ae6": "Kunde inte söka efter uppdateringar.",
-  "e370358afa225f8f": [
-    "Den här ",
-    ["build"],
-    "-versionen kan inte uppdatera sig själv från spåret ",
-    ["saved"],
-    ". Byt tillbaka uppdateringsspåret till ",
-    ["build"],
-    ", eller använd Granska bredvid Uppdateringsspår för att försöka byta till ",
-    ["saved"],
-    " igen."
-  ],
+  "e370358afa225f8f": ["Den här ", ["build"], "-versionen kan inte uppdatera sig själv från spåret ", ["saved"], ". Byt tillbaka uppdateringsspåret till ", ["build"], ", eller använd Granska bredvid Uppdateringsspår för att försöka byta till ", ["saved"], " igen."],
   "1f5f812f6dfbddce": "Ett okänt fel inträffade. Försök igen senare.",
   "21f3082feec7a4a3": "Uppdateringar är inte tillgängliga",
   "f50c240922fc42a6": "Automatiska uppdateringar är inte tillgängliga just nu.",
@@ -167,12 +143,7 @@
   "d89943cfd9dc60a0": "Ange rotadressen till en aktiv Praxis-utvecklingsserver på den här enheten, i ditt lokala nätverk eller i ditt tailnet.",
   "ca794c3f2b2df849": "Din organisations hanterade policy hindrade Praxis från att starta. Skicka informationen nedan till din IT-administratör.",
   "903eb94cf9975a04": "Den här versionen av Praxis stöder inte databasens migreringshistorik. Använd den version som senast skrev till databasen eller installera en kompatibel uppdatering.",
-  "520453abb3064015": [
-    "Version ",
-    ["version"],
-    ". Praxis försöker igen i bakgrunden. Loggar: ",
-    ["logDir"]
-  ],
+  "520453abb3064015": ["Version ", ["version"], ". Praxis försöker igen i bakgrunden. Loggar: ", ["logDir"]],
   "a3764196e03b52b2": "Praxis kunde inte starta",
   "a90a4b189fa19af4": "Praxis använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "2888d3877b1ef0f3": "Faller tillbaka på Windows-backend så att Praxis kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
@@ -182,26 +153,8 @@
     ["flag"],
     "` till varje kommando. Öppna sedan Praxis igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
-  "d6ab958bdfedfa01": [
-    "Praxis Codes bakgrundstjänst använder den här Praxis-hemkatalogen (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Stoppa den med `",
-    ["command"],
-    "` och öppna Praxis igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
-  ],
-  "6727ce86b9b645e8": [
-    "Praxis Codes bakgrundstjänst använder den här Praxis-hemkatalogen (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Stoppa den med `",
-    ["command"],
-    "` och öppna Praxis igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
-  ],
+  "d6ab958bdfedfa01": ["Praxis Codes bakgrundstjänst använder den här Praxis-hemkatalogen (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Stoppa den med `", ["command"], "` och öppna Praxis igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."],
+  "6727ce86b9b645e8": ["Praxis Codes bakgrundstjänst använder den här Praxis-hemkatalogen (PID ", ["pid"], ", port ", ["port"], "). Stoppa den med `", ["command"], "` och öppna Praxis igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."],
   "7f6890f4b42805f6": [
     "En annan Praxis-server (till exempel `t3 serve` eller en som startats över SSH) använder den här Praxis-hemkatalogen (PID ",
     ["pid"],
@@ -225,22 +178,14 @@
   "4de2838f7bc3874f": "macOS har blockerat Praxis från att använda din kamera",
   "4adbd5ad36a0feab": "Praxis kunde inte spara det här godkännandet, så sidan förblir blockerad. Kontrollera att disken inte är full och att datamappen är skrivbar och försök sedan igen.",
   "82de18aeff2af296": "Tillåt Praxis i Systeminställningar › Integritet och säkerhet och starta sedan om Praxis.",
-  "92254e5f903f9fb6": [
-    ["appName"],
-    " ",
-    ["version"],
-    " is currently the newest version available."
-  ],
+  "92254e5f903f9fb6": [["appName"], " ", ["version"], " is currently the newest version available."],
   "230f9f5c34363742": ["A new version of ", ["appName"], " is available."],
   "b4e22d0d92679803": ["You're running ", ["appName"], " ", ["version"], "."],
   "c51760e2290d7f04": ["A new version of ", ["appName"], " is already downloading."],
   "93a39494d5d371fc": [["appName"], " ", ["version"], " is already downloading."],
   "74f47fb1cc69e54b": ["A new version of ", ["appName"], " is ready to install."],
   "81ebc27c4e7ed076": [["appName"], " ", ["version"], " is ready to install."],
-  "bf9b1af0f57128a6": [
-    ["appName"],
-    " will restart to install it. Any running tasks will be interrupted."
-  ],
+  "bf9b1af0f57128a6": [["appName"], " will restart to install it. Any running tasks will be interrupted."],
   "8ad8776fe9029c35": "Praxis läser in gränssnittet vid start. Du kan byta tillbaka när som helst via Visa.",
   "e0c9d02154d4a745": "Använd på egen risk. Praxis tillhandahålls utan garanti.",
   "4caaafb5bd6e5556": "Juridisk information",

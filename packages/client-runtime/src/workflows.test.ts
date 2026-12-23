@@ -14,7 +14,6 @@ import {
   buildWorkflowFeed,
   buildWorkflowTimeline,
   defaultWorkflowListTab,
-  defaultWorkflowRunId,
   groupWorkflowRuns,
   readWorkflowQuestion,
   workflowAgentSummary,
@@ -30,7 +29,6 @@ import {
   workflowRunState,
   workflowOneLine,
   workflowSaidStart,
-  workflowTriggerLine,
   workflowRunsAboutIssue,
   workflowRunsAboutPullRequest,
 } from "./workflows.ts";
@@ -115,15 +113,15 @@ describe("groupWorkflowRuns", () => {
     expect(
       groups.workflows.map((section) => [
         section.name,
-        workflowTriggerLine(section),
+        section.neverRan,
         [...section.active, ...section.finished].map((node) => node.run.runId),
       ]),
     ).toEqual([
       // What is under way comes first, then what has run, then what only exists.
-      ["release", "Starts on webhook tags", ["busy", "done"]],
-      ["old", "No longer registered on this server", ["orphan"]],
-      ["check", "Runs as part of other workflows", []],
-      ["report", "Starts on daily at 09:00", []],
+      ["release", false, ["busy", "done"]],
+      ["old", false, ["orphan"]],
+      ["check", false, []],
+      ["report", true, []],
     ]);
     expect(allWorkflowRunNodes(groups).map((node) => node.run.runId)).toEqual([
       "parent",
@@ -133,8 +131,6 @@ describe("groupWorkflowRuns", () => {
       "done",
       "orphan",
     ]);
-    // Opening the page lands on the first thing to act on, not on its untroubled parent.
-    expect(defaultWorkflowRunId(groups)).toBe("child");
   });
 });
 

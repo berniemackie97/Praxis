@@ -5,6 +5,7 @@ import {
   EventId,
   MessageId,
   ProjectId,
+  type ProjectKind,
   ProviderDriverKind,
   ProviderInstanceId,
   type RuntimeMode,
@@ -41,8 +42,10 @@ import {
 } from "../workspace/TaskFolders.testkit.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
+import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProjectStore from "./ProjectStore.ts";
+import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as ThreadLaunch from "./ThreadLaunchService.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
@@ -65,17 +68,26 @@ const codexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
 
 interface LaunchFixtureOptions {
   readonly workspaceRoot: string;
+  readonly projectKind?: ProjectKind;
   readonly runSetup?: ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"]["runForThread"];
   readonly taskFolders?: Layer.Layer<TaskFolders.TaskFolders>;
   readonly generateBranchName?: TextGeneration.TextGeneration["Service"]["generateBranchName"];
   readonly serverSettings?: Parameters<typeof ServerSettings.layerTest>[0];
+  readonly failReleaseRun?: (
+    command: Extract<
+      Parameters<ThreadManagement.ThreadManagementService["Service"]["dispatch"]>[0],
+      { readonly type: "prepared-run.release" }
+    >,
+  ) => Orchestrator.OrchestratorV2Error;
 }
 
 const makeLaunchFixture = (options: LaunchFixtureOptions) => {
+  const projectKind = options.projectKind ?? "repository";
   const project = {
     id: projectId,
     title: "Project",
     workspaceRoot: options.workspaceRoot,
+    kind: projectKind,
     repositoryIdentity: null,
     faviconPath: null,
     defaultModelSelection: modelSelection,
@@ -108,6 +120,7 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
           projectId: project.id,
           title: project.title,
           workspaceRoot: project.workspaceRoot,
+          kind: project.kind,
           defaultModelSelection: project.defaultModelSelection,
           scripts: project.scripts,
           createdAt: project.createdAt,
@@ -174,6 +187,22 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
       ),
     ),
     layerSeedProject,
+    ...(options.failReleaseRun === undefined
+      ? []
+      : [
+          Layer.effect(
+            ThreadManagement.ThreadManagementService,
+            Effect.map(ThreadManagement.ThreadManagementService, (service) =>
+              ThreadManagement.ThreadManagementService.of({
+                ...service,
+                dispatch: (command) =>
+                  command.type === "prepared-run.release"
+                    ? Effect.fail(options.failReleaseRun!(command))
+                    : service.dispatch(command),
+              }),
+            ),
+          ),
+        ]),
     AgentProfileService.layer.pipe(Layer.provide(AgentProfileStore.layer)),
   ).pipe(Layer.provideMerge(base));
   const layerLaunch = Layer.fresh(ThreadLaunch.layer).pipe(Layer.provideMerge(overrides));
@@ -1451,4 +1480,54 @@ it.live(
         }).pipe(Effect.provide(layerTaskFolders));
       }),
     ),
+);
+
+it.live(
+  "reports the restricted-workspace policy refusal instead of a generic prepared-run.release error",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const personalDir = yield* fs.makeTempDirectoryScoped({ prefix: "launch-personal-" });
+      const fixture = makeLaunchFixture({
+        workspaceRoot: personalDir,
+        projectKind: "personal",
+        failReleaseRun: (command) =>
+          new Orchestrator.OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: new RuntimePolicy.RuntimePolicyCapabilityUnsupportedError({
+              threadId: command.threadId,
+              projectId,
+              projectKind: "personal",
+              driver: ProviderDriverKind.make("codex"),
+              providerInstanceId: modelSelection.instanceId,
+            }),
+          }),
+      });
+      yield* Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const launched = yield* launches.launch(
+          launchInput({
+            command: "command:launch:personal-refused",
+            thread: "thread:launch:personal-refused",
+            message: "Hello personal",
+            workspace: { type: "root" },
+          }),
+        );
+        const settled = yield* preparationSettled(launched.threadId);
+        assert.equal(settled.runs[0]?.status, "failed");
+        const errorItem = settled.turnItems.find((item) => item.type === "error");
+        assert.isDefined(errorItem);
+        if (errorItem?.type === "error") {
+          assert.include(
+            errorItem.failure.message,
+            "cannot enforce personal workspace capability restrictions",
+          );
+          assert.notInclude(
+            errorItem.failure.message,
+            "Failed to dispatch orchestration command prepared-run.release",
+          );
+        }
+      }).pipe(Effect.provide(fixture.layer));
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

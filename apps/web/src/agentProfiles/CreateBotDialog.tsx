@@ -112,7 +112,7 @@ function CreateBotDialog({
   const { create, update, error, profiles } = useAgentProfiles(environmentId);
   const openChat = useOpenBotChat();
   const projects = useProjects().filter(
-    (p) => p.environmentId === environmentId && p.archivedAt == null,
+    (p) => p.environmentId === environmentId && p.archivedAt == null && p.kind !== "personal",
   );
   const [projectId, setProjectId] = useState(request.projectId);
   const [pickedChatId, setChatId] = useState(request.projectId);

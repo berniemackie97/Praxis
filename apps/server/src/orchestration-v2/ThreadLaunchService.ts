@@ -87,6 +87,7 @@ import * as EventSink from "./EventSink.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as Orchestrator from "./Orchestrator.ts";
+import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
@@ -371,6 +372,10 @@ const isThreadLaunchError = Schema.is(ThreadLaunchError);
 function failureDetail(error: unknown): string {
   if (isThreadLaunchError(error)) {
     const cause = error.cause;
+    if (error.operation === "release-run") {
+      const reason = userFacingDispatchErrorMessage(cause);
+      if (reason) return reason;
+    }
     const detail = cause instanceof Error ? cause.message : String(cause);
     return `Workspace preparation failed during ${error.operation.replaceAll("-", " ")}: ${detail}`;
   }
@@ -1703,7 +1708,7 @@ const make = Effect.gen(function* () {
                 parentProfileId: callerStored.id,
                 requestedProfileId: input.agentProfileId ?? callerStored.id,
                 reason: "project-scope",
-                detail: `Agent profile ${callerStored.id} is not assigned to project ${input.projectId}, so it cannot launch a thread there.`,
+                detail: `Bot ${callerStored.id} is not assigned to project ${input.projectId}, so it cannot launch a thread there.`,
               }),
             );
           }

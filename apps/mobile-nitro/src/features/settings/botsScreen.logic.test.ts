@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { botChatThread, newBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { teamRoster, groupAncestors } from "@t3tools/client-runtime/state/bot-conversations";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   AgentProfileId,
@@ -8,20 +9,19 @@ import {
   ProviderInstanceId,
   ThreadId,
   type AgentProfileSummary,
+  type BotGroup,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
 import { m } from "../../i18n/messages.ts";
-import { botRowPresentation, visibleEnvironmentBots } from "./botsScreen.logic.ts";
+import { botRowPresentation, groupSummarySubtitle } from "./botsScreen.logic.ts";
 
 const envId = EnvironmentId.make("env:laptop");
 const projectA = ProjectId.make("project:a");
-const projectB = ProjectId.make("project:b");
 const iris = AgentProfileId.make("profile:iris");
-const moss = AgentProfileId.make("profile:moss");
+const nova = AgentProfileId.make("profile:nova");
 const helper = AgentProfileId.make("profile:helper");
-const archived = AgentProfileId.make("profile:archived");
 const now = DateTime.makeUnsafe("2026-02-01T00:00:00.000Z");
 
 const summary = (
@@ -43,41 +43,6 @@ const summary = (
 });
 
 describe("Nitro BotsScreen logic", () => {
-  it("groups active root bots by project with unassigned first, excluding archived and helper bots", () => {
-    const { groups } = visibleEnvironmentBots(
-      [
-        summary(iris, "Iris", { projectIds: [projectB] }),
-        summary(moss, "Moss", { projectIds: [projectA, projectB] }),
-        summary(helper, "Helper", { depth: 1, parentProfileId: moss }),
-        summary(archived, "Old", { archivedAt: now }),
-      ],
-      [
-        { id: projectA, name: "Alpha" },
-        { id: projectB, name: "Beta" },
-      ],
-    );
-
-    expect(groups.map((group) => group.projectId)).toEqual([projectA, projectB]);
-    expect(groups[0]?.bots.map((bot) => bot.id)).toEqual([moss]);
-    // A bot in two projects appears in each group: membership is not a single home.
-    expect(groups[1]?.bots.map((bot) => bot.id)).toEqual([iris, moss]);
-  });
-
-  it("puts unassigned bots first and sorts preferred orchestrators first", () => {
-    const { groups } = visibleEnvironmentBots(
-      [
-        summary(iris, "Iris", { projectIds: [projectA], orchestration: "never" }),
-        summary(moss, "Moss"),
-        summary(helper, "Helper", { orchestration: "preferred" }),
-      ],
-      [{ id: projectA, name: "Alpha" }],
-    );
-
-    expect(groups[0]?.projectId).toBeNull();
-    expect(groups[0]?.bots.map((bot) => bot.id)).toEqual([helper, moss]);
-    expect(groups[1]?.bots.map((bot) => bot.id)).toEqual([iris]);
-  });
-
   it("formats helper counts with singular/plural and invites starting a conversation when idle", () => {
     const bot = summary(iris, "Iris");
     const oneHelper = [bot, summary(helper, "Helper", { depth: 1, parentProfileId: iris })];
@@ -151,5 +116,26 @@ describe("Nitro BotsScreen logic", () => {
     expect(botChatThread({ ...identity, threads: [existing] })).toBeNull();
     const chat = presentThreadShell(envId, { ...shell, id: newBotChatThreadId("iris") });
     expect(botChatThread({ ...identity, threads: [existing, chat] })).toBe(chat);
+  });
+
+  it("rolls up subtree bot counts, builds ancestor chains, and formats team summaries", () => {
+    const groups: BotGroup[] = [
+      { id: "eng", name: "Engineering", parentId: null, botIds: [], tiers: [] },
+      {
+        id: "mobile",
+        name: "Mobile",
+        parentId: "eng",
+        botIds: [iris],
+        tiers: [{ id: "leads", name: "Leads", botIds: [nova] }],
+      },
+    ];
+    const bots = [summary(iris, "Iris"), summary(nova, "Nova")];
+    const roster = teamRoster(groups, bots);
+    const totals = roster.totals;
+    expect(totals.get("eng")).toBe(2);
+    expect(totals.get("mobile")).toBe(2);
+    expect(groupAncestors(groups, "mobile").map((group) => group.id)).toEqual(["eng", "mobile"]);
+    expect(groupSummarySubtitle(1, 2, m)).toBe("1 subgroup · 2 tiers");
+    expect(groupSummarySubtitle(0, 0, m)).toBeUndefined();
   });
 });

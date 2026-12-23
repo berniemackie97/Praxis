@@ -1,4 +1,5 @@
 import {
+  clampedPositiveInt,
   WorktreeMcpFailure,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
@@ -68,7 +69,7 @@ const WorktreeListTool = Tool.make("t3_worktree_list", {
     threadId: Schema.optional(ThreadId),
     query: VcsListRefsInput.fields.query,
     cursor: VcsListRefsInput.fields.cursor,
-    limit: VcsListRefsInput.fields.limit,
+    limit: Schema.optional(clampedPositiveInt(200)).annotate({ description: "Max 200." }),
     refKind: VcsListRefsInput.fields.refKind,
     includeMatchingRemoteRefs: VcsListRefsInput.fields.includeMatchingRemoteRefs,
   }),

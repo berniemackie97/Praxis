@@ -539,8 +539,11 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.isTrue(whileOff.some((tool) => tool.name === "t3_thread_organize"));
       assert.deepEqual(
         whileOff
-          .filter((tool) =>
-            /group/i.test(JSON.stringify([tool.name, tool.description, tool.inputSchema])),
+          .filter(
+            (tool) =>
+              // Bot teams are groups of bots, not of threads.
+              !tool.name.startsWith("bot_") &&
+              /group/i.test(JSON.stringify([tool.name, tool.description, tool.inputSchema])),
           )
           .map((tool) => tool.name),
         [],

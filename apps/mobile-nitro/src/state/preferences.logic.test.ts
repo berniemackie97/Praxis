@@ -10,6 +10,10 @@ import {
 
 describe("decodePreferences", () => {
   it("defaults a missing or unreadable file", () => {
+    expect(decodePreferences(undefined)).toMatchObject({
+      lightThemeId: "praxis",
+      darkThemeId: "praxis",
+    });
     expect(DEFAULT_PREFERENCES.streamingHapticsEnabled).toBe(false);
     expect(DEFAULT_PREFERENCES.resizeImageAttachments).toBe(true);
     expect(decodePreferences(undefined)).toEqual(DEFAULT_PREFERENCES);

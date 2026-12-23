@@ -4,6 +4,8 @@ import {
   isListedThreadLineage,
   type AgentOrchestrationHint,
   type AgentProfile,
+  type BotGroup,
+  type BotTier,
   type AgentProfileId,
   type AgentProfileSummary,
   type AgentProfilesCreateInput,
@@ -14,11 +16,15 @@ import {
   type ScopedProjectRef,
   type ProjectId,
 } from "@t3tools/contracts";
+import { moveBots, removeGroup, saveGroup, teamChildren, teamTree } from "@t3tools/shared/botTeams";
 import { msg } from "gt-i18n";
 
+import { rankBots } from "./botCallIns.ts";
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 import { isScratchProject } from "./projects.ts";
 import { resolveThreadListStatus } from "./threadStatus.ts";
+
+export { moveBots, removeGroup, saveGroup, teamTree };
 
 /**
  * The sidebar's bot rows. A bot's conversation is derived, never stored: the newest listed thread
@@ -42,6 +48,202 @@ export function sidebarBots(
   return profiles
     .filter((profile) => profile.depth === 0 && profile.archivedAt == null)
     .sort(compareBotsForList);
+}
+
+export function parentChoices(groups: readonly BotGroup[], id: string) {
+  const excluded = new Set([id]);
+  return teamTree(groups).filter(({ group }) => {
+    if (group.parentId !== null && excluded.has(group.parentId)) excluded.add(group.id);
+    return !excluded.has(group.id);
+  });
+}
+
+export function groupDraft(groups: readonly BotGroup[], draft: BotGroup) {
+  const name = draft.name.trim();
+  const tiers = draft.tiers.map((t) => ({ ...t, name: t.name.trim() }));
+  const names = tiers.map((t) => t.name.toLowerCase()).filter(Boolean);
+  const conflict =
+    groups.some(
+      (g) =>
+        g.id !== draft.id &&
+        g.parentId === draft.parentId &&
+        g.name.toLowerCase() === name.toLowerCase(),
+    ) || new Set(names).size !== names.length;
+  const valid = !!name && names.length === tiers.length && !conflict;
+  return { group: { ...draft, name, tiers }, valid, conflict };
+}
+
+export function removeTier(group: BotGroup, id: string): BotGroup {
+  const tier = group.tiers.find((t) => t.id === id);
+  return tier
+    ? {
+        ...group,
+        tiers: group.tiers.filter((t) => t.id !== id),
+        botIds: [...group.botIds, ...tier.botIds],
+      }
+    : group;
+}
+
+export function reorderTier(group: BotGroup, id: string, direction: 1 | -1): BotGroup {
+  const tiers = [...group.tiers];
+  const index = tiers.findIndex((t) => t.id === id);
+  if (index < 0 || !tiers[index + direction]) return group;
+  tiers.splice(index + direction, 0, ...tiers.splice(index, 1));
+  return { ...group, tiers };
+}
+
+export function teamRoster(groups: readonly BotGroup[], bots: readonly AgentProfileSummary[]) {
+  const membership = new Map<
+    AgentProfileId,
+    { group: BotGroup; tier: BotTier | null; path: string }
+  >();
+  const children = teamChildren(groups);
+  const tree = teamTree(groups, children);
+  for (const { group, path } of tree) {
+    for (const id of group.botIds) membership.set(id, { group, tier: null, path });
+    for (const tier of group.tiers)
+      for (const id of tier.botIds)
+        membership.set(id, { group, tier, path: path + " / " + tier.name });
+  }
+  const counts = new Map<string | null, number>();
+  for (const bot of bots) {
+    const id = membership.get(bot.id)?.group.id ?? null;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  const totals = new Map(counts);
+  for (const { group } of [...tree].reverse()) {
+    if (group.parentId !== null)
+      totals.set(group.parentId, (totals.get(group.parentId) ?? 0) + (totals.get(group.id) ?? 0));
+  }
+  return { tree, membership, counts, totals, children };
+}
+
+export function teamPicker(
+  groups: readonly BotGroup[],
+  profiles: readonly AgentProfileSummary[],
+  filter: string | null,
+  query: string,
+) {
+  const { membership, tree, totals, counts } = teamRoster(groups, profiles);
+  const teamChips = tree.filter(({ group }) => (totals.get(group.id) ?? 0) > 0);
+  const ungrouped = counts.get(null) ?? 0;
+  const activeFilter =
+    teamChips.length && (filter === "" ? ungrouped : totals.get(filter)) ? filter : null;
+  const included = new Set([activeFilter]);
+  if (activeFilter) {
+    for (const { group } of teamChips) {
+      if (included.has(group.parentId)) included.add(group.id);
+    }
+  }
+  const scoped =
+    activeFilter === null
+      ? profiles
+      : profiles.filter((bot) => included.has(membership.get(bot.id)?.group.id ?? ""));
+  return {
+    teamChips,
+    activeFilter,
+    ungrouped,
+    membership,
+    matches: rankBots(scoped, query, membership).map(({ profile }) => profile),
+  };
+}
+
+export function groupAncestors(groups: readonly BotGroup[], groupId: string): BotGroup[] {
+  const byId = new Map(groups.map((group) => [group.id, group]));
+  const chain: BotGroup[] = [];
+  const seen = new Set<string>();
+  let current = byId.get(groupId);
+  while (current !== undefined && !seen.has(current.id)) {
+    seen.add(current.id);
+    chain.push(current);
+    current = current.parentId === null ? undefined : byId.get(current.parentId);
+  }
+  return chain.reverse();
+}
+
+export function teamMatches(
+  roster: ReturnType<typeof teamRoster>,
+  roots: readonly AgentProfileSummary[],
+  query: string,
+) {
+  const matchingTeams = query
+    ? roster.tree.filter(
+        ({ path, group }) =>
+          path.toLowerCase().includes(query) ||
+          group.tiers.some((t) => t.name.toLowerCase().includes(query)),
+      )
+    : [];
+  const matchingBots = query
+    ? roots.filter((bot) => matchesBot(bot, roster.membership.get(bot.id)?.path, query))
+    : roots;
+  const ungroupedBots = roots.filter((bot) => !roster.membership.has(bot.id));
+  return { matchingTeams, matchingBots, ungroupedBots };
+}
+
+function matchesBot(bot: AgentProfileSummary, path: string | undefined, query: string) {
+  return [bot.name, bot.description, path].some((v) => v?.toLowerCase().includes(query));
+}
+
+export function groupPage(
+  group: BotGroup,
+  byId: ReadonlyMap<AgentProfileId, AgentProfileSummary>,
+  limit: number,
+) {
+  const members = (ids: readonly AgentProfileId[]) =>
+    ids.map((id) => byId.get(id)).filter((bot) => bot !== undefined);
+  let totalGroupBots = 0;
+  const tierEntries = group.tiers.map((tier) => {
+    const bots = members(tier.botIds);
+    const shown = bots.slice(0, Math.max(0, limit - totalGroupBots));
+    totalGroupBots += bots.length;
+    return { tier, bots, shown };
+  });
+  const peerBots = members(group.botIds);
+  const shownPeers = peerBots.slice(0, Math.max(0, limit - totalGroupBots));
+  return { peerBots, tierEntries, shownPeers, totalGroupBots: totalGroupBots + peerBots.length };
+}
+
+export function teamView(
+  groups: readonly BotGroup[],
+  bots: readonly AgentProfileSummary[],
+  active: string | null,
+  query: string,
+) {
+  const { tree, membership, counts, totals } = teamRoster(groups, bots);
+  const current = tree.find((row) => row.group.id === active);
+  const group = current?.group;
+  const scope = group?.id ?? (active === "" ? "" : null);
+  const search = query.trim().toLowerCase();
+  const tiered = group && group.tiers.length > 0 && !search;
+  const buckets = new Map<string | null, AgentProfileSummary[]>();
+  let count = 0;
+  for (const bot of bots) {
+    const place = membership.get(bot.id);
+    if (
+      search
+        ? !matchesBot(bot, place?.path, search)
+        : scope !== null && (place?.group.id ?? "") !== scope
+    )
+      continue;
+    const id = tiered ? (place?.tier?.id ?? null) : null;
+    const bucket = buckets.get(id) ?? [];
+    bucket.push(bot);
+    buckets.set(id, bucket);
+    count++;
+  }
+  return {
+    membership,
+    tree,
+    counts,
+    totals,
+    current,
+    group,
+    search,
+    scope,
+    tiered,
+    buckets,
+    count,
+  };
 }
 
 /** Bots in one project group; `projectId` null is the unassigned (global) group. */
@@ -110,26 +312,6 @@ function isConversationThread(thread: EnvironmentThreadShell, scope: BotProjectS
 /** Newest first: last activity, then creation, then id so equal rows are stable. */
 function conversationOrder(thread: EnvironmentThreadShell): string {
   return `${thread.updatedAt}\u0000${thread.createdAt}\u0000${thread.id}`;
-}
-
-/**
- * The older-settled scope that finds one bot's conversation when the loaded shell list has left
- * it out: the bot's own threads, in one environment, across every project unless scoped.
- */
-export function botConversationScope(input: {
-  readonly environmentId: EnvironmentId;
-  readonly profileId: AgentProfileId;
-  readonly projectIds?: ReadonlySet<ProjectId> | undefined;
-}): {
-  readonly environmentId: EnvironmentId;
-  readonly projectIds: ReadonlyArray<ProjectId> | null;
-  readonly agentProfileId: AgentProfileId;
-} {
-  return {
-    environmentId: input.environmentId,
-    projectIds: input.projectIds === undefined ? null : [...input.projectIds].sort(),
-    agentProfileId: input.profileId,
-  };
 }
 
 /** The bot's current conversation in scope, or null when it has none there. */
@@ -449,16 +631,21 @@ export function botDefaultProjectRef(
   environmentId: EnvironmentId | null,
   preferred: ScopedProjectRef | null,
   scope: readonly ScopedProjectRef[],
-  projects: readonly Pick<EnvironmentProject, "id" | "environmentId" | "archivedAt">[],
+  projects: readonly Pick<EnvironmentProject, "id" | "environmentId" | "archivedAt" | "kind">[],
 ): ScopedProjectRef | null {
   if (environmentId === null) return null;
   const active = projects
-    .filter((project) => project.environmentId === environmentId && project.archivedAt == null)
+    .filter(
+      (project) =>
+        project.environmentId === environmentId &&
+        project.archivedAt == null &&
+        project.kind !== "personal",
+    )
     .map((project) => project.id);
   const scoped = scope
     .filter((ref) => ref.environmentId === environmentId && active.includes(ref.projectId))
     .map((ref) => ref.projectId);
-  const allowed = scoped.length > 0 ? scoped : active;
+  const allowed = scope.length > 0 ? scoped : active;
   const projectId =
     preferred?.environmentId === environmentId && allowed.includes(preferred.projectId)
       ? preferred.projectId
@@ -475,7 +662,7 @@ export function botDefaultProjectRef(
 export function botLaunchProjectId(input: {
   readonly environmentId: EnvironmentId;
   readonly projects: ReadonlyArray<
-    Pick<EnvironmentProject, "environmentId" | "id" | "workspaceRoot"> &
+    Pick<EnvironmentProject, "environmentId" | "id" | "workspaceRoot" | "kind"> &
       Partial<Pick<EnvironmentProject, "archivedAt">>
   >;
   readonly threads: ReadonlyArray<
@@ -493,6 +680,7 @@ export function botLaunchProjectId(input: {
     (project) =>
       project.environmentId === input.environmentId &&
       project.archivedAt == null &&
+      (project.kind !== "personal" || eligible !== null) &&
       (eligible === null || eligible.has(project.id)),
   );
   if (envProjects.length === 0) return null;

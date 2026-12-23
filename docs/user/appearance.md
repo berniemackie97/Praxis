@@ -1,6 +1,6 @@
 # Appearance and themes
 
-Customize T3 Code's theme, light/dark appearance, math rendering, motion, and custom CSS. Appearance settings are saved per device or browser.
+Praxis follows your system’s light or dark appearance until you choose a mode. The **Praxis** theme pairs a cool light palette with a charcoal dark palette. Choose **Classic** in **Settings → Appearance** for the original neutral colors. Each device or browser remembers your choice.
 
 ## Switch themes and appearance
 

@@ -17,6 +17,7 @@ import {
   AgentProfileArchivedError,
   AgentProfileNotFoundError,
   AgentProfileSpawnDeniedError,
+  agentModelPin,
   OWNER_AGENT_SPAWN_POLICY,
 } from "@t3tools/contracts";
 import type { Tool } from "effect/ai";
@@ -709,9 +710,7 @@ const launchesThread = McpToolAccess.startsThreads(
                 runtimeMode: caller.runtimeMode,
                 // A profiled caller's thread carries its narrowed budget, model pin and tools.
                 spawnPolicy: callerProfile?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY,
-                ...(callerProfile?.modelPreference === undefined
-                  ? {}
-                  : { modelPreference: callerProfile.modelPreference }),
+                ...agentModelPin(callerProfile),
                 ...(callerProfile?.toolAccess === undefined
                   ? {}
                   : { toolAccess: callerProfile.toolAccess }),

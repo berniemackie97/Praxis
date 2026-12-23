@@ -424,7 +424,12 @@ export function BotCreateForm(props: {
   const profiles = agentProfileSummariesOf(liveProfiles);
   const allProjects = useProjects();
   const projects = allProjects
-    .filter((project) => project.environmentId === environmentId && project.archivedAt == null)
+    .filter(
+      (project) =>
+        project.environmentId === environmentId &&
+        project.archivedAt == null &&
+        project.kind !== "personal",
+    )
     .sort((left, right) => left.title.localeCompare(right.title));
   const threads = useThreadShells();
   const serverConfigs = useServerConfigs();

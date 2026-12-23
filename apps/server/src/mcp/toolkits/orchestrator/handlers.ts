@@ -41,18 +41,18 @@ const handlers = {
       return yield* service.delegateTask(scope, input);
     }),
   ),
-  bot_create: McpToolAccess.actsAsCaller((input) =>
+  bot_save: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-      return yield* service.botCreate(scope, input);
+      return yield* service.botSave(scope, input);
     }),
   ),
-  bot_set_look: McpToolAccess.actsAsCaller((input) =>
+  bot_organize: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-      return yield* service.botSetLook(scope, input);
+      return yield* service.botOrganize(scope, input);
     }),
   ),
   bot_list: McpToolAccess.readsAsCaller((input) =>

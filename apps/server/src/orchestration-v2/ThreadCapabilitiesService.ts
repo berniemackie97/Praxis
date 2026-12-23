@@ -95,7 +95,7 @@ export class ThreadCapabilitiesService extends Context.Service<
     readonly assertWorkspaceCapability: (
       cwd: string,
       capability: string,
-      options?: ThreadCapabilityContextOptions,
+      options?: ThreadCapabilityContextOptions & { readonly requireProject?: boolean },
     ) => Effect.Effect<void, ThreadCapabilityDeniedError>;
     readonly attachToThreadShell: (
       shell: OrchestrationV2ThreadShell,
@@ -311,6 +311,11 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
         // already scope-checked the caller; there is no restricted thread context to widen.
         // Deleted projects are in the list above precisely so their paths never land here.
         if (matched.length === 0) {
+          if (options?.requireProject)
+            return yield* new ThreadCapabilityDeniedError({
+              capability,
+              detail: "This folder does not belong to a registered project.",
+            });
           return;
         }
         for (const project of matched) {

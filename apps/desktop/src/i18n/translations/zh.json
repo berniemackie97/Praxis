@@ -1,20 +1,10 @@
 {
   "a296e790f9a214aa": ["切换到 ", ["requestedApp"], "？"],
-  "0ce4afa127b42905": [
-    "切换将关闭 ",
-    ["runningApp"],
-    "。本地终端中的命令将停止，正在运行的智能体可能会被中断。"
-  ],
+  "0ce4afa127b42905": ["切换将关闭 ", ["runningApp"], "。本地终端中的命令将停止，正在运行的智能体可能会被中断。"],
   "ca6445ddae9080f7": ["切换到 ", ["requestedApp"]],
   "a1f25b9eb19f653d": ["无法切换到 ", ["requestedApp"]],
   "e596d72661bcd5cc": "请确认该应用仍已安装，并且你有权限打开它。",
-  "bc6141a0927f0417": [
-    "此消息之后，",
-    ["runningApp"],
-    " 将关闭。请手动打开 ",
-    ["requestedApp"],
-    " 以继续。"
-  ],
+  "bc6141a0927f0417": ["此消息之后，", ["runningApp"], " 将关闭。请手动打开 ", ["requestedApp"], " 以继续。"],
   "be9c862bf6362cf6": "请输入包含 index.html 的构建目录的完整路径。",
   "2fcf62b16083c240": "无法保存前端偏好设置",
   "e65bbe9fcd576a10": "确定",
@@ -82,17 +72,7 @@
   "2a756fa33474e953": "重启",
   "ff98238d55935e08": "检查更新失败",
   "fd5639b545281ae6": "无法检查更新。",
-  "e370358afa225f8f": [
-    "此 ",
-    ["build"],
-    " 构建无法自行从 ",
-    ["saved"],
-    " 通道更新。请将更新通道切回 ",
-    ["build"],
-    "，或使用“更新通道”旁的“查看”重新尝试切换到 ",
-    ["saved"],
-    "。"
-  ],
+  "e370358afa225f8f": ["此 ", ["build"], " 构建无法自行从 ", ["saved"], " 通道更新。请将更新通道切回 ", ["build"], "，或使用“更新通道”旁的“查看”重新尝试切换到 ", ["saved"], "。"],
   "1f5f812f6dfbddce": "发生未知错误，请稍后重试。",
   "21f3082feec7a4a3": "更新不可用",
   "f50c240922fc42a6": "目前无法自动更新。",
@@ -173,26 +153,8 @@
     ["flag"],
     "`。然后重新打开 Praxis。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。"
   ],
-  "d6ab958bdfedfa01": [
-    "Praxis 后台服务正在使用此 Praxis 主目录（PID ",
-    ["pid"],
-    "，端口 ",
-    ["port"],
-    "，版本 ",
-    ["version"],
-    "）。请使用 `",
-    ["command"],
-    "` 停止它，然后重新打开 Praxis。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
-  ],
-  "6727ce86b9b645e8": [
-    "Praxis 后台服务正在使用此 Praxis 主目录（PID ",
-    ["pid"],
-    "，端口 ",
-    ["port"],
-    "）。请使用 `",
-    ["command"],
-    "` 停止它，然后重新打开 Praxis。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
-  ],
+  "d6ab958bdfedfa01": ["Praxis 后台服务正在使用此 Praxis 主目录（PID ", ["pid"], "，端口 ", ["port"], "，版本 ", ["version"], "）。请使用 `", ["command"], "` 停止它，然后重新打开 Praxis。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"],
+  "6727ce86b9b645e8": ["Praxis 后台服务正在使用此 Praxis 主目录（PID ", ["pid"], "，端口 ", ["port"], "）。请使用 `", ["command"], "` 停止它，然后重新打开 Praxis。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"],
   "7f6890f4b42805f6": [
     "另一个 Praxis 服务器（例如 `t3 serve`，或通过 SSH 启动的服务器）正在使用此 Praxis 主目录（PID ",
     ["pid"],
@@ -216,22 +178,14 @@
   "4de2838f7bc3874f": "macOS 已阻止 Praxis 使用你的摄像头",
   "4adbd5ad36a0feab": "Praxis 无法保存此次批准，因此页面仍被阻止。请检查磁盘空间和数据目录的写入权限后重试。",
   "82de18aeff2af296": "请在“系统设置 › 隐私与安全性”中允许 Praxis，然后重新启动 Praxis。",
-  "92254e5f903f9fb6": [
-    ["appName"],
-    " ",
-    ["version"],
-    " is currently the newest version available."
-  ],
+  "92254e5f903f9fb6": [["appName"], " ", ["version"], " is currently the newest version available."],
   "230f9f5c34363742": ["A new version of ", ["appName"], " is available."],
   "b4e22d0d92679803": ["You're running ", ["appName"], " ", ["version"], "."],
   "c51760e2290d7f04": ["A new version of ", ["appName"], " is already downloading."],
   "93a39494d5d371fc": [["appName"], " ", ["version"], " is already downloading."],
   "74f47fb1cc69e54b": ["A new version of ", ["appName"], " is ready to install."],
   "81ebc27c4e7ed076": [["appName"], " ", ["version"], " is ready to install."],
-  "bf9b1af0f57128a6": [
-    ["appName"],
-    " will restart to install it. Any running tasks will be interrupted."
-  ],
+  "bf9b1af0f57128a6": [["appName"], " will restart to install it. Any running tasks will be interrupted."],
   "8ad8776fe9029c35": "Praxis 将在启动时加载此前端。你可以随时通过“视图”菜单切换回来。",
   "e0c9d02154d4a745": "使用风险自负。Praxis 不提供任何担保。",
   "4caaafb5bd6e5556": "法律信息",

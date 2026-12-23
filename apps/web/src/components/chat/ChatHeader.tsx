@@ -584,7 +584,7 @@ export const ChatHeader = memo(function ChatHeader({
               )}
             </SharedTooltipTrigger>
           )}
-          {renamingTitle === null && isRestrictedWorkspace ? (
+          {renamingTitle === null && isRestrictedWorkspace && activeProjectKind !== "personal" ? (
             <SharedTooltipTrigger
               render={
                 <Badge
@@ -595,7 +595,7 @@ export const ChatHeader = memo(function ChatHeader({
               }
               label={gt`Conversation and attachments enabled. Filesystem, terminal, Git, and computer use are disabled in this workspace.`}
             >
-              {activeProjectKind === "personal" ? gt`Personal` : gt`Conversation only`}
+              {gt`Conversation only`}
             </SharedTooltipTrigger>
           ) : null}
           {renamingTitle === null && activeThreadLinkOrigin ? (

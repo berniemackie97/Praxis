@@ -25,6 +25,7 @@ import * as Schema from "effect/Schema";
 import * as FileSystem from "effect/FileSystem";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
+import { advertiseAs } from "../../advertisedJsonSchema.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
 import * as ServerConfig from "../../../config.ts";
@@ -71,7 +72,7 @@ const PreviewStatusTool = Tool.make("preview_status", {
   .annotate(Tool.Idempotent, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
-// `url` already covers websites, so open only adds the dev-server target.
+// `url` already covers websites, so `target` is only for a dev server.
 const EnvironmentPortTarget = BrowserNavigationTarget.members[1];
 
 const PreviewOpenTool = browserTool(
@@ -79,7 +80,11 @@ const PreviewOpenTool = browserTool(
     description:
       "Open a preview tab in this thread and show it. For a dev server, pass `target` instead of `url`. `open=false` keeps it in the background. Reuses your current tab unless `tabId` or `reuseExistingTab=false` says otherwise. Parallel subagents in one session must each use `reuseExistingTab=false`, then their own returned `tabId`.",
     parameters: PreviewAutomationOpenInput.mapFields(
-      (fields) => ({ ...fields, target: Schema.optional(EnvironmentPortTarget) }),
+      (fields) => ({
+        ...fields,
+        show: fields.show.annotateKey({ advertised: false }),
+        target: Schema.optional(EnvironmentPortTarget),
+      }),
       { unsafePreserveChecks: true },
     ),
     success: PreviewAutomationStatus,
@@ -105,7 +110,13 @@ const PreviewNavigateTool = safeBrowserTool(
   Tool.make("preview_navigate", {
     description:
       "Navigate the chosen tab. Pass `url` for a website, or `target:{kind:'environment-port',port}` for a dev server. Exactly one of `url` and `target`.",
-    parameters: PreviewAutomationNavigateInput,
+    parameters: PreviewAutomationNavigateInput.mapFields(
+      (fields) => ({
+        ...fields,
+        target: Schema.optional(advertiseAs(EnvironmentPortTarget, BrowserNavigationTarget)),
+      }),
+      { unsafePreserveChecks: true },
+    ),
     success: PreviewAutomationStatus,
     failure: PreviewToolFailure,
     dependencies,
@@ -115,7 +126,7 @@ const PreviewNavigateTool = safeBrowserTool(
 const PreviewResizeTool = safeBrowserTool(
   Tool.make("preview_resize", {
     description:
-      "Resize the chosen tab: {mode:'fill'}, {mode:'freeform',width,height}, or {mode:'preset',preset,orientation}. Changes CSS size only, not the user agent.",
+      "Resize the chosen tab: {mode:'fill'}, {mode:'freeform',width,height} (240 to 3840), or {mode:'preset',preset,orientation}. Changes CSS size only, not the user agent.",
     parameters: PreviewAutomationResizeInput,
     success: Schema.Struct({ ...PreviewAutomationResizeResult.fields, ...presentationFields }),
     failure: PreviewToolFailure,

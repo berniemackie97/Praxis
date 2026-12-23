@@ -1,11 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
+import { botOrganizationOf } from "@t3tools/client-runtime/state/agent-profiles";
 import { botAppearance, type BotStarter } from "@t3tools/client-runtime/state/bot-appearance";
-import {
-  botCallInProfileIds,
-  matchComposerBotItems,
-} from "@t3tools/client-runtime/state/bot-call-ins";
+import { botCallInProfileIds } from "@t3tools/client-runtime/state/bot-call-ins";
 import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
-import { botLaunchProjectId, botRole } from "@t3tools/client-runtime/state/bot-conversations";
+import {
+  botLaunchProjectId,
+  botRole,
+  teamPicker,
+} from "@t3tools/client-runtime/state/bot-conversations";
 import { botRequestDraft } from "@t3tools/client-runtime/state/bot-reviews";
 import {
   BOT_CALL_IN_MAX,
@@ -23,9 +25,14 @@ import { Pressable, ScrollView, View } from "react-native";
 import { BotPortrait } from "../../components/BotPortrait";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { Chip } from "../../components/ui/Chip";
 import { Sheet } from "../../components/ui/Sheet";
 import { cn } from "../../lib/cn";
-import { agentProfilesUpdateCommand, useProjectBots } from "../../state/agentProfiles";
+import {
+  agentProfileAtoms,
+  agentProfilesUpdateCommand,
+  useProjectBots,
+} from "../../state/agentProfiles";
 import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
 import { getComposerDraftSnapshot } from "../../state/use-composer-drafts";
 import { insertBotDraft } from "../threads/insertBotDraft";
@@ -195,9 +202,12 @@ function Picker(props: {
   const { profiles, environmentId, invited, onOpen } = props;
   const gt = useGT();
   const detail = useBotDetail(props.runtimeMode);
+  const live = useAtomValue(agentProfileAtoms.profiles(environmentId));
+  const organization = botOrganizationOf(live);
   const canEdit = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
   const canCreate = useCanCreateBot(environmentId);
   const [query, setQuery] = useState("");
+  const [teamFilter, setTeamFilter] = useState<string | null>(null);
   const [exploring, setExploring] = useState(false);
 
   if (profiles.length === 0 || exploring) {
@@ -212,12 +222,15 @@ function Picker(props: {
     );
   }
 
-  const byId = new Map(profiles.map((profile) => [profile.id, profile]));
-  const matches = matchComposerBotItems({ profiles, query, limit: profiles.length }).flatMap(
-    (item) => byId.get(item.profileId) ?? [],
+  const { teamChips, activeFilter, ungrouped, membership, matches } = teamPicker(
+    organization?.groups ?? [],
+    profiles,
+    teamFilter,
+    query,
   );
   const bot = matches.find((profile) => profile.id === props.selected) ?? matches[0];
   const { role, about } = botRole(bot?.description);
+  const botTeamLabel = bot === undefined ? undefined : membership.get(bot.id)?.path;
   const inOwnChat = bot !== undefined && props.ownChatProfileId === bot.id;
   const hasProject = bot !== undefined && props.canTargetProject(bot);
   const create = canCreate ? (
@@ -314,6 +327,35 @@ function Picker(props: {
           onChangeText={setQuery}
         />
       ) : null}
+      {teamChips.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerClassName="gap-1.5"
+        >
+          <Chip
+            label={gt`All`}
+            selected={activeFilter === null}
+            onPress={() => setTeamFilter(null)}
+          />
+          {teamChips.map((entry) => (
+            <Chip
+              key={entry.group.id}
+              label={entry.depth > 0 ? entry.path : entry.group.name}
+              selected={activeFilter === entry.group.id}
+              onPress={() => setTeamFilter(entry.group.id)}
+            />
+          ))}
+          {ungrouped > 0 ? (
+            <Chip
+              label={gt`Ungrouped`}
+              selected={activeFilter === ""}
+              onPress={() => setTeamFilter("")}
+            />
+          ) : null}
+        </ScrollView>
+      ) : null}
       {bot === undefined ? (
         <Text className="py-10 text-center text-sm text-foreground-muted">
           <T>No matching bots</T>
@@ -367,6 +409,11 @@ function Picker(props: {
                 </View>
               )}
             </View>
+            {botTeamLabel === undefined ? null : (
+              <Text className="text-xs text-foreground-muted" numberOfLines={1}>
+                {botTeamLabel}
+              </Text>
+            )}
             {about === "" ? null : <Text className="text-sm text-foreground">{about}</Text>}
             <Text className="text-xs text-foreground-muted">{detail(bot)}</Text>
           </View>

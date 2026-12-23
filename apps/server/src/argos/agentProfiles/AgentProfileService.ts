@@ -16,7 +16,9 @@ import {
   AgentProfileStoreError,
   AgentProfilesCreateInput,
   AgentProfilesUpdateInput,
-  type AgentProfileSummary,
+  type BotOrganization,
+  type BotOrganizeError,
+  type AgentProfilesSubscribeResult,
   type AgentSpawnPolicy,
   agentProfileSummaryOf,
   agentSpawnRefusal,
@@ -33,12 +35,14 @@ import {
   sameModelSelection,
   type ThreadId,
 } from "@t3tools/contracts";
+import { teamStanding } from "@t3tools/shared/botTeams";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
@@ -142,11 +146,14 @@ export class AgentProfileService extends Context.Service<
       readonly includeArchived: boolean;
     }) => Effect.Effect<ReadonlyArray<AgentProfile>, AgentProfileStoreError>;
     /**
-     * Every profile list, live: the current summaries (archived included) first, then one
-     * snapshot after each change. Summaries, not full profiles: instructions stay on the bot's
+     * Every profile and the bot teams, live: the current summaries (archived included) first,
+     * then one snapshot after each change. Summaries, not full profiles: instructions stay on the bot's
      * own thread.
      */
-    readonly changes: Stream.Stream<ReadonlyArray<AgentProfileSummary>, AgentProfileStoreError>;
+    readonly changes: Stream.Stream<AgentProfilesSubscribeResult, AgentProfileStoreError>;
+    readonly organization: Effect.Effect<BotOrganization, AgentProfileStoreError>;
+    /** Replaces the bot teams. Refuses a stale revision and any invalid arrangement. */
+    readonly organize: (input: BotOrganization) => Effect.Effect<BotOrganization, BotOrganizeError>;
     readonly get: (
       profileId: AgentProfileId,
     ) => Effect.Effect<AgentProfile, AgentProfileNotFoundError | AgentProfileStoreError>;
@@ -187,6 +194,14 @@ export class AgentProfileService extends Context.Service<
       | AgentProfileSpawnDeniedError
       | AgentProfileStoreError
     >;
+    /**
+     * What `parent` holds over `requested`. A model pin does not reach the bots below the bot
+     * whose pin it is: they run on their own model. Every other limit applies.
+     */
+    readonly authorityOver: (input: {
+      readonly parent: AgentAuthority;
+      readonly requested: AgentProfile | undefined;
+    }) => Effect.Effect<AgentAuthority, AgentProfileStoreError>;
     /**
      * Refuses a message that names a bot its thread may not call in, before anything is sent.
      * `callerPolicy` is the thread's own spawn budget, absent when no bot runs there;
@@ -248,17 +263,23 @@ export class AgentProfileService extends Context.Service<
 const make = Effect.gen(function* () {
   const store = yield* AgentProfileStore.AgentProfileStore;
   const random = yield* SecureRandom.SecureRandom;
-  const changes = yield* PubSub.unbounded<ReadonlyArray<AgentProfileSummary>>();
+  const changes = yield* PubSub.unbounded<AgentProfilesSubscribeResult>();
+  // Reads and publishes as one step, so an older snapshot never lands after a newer one.
+  const announceSemaphore = yield* Semaphore.make(1);
 
   const newAuditEventId = Effect.map(random.uuidV4(), (id) => `agent-profile-event:${id}`);
 
-  const summaries = store
-    .list({ includeArchived: true })
-    .pipe(Effect.map((profiles) => profiles.map(agentProfileSummaryOf)));
+  const snapshot = Effect.all({
+    profiles: store
+      .list({ includeArchived: true })
+      .pipe(Effect.map((profiles) => profiles.map(agentProfileSummaryOf))),
+    organization: store.organization,
+  });
 
   // A subscriber that misses this still lists on its next mount; never fail the write for it.
-  const announce = summaries.pipe(
-    Effect.flatMap((profiles) => PubSub.publish(changes, profiles)),
+  const announce = snapshot.pipe(
+    Effect.flatMap((current) => PubSub.publish(changes, current)),
+    announceSemaphore.withPermits(1),
     Effect.asVoid,
     Effect.catchCause((cause) =>
       Effect.logWarning("agent-profile.change-not-published", { cause }),
@@ -289,6 +310,24 @@ const make = Effect.gen(function* () {
     }
   });
 
+  const authorityOver: AgentProfileService["Service"]["authorityOver"] = Effect.fn(
+    "AgentProfileService.authorityOver",
+  )(function* ({ parent, requested }) {
+    if (
+      parent.modelPinnedBy === undefined ||
+      parent.modelPreference === undefined ||
+      requested?.modelPreference === undefined
+    ) {
+      return parent;
+    }
+    const { groups } = yield* store.organization;
+    if (teamStanding(groups, parent.modelPinnedBy)?.relations.get(requested.id) !== "below") {
+      return parent;
+    }
+    const { modelPreference: _pin, modelPinnedBy: _owner, ...unpinned } = parent;
+    return unpinned;
+  });
+
   const denied = (
     parentProfileId: AgentProfileId,
     reason: AgentProfileSpawnDeniedError["reason"],
@@ -304,9 +343,9 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         // Subscribe before the snapshot, so a change between the two is queued, not lost.
         const subscription = yield* PubSub.subscribe(changes);
-        const initial = yield* summaries;
+        const initial = yield* snapshot;
         return Stream.concat(Stream.make(initial), Stream.fromSubscription(subscription));
-      }),
+      }).pipe(announceSemaphore.withPermits(1)),
     ),
 
     get: Effect.fn("AgentProfileService.get")(function* (profileId) {
@@ -318,6 +357,7 @@ const make = Effect.gen(function* () {
       const profile: AgentProfile = {
         id: AgentProfileId.make(`profile:${yield* random.uuidV4()}`),
         name: input.name,
+        ...(input.appearance === undefined ? {} : { appearance: input.appearance }),
         ...(input.description === undefined ? {} : { description: input.description }),
         instructions: input.instructions,
         ...(input.modelPreference === undefined ? {} : { modelPreference: input.modelPreference }),
@@ -406,6 +446,14 @@ const make = Effect.gen(function* () {
       return restored;
     }),
 
+    organization: store.organization,
+
+    organize: Effect.fn("AgentProfileService.organize")(function* (input) {
+      const organization = yield* store.organize(input);
+      yield* announce;
+      return organization;
+    }),
+
     resolve: Effect.fn("AgentProfileService.resolve")(function* (input) {
       const requested = input.profileId === undefined ? undefined : yield* mustGet(input.profileId);
       if (requested !== undefined && !isAgentProfileEligibleInProject(requested, input.projectId)) {
@@ -415,11 +463,12 @@ const make = Effect.gen(function* () {
           reason: "project-scope",
           detail:
             input.projectId === null
-              ? `Agent profile ${requested.id} is restricted to specific projects and cannot work in a thread without a project.`
-              : `Agent profile ${requested.id} is not assigned to project ${input.projectId}, so it cannot work in this thread.`,
+              ? `Bot ${requested.id} is restricted to specific projects and cannot work in a thread without a project.`
+              : `Bot ${requested.id} is not assigned to project ${input.projectId}, so it cannot work in this thread.`,
         });
       }
-      const resolution = resolveAgentProfile({ parent: input.parent, requested });
+      const parent = yield* authorityOver({ parent: input.parent, requested });
+      const resolution = resolveAgentProfile({ parent, requested });
       if (!resolution.ok) {
         // The pure table only refuses an archived profile.
         return yield* new AgentProfileArchivedError({
@@ -428,6 +477,8 @@ const make = Effect.gen(function* () {
       }
       return resolution;
     }),
+
+    authorityOver,
 
     assertCallable: Effect.fn("AgentProfileService.assertCallable")(function* (input) {
       const refusal =
@@ -445,8 +496,8 @@ const make = Effect.gen(function* () {
             reason: "project-scope",
             detail:
               input.projectId === null
-                ? `Agent profile ${profileId} is restricted to specific projects and cannot be called into a thread without a project.`
-                : `Agent profile ${profileId} is not assigned to project ${input.projectId}, so it cannot be called into this thread.`,
+                ? `Bot ${profileId} is restricted to specific projects and cannot be called into a thread without a project.`
+                : `Bot ${profileId} is not assigned to project ${input.projectId}, so it cannot be called into this thread.`,
           });
         }
       }
@@ -487,8 +538,8 @@ const make = Effect.gen(function* () {
                 parentProfileId,
                 "project-scope",
                 callerProjectId === null
-                  ? `Agent profile ${parentProfileId} is restricted to specific projects and cannot create bots from a thread without a project.`
-                  : `Agent profile ${parentProfileId} is not assigned to project ${callerProjectId}, so it cannot create bots from this thread.`,
+                  ? `Bot ${parentProfileId} is restricted to specific projects and cannot create bots from a thread without a project.`
+                  : `Bot ${parentProfileId} is not assigned to project ${callerProjectId}, so it cannot create bots from this thread.`,
               );
             }
             const parent = withinCallerAuthority(storedParent, callerAuthority);
@@ -507,21 +558,21 @@ const make = Effect.gen(function* () {
               return yield* denied(
                 parentProfileId,
                 "ancestor-archived",
-                `Agent profile ${archivedAncestor.id} above ${parentProfileId} is archived, so this bot may not create more bots.`,
+                `Bot ${archivedAncestor.id} above ${parentProfileId} is archived, so this bot may not create more bots.`,
               );
             }
             if (parent.depth >= AGENT_PROFILE_MAX_CHILD_DEPTH) {
               return yield* denied(
                 parentProfileId,
                 "depth-limit",
-                `Agent profile ${parentProfileId} is already the deepest allowed bot.`,
+                `Bot ${parentProfileId} is already the deepest allowed bot.`,
               );
             }
             if (liveChildren >= parent.spawnPolicy.maxChildren) {
               return yield* denied(
                 parentProfileId,
                 "child-limit",
-                `Agent profile ${parentProfileId} has ${liveChildren} live children, its maximum.`,
+                `Bot ${parentProfileId} has ${liveChildren} live children, its maximum.`,
               );
             }
             const spawnPolicy =
@@ -551,7 +602,7 @@ const make = Effect.gen(function* () {
               return yield* denied(
                 parentProfileId,
                 "model-not-allowed",
-                `Agent profile ${parentProfileId} is pinned to ${parent.modelPreference.model}; a child may inherit it but not pick another.`,
+                `Bot ${parentProfileId} is pinned to ${parent.modelPreference.model}; a child may inherit it but not pick another.`,
               );
             }
             const modelPreference = input.modelPreference ?? parent.modelPreference;

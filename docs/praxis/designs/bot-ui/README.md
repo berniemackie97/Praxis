@@ -3,7 +3,7 @@
 The workspace keeps its existing projects, threads, composer and panels. The picker previews a
 bot before an invitation. Replies stay under the message that invited each bot. Users can edit
 roles and appearances in the studio and return to pending work from the thread list.
-**Use bots** hides these controls. See [Bots and agent profiles](../../../user/bots.md).
+**Use bots** hides these controls. See [Bots](../../../user/bots.md).
 
 - **Reviews share the thread.** The reviewer runs with the thread's permissions, capped by the
   bot's own ceiling. The thread's agent also runs. A file selection focuses the request without

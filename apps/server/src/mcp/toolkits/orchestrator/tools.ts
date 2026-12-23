@@ -9,13 +9,13 @@ import {
   OrchestratorMcpEnvironmentUnlinkResult,
   OrchestratorMcpThreadHandoffInput,
   OrchestratorMcpThreadHandoffResult,
-  OrchestratorMcpBotCreateInput,
-  OrchestratorMcpBotCreateResult,
+  OrchestratorMcpBotSaveInput,
   OrchestratorMcpBotGetInput,
   OrchestratorMcpBotGetResult,
   OrchestratorMcpBotListInput,
-  OrchestratorMcpBotSetLookInput,
-  OrchestratorMcpBotSetLookResult,
+  OrchestratorMcpBotOrganizeInput,
+  OrchestratorMcpBotOrganizeResult,
+  OrchestratorMcpBotResult,
   OrchestratorMcpBotListResult,
   OrchestratorMcpCreateThreadsInput,
   OrchestratorMcpCreateThreadsResult,
@@ -250,50 +250,58 @@ const CreateThreadsTool = Tool.make("create_threads", {
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
-const BotCreateTool = Tool.make("bot_create", {
-  description:
-    "Create a child bot under yours. It inherits your limits and can only narrow them: tools, skills, model, runtime-mode ceiling and spawn budget. A bot never exceeds its creator. Keep `clientRequestId` to retry safely.",
-  parameters: OrchestratorMcpBotCreateInput,
-  success: OrchestratorMcpBotCreateResult,
-  failure: OrchestratorMcpFailure,
-  failureMode: "return",
-  dependencies,
-})
-  .annotate(Tool.Title, "Create a child bot")
-  .annotate(Tool.Destructive, true)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots);
+const nullClears = { advertiseNull: true } as const;
+const botFields = OrchestratorMcpBotSaveInput.fields;
 
-const BotSetLookTool = Tool.make("bot_set_look", {
+const BotSaveTool = Tool.make("bot_save", {
   description:
-    "Change your own bot portrait: character, color, accessory and one to three reaction gestures. Use when the user asks you to pick or change your look.",
-  parameters: OrchestratorMcpBotSetLookInput,
-  success: OrchestratorMcpBotSetLookResult,
+    "Create or edit a bot: a named agent with its own instructions, memory, model and look. New: `name` and `instructions`. A bot's new bot becomes its child and shares its projects: omit `projectIds` and `orchestration`. Edit: `botId` and only what changes; `null` clears a field and lists replace. Pass `archived` alone to retire (true) or restore (false). Edits reach threads the bot starts from now on. A gesture has 1 to 3 moves. A bot may change itself, bots it created and bots below it in its teams, and may only narrow limits.",
+  parameters: Schema.Struct({
+    ...botFields,
+    appearance: botFields.appearance.annotateKey(nullClears),
+    description: botFields.description.annotateKey(nullClears),
+    modelPreference: botFields.modelPreference.annotateKey(nullClears),
+    toolAccess: botFields.toolAccess.annotateKey(nullClears),
+  }),
+  success: OrchestratorMcpBotResult,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies,
 })
-  .annotate(Tool.Title, "Change your look")
-  .annotate(Tool.Destructive, false)
-  .annotate(Tool.Idempotent, true)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots);
+  .annotate(Tool.Title, "Save a bot")
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const BotOrganizeTool = Tool.make("bot_organize", {
+  description:
+    "Arrange bots into teams: nested groups with ranked tiers. Applies `groups` (create or edit), then `moves`, then `deleteGroupIds`, all or nothing. A bot is in one place. A group leads its subgroups and a higher tier leads lower ones; bots manage and delegate downwards. A bot may arrange only what it leads.",
+  parameters: OrchestratorMcpBotOrganizeInput,
+  success: OrchestratorMcpBotOrganizeResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Organize bot teams")
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const BotListTool = Tool.make("bot_list", {
   description:
-    "List the bots eligible in this thread's project, oldest first, including the ones the owner made. `includeArchived` also shows retired ones; a retired bot keeps working but cannot create more.",
+    "List bots, with each one's team and where it stands to you, and every group. A bot sees only bots that work in its project.",
   parameters: OrchestratorMcpBotListInput,
   success: OrchestratorMcpBotListResult,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies,
 })
-  .annotate(Tool.Title, "List the environment's bots")
+  .annotate(Tool.Title, "List bots")
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const BotGetTool = Tool.make("bot_get", {
   description:
-    "Read a bot eligible in this thread's project by `profileId`, or your own profile. Returns its lineage, children and audit events. Full instructions come only for your own lineage; other bots are summaries.",
+    "Read one bot: settings, instructions, parent, children and history. A bot reads instructions only of its own lineage and bots below it.",
   parameters: OrchestratorMcpBotGetInput,
   success: OrchestratorMcpBotGetResult,
   failure: OrchestratorMcpFailure,
@@ -303,7 +311,7 @@ const BotGetTool = Tool.make("bot_get", {
   .annotate(Tool.Title, "Read a bot")
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const ThreadListTool = Tool.make("t3_thread_list", {
   description:
@@ -471,8 +479,8 @@ export const OrchestratorToolkit = Toolkit.make(
   DeleteScheduledTaskTool,
   RequestSecretTool,
   CreateThreadsTool,
-  BotCreateTool,
-  BotSetLookTool,
+  BotSaveTool,
+  BotOrganizeTool,
   BotListTool,
   BotGetTool,
   ThreadListTool,

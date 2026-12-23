@@ -360,29 +360,35 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
   it.effect("agent context matches the committed budget", () =>
     Effect.gen(function* () {
       const mcp = yield* McpServer.McpServer;
-      const measured = {
-        claudeSystemAppendBytes: utf8Bytes(claudeSystemAppend()),
-        codexAdditionalContextBytes: utf8Bytes(codexAdditionalContext()),
-        // The model sees these fields. outputSchema and annotations are protocol metadata.
-        mcpToolListJsonBytes: utf8Bytes(
+      const toolListBytes = (offered: (enabledWhen: unknown) => boolean) =>
+        utf8Bytes(
           JSON.stringify(
             mcp.tools
-              // An ordinary thread's agent is offered none of these, so they cost it no context.
-              .filter(({ annotations }) => {
-                const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
-                return (
-                  enabledWhen !== McpInvocationContext.hiddenFromThreads &&
-                  enabledWhen !== McpInvocationContext.hiddenFromNonBots &&
-                  enabledWhen !== McpInvocationContext.hiddenWithoutMemory &&
-                  enabledWhen !== McpInvocationContext.linkedCallersOnly
-                );
-              })
+              .filter(({ annotations }) =>
+                offered(Context.getOrUndefined(annotations, McpSchema.EnabledWhen)),
+              )
+              // The model sees these fields. outputSchema and annotations are protocol metadata.
               .map(({ tool }) => ({
                 name: tool.name,
                 description: tool.description,
                 inputSchema: tool.inputSchema,
               })),
           ),
+        );
+      const measured = {
+        claudeSystemAppendBytes: utf8Bytes(claudeSystemAppend()),
+        codexAdditionalContextBytes: utf8Bytes(codexAdditionalContext()),
+        // An ordinary thread's agent is offered none of these, so they cost it no context.
+        mcpToolListJsonBytes: toolListBytes(
+          (enabledWhen) =>
+            enabledWhen !== McpInvocationContext.hiddenFromThreads &&
+            enabledWhen !== McpInvocationContext.hiddenWithoutMemory &&
+            enabledWhen !== McpInvocationContext.hiddenDesktopTools &&
+            enabledWhen !== McpInvocationContext.linkedCallersOnly,
+        ),
+        // Computer use is off by default. Its tools add this once a user turns it on.
+        computerUseToolListJsonBytes: toolListBytes(
+          (enabledWhen) => enabledWhen === McpInvocationContext.hiddenDesktopTools,
         ),
       };
 

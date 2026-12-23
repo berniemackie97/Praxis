@@ -1,6 +1,7 @@
 import {
   botOrchestrationLabel,
   botProjectChoices,
+  botDefaultProjectRef,
   groupBotsByProject,
   toggleBotProjectId,
 } from "@t3tools/client-runtime/state/bot-conversations";
@@ -14,7 +15,7 @@ import {
   type AgentProfileSummary,
   type ProjectId,
 } from "@t3tools/contracts";
-import { ArchiveIcon, ArchiveRestoreIcon, PlusIcon } from "lucide-react";
+import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -42,10 +43,10 @@ import { useProjects } from "../state/entities";
 import {
   agentProfileDraftOf,
   agentProfileDraftSave,
-  emptyAgentProfileDraft,
   type AgentProfileDraft,
 } from "./agentProfileDraft";
 import { agentProfileLineage } from "./agentProfileLineage";
+import { openTeams } from "./BotDirectory";
 import { BotAvatar } from "./BotAvatar";
 import { BotStudio } from "./BotStudio";
 import {
@@ -66,7 +67,7 @@ export function AgentProfilesSettings() {
   const [companion, setCompanion] = useBotCompanionEnabled();
   const m = useMessages();
   const environmentId = usePrimaryEnvironmentId();
-  const { profiles, error, get, create, update, setArchived } = useAgentProfiles(environmentId);
+  const { profiles, error, get, update, setArchived } = useAgentProfiles(environmentId);
   const allProjects = useProjects();
   const projects = allProjects
     .filter((project) => project.environmentId === environmentId)
@@ -78,12 +79,6 @@ export function AgentProfilesSettings() {
   const [loadingProfileId, setLoadingProfileId] = useState<AgentProfileSummary["id"] | null>(null);
   const [saving, setSaving] = useState(false);
   const editRequestRef = useRef(0);
-
-  const openCreate = () => {
-    editRequestRef.current += 1;
-    setLoadingProfileId(null);
-    setDraft(emptyAgentProfileDraft());
-  };
 
   const closeDraft = () => {
     editRequestRef.current += 1;
@@ -102,11 +97,8 @@ export function AgentProfilesSettings() {
 
   const save = async () => {
     if (draft === null) return;
-    const request = agentProfileDraftSave(draft);
-    if (request.kind === "invalid") return;
     setSaving(true);
-    const saved =
-      request.kind === "create" ? await create(request.input) : await update(request.input);
+    const saved = await update(agentProfileDraftSave(draft));
     setSaving(false);
     // A refused save keeps the form open with the server's error above it.
     if (saved !== undefined) setDraft(null);
@@ -120,24 +112,26 @@ export function AgentProfilesSettings() {
     updateDraft({ projectIds: toggleBotProjectId(draft.projectIds, projectId, assigned) });
   };
 
-  const groups = groupBotsByProject({ bots: profiles, projects });
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(12);
+  const matching = profiles.filter((p) =>
+    [p.name, p.description].some((value) =>
+      value?.toLowerCase().includes(search.trim().toLowerCase()),
+    ),
+  );
+  const groups = groupBotsByProject({ bots: matching.slice(0, limit), projects });
   const draftProjectChoices =
     draft === null ? [] : botProjectChoices({ assignedProjectIds: draft.projectIds, projects });
 
   return (
     <SettingsPageContainer>
-      <SettingsSection
-        title={<T>Bots</T>}
-        headerAction={
-          bots && environmentId ? <CreateBotButton environmentId={environmentId} /> : null
-        }
-      >
+      <SettingsSection title={<T>Bots</T>}>
         <SettingsRow
           title={<T>Use bots</T>}
           description={
             <T>
-              Turning this off hides every bot, review and mention. Conversations, drafts and
-              profiles stay, and come back when you turn it on.
+              Turning this off hides every bot, review and mention. Conversations, drafts and bot
+              settings stay, and come back when you turn it on.
             </T>
           }
           control={
@@ -192,121 +186,151 @@ export function AgentProfilesSettings() {
         ) : null}
       </SettingsSection>
       <SettingsSection
-        title={<T>Agent profiles</T>}
+        title={<T>Your bots</T>}
         description={
           <T>
-            Named agent identities: what an agent is told to do, where it may work, and what it may
-            start. A thread keeps the profile it started with, even after the profile changes.
+            What each bot is told to do, where it may work, and what it may start. A thread keeps
+            the settings its bot had when it started, even after the bot changes.
           </T>
         }
         headerAction={
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={environmentId === null}
-            onClick={openCreate}
-          >
-            <PlusIcon />
-            <T>New profile</T>
-          </Button>
+          bots && environmentId ? (
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  openTeams({
+                    environmentId,
+                    defaultProjectId:
+                      botDefaultProjectRef(environmentId, null, [], allProjects)?.projectId ?? null,
+                  })
+                }
+              >{gt`Teams`}</Button>
+              <CreateBotButton environmentId={environmentId} />
+            </div>
+          ) : null
         }
       >
         {environmentId === null ? (
           <SettingsRow
             title={<T>No environment connected</T>}
-            description={<T>Connect to an environment to manage its agent profiles.</T>}
+            description={<T>Connect to an environment to manage its bots.</T>}
           />
         ) : profiles.length === 0 ? (
           <SettingsRow
-            title={<T>No agent profiles yet</T>}
-            description={<T>Create one to give a thread a named role and spawn budget.</T>}
+            title={<T>No bots yet</T>}
+            description={<T>Create one to give a thread a name, a role and limits.</T>}
           />
         ) : (
-          groups.map((group) => (
-            <div key={group.projectId ?? "unassigned"} className="contents">
-              <div className="px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground sm:px-4">
-                {group.projectId === null ? <T>Unassigned</T> : projectTitle(group.projectId)}
+          <>
+            {profiles.length > 12 ? (
+              <div className="px-3 py-2">
+                <Input
+                  type="search"
+                  aria-label={gt`Search bots`}
+                  placeholder={gt`Search bots`}
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setLimit(12);
+                  }}
+                />
               </div>
-              {group.bots.map((profile) => {
-                const lineage = agentProfileLineage(profile, profiles);
-                return (
-                  <SettingsRow
-                    key={`${group.projectId ?? "unassigned"}:${profile.id}`}
-                    title={
-                      <span className="flex items-center gap-2">
-                        <BotAvatar profile={profile} size="lg" />
-                        <span>{profile.name}</span>
-                        {profile.archivedAt != null ? <T>· archived</T> : null}
-                      </span>
-                    }
-                    description={
-                      <span className="flex flex-col gap-0.5">
-                        <span>
-                          {profile.description ??
-                            (profile.spawnPolicy.canCreateAgents
-                              ? gt`Can create agents: ${{ maxChildren: profile.spawnPolicy.maxChildren }} children, ${{ maxChildDepth: profile.spawnPolicy.maxChildDepth }} levels deep.`
-                              : gt`Cannot create agents.`)}
-                        </span>
-                        <span className="text-2xs text-muted-foreground">
-                          {profile.projectIds.length === 0
-                            ? gt`Everywhere (unassigned)`
-                            : gt`Projects: ${{ projects: profile.projectIds.map(projectTitle).join(", ") }}`}
-                          {" · "}
-                          {m(botOrchestrationLabel(profile.orchestration))}
-                        </span>
-                        <span className="text-2xs text-muted-foreground">
-                          {lineage.parentName === undefined
-                            ? gt`Root bot · depth ${{ number: profile.depth }}`
-                            : gt`Child of ${{ name: lineage.parentName }} · depth ${{ number: profile.depth }}`}
-                          {lineage.children.length === 0
-                            ? null
-                            : gt` · children: ${{ names: lineage.children.map((child) => child.name).join(", ") }}`}
-                        </span>
-                        <span className="text-2xs text-muted-foreground">
-                          {profile.toolAccess === undefined
-                            ? gt`All tools and skills`
-                            : gt`Tools: ${{ tools: profile.toolAccess.tools.length }} · Skills: ${{ skills: profile.toolAccess.skills.length }}`}
-                        </span>
-                        <span className="text-2xs text-muted-foreground">{profile.id}</span>
-                      </span>
-                    }
-                    control={
-                      profile.archivedAt != null ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => void setArchived(profile.id, false)}
-                        >
-                          <ArchiveRestoreIcon />
-                          <T>Unarchive</T>
-                        </Button>
-                      ) : (
+            ) : null}
+            {groups.map((group) => (
+              <div key={group.projectId ?? "unassigned"} className="contents">
+                <div className="px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground sm:px-4">
+                  {group.projectId === null ? <T>Unassigned</T> : projectTitle(group.projectId)}
+                </div>
+                {group.bots.map((profile) => {
+                  const lineage = agentProfileLineage(profile, profiles);
+                  return (
+                    <SettingsRow
+                      key={`${group.projectId ?? "unassigned"}:${profile.id}`}
+                      title={
                         <span className="flex items-center gap-2">
-                          <BotStudio profile={profile} environmentId={environmentId} />
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={loadingProfileId === profile.id}
-                            onClick={() => void openEdit(profile.id)}
-                          >
-                            <T>Edit</T>
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => void setArchived(profile.id, true)}
-                          >
-                            <ArchiveIcon />
-                            <T>Archive</T>
-                          </Button>
+                          <BotAvatar profile={profile} size="lg" />
+                          <span>{profile.name}</span>
+                          {profile.archivedAt != null ? <T>· archived</T> : null}
                         </span>
-                      )
-                    }
-                  />
-                );
-              })}
-            </div>
-          ))
+                      }
+                      description={
+                        <span className="flex flex-col gap-0.5">
+                          <span>
+                            {profile.description ??
+                              (profile.spawnPolicy.canCreateAgents
+                                ? gt`Can create agents: ${{ maxChildren: profile.spawnPolicy.maxChildren }} children, ${{ maxChildDepth: profile.spawnPolicy.maxChildDepth }} levels deep.`
+                                : gt`Cannot create agents.`)}
+                          </span>
+                          <span className="text-2xs text-muted-foreground">
+                            {profile.projectIds.length === 0
+                              ? gt`Everywhere (unassigned)`
+                              : gt`Projects: ${{ projects: profile.projectIds.map(projectTitle).join(", ") }}`}
+                            {" · "}
+                            {m(botOrchestrationLabel(profile.orchestration))}
+                          </span>
+                          <span className="text-2xs text-muted-foreground">
+                            {lineage.parentName === undefined
+                              ? gt`Root bot · depth ${{ number: profile.depth }}`
+                              : gt`Child of ${{ name: lineage.parentName }} · depth ${{ number: profile.depth }}`}
+                            {lineage.children.length === 0
+                              ? null
+                              : gt` · children: ${{ names: lineage.children.map((child) => child.name).join(", ") }}`}
+                          </span>
+                          <span className="text-2xs text-muted-foreground">
+                            {profile.toolAccess === undefined
+                              ? gt`All tools and skills`
+                              : gt`Tools: ${{ tools: profile.toolAccess.tools.length }} · Skills: ${{ skills: profile.toolAccess.skills.length }}`}
+                          </span>
+                          <span className="text-2xs text-muted-foreground">{profile.id}</span>
+                        </span>
+                      }
+                      control={
+                        profile.archivedAt != null ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void setArchived(profile.id, false)}
+                          >
+                            <ArchiveRestoreIcon />
+                            <T>Unarchive</T>
+                          </Button>
+                        ) : (
+                          <span className="flex items-center gap-2">
+                            <BotStudio profile={profile} environmentId={environmentId} />
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={loadingProfileId === profile.id}
+                              onClick={() => void openEdit(profile.id)}
+                            >
+                              <T>Edit</T>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => void setArchived(profile.id, true)}
+                            >
+                              <ArchiveIcon />
+                              <T>Archive</T>
+                            </Button>
+                          </span>
+                        )
+                      }
+                    />
+                  );
+                })}
+              </div>
+            ))}
+            {matching.length > limit ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setLimit(limit + 12)}
+              >{gt`Show more`}</Button>
+            ) : null}
+          </>
         )}
       </SettingsSection>
 
@@ -318,9 +342,7 @@ export function AgentProfilesSettings() {
 
       {draft !== null ? (
         <SettingsSection
-          title={
-            draft.profileId === undefined ? <T>New agent profile</T> : <T>Edit agent profile</T>
-          }
+          title={<T>Edit bot</T>}
           headerAction={
             <Button size="sm" variant="ghost" onClick={closeDraft}>
               <T>Cancel</T>
@@ -372,7 +394,7 @@ export function AgentProfilesSettings() {
               />
               <p className="text-xs text-muted-foreground">
                 <T>
-                  Sent as configuration for the agent's role. It never overrides system or safety
+                  Sent as configuration for the bot's role. It never overrides system or safety
                   instructions and grants no tools.
                 </T>
               </p>
@@ -524,7 +546,7 @@ export function AgentProfilesSettings() {
                 disabled={saving || draft.name.trim() === ""}
                 onClick={() => void save()}
               >
-                <T>Save profile</T>
+                <T>Save bot</T>
               </Button>
             </div>
           </div>

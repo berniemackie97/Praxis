@@ -72,6 +72,7 @@ import { readProject } from "../state/entities";
 import { getDesktopSnapShotBridge } from "../lib/desktopSnapShot";
 import { isChunkLoadError } from "../lib/chunkReloadGuard";
 import { shouldResumeSnapShotSetupOnStartup } from "../lib/snapShotSetupResume";
+import { TeamsHost } from "../agentProfiles/BotDirectory";
 import { CreateBotDialogHost } from "../agentProfiles/CreateBotDialog";
 
 // Confirming a hosted pairing link strips its token from the URL, which reloads the routes; the
@@ -220,6 +221,7 @@ function RootRouteBranch() {
       <CustomSnoozeDialogHost />
       <ThreadGroupDialogHost />
       <CreateBotDialogHost />
+      <TeamsHost />
       <GuestShareDialogHost />
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />

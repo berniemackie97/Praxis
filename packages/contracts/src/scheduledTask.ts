@@ -39,7 +39,7 @@ const ScheduledTaskFixedTimeSchedule = Schema.Struct({
   weekdays: Schema.optional(
     Schema.Array(
       Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 6 })).annotate({
-        description: "0 is Sunday.",
+        description: "0 is Sunday, 6 Saturday.",
       }),
     ).annotate({
       description: "Default: every day.",
@@ -96,7 +96,7 @@ export const MAX_WEBHOOK_DELIVERY_AGE_MINUTES = 24 * 60;
 const WebhookMaxDeliveryAgeMinutes = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: MAX_WEBHOOK_DELIVERY_AGE_MINUTES }),
 ).annotate({
-  description: "Skip requests held offline longer than this. Omit to run all.",
+  description: "Skip requests held offline longer than this, up to 1440. Omit to run all.",
 });
 
 export function isWebhookDedupeTemplate(template: string): boolean {
@@ -128,7 +128,7 @@ const ScheduledTaskWebhookDedupe = Schema.Struct({
     Schema.Int.check(Schema.isBetween({ minimum: 10, maximum: 3600 })),
   ),
 }).annotate({
-  description: "Key templates such as {{body.id}}. Window in seconds, default 120.",
+  description: "Key templates such as {{body.id}}. Window: 10 to 3600 seconds, default 120.",
 });
 
 export const MAX_WEBHOOK_FILTERS = 16;
@@ -165,7 +165,7 @@ const makeScheduledTaskWebhookFilter = (path: typeof WebhookFilterPath) =>
     Schema.Struct({ path, op: Schema.Literal("exists") }),
   ]).annotate({
     description:
-      "Path: `headers.x-event` or `body.action`. String compare. Objects pass only 'exists'. A `[]` segment matches any array item. `notEquals` passes only if no item equals.",
+      "Path: `headers.x-event`, `body.action`, `query.x`. A `[]` segment, as in `body.labels[].name`, matches any array item. `in` takes a nonempty list, `exists` no value, the rest one string. Objects pass only `exists`. `notEquals` passes only if no item equals.",
   });
 
 export const ScheduledTaskWebhookFilter = makeScheduledTaskWebhookFilter(LegacyWebhookFilterPath);

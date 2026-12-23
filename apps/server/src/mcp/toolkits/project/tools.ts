@@ -92,7 +92,10 @@ const ProjectCreateTool = Tool.make("t3_project_create", {
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...ProjectCreatePayload.fields,
     workspaceRoot: Schema.optional(ProjectCreatePayload.fields.workspaceRoot),
-    defaultModelSelection: Schema.optional(Schema.NullOr(OrchestratorMcpModelSelection)),
+    // Always refused, with a pointer to `t3_project_update`.
+    defaultModelSelection: Schema.optional(
+      Schema.NullOr(OrchestratorMcpModelSelection),
+    ).annotateKey({ advertised: false }),
   }),
   success: Schema.Struct({ ...Project.fields, commitError: Schema.optional(Schema.String) }),
   dependencies: [...shared.dependencies, ManagedProjectFolders.ManagedProjectFolders],
@@ -202,12 +205,10 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
       }),
     ),
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
-    agentProfileId: Schema.optional(
-      AgentProfileId.annotate({
-        description:
-          "Optional Argos agent profile for the new thread. It only narrows your mode, tools and spawn budget; a missing or archived profile is refused.",
-      }),
-    ),
+    agentProfileId: Schema.optional(AgentProfileId).annotate({
+      description:
+        "A bot from `bot_list` to run the new thread, within your mode, tools and spawn budget.",
+    }),
     notifyOnCompletion: Schema.optional(
       Schema.Boolean.annotate({
         description:
@@ -215,9 +216,13 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
       }),
     ),
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
-    delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
+    delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom).annotateKey({
+      advertised: false,
+    }),
     /** Set by a linked environment whose workflow run this thread is a step of; ignored otherwise. */
-    workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
+    workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin).annotateKey({
+      advertised: false,
+    }),
   }),
   success: Schema.Struct({
     threadId: ThreadId,
