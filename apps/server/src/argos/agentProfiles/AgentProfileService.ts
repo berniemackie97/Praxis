@@ -185,8 +185,6 @@ export class AgentProfileService extends Context.Service<
      */
     readonly resolve: (input: {
       readonly parent: AgentAuthority;
-      /** The bot running the parent thread, if any. */
-      readonly parentProfileId?: AgentProfileId | undefined;
       readonly profileId?: AgentProfileId | undefined;
       readonly projectId: ProjectId | null;
     }) => Effect.Effect<
@@ -197,12 +195,11 @@ export class AgentProfileService extends Context.Service<
       | AgentProfileStoreError
     >;
     /**
-     * What `parent` holds over `requested`. A lead gives work to a bot below it in the teams as
-     * that bot, on its own model, so the lead's pin does not apply. Every other limit does.
+     * What `parent` holds over `requested`. A model pin does not reach the bots below the bot
+     * whose pin it is: they run on their own model. Every other limit applies.
      */
     readonly authorityOver: (input: {
       readonly parent: AgentAuthority;
-      readonly parentProfileId: AgentProfileId | undefined;
       readonly requested: AgentProfile | undefined;
     }) => Effect.Effect<AgentAuthority, AgentProfileStoreError>;
     /**
@@ -315,19 +312,19 @@ const make = Effect.gen(function* () {
 
   const authorityOver: AgentProfileService["Service"]["authorityOver"] = Effect.fn(
     "AgentProfileService.authorityOver",
-  )(function* ({ parent, parentProfileId, requested }) {
+  )(function* ({ parent, requested }) {
     if (
-      parentProfileId === undefined ||
+      parent.modelPinnedBy === undefined ||
       parent.modelPreference === undefined ||
       requested?.modelPreference === undefined
     ) {
       return parent;
     }
     const { groups } = yield* store.organization;
-    if (teamStanding(groups, parentProfileId)?.relations.get(requested.id) !== "below") {
+    if (teamStanding(groups, parent.modelPinnedBy)?.relations.get(requested.id) !== "below") {
       return parent;
     }
-    const { modelPreference: _pin, ...unpinned } = parent;
+    const { modelPreference: _pin, modelPinnedBy: _owner, ...unpinned } = parent;
     return unpinned;
   });
 
@@ -470,11 +467,7 @@ const make = Effect.gen(function* () {
               : `Bot ${requested.id} is not assigned to project ${input.projectId}, so it cannot work in this thread.`,
         });
       }
-      const parent = yield* authorityOver({
-        parent: input.parent,
-        parentProfileId: input.parentProfileId,
-        requested,
-      });
+      const parent = yield* authorityOver({ parent: input.parent, requested });
       const resolution = resolveAgentProfile({ parent, requested });
       if (!resolution.ok) {
         // The pure table only refuses an archived profile.

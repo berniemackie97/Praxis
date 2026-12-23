@@ -1716,7 +1716,6 @@ const make = Effect.gen(function* () {
         const resolved = yield* agentProfiles
           .resolve({
             parent: launchAuthority,
-            parentProfileId: input.agentInheritedProfile?.profileId,
             profileId: input.agentProfileId,
             projectId: input.projectId,
           })

@@ -200,6 +200,8 @@ export const AgentProfileBinding = Schema.Struct({
   instructions: AgentProfileInstructions,
   spawnPolicy: AgentSpawnPolicy,
   modelPreference: Schema.optional(ModelSelection),
+  /** The bot whose pin `modelPreference` is, when a caller passed its own down. */
+  modelPinnedBy: Schema.optional(AgentProfileId),
   parentProfileId: Schema.optional(AgentProfileId),
   depth: Schema.Int.check(
     Schema.isBetween({ minimum: 0, maximum: AGENT_PROFILE_MAX_CHILD_DEPTH }),
@@ -233,10 +235,23 @@ export const AgentAuthority = Schema.Struct({
   spawnPolicy: AgentSpawnPolicy,
   /** The parent's own model pin, if any: a child may not pick a different one. */
   modelPreference: Schema.optional(ModelSelection),
+  /** The bot whose pin that is: the parent, or a caller further up. */
+  modelPinnedBy: Schema.optional(AgentProfileId),
   /** The parent's own tool/skill allow-list, if any: a child may not widen it. */
   toolAccess: Schema.optional(AgentProfileToolAccess),
 });
 export type AgentAuthority = typeof AgentAuthority.Type;
+
+/** The model pin a bot's thread holds over what it starts, and whose pin it is. */
+export const agentModelPin = (
+  binding: AgentProfileBinding | null | undefined,
+): Pick<AgentAuthority, "modelPreference" | "modelPinnedBy"> =>
+  binding?.modelPreference === undefined
+    ? {}
+    : {
+        modelPreference: binding.modelPreference,
+        modelPinnedBy: binding.modelPinnedBy ?? binding.profileId,
+      };
 
 export const AGENT_AUTHORITY_OWNER: AgentAuthority = {
   runtimeMode: "full-access",
@@ -441,6 +456,9 @@ export function resolveAgentProfile(input: {
       // The effective ceiling, already narrowed by the parent's mode and the managed cap.
       runtimeModeCeiling: runtimeMode,
       ...(modelPreference === undefined ? {} : { modelPreference }),
+      ...(parent.modelPreference === undefined || parent.modelPinnedBy === undefined
+        ? {}
+        : { modelPinnedBy: parent.modelPinnedBy }),
       ...(toolAccess === undefined ? {} : { toolAccess }),
     },
   };

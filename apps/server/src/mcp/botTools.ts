@@ -1,4 +1,5 @@
 import {
+  agentModelPin,
   type AgentProfile,
   type AgentProfileId,
   agentProfileSummaryOf,
@@ -182,9 +183,7 @@ export const make = (dependencies: {
         {
           runtimeMode,
           spawnPolicy: binding.spawnPolicy,
-          ...(binding.modelPreference === undefined
-            ? {}
-            : { modelPreference: binding.modelPreference }),
+          ...agentModelPin(binding),
           ...(binding.toolAccess === undefined ? {} : { toolAccess: binding.toolAccess }),
         },
         thread.projectId,

@@ -3,6 +3,7 @@ import {
   type AgentProfileBinding,
   type AgentProfileId,
   type AgentSpawnPolicy,
+  BOT_ORGANIZATION_MAX_GROUPS,
   type BotGroup,
   isAgentToolAccessSubset,
   isRuntimeModeAbove,
@@ -48,7 +49,7 @@ export interface ManagingBot {
 
 /**
  * A bot leads the bots below it in the teams and, until someone gives them a place there, the
- * ones it created. `profiles` are those it may work with, so it leads none outside its project.
+ * ones it or its unplaced helpers created. `profiles` are those it may work with, so it leads none outside its project.
  */
 export function managingBot(
   binding: AgentProfileBinding,
@@ -63,6 +64,8 @@ export function managingBot(
     let parentId = profile.parentProfileId;
     while (parentId !== undefined && !seen.has(parentId)) {
       if (parentId === binding.profileId) return true;
+      // Whoever leads a placed bot leads the helpers it makes.
+      if (placed.has(parentId) && standing?.relations.get(parentId) !== "below") return false;
       seen.add(parentId);
       parentId = byId.get(parentId)?.parentProfileId;
     }
@@ -201,7 +204,9 @@ export function editTeams(
     if (!groups.some((group) => group.id === id)) return refuse(`Group "${id}" was not found.`);
     groups = removeGroup(groups, id);
   }
-  return { ok: true, groups };
+  return groups.length > BOT_ORGANIZATION_MAX_GROUPS
+    ? refuse(`There can be at most ${BOT_ORGANIZATION_MAX_GROUPS} groups.`)
+    : { ok: true, groups };
 }
 
 const shapeOf = (group: BotGroup) =>

@@ -472,7 +472,13 @@ export const OrchestratorMcpBotOrganizeInput = Schema.Struct({
       Schema.Struct({
         id: BotGroup.fields.id,
         name: Schema.optional(BotGroup.fields.name),
-        parentId: Schema.optional(BotGroup.fields.parentId),
+        // An annotated `null` stays in the advertised schema; a bare optional one is dropped.
+        parentId: Schema.optional(
+          Schema.Union([
+            BotGroup.fields.id,
+            Schema.Null.annotate({ description: "Moves it to the top level." }),
+          ]),
+        ),
         tiers: Schema.optional(
           OrchestratorMcpBotGroup.fields.tiers
             .check(Schema.isMaxLength(BOT_GROUP_MAX_TIERS))
@@ -483,8 +489,7 @@ export const OrchestratorMcpBotOrganizeInput = Schema.Struct({
       }),
     ).check(botTeamsInputLimit),
   ).annotate({
-    description:
-      "`id` names an existing group, or a new one by an id you choose. `parentId` null is the top level.",
+    description: "`id` names an existing group, or a new one by an id you choose.",
   }),
   moves: Schema.optional(
     Schema.Array(

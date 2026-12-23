@@ -4,6 +4,7 @@ import {
   AgentProfileNotFoundError,
   AgentProfileStoreError,
   type AgentAuthority,
+  agentModelPin,
   type OrchestrationV2ConversationMessage,
   CommandId,
   MessageId,
@@ -222,13 +223,13 @@ const make = Effect.gen(function* () {
       }
 
       const parentBinding = thread.agentProfile;
-      const modelPin = parentBinding?.modelPreference;
+      const modelPin = agentModelPin(parentBinding);
       // The pin limits what an agent may pick. The owner naming a bot picks that bot's own model.
       const ownerMention = isOwnerMention(message);
       const authority: AgentAuthority = {
         runtimeMode: thread.runtimeMode,
         spawnPolicy: parentBinding?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY,
-        ...(modelPin === undefined || ownerMention ? {} : { modelPreference: modelPin }),
+        ...(ownerMention ? {} : modelPin),
         ...(parentBinding?.toolAccess === undefined
           ? {}
           : { toolAccess: parentBinding.toolAccess }),
@@ -246,7 +247,6 @@ const make = Effect.gen(function* () {
       const resolved = yield* profiles
         .resolve({
           parent: authority,
-          parentProfileId: parentBinding?.profileId,
           profileId: input.profileId,
           projectId: thread.projectId,
         })
@@ -296,8 +296,8 @@ const make = Effect.gen(function* () {
       // A bot called from a pinned thread stays pinned to the model it runs, so its own helpers
       // cannot pick another.
       const binding =
-        modelPin !== undefined && resolved.binding.modelPreference === undefined
-          ? { ...resolved.binding, modelPreference: thread.modelSelection }
+        modelPin.modelPreference !== undefined && resolved.binding.modelPreference === undefined
+          ? { ...resolved.binding, ...modelPin, modelPreference: thread.modelSelection }
           : resolved.binding;
 
       const prompt = stripBotMentions(message?.text ?? "");

@@ -65,6 +65,7 @@ import {
   type AgentProfileId,
   OWNER_AGENT_SPAWN_POLICY,
   agentSpawnRefusal,
+  agentModelPin,
   isAgentProfileEligibleInProject,
   narrowRuntimeMode,
   resolveChildAgentProfile,
@@ -1792,18 +1793,12 @@ const make = Effect.gen(function* () {
       runtimeMode: parent.thread.runtimeMode,
       ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
       spawnPolicy: parentProfile?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY,
-      ...(parentProfile?.modelPreference === undefined
-        ? {}
-        : { modelPreference: parentProfile.modelPreference }),
+      ...agentModelPin(parentProfile),
       ...(parentProfile?.toolAccess === undefined ? {} : { toolAccess: parentProfile.toolAccess }),
     };
     const resolved = resolveChildAgentProfile({
       parent: yield* agentProfiles
-        .authorityOver({
-          parent: authority,
-          parentProfileId: parentProfile?.profileId,
-          requested,
-        })
+        .authorityOver({ parent: authority, requested })
         .pipe(Effect.mapError((error) => failure("orchestration_error", error.message))),
       ...(parentProfile === undefined ? {} : { parentBinding: parentProfile }),
       ...(requested === undefined ? {} : { requested }),

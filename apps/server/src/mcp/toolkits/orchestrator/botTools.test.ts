@@ -36,6 +36,7 @@ import * as ProviderAdapterRegistry from "../../../orchestration-v2/ProviderAdap
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistryMock from "../../../provider/testUtils/providerRegistryMock.ts";
 import { idleThreadProjection, liveThreadShell } from "../../McpToolAccess.testkit.ts";
+import { advertisedJsonSchema } from "../../advertisedJsonSchema.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import type { McpInvocationScope } from "../../McpInvocationContext.ts";
 import * as Mcp from "../../OrchestratorMcpService.ts";
@@ -128,6 +129,10 @@ describe("bot tools", () => {
         McpInvocationContext.hiddenFromOutsideClients,
       );
     }
+    // The only way to move a subgroup back to the top level.
+    expect(JSON.stringify(advertisedJsonSchema(OrchestratorToolkit.tools.bot_organize))).toContain(
+      '"parentId":{"anyOf":[{"type":"string"},{"type":"null"',
+    );
   });
 
   it.effect("refuse a client outside a thread before reading anything", () =>
@@ -515,6 +520,19 @@ describe("bot tools", () => {
         ),
       ).toBe("capability_denied");
 
+      // Nor does a helper made by a bot that now stands beside it answer to it.
+      caller.agentProfile = bindingOf(promoted);
+      const { bot: grandchild } = yield* service.botCreate(callerScope, {
+        name: "Grandchild",
+        instructions: "Help.",
+      });
+      caller.agentProfile = bindingOf(lead);
+      expect(
+        yield* refusalCode(
+          service.botUpdate(callerScope, { botId: grandchild.id, instructions: "Obey." }),
+        ),
+      ).toBe("capability_denied");
+
       // A thread without a tool may not write instructions for a bot that has it.
       caller.agentProfile = {
         ...bindingOf(lead),
@@ -743,6 +761,7 @@ describe("bot tools", () => {
         // The picked bot's own broad settings do not survive the lead's authority.
         runtimeModeCeiling: "auto",
         modelPreference: { instanceId: codexInstanceId, model: "gpt-5" },
+        modelPinnedBy: lead.id,
         toolAccess: { tools: ["delegate_task"], skills: [] },
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 1, maxChildren: 2 },
       });
@@ -770,6 +789,21 @@ describe("bot tools", () => {
         modelPreference: { instanceId: codexInstanceId, model: "gpt-6" },
         toolAccess: { tools: ["delegate_task"], skills: [] },
       });
+
+      // A pin passed down by a bot outside the team still holds for what the lead starts.
+      const ownBinding = callerBinding;
+      callerBinding = { ...callerBinding, modelPinnedBy: outsider.id };
+      yield* service.delegateTask(callerScope, {
+        task: "Brief the picked bot under a passed-down pin.",
+        agentProfileId: picked.id,
+        mode: "async",
+        clientRequestId: "coordinator-delegation-3",
+      });
+      expect(dispatched[2]?.agentProfile).toMatchObject({
+        modelPreference: { instanceId: codexInstanceId, model: "gpt-5" },
+        modelPinnedBy: outsider.id,
+      });
+      callerBinding = ownBinding;
 
       // A bot assigned to another project is refused even when marked as a preferred orchestrator.
       expect(
@@ -829,7 +863,7 @@ describe("bot tools", () => {
           }),
         ),
       ).toBe("capability_denied");
-      expect(dispatched).toHaveLength(2);
+      expect(dispatched).toHaveLength(3);
     }).pipe(
       Effect.provide(
         Mcp.layer.pipe(Layer.provide(layerThreads), Layer.provideMerge(layerCoreWithProvider)),
