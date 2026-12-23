@@ -1,6 +1,7 @@
 import type { AssetResource } from "@t3tools/contracts";
 import {
   AssetAttachmentNotFoundError,
+  BotPartId,
   AssetSourceControlMediaUrlValidationError,
   AssetPreviewTypeValidationError,
   AssetProjectFaviconInspectionError,
@@ -45,6 +46,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { base64UrlDecodeUtf8, base64UrlEncode } from "../auth/utils.ts";
+import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
 import * as AssetSigner from "./AssetSigner.ts";
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import { parseAttachmentFileExtension, resolveAttachmentPathById } from "../attachmentStore.ts";
@@ -189,6 +191,13 @@ const AssetClaimsSchema = Schema.Union([
     version: Schema.Literal(1),
     kind: Schema.Literal("environment-theme-background"),
     themeId: EnvironmentThemeId,
+    expiresAt: Schema.Number,
+  }),
+  Schema.Struct({
+    version: Schema.Literal(1),
+    kind: Schema.Literal("bot-picture"),
+    partId: BotPartId,
+    partVersion: Schema.String,
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -935,6 +944,18 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       fileName = `${input.resource.themeId}-background`;
       break;
     }
+    case "bot-picture": {
+      // Every client sees every bot, so any client may read what one looks like.
+      claims = {
+        version: 1,
+        kind: "bot-picture",
+        partId: input.resource.partId,
+        partVersion: input.resource.version,
+        expiresAt,
+      };
+      fileName = `${input.resource.version}-picture`;
+      break;
+    }
     case "native-app-icon": {
       claims = {
         version: 1,
@@ -1101,6 +1122,23 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       Effect.orElseSucceed(() => null),
     );
     return image ? ({ kind: "bytes", ...image } satisfies ResolvedAsset) : null;
+  }
+
+  if (claims.kind === "bot-picture") {
+    const agentProfiles = yield* AgentProfileService.AgentProfileService;
+    const picture = yield* agentProfiles
+      .picture({ partId: claims.partId, version: claims.partVersion })
+      .pipe(
+        Effect.tapError((cause) => Effect.logError("Failed to read a bot's picture.", { cause })),
+        Effect.orElseSucceed(() => Option.none<Uint8Array>()),
+      );
+    if (Option.isNone(picture)) return null;
+    return {
+      kind: "bytes",
+      bytes: picture.value,
+      // Only PNG and WebP are ever stored.
+      mimeType: picture.value[0] === 0x89 ? "image/png" : "image/webp",
+    } satisfies ResolvedAsset;
   }
 
   if (claims.kind === "environment-theme-background") {

@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { botAppearance, botMotion } from "@t3tools/client-runtime/state/bot-appearance";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import {
   BOT_COMPANION_MOOD_LABEL,
+  BOT_MOOD_REACTION,
   botCompanion,
   botReviews,
   lastSentAt,
@@ -13,6 +14,7 @@ import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import type {
   AgentProfileId,
   AgentProfileSummary,
+  BotReaction,
   ProjectId,
   ScopedThreadRef,
 } from "@t3tools/contracts";
@@ -22,7 +24,7 @@ import { View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
-import { BotPortrait } from "../../components/BotPortrait";
+import { BotLookPortrait } from "../../components/BotPicture";
 import { cn } from "../../lib/cn";
 import { useProjectBots } from "../../state/agentProfiles";
 import { useBotPreferences } from "../../state/botPreferences";
@@ -87,12 +89,15 @@ function BotCompanion(props: {
   const gt = useGT();
   const m = useMessages();
   const savePreferences = useAtomCommand(saveMobilePreferences);
-  const motion = useBotMotion();
   const free = useSharedValue({ width: 0, height: 0 });
   const position = useSharedValue(clampCompanion(props.saved));
   const start = useSharedValue(position.get());
 
-  const play = () => void motion.play(botMotion(botAppearance(props.profile).gesture));
+  const look = botAppearance(props.profile);
+  const { style: bodyStyle, react, pictureRef } = useBotMotion(look);
+  const play = (reaction: BotReaction = "tap") => {
+    if (!react(reaction)) react("tap");
+  };
   const save = (next: CompanionPosition) => void savePreferences({ botCompanionPosition: next });
   const move = (x: number, y: number) => {
     const from = position.get();
@@ -105,7 +110,7 @@ function BotCompanion(props: {
   useEffect(() => {
     if (seen.current === props.mood) return;
     seen.current = props.mood;
-    if (props.mood !== "idle") play();
+    if (props.mood !== "idle") play(BOT_MOOD_REACTION[props.mood]);
   });
 
   // oxlint-disable-next-line react/capitalized-calls -- Gesture factories are not React components.
@@ -178,11 +183,12 @@ function BotCompanion(props: {
           className="items-center justify-center"
           style={[{ width: SIZE, height: SIZE }, placed]}
         >
-          <Animated.View style={motion.style}>
-            <BotPortrait
-              id={props.profile.id}
-              appearance={props.profile.appearance}
+          <Animated.View style={bodyStyle}>
+            <BotLookPortrait
+              ref={pictureRef}
+              look={look}
               happy={props.mood === "done"}
+              working={props.mood === "working"}
               size={56}
             />
             {props.mood === "needs-you" || props.mood === "working" ? (

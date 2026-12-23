@@ -6,15 +6,18 @@ import {
   botCharacterPreview,
   botLookBrief,
   botLookIdeas,
+  botLookInput,
+  type BotLook,
   botLookSummary,
-  botPortrait,
+  botPicture,
   botTint,
+  botWears,
   isBotFormChanged,
   newBotForm,
   parseBotLook,
   sameBotLook,
   switchBotStarter,
-  toggleBotGesture,
+  toggleBotLookGesture,
 } from "@t3tools/client-runtime/state/bot-appearance";
 import {
   BOT_ROLE_MAX_CHARS,
@@ -43,7 +46,7 @@ import {
   BOT_COLORS,
   BOT_GESTURES,
   type AgentProfileSummary,
-  type BotAppearance,
+  type BotReaction,
   type EnvironmentId,
   type ModelSelection,
   type ProjectId,
@@ -63,6 +66,7 @@ import {
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { environmentProjects, environmentThreadShells } from "../../state/threads.ts";
+import { BotLookPortrait } from "../../ui/BotPortrait.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
@@ -78,7 +82,8 @@ import {
 } from "../modelPicker/modelOptions.ts";
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import { BotBackRow, BotNote, BotPage, BotTextField } from "./BotPage.tsx";
-import { BotImage, BotStage, type BotStageHandle } from "./BotStage.tsx";
+import { BotStage, type BotStageHandle } from "./BotStage.tsx";
+import { CustomLooks, DesignRequest } from "./CustomLooks.tsx";
 
 type Tab = "customize" | "design" | "role";
 
@@ -109,17 +114,18 @@ export function BotStudio(props: {
   const [tab, setTab] = useState<Tab>("customize");
   const [saved, setSaved] = useState<BotRoleDraft | null>(null);
   const [draft, setDraft] = useState<BotRoleDraft | null>(null);
-  const [previous, setPrevious] = useState<BotAppearance | null | undefined>(undefined);
+  const [previous, setPrevious] = useState<BotLook | null | undefined>(undefined);
   const [pickingModel, setPickingModel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lookChanged = !sameBotLook(look, current);
   const roleChanged = draft !== null && saved !== null && !sameBotRoleDraft(draft, saved);
 
-  const choose = (next: BotAppearance) => {
+  const choose = (next: BotLook, reaction?: BotReaction) => {
     setComparing(false);
     setPrevious(undefined);
     setLook(next);
+    if (reaction !== undefined) requestAnimationFrame(() => stage.current?.play(reaction));
   };
   const openTab = async (next: Tab) => {
     setPickingModel(false);
@@ -150,7 +156,7 @@ export function BotStudio(props: {
         environmentId,
         input: {
           profileId: profile.id,
-          ...(lookChanged ? { appearance: look } : {}),
+          ...(lookChanged ? botLookInput(look) : {}),
           ...(roleChanged ? botRoleInput(draft, saved) : {}),
         },
       },
@@ -173,7 +179,7 @@ export function BotStudio(props: {
     const result = await runAtomCommand(
       appAtomRegistry,
       agentProfilesUpdateCommand,
-      { environmentId, input: { profileId: profile.id, appearance: previous } },
+      { environmentId, input: { profileId: profile.id, ...botLookInput(previous) } },
       quiet,
     );
     setBusy(false);
@@ -297,7 +303,19 @@ export function BotStudio(props: {
           {tab === "customize" ? (
             <View key="customize" layout={{ gap: 20 }}>
               <CharacterGrid look={look} choose={choose} />
-              <Customize look={look} choose={choose} />
+              <CustomLooks
+                environmentId={environmentId}
+                look={look}
+                choose={choose}
+                change={setLook}
+              />
+              {botPicture(look) === null ? (
+                <Customize look={look} choose={choose} />
+              ) : (
+                <BotNote>
+                  {m(msg("This character is a picture, with its own colors and reactions."))}
+                </BotNote>
+              )}
             </View>
           ) : tab === "design" ? (
             <Design
@@ -395,7 +413,7 @@ export function StarterBots(props: {
             style={{ cornerRadius: 16, background: selected === item ? theme.subtle : undefined }}
             onPress={() => setSelected(item)}
           >
-            <BotImage svg={botPortrait(item.look)} size={40} />
+            <BotLookPortrait look={item.look} size={40} />
             <Text color={theme.foreground} fontSize={12} numberOfLines={1}>
               {item.name}
             </Text>
@@ -496,7 +514,7 @@ export function BotCreateForm(props: {
       scratchWorkspaceRoot: appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId))
         ?.scratchWorkspaceRoot,
     });
-  const chooseLook = (next: BotAppearance) => {
+  const chooseLook = (next: BotLook) => {
     if (busy) return;
     setForm((latest) => ({ ...latest, look: next }));
     stage.current?.play();
@@ -689,7 +707,7 @@ export function BotCreateForm(props: {
                   }}
                   onPress={() => selectPreset(item)}
                 >
-                  <BotImage svg={botPortrait(item.look)} size={40} />
+                  <BotLookPortrait look={item.look} size={40} />
                   <Text color={theme.foreground} fontSize={12} numberOfLines={1}>
                     {item.name}
                   </Text>
@@ -876,7 +894,7 @@ function ProjectField(props: {
 }
 
 function CompareButton(props: {
-  readonly look: BotAppearance;
+  readonly look: BotLook;
   readonly selected: boolean;
   readonly label: string;
   readonly onPress: () => void;
@@ -895,7 +913,7 @@ function CompareButton(props: {
       }}
       style={{ background: props.selected ? theme.subtle : undefined, cornerRadius: 12 }}
     >
-      <BotImage svg={botPortrait(props.look)} size={24} />
+      <BotLookPortrait look={props.look} size={24} />
       <Text
         fontSize={14}
         fontWeight="medium"
@@ -933,14 +951,15 @@ function Field(props: {
 const WRAP = { flexDirection: "row", flexWrap: "wrap", gap: 8 } as const;
 
 function CharacterGrid(props: {
-  readonly look: BotAppearance;
-  readonly choose: (look: BotAppearance) => void;
+  readonly look: BotLook;
+  readonly choose: (look: BotLook) => void;
 }) {
   const { look, choose } = props;
   const theme = useTheme();
   const m = useMessages();
+  const wearsCharacter = botWears(look, "character");
   return (
-    <Field label={m(msg("Character"))} value={look.character}>
+    <Field label={m(msg("Character"))} value={wearsCharacter ? m(msg("Custom")) : look.character}>
       <View layout={WRAP}>
         {BOT_CHARACTERS.map((character) => (
           <Pressable
@@ -956,10 +975,11 @@ function CharacterGrid(props: {
             style={{
               background: theme.subtle,
               cornerRadius: 12,
-              borderColor: look.character === character ? theme.primary : "transparent",
+              borderColor:
+                look.character === character && !wearsCharacter ? theme.primary : "transparent",
             }}
           >
-            <BotImage svg={botPortrait(botCharacterPreview(look, character))} size={36} />
+            <BotLookPortrait look={botCharacterPreview(look, character)} size={36} />
           </Pressable>
         ))}
       </View>
@@ -967,13 +987,11 @@ function CharacterGrid(props: {
   );
 }
 
-function Customize(props: {
-  readonly look: BotAppearance;
-  readonly choose: (look: BotAppearance) => void;
-}) {
+function Customize(props: { readonly look: BotLook; readonly choose: (look: BotLook) => void }) {
   const { look, choose } = props;
   const theme = useTheme();
   const m = useMessages();
+  const wearsReaction = botWears(look, "tap");
   return (
     <View layout={{ gap: 20 }}>
       <Field label={m(msg("Color"))} value={look.color}>
@@ -1015,15 +1033,18 @@ function Customize(props: {
           ))}
         </View>
       </Field>
-      <Field label={m(msg("Reaction, up to three in order"))} value={look.gesture.join(" + ")}>
+      <Field
+        label={m(msg("Reaction, up to three in order"))}
+        value={wearsReaction ? m(msg("Custom")) : look.gesture.join(" + ")}
+      >
         <View layout={WRAP}>
           {BOT_GESTURES.map((gesture) => (
             <Chip
               key={gesture}
               label={gesture}
               disabled={false}
-              selected={look.gesture.includes(gesture)}
-              onPress={() => choose({ ...look, gesture: toggleBotGesture(look.gesture, gesture) })}
+              selected={!wearsReaction && look.gesture.includes(gesture)}
+              onPress={() => choose(toggleBotLookGesture(look, gesture))}
             />
           ))}
         </View>
@@ -1034,9 +1055,9 @@ function Customize(props: {
 
 function Design(props: {
   readonly profile: AgentProfileSummary;
-  readonly current: BotAppearance;
-  readonly look: BotAppearance;
-  readonly choose: (look: BotAppearance) => void;
+  readonly current: BotLook;
+  readonly look: BotLook;
+  readonly choose: (look: BotLook) => void;
   readonly onAskBot: (prompt: string) => void;
 }) {
   const { profile, current, look, choose } = props;
@@ -1049,6 +1070,7 @@ function Design(props: {
   const [copied, setCopied] = useState(false);
   return (
     <View layout={{ gap: 16 }}>
+      <DesignRequest name={profile.name} ask={props.onAskBot} />
       <View layout={{ gap: 4 }}>
         <View
           layout={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
@@ -1082,7 +1104,7 @@ function Design(props: {
               }}
               style={{ background: picked ? theme.subtle : undefined, cornerRadius: 16 }}
             >
-              <BotImage svg={botPortrait(idea.look)} size={44} />
+              <BotLookPortrait look={idea.look} size={44} />
               <View layout={{ flex: 1, gap: 2 }}>
                 <Text fontSize={16} fontWeight="medium" color={theme.foreground}>
                   {m(idea.name)}
@@ -1095,16 +1117,6 @@ function Design(props: {
             </Pressable>
           );
         })}
-      </View>
-      <View layout={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Text fontSize={12} color={theme.muted} numberOfLines={0} layout={{ flex: 1 }}>
-          {m(msg`${{ name: profile.name }} can also choose its own look in a new thread.`)}
-        </Text>
-        <Button
-          compact
-          label={m(msg`Ask ${{ name: profile.name }}`)}
-          onPress={() => props.onAskBot(m(msg("Design a look that suits you and set it.")))}
-        />
       </View>
       <Pressable
         onPress={() => setAdvanced(!advanced)}
@@ -1131,7 +1143,7 @@ function Design(props: {
           />
           <BotTextField
             defaultValue={recipe}
-            placeholder={JSON.stringify(look)}
+            placeholder={JSON.stringify(botLookInput(look).appearance)}
             maxLength={600}
             minHeight={88}
             onChange={(text) => {

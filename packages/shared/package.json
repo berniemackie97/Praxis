@@ -214,6 +214,7 @@
     "./assistantInsights": "./src/assistantInsights.ts",
     "./hostRequest": "./src/hostRequest.ts",
     "./turnFoldReplies": "./src/turnFoldReplies.ts",
+    "./botArt": "./src/botArt.ts",
     "./botTeams": "./src/botTeams.ts",
     "./praxisIsolation": "./src/praxisIsolation.ts",
     "./brand": "./src/brand.ts"

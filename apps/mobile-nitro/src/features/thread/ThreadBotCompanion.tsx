@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { botAppearance, botMotion } from "@t3tools/client-runtime/state/bot-appearance";
+import {
+  botAppearance,
+  botPicture,
+  botReaction,
+} from "@t3tools/client-runtime/state/bot-appearance";
 import {
   botCompanion,
   botReviews,
@@ -27,7 +31,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useProjectBots } from "../../state/agentProfiles.ts";
 import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
 import { childThreadApprovalsAtom } from "../../state/threads.ts";
-import { BotPortrait } from "../../ui/BotPortrait.tsx";
+import { BotLookPortrait, type BotPictureHandle } from "../../ui/BotPortrait.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { playBot } from "../bots/playBot.ts";
@@ -98,6 +102,7 @@ function BotCompanion(props: {
   const anchor = useRef<ViewRef>(null);
   const body = useRef<ViewRef>(null);
   const face = useRef<ViewRef>(null);
+  const frames = useRef<BotPictureHandle>(null);
   const position = useRef(clampCompanion(props.saved));
   const stop = useRef<(() => void) | null>(null);
   const latest = useRef(props);
@@ -115,10 +120,10 @@ function BotCompanion(props: {
     tap.onTap = () => {
       if (face.current === null) return;
       stop.current?.();
-      stop.current = playBot(
-        face.current,
-        botMotion(botAppearance(latest.current.profile).gesture),
-      );
+      const look = botAppearance(latest.current.profile);
+      const motion = botReaction(look, "tap");
+      if (botPicture(look) !== null) stop.current = frames.current?.react("tap") ?? null;
+      else if (motion !== null) stop.current = playBot(face.current, motion);
     };
     const pan = new PanGestureRecognizer();
     pan.minimumNumberOfTouches = 1;
@@ -164,10 +169,11 @@ function BotCompanion(props: {
         }}
       >
         <View ref={face} layout={{ width: 56, height: 56 }}>
-          <BotPortrait
-            id={props.profile.id}
-            appearance={props.profile.appearance}
+          <BotLookPortrait
+            ref={frames}
+            look={botAppearance(props.profile)}
             happy={props.mood === "done"}
+            working={props.mood === "working"}
             size={56}
           />
           {props.mood === "needs-you" || props.mood === "working" ? (

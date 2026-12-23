@@ -38,7 +38,10 @@ export function BotCompanion(props: {
   const last = useRef(props.mood);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a change in the bot's work plays one gesture
   useEffect(() => {
-    if (last.current !== props.mood && props.mood === "needs-you") face.current?.play();
+    if (last.current !== props.mood && last.current !== "working") {
+      if (props.mood === "needs-you") face.current?.play("waiting");
+      if (props.mood === "failed") face.current?.play("failed");
+    }
     last.current = props.mood;
   }, [props.mood]);
 
@@ -105,6 +108,9 @@ export function BotCompanion(props: {
           size="lg"
           look={look}
           working={props.mood === "working"}
+          ending={
+            props.mood === "needs-you" ? "waiting" : props.mood === "failed" ? "failed" : "done"
+          }
           className="cursor-grab active:cursor-grabbing"
           companion={{
             label: gt`${{ name: props.profile.name }}, ${{ mood: m(BOT_COMPANION_MOOD_LABEL[props.mood]) }}. Drag or use the arrow keys to move.`,

@@ -255,7 +255,7 @@ const botFields = OrchestratorMcpBotSaveInput.fields;
 
 const BotSaveTool = Tool.make("bot_save", {
   description:
-    "Create or edit a bot: a named agent with its own instructions, memory, model and look. New: `name` and `instructions`. A bot's new bot becomes its child and shares its projects: omit `projectIds` and `orchestration`. Edit: `botId` and only what changes; `null` clears a field and lists replace. Pass `archived` alone to retire (true) or restore (false). Edits reach threads the bot starts from now on. A gesture has 1 to 3 moves. A bot may change itself, bots it created and bots below it in its teams, and may only narrow limits.",
+    "Create or edit a bot: a named agent with its own instructions, memory, model and look. New: `name` and `instructions`. A bot's new bot becomes its child and shares its projects: omit `projectIds` and `orchestration`. Edit: `botId` and only what changes; `null` clears a field and lists replace. Pass `archived` alone to retire (true) or restore (false). Edits reach threads the bot starts from now on. `appearance` picks a built-in look (a gesture has 1 to 3 moves); for anything it lacks, such as a grandma or a red scarf, `draw` it. A bot may change itself, bots it created and bots below it in its teams, and may only narrow limits.",
   parameters: Schema.Struct({
     ...botFields,
     appearance: botFields.appearance.annotateKey(nullClears),

@@ -123,6 +123,7 @@ leads the lower ones.
 - It can't change the bots beside or above it, move itself, or take in ungrouped bots it didn't create.
 - It can only tighten limits, never loosen them, and it can't change which projects a bot works in.
   It can't rewrite a bot that has tools it lacks.
+- It can change or remove a custom look only when it may change every bot that wears it.
 
 When a bot gives work to a bot below it, that bot runs on its own model. Permissions, tools and
 helper limits still come from the bot that asked.
@@ -132,14 +133,28 @@ helper limits still come from the bot that asked.
 Open **Edit bot** from the picker, **Settings → Bots**, or the mobile **Bots** list. Nothing is
 saved until you apply it, and you can switch between **Current** and **Preview** to compare.
 
-- **Customize** changes the character, color, accessory and reaction.
-- **Design** offers ready-made looks, and can ask the bot to choose its own look in a new thread. To
-  use a design from another model, open **Use a design from any model**, copy the brief, and paste the
+- **Customize** changes the character, color, accessory and reaction. Custom looks appear here beside
+  the built-in ones.
+- **Design** lets you say what the bot should look like in your own words, such as "a grandma with a
+  red scarf". The bot draws it in a new thread. It also offers ready-made looks. To use a design from another model, open **Use a design from any model**, copy the brief, and paste the
   JSON it answers with.
 - **Role** changes the bot's name, role, description and instructions.
 
 Select a bot on its stage to play its reaction. A bot can also change its own look in a conversation
 with it.
+
+### Custom looks
+
+Ask a bot, or any agent, to draw a new character, face, accessory or reaction. It is saved for the
+whole environment, so any bot there can wear it. A reaction can play when you tap the bot, while it
+works, when it needs you, when it finishes or when something fails.
+
+A character can also be a picture, laid out like a Codex pet. To bring in a pet, ask an agent in a
+full access thread to use its image file. A picture keeps its own colors and reactions, so accessories
+and faces don't go on it.
+
+To remove a custom look, open **Customize** and select the **×** on it. It comes off every
+bot that wore it. **Undo** brings it back.
 
 ## Projects
 

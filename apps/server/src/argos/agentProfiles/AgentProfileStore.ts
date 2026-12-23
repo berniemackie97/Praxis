@@ -15,6 +15,12 @@ import {
   BotOrganizationConflictError,
   BotOrganizationInvalidError,
   type BotOrganizeError,
+  BOT_LIBRARY_MAX_PARTS,
+  BotPart,
+  BotPartId,
+  BotPartInvalidError,
+  type BotPartKind,
+  BotPartNotFoundError,
   ProjectId,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -48,7 +54,33 @@ const BotGroupsJson = Schema.fromJsonString(Schema.toCodecJson(BotOrganization.f
 const encodeBotGroups = Schema.encodeSync(BotGroupsJson);
 const decodeBotGroups = Schema.decodeEffect(BotGroupsJson);
 
+const BotPartJson = Schema.fromJsonString(Schema.toCodecJson(BotPart));
+const encodeBotPart = Schema.encodeSync(BotPartJson);
+const decodeBotPart = Schema.decodeUnknownOption(BotPartJson);
+
 const encodeTimestamp = DateTime.formatIso;
+
+/** How long a removed part can still be brought back. */
+const REMOVED_PART_KEPT_DAYS = 1;
+
+/** A custom part without its art, enough to say who wears what. */
+export interface BotPartIndexEntry {
+  readonly id: BotPartId;
+  readonly kind: BotPartKind;
+  readonly version: string;
+}
+
+/** A part to save, with the sheet of a picture character. */
+export interface StoredBotPart {
+  readonly part: BotPart;
+  readonly picture?: Uint8Array | undefined;
+}
+
+export interface BotPartIndex {
+  readonly parts: ReadonlyMap<BotPartId, BotPartIndexEntry>;
+  /** Changes whenever any part does. */
+  readonly version: string;
+}
 
 interface ProfileRow {
   readonly payload_json: string;
@@ -179,13 +211,16 @@ export class AgentProfileStore extends Context.Service<
     /**
      * Applies `change` to the stored profile in one transaction, so a concurrent archive or
      * edit is never overwritten by a stale copy. Project membership is replaced with the
-     * changed profile's set in the same transaction.
+     * changed profile's set in the same transaction, and so are the `parts` drawn for it.
      */
     readonly update: (input: {
       readonly profileId: AgentProfileId;
-      readonly change: (current: AgentProfile) => AgentProfile;
+      readonly parts: ReadonlyArray<StoredBotPart>;
+      readonly change: (current: AgentProfile, library: BotPartIndex["parts"]) => AgentProfile;
+      readonly at: DateTime.Utc;
     }) => Effect.Effect<
       AgentProfile,
+      | BotPartInvalidError
       | AgentProfileNotFoundError
       | AgentProfileArchivedError
       | AgentProfileNameConflictError
@@ -225,6 +260,21 @@ export class AgentProfileStore extends Context.Service<
     readonly auditEvents: (
       profileId: AgentProfileId,
     ) => Effect.Effect<ReadonlyArray<AgentProfileAuditEvent>, AgentProfileStoreError>;
+    readonly partIndex: Effect.Effect<BotPartIndex, AgentProfileStoreError>;
+    /** The library with its art, oldest first, or the named parts that are in it, as ordered. */
+    readonly parts: (
+      ids: ReadonlyArray<BotPartId> | undefined,
+    ) => Effect.Effect<ReadonlyArray<BotPart>, AgentProfileStoreError>;
+    readonly picture: (input: {
+      readonly partId: BotPartId;
+      readonly version: string;
+    }) => Effect.Effect<Option.Option<Uint8Array>, AgentProfileStoreError>;
+    /** Takes a part out of the library, or brings back one that left it a short while ago. */
+    readonly setPartRemoved: (input: {
+      readonly partId: BotPartId;
+      readonly removed: boolean;
+      readonly at: DateTime.Utc;
+    }) => Effect.Effect<void, BotPartNotFoundError | AgentProfileStoreError>;
     readonly organization: Effect.Effect<BotOrganization, AgentProfileStoreError>;
     /**
      * Replaces the bot teams when `input.revision` is still current, and returns them at the next
@@ -388,6 +438,59 @@ const make = Effect.gen(function* () {
     return yield* hydrate(ancestors);
   });
 
+  const partIndex = Effect.gen(function* () {
+    const rows = yield* sql<{
+      readonly part_id: string;
+      readonly kind: BotPartKind;
+      readonly version: string;
+      readonly updated_at: string;
+      readonly removed_at: string | null;
+    }>`
+      SELECT part_id, kind, version, updated_at, removed_at FROM bot_parts
+      ORDER BY created_at, rowid
+    `.pipe(at("looks"));
+    const parts = new Map<BotPartId, BotPartIndexEntry>();
+    let latest = "";
+    for (const row of rows) {
+      if (row.updated_at > latest) latest = row.updated_at;
+      if (row.removed_at !== null) continue;
+      const id = BotPartId.make(row.part_id);
+      parts.set(id, { id, kind: row.kind, version: row.version });
+    }
+    return { parts, version: `${parts.size}:${latest}` } satisfies BotPartIndex;
+  }).pipe(Effect.withSpan("AgentProfileStore.partIndex"));
+
+  const saveParts = Effect.fn("AgentProfileStore.saveParts")(function* (
+    parts: ReadonlyArray<StoredBotPart>,
+    changedAt: DateTime.Utc,
+  ) {
+    const now = encodeTimestamp(changedAt);
+    for (const { part, picture = null } of parts) {
+      yield* sql`
+        INSERT INTO bot_parts (
+          part_id, kind, version, payload_json, created_at, updated_at, picture
+        ) VALUES (
+          ${part.id}, ${part.kind}, ${part.version}, ${encodeBotPart(part)}, ${now}, ${now},
+          ${picture}
+        )
+        ON CONFLICT (part_id) DO UPDATE SET
+          kind = excluded.kind,
+          version = excluded.version,
+          payload_json = excluded.payload_json,
+          updated_at = excluded.updated_at,
+          removed_at = NULL,
+          picture = excluded.picture
+      `.pipe(at("looks"));
+    }
+    const index = yield* partIndex;
+    if (parts.length > 0 && index.parts.size > BOT_LIBRARY_MAX_PARTS) {
+      return yield* new BotPartInvalidError({
+        detail: `The library holds at most ${BOT_LIBRARY_MAX_PARTS} custom parts. Remove some first.`,
+      });
+    }
+    return index;
+  });
+
   return AgentProfileStore.of({
     list: Effect.fn("AgentProfileStore.list")(function* ({ includeArchived }) {
       const rows = yield* (
@@ -416,7 +519,12 @@ const make = Effect.gen(function* () {
         );
     }),
 
-    update: Effect.fn("AgentProfileStore.update")(function* ({ profileId, change }) {
+    update: Effect.fn("AgentProfileStore.update")(function* ({
+      profileId,
+      parts,
+      change,
+      at: changedAt,
+    }) {
       return yield* sql
         .withTransaction(
           Effect.gen(function* () {
@@ -427,7 +535,8 @@ const make = Effect.gen(function* () {
             if (current.value.archivedAt != null) {
               return yield* new AgentProfileArchivedError({ profileId });
             }
-            const next = change(current.value);
+            const library = yield* saveParts(parts, changedAt);
+            const next = change(current.value, library.parts);
             yield* writeEditable(next);
             return next;
           }),
@@ -605,6 +714,46 @@ const make = Effect.gen(function* () {
 
     auditEvents: Effect.fn("AgentProfileStore.auditEvents")(function* (profileId) {
       return yield* readAuditEvents(profileId);
+    }),
+
+    partIndex,
+
+    parts: Effect.fn("AgentProfileStore.parts")(function* (ids) {
+      if (ids?.length === 0) return [];
+      const rows = yield* sql<ProfileRow>`
+        SELECT payload_json FROM bot_parts
+        WHERE removed_at IS NULL ${ids === undefined ? sql`` : sql`AND part_id IN ${sql.in(ids)}`}
+        ORDER BY created_at, rowid
+      `.pipe(at("looks"));
+      // A part this version cannot read is left out: its bots fall back to their built-in look.
+      const parts = rows.flatMap((row) => Option.toArray(decodeBotPart(row.payload_json)));
+      return ids === undefined
+        ? parts
+        : ids.flatMap((id) => parts.find((part) => part.id === id) ?? []);
+    }),
+
+    picture: Effect.fn("AgentProfileStore.picture")(function* ({ partId, version }) {
+      const [row] = yield* sql<{ readonly picture: Uint8Array | null }>`
+        SELECT picture FROM bot_parts
+        WHERE part_id = ${partId} AND version = ${version} AND removed_at IS NULL
+      `.pipe(at("looks"));
+      return Option.fromNullishOr(row?.picture);
+    }),
+
+    setPartRemoved: Effect.fn("AgentProfileStore.setPartRemoved")(function* (input) {
+      const now = encodeTimestamp(input.at);
+      const changed = yield* sql<{ readonly part_id: string }>`
+        UPDATE bot_parts
+        SET removed_at = ${input.removed ? now : null}, updated_at = ${now}
+        WHERE part_id = ${input.partId}
+        RETURNING part_id
+      `.pipe(at("looks"));
+      if (changed.length === 0) return yield* new BotPartNotFoundError({ partId: input.partId });
+      if (!input.removed) return;
+      const expired = encodeTimestamp(
+        DateTime.subtract(input.at, { days: REMOVED_PART_KEPT_DAYS }),
+      );
+      yield* sql`DELETE FROM bot_parts WHERE removed_at < ${expired}`.pipe(at("looks"));
     }),
 
     organization: Effect.gen(function* () {

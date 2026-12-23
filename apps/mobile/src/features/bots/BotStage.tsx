@@ -4,16 +4,18 @@ import {
   BOT_JOY_MS,
   BOT_SPARKS,
   botGaze,
-  botMotion,
   botFigure,
   BOT_LIMB_MOTION,
   type BotLayer,
+  type BotLook,
+  botLookKey,
+  botPicture,
   botPoseAt,
   botScene,
   botSpark,
   type BotSpark,
 } from "@t3tools/client-runtime/state/bot-appearance";
-import type { BotAppearance } from "@t3tools/contracts";
+import type { BotReaction } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Pressable, View, type GestureResponderEvent } from "react-native";
@@ -28,6 +30,7 @@ import Animated, {
 import { SvgXml } from "react-native-svg";
 import { withUniwind } from "uniwind";
 
+import { BotPicture } from "../../components/BotPicture";
 import { useBotMotion } from "./useBotMotion";
 
 const SceneSvg = withUniwind(SvgXml, {
@@ -37,7 +40,7 @@ const SceneSvg = withUniwind(SvgXml, {
 const SPARKS_MS = Math.max(...BOT_SPARKS.map((spark) => spark.duration));
 
 export interface BotStageHandle {
-  readonly play: () => void;
+  readonly play: (reaction?: BotReaction) => void;
 }
 
 /**
@@ -51,7 +54,7 @@ export function BotStage({
   inline = false,
   ref,
 }: {
-  readonly look: BotAppearance;
+  readonly look: BotLook;
   readonly name: string;
   /** Changes when another bot takes the stage, even one that looks the same. */
   readonly identity?: string;
@@ -61,8 +64,9 @@ export function BotStage({
   const gt = useGT();
   const size = inline ? 56 : 132;
   const figure = botFigure(look);
+  const picture = botPicture(look);
   const reduceMotion = useReducedMotion();
-  const motion = useBotMotion();
+  const { style: bodyStyle, play: playMotion, react, pictureRef } = useBotMotion(look);
   const gaze = useSharedValue({ ...BOT_GAZE_REST });
   const burst = useSharedValue(1);
   const box = useRef({ width: 1, height: 1 });
@@ -81,23 +85,24 @@ export function BotStage({
     if (reduceMotion) gaze.set({ ...BOT_GAZE_REST });
     else gaze.set(withTiming({ ...BOT_GAZE_REST }, { duration: 180 }));
   };
-  const play = () => {
+  const play = (reaction: BotReaction = "tap") => {
+    if (reaction === "failed" || reaction === "working") return void react(reaction);
     setHappy(true);
     clearTimeout(joyTimer.current);
     joyTimer.current = setTimeout(() => setHappy(false), BOT_JOY_MS);
-    if (!motion.play(botMotion(look.gesture))) return;
+    if (!react(reaction)) return;
     burst.set(0);
     burst.set(withTiming(1, { duration: SPARKS_MS, easing: Easing.out(Easing.quad) }));
   };
   useImperativeHandle(ref, () => ({ play }));
 
-  const arrival = `${identity}:${JSON.stringify(look)}`;
+  const arrival = `${identity}:${botLookKey(look)}`;
   const seen = useRef<string | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- plays one native animation when another character takes the stage
   useEffect(() => {
     if (seen.current === arrival) return;
     seen.current = arrival;
-    if (!inline) motion.play(BOT_ARRIVAL);
+    if (!inline) playMotion(BOT_ARRIVAL);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the timer that ends a reaction
   useEffect(() => () => clearTimeout(joyTimer.current), []);
@@ -123,7 +128,7 @@ export function BotStage({
       onTouchMove={watch}
       onTouchEnd={lookAhead}
       onTouchCancel={lookAhead}
-      onPress={play}
+      onPress={() => play()}
     >
       {!inline && (
         <View pointerEvents="none" className="absolute inset-0">
@@ -137,13 +142,19 @@ export function BotStage({
         </View>
       )}
       <Animated.View pointerEvents="none" style={[{ width: size, height: size }, lean]}>
-        <Animated.View style={[{ width: size, height: size }, motion.style]}>
-          {figure.layers.map((layer) => (
-            <Layer key={layer.key} layer={layer} size={size} burst={burst} />
-          ))}
-          <Animated.View className="absolute inset-0" style={eyes}>
-            <SvgXml xml={happy ? figure.happyEyes : figure.eyes} width={size} height={size} />
-          </Animated.View>
+        <Animated.View style={[{ width: size, height: size }, bodyStyle]}>
+          {picture !== null ? (
+            <BotPicture ref={pictureRef} look={look} picture={picture} size={size} />
+          ) : (
+            <>
+              {figure.layers.map((layer) => (
+                <Layer key={layer.key} layer={layer} size={size} burst={burst} />
+              ))}
+              <Animated.View className="absolute inset-0" style={eyes}>
+                <SvgXml xml={happy ? figure.happyEyes : figure.eyes} width={size} height={size} />
+              </Animated.View>
+            </>
+          )}
         </Animated.View>
         {BOT_SPARKS.map((spark) => (
           <Spark

@@ -3,15 +3,17 @@ import {
   BOT_JOY_MS,
   BOT_SPARKS,
   botGaze,
-  botMotion,
   botFigure,
   BOT_LIMB_MOTION,
+  type BotLook,
+  botPicture,
   botPoseAt,
+  botReaction,
   botScene,
   botSpark,
   type BotGaze,
 } from "@t3tools/client-runtime/state/bot-appearance";
-import type { BotAppearance } from "@t3tools/contracts";
+import type { BotReaction } from "@t3tools/contracts";
 import {
   GestureRecognizerState,
   Image,
@@ -22,9 +24,11 @@ import {
 } from "nitro-ui-renderer";
 import { type Ref, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { animate } from "../../ui/animate.ts";
+import { BotImage, BotPicture, type BotPictureHandle } from "../../ui/BotPortrait.tsx";
 import { svgImageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { animate, playBot } from "./playBot.ts";
+import { playBot } from "./playBot.ts";
 
 const HEIGHT = 192;
 
@@ -32,20 +36,7 @@ const SPARKS_MS = Math.max(...BOT_SPARKS.map((spark) => spark.duration));
 const FILL = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const;
 
 export interface BotStageHandle {
-  readonly play: () => void;
-}
-
-/** One SVG drawn by shared code, at `size` points. */
-export function BotImage(props: { readonly svg: string; readonly size: number }) {
-  return (
-    <Image
-      image={svgImageLoaderFor(
-        `data:image/svg+xml,${encodeURIComponent(props.svg)}`,
-        props.size * 3,
-      )}
-      layout={{ width: props.size, height: props.size }}
-    />
-  );
+  readonly play: (reaction?: BotReaction) => void;
 }
 
 /**
@@ -53,13 +44,15 @@ export function BotImage(props: { readonly svg: string; readonly size: number })
  * scene stays mounted while bots and looks change.
  */
 export function BotStage(props: {
-  readonly look: BotAppearance;
+  readonly look: BotLook;
   readonly inline?: boolean;
   readonly ref?: Ref<BotStageHandle>;
 }) {
   const { look } = props;
   const SIZE = props.inline ? 56 : 132;
   const figure = botFigure(look);
+  const picture = botPicture(look);
+  const frames = useRef<BotPictureHandle>(null);
   const layers = useRef<Array<ViewRef | null>>([]);
   const theme = useTheme();
   const [happy, setHappy] = useState(false);
@@ -95,15 +88,21 @@ export function BotStage(props: {
         lookAt({ x: from.x * left, y: from.y * left, lean: from.lean * left });
       });
     };
-    const play = () => {
+    const play = (reaction: BotReaction = "tap") => {
+      running.current.gesture?.();
+      if (botPicture(latest.current) !== null) {
+        running.current.gesture = frames.current?.react(reaction);
+        return;
+      }
+      const motion = botReaction(latest.current, reaction);
+      if (face.current !== null && motion !== null) {
+        running.current.gesture = playBot(face.current, motion);
+      }
+      if (reaction === "failed" || reaction === "working") return;
       setHappy(true);
       clearTimeout(joyTimer.current);
       joyTimer.current = setTimeout(() => setHappy(false), BOT_JOY_MS);
-      running.current.gesture?.();
       running.current.sparks?.();
-      if (face.current !== null) {
-        running.current.gesture = playBot(face.current, botMotion(latest.current.gesture));
-      }
       const parts = botFigure(latest.current);
       running.current.sparks = animate(SPARKS_MS, (elapsed) => {
         parts.layers.forEach((layer, index) => {
@@ -131,7 +130,7 @@ export function BotStage(props: {
 
   const gestureRecognizers = useMemo(() => {
     const tap = new TapGestureRecognizer();
-    tap.onTap = actions.play;
+    tap.onTap = () => actions.play();
     const pan = new PanGestureRecognizer();
     // An up or down drag still scrolls the page.
     pan.gestureRecognizerShouldBegin = (recognizer, view) => {
@@ -175,30 +174,36 @@ export function BotStage(props: {
       )}
       <View ref={lean} layout={{ width: SIZE, height: SIZE }}>
         <View ref={face} layout={{ width: SIZE, height: SIZE }}>
-          {figure.layers.map((layer, index) => (
-            <View
-              key={layer.key}
-              ref={(view) => {
-                layers.current[index] = view;
-              }}
-              layout={FILL}
-            >
-              <BotImage svg={layer.svg} size={SIZE} />
-            </View>
-          ))}
-          {/* Both faces stay drawn, so a reaction never waits for an image. */}
-          {[false, true].map((glad, index) => (
-            <View key={String(glad)} layout={FILL} style={{ opacity: glad === happy ? 1 : 0 }}>
-              <View
-                ref={(view) => {
-                  eyes.current[index] = view;
-                }}
-                layout={FILL}
-              >
-                <BotImage svg={glad ? figure.happyEyes : figure.eyes} size={SIZE} />
-              </View>
-            </View>
-          ))}
+          {picture !== null ? (
+            <BotPicture ref={frames} look={look} picture={picture} size={SIZE} />
+          ) : (
+            <>
+              {figure.layers.map((layer, index) => (
+                <View
+                  key={layer.key}
+                  ref={(view) => {
+                    layers.current[index] = view;
+                  }}
+                  layout={FILL}
+                >
+                  <BotImage svg={layer.svg} size={SIZE} />
+                </View>
+              ))}
+              {/* Both faces stay drawn, so a reaction never waits for an image. */}
+              {[false, true].map((glad, index) => (
+                <View key={String(glad)} layout={FILL} style={{ opacity: glad === happy ? 1 : 0 }}>
+                  <View
+                    ref={(view) => {
+                      eyes.current[index] = view;
+                    }}
+                    layout={FILL}
+                  >
+                    <BotImage svg={glad ? figure.happyEyes : figure.eyes} size={SIZE} />
+                  </View>
+                </View>
+              ))}
+            </>
+          )}
         </View>
         {BOT_SPARKS.map((spark, index) => {
           const size = spark.size * 2;

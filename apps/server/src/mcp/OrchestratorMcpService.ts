@@ -105,6 +105,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -1713,7 +1714,7 @@ const make = Effect.gen(function* () {
     return { scope: threadScope, parent } as const;
   });
 
-  const botTools = BotTools.make({
+  const botTools = yield* BotTools.make({
     agentProfiles,
     maxRuntimeMode: serverSettings.managedPolicy?.limits?.maxRuntimeMode,
     loadThread: (callerScope, operation) =>
@@ -4743,6 +4744,7 @@ export const layer: Layer.Layer<
   never,
   | SecureRandom.SecureRandom
   | Digest.Digest
+  | FileSystem.FileSystem
   | ThreadManagementService.ThreadManagementService
   | ThreadLaunchService.ThreadLaunchService
   | GitVcsDriver.GitVcsDriver

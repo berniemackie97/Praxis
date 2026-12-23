@@ -48,7 +48,7 @@ import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { requestConfirmDialog } from "../confirmDialog";
 import { useOpenBotChat } from "../hooks/useOpenBotChat";
 import { useProjects } from "../state/entities";
-import { portraitSource } from "./BotAvatar";
+import { BotPortrait } from "./BotPicture";
 import { type BotCharacterHandle } from "./BotCharacter";
 import { departBot } from "./botFlights";
 import { BotModelField } from "./BotModelField";
@@ -223,7 +223,7 @@ function CreateBotDialog({
                 </SelectItem>
                 {BOT_STARTERS.map((item) => (
                   <SelectItem key={item.name} value={item.name}>
-                    <img alt="" className="size-6" src={portraitSource(item.look)} />
+                    <BotPortrait look={item.look} className="size-6" />
                     {item.name} · {m(item.role)}
                   </SelectItem>
                 ))}

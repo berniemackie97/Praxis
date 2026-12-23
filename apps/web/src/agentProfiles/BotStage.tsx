@@ -1,5 +1,5 @@
 import type { AgentProfileId, BotAppearance } from "@t3tools/contracts";
-import { BOT_SCENE, botTint } from "@t3tools/client-runtime/state/bot-appearance";
+import { BOT_SCENE, type BotLook, botTint } from "@t3tools/client-runtime/state/bot-appearance";
 import type { Ref } from "react";
 
 import { cn } from "../lib/utils";
@@ -18,7 +18,7 @@ export function BotStage({
   landing,
   ref,
 }: {
-  readonly look: BotAppearance;
+  readonly look: BotLook;
   readonly name: string;
   readonly identity?: string;
   readonly tall?: boolean;

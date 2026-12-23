@@ -1,18 +1,23 @@
-import type { AgentProfileId, BotAppearance } from "@t3tools/contracts";
+import type { AgentProfileId, BotReaction } from "@t3tools/contracts";
 import {
   BOT_ARRIVAL,
-  BOT_DONE_MOTION,
   BOT_JOY_MS,
   BOT_SCENE,
   BOT_SPARKS,
   BOT_WORKING_EVERY_MS,
   BOT_WORKING_GAZE,
+  BOT_WORKING_REACTS_EVERY,
+  type BotLook,
   botFigure,
+  botLookKey,
+  botPicture,
+  botReaction,
   botTint,
 } from "@t3tools/client-runtime/state/bot-appearance";
 import { useGT } from "gt-react";
 import {
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -22,10 +27,10 @@ import {
 } from "react";
 
 import { cn } from "../lib/utils";
-import { svgSource } from "./BotAvatar";
 import { landBot } from "./botFlights";
 import { clearBotGaze, followPointer, lookToward, setBotGaze } from "./botGazeTracking";
-import { flutterBot, playBotGesture, playBotPoses, prefersLessMotion } from "./botMotionDom";
+import { flutterBot, playBotPoses, prefersLessMotion } from "./botMotionDom";
+import { BotPicture, type BotPictureHandle, svgSource } from "./BotPicture";
 
 const SIZES = {
   sm: "size-8",
@@ -38,7 +43,7 @@ const SIZES = {
 const CARRY_FROM = 5;
 
 export interface BotCharacterHandle {
-  readonly play: () => void;
+  readonly play: (reaction?: BotReaction) => void;
   readonly element: () => HTMLButtonElement | null;
 }
 
@@ -52,6 +57,7 @@ export function BotCharacter({
   name,
   size = "md",
   working = false,
+  ending = "done",
   identity = "",
   landing,
   inline = false,
@@ -60,11 +66,13 @@ export function BotCharacter({
   className,
   ref,
 }: {
-  readonly look: BotAppearance;
+  readonly look: BotLook;
   readonly name: string;
   readonly size?: keyof typeof SIZES;
-  /** Keeps its eyes on the work and stirs now and then; it hops once when the work is done. */
+  /** Keeps its eyes on the work and stirs now and then; it reacts once when the work ends. */
   readonly working?: boolean;
+  /** How the work ended. */
+  readonly ending?: "waiting" | "done" | "failed";
   /** Changes when another bot takes this place, even one that looks the same. */
   readonly identity?: string;
   /** Flies in from wherever this bot was last seen, when it just left there. */
@@ -82,6 +90,8 @@ export function BotCharacter({
   const joyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const carry = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [happy, setHappy] = useState(false);
+  const picture = botPicture(look);
+  const frames = useRef<BotPictureHandle>(null);
   const figure = botFigure(look);
 
   const celebrate = () => {
@@ -89,10 +99,21 @@ export function BotCharacter({
     clearTimeout(joyTimer.current);
     joyTimer.current = setTimeout(() => setHappy(false), BOT_JOY_MS);
   };
-  const play = () => {
-    celebrate();
+  /** Plays the bot's own reaction; false when it has none or the person asked for less motion. */
+  const react = (reaction: BotReaction): boolean => {
+    if (body.current === null || prefersLessMotion(body.current)) return false;
+    if (picture !== null) {
+      frames.current?.react(reaction);
+      return true;
+    }
     flutterBot(body.current);
-    if (!playBotGesture(body.current, look.gesture)) return;
+    const motion = botReaction(look, reaction);
+    return motion !== null && playBotPoses(body.current, motion.poses, motion.duration);
+  };
+  const play = (reaction: BotReaction = "tap") => {
+    if (reaction !== "tap" && reaction !== "waiting") return void react(reaction);
+    celebrate();
+    if (!react(reaction)) return;
     const reach = body.current?.clientWidth ?? 0;
     for (const [index, spark] of BOT_SPARKS.entries()) {
       sparks.current?.children[index]?.animate(
@@ -113,7 +134,7 @@ export function BotCharacter({
     element: () => root.current,
   }));
 
-  const arrival = `${identity}:${JSON.stringify(look)}`;
+  const arrival = `${identity}:${botLookKey(look)}`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- plays one DOM animation when a character appears here, before it is painted at rest
   useLayoutEffect(() => {
     if (arrival === "" || root.current === null) return;
@@ -126,16 +147,15 @@ export function BotCharacter({
   }, [arrival, landing, inline, identity]);
 
   const wasWorking = useRef(working);
+  const stir = useEffectEvent((reaction: BotReaction) => react(reaction));
+  const endWork = useEffectEvent(() => react(ending));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- eyes follow the pointer or the work, and the hop at the end is one DOM animation
   useEffect(() => {
     const el = root.current;
     if (el === null) return;
     if (prefersLessMotion(el)) return;
     if (!working) {
-      if (wasWorking.current) {
-        playBotPoses(body.current, BOT_DONE_MOTION.poses, BOT_DONE_MOTION.duration);
-        flutterBot(body.current);
-      }
+      if (wasWorking.current) endWork();
       wasWorking.current = false;
       const release = followPointer(el);
       const source = watchComposer
@@ -169,8 +189,12 @@ export function BotCharacter({
     }
     wasWorking.current = working;
     setBotGaze(el, BOT_WORKING_GAZE);
+    let beat = 0;
     const timer = setInterval(() => {
-      if (!el.ownerDocument.hidden) flutterBot(body.current);
+      if (el.ownerDocument.hidden) return;
+      if (beat % BOT_WORKING_REACTS_EVERY === 0) stir("working");
+      else flutterBot(body.current);
+      beat += 1;
     }, BOT_WORKING_EVERY_MS);
     return () => {
       clearInterval(timer);
@@ -183,8 +207,7 @@ export function BotCharacter({
   const drop = (event: PointerEvent<HTMLButtonElement>) => {
     if (carry.current?.moved !== true) return;
     event.currentTarget.style.translate = "";
-    playBotPoses(body.current, BOT_DONE_MOTION.poses, BOT_DONE_MOTION.duration);
-    flutterBot(body.current);
+    react("done");
   };
 
   return (
@@ -237,27 +260,33 @@ export function BotCharacter({
     >
       <span className="block size-full transition-transform duration-150 active:scale-x-106 active:scale-y-90 motion-reduce:transition-none motion-safe:[transform:rotate(var(--bot-lean,0deg))]">
         <span ref={body} className="relative block size-full">
-          {figure.layers.map((layer) => (
-            <img
-              key={layer.key}
-              alt=""
-              draggable={false}
-              data-bot-limb={layer.limb ?? undefined}
-              className="absolute inset-0 size-full"
-              style={
-                layer.limb === null
-                  ? undefined
-                  : { transformOrigin: `${layer.origin[0] * 100}% ${layer.origin[1] * 100}%` }
-              }
-              src={svgSource(layer.svg)}
-            />
-          ))}
-          <img
-            alt=""
-            draggable={false}
-            className="absolute inset-0 size-full [transform:translate(var(--bot-eye-x,0),var(--bot-eye-y,0))] motion-safe:transition-transform motion-safe:duration-100"
-            src={svgSource(happy ? figure.happyEyes : figure.eyes)}
-          />
+          {picture !== null ? (
+            <BotPicture ref={frames} look={look} picture={picture} working={working} />
+          ) : (
+            <>
+              {figure.layers.map((layer) => (
+                <img
+                  key={layer.key}
+                  alt=""
+                  draggable={false}
+                  data-bot-limb={layer.limb ?? undefined}
+                  className="absolute inset-0 size-full"
+                  style={
+                    layer.limb === null
+                      ? undefined
+                      : { transformOrigin: `${layer.origin[0] * 100}% ${layer.origin[1] * 100}%` }
+                  }
+                  src={svgSource(layer.svg)}
+                />
+              ))}
+              <img
+                alt=""
+                draggable={false}
+                className="absolute inset-0 size-full [transform:translate(var(--bot-eye-x,0),var(--bot-eye-y,0))] motion-safe:transition-transform motion-safe:duration-100"
+                src={svgSource(happy ? figure.happyEyes : figure.eyes)}
+              />
+            </>
+          )}
         </span>
       </span>
       <span ref={sparks} aria-hidden className="pointer-events-none absolute inset-0 m-auto size-0">

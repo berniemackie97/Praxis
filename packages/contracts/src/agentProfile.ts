@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { NonNegativeInt, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { type BotPartId, BotPartRef, BotWornParts } from "./botLooks.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { RuntimeMode, narrowRuntimeMode } from "./providerPolicy.ts";
 
@@ -145,7 +146,10 @@ export const BotAppearance = Schema.Struct({
 export type BotAppearance = typeof BotAppearance.Type;
 
 export const AgentProfile = Schema.Struct({
+  /** Built-in names only, so an app that does not know custom looks still draws the bot. */
   appearance: Schema.optional(BotAppearance),
+  /** Drawn over `appearance`. A part that no longer exists is skipped. */
+  customLook: Schema.optional(BotWornParts),
   id: AgentProfileId,
   name: AgentProfileName,
   description: Schema.optional(AgentProfileDescription),
@@ -542,12 +546,15 @@ export const AgentProfileChildCreateInput = Schema.Struct({
   modelPreference: Schema.optional(ModelSelection),
   toolAccess: Schema.optional(AgentProfileToolAccess),
   appearance: Schema.optional(BotAppearance),
+  customLook: Schema.optional(BotWornParts),
 });
 export type AgentProfileChildCreateInput = typeof AgentProfileChildCreateInput.Type;
 
 /** A profile as a list row: identity and lineage, without instructions or the prompt block. */
 export const AgentProfileSummary = Schema.Struct({
   appearance: Schema.optional(BotAppearance),
+  /** The custom parts it wears that still exist. */
+  customParts: Schema.optional(Schema.Array(BotPartRef)),
   id: AgentProfileId,
   name: AgentProfileName,
   description: Schema.optional(AgentProfileDescription),
@@ -569,10 +576,22 @@ export const AgentProfileSummary = Schema.Struct({
 });
 export type AgentProfileSummary = typeof AgentProfileSummary.Type;
 
-export const agentProfileSummaryOf = (profile: AgentProfile): AgentProfileSummary => ({
+/** `parts` is the whole library: a part that left it is not named. */
+export const agentProfileSummaryOf = (
+  profile: AgentProfile,
+  parts: ReadonlyMap<BotPartId, Pick<BotPartRef, "version">>,
+): AgentProfileSummary => ({
   id: profile.id,
   name: profile.name,
   ...(profile.appearance === undefined ? {} : { appearance: profile.appearance }),
+  ...(profile.customLook === undefined
+    ? {}
+    : {
+        customParts: profile.customLook.flatMap((id) => {
+          const part = parts.get(id);
+          return part === undefined ? [] : [{ id, version: part.version }];
+        }),
+      }),
   ...(profile.description === undefined ? {} : { description: profile.description }),
   depth: profile.depth,
   ...(profile.parentProfileId === undefined ? {} : { parentProfileId: profile.parentProfileId }),
@@ -668,6 +687,7 @@ export type AgentProfilesGetInput = typeof AgentProfilesGetInput.Type;
 
 export const AgentProfilesCreateInput = Schema.Struct({
   appearance: Schema.optional(BotAppearance),
+  customLook: Schema.optional(BotWornParts),
   name: AgentProfileName,
   description: Schema.optional(AgentProfileDescription),
   instructions: AgentProfileInstructions,
@@ -683,6 +703,11 @@ export type AgentProfilesCreateInput = typeof AgentProfilesCreateInput.Type;
 
 export const AgentProfilesUpdateInput = Schema.Struct({
   appearance: Schema.optional(Schema.NullOr(BotAppearance)),
+  /**
+   * Replaces the whole set; `null` clears it. Omitted beside a new `appearance`, the parts whose
+   * built-in counterpart changed come off, so an app without custom looks can still restyle a bot.
+   */
+  customLook: Schema.optional(Schema.NullOr(BotWornParts)),
   profileId: AgentProfileId,
   name: Schema.optional(AgentProfileName),
   /** `null` clears it. */
@@ -724,6 +749,8 @@ export const AgentProfilesSubscribeResult = Schema.Struct({
   profiles: Schema.Array(AgentProfileSummary),
   /** Absent from a server that predates bot teams. */
   organization: Schema.optional(BotOrganization),
+  /** Changes with any custom look. Absent from a server that predates them. */
+  libraryVersion: Schema.optional(Schema.String),
 });
 export type AgentProfilesSubscribeResult = typeof AgentProfilesSubscribeResult.Type;
 
@@ -798,6 +825,7 @@ export const AgentProfileOperation = Schema.Literals([
   "children",
   "audit",
   "organize",
+  "looks",
 ]);
 export type AgentProfileOperation = typeof AgentProfileOperation.Type;
 

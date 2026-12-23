@@ -310,6 +310,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentProfilesUnarchive]: "agentProfiles",
   [WS_METHODS.agentProfilesOrganize]: "agentProfiles",
   [WS_METHODS.agentProfilesSubscribe]: "agentProfiles",
+  [WS_METHODS.agentProfilesPartsGet]: "agentProfiles",
+  [WS_METHODS.agentProfilesPartSetRemoved]: "agentProfiles",
   [WS_METHODS.memoryProposals]: "memory",
   [WS_METHODS.memoryReview]: "memory",
   [WS_METHODS.memorySearch]: "memory",

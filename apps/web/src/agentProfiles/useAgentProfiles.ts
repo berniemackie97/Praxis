@@ -11,6 +11,7 @@ import type {
   AgentProfileSummary,
   AgentProfilesCreateInput,
   AgentProfilesUpdateInput,
+  BotPartId,
   EnvironmentId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
@@ -68,6 +69,10 @@ export function useAgentProfiles(environmentId: EnvironmentId | null) {
       input: { profileId },
     });
   };
+  const setPartRemoved = async (partId: BotPartId, removed: boolean) => {
+    if (environmentId === null) return undefined;
+    return run(agentProfileAtoms.setPartRemoved, { environmentId, input: { partId, removed } });
+  };
 
   const streamError = AsyncResult.isFailure(live)
     ? thrownErrorMessage(Cause.squash(live.cause))
@@ -79,5 +84,6 @@ export function useAgentProfiles(environmentId: EnvironmentId | null) {
     create,
     update,
     setArchived,
+    setPartRemoved,
   };
 }
