@@ -306,7 +306,7 @@ describe("BotMind", () => {
         };
         const keep = (
           text: string,
-          part: "about" | "notes",
+          part: "about" | "how" | "notes",
           isPrivate = false,
           limit?: MemoryLimit,
         ) =>
@@ -348,6 +348,7 @@ describe("BotMind", () => {
           line,
           approved: true,
         });
+        yield* keep("Never mention the divorce", "how", true);
         yield* keep("Takes warfarin", "about", true, { kinds: ["medicine"], who: "home" });
 
         const work = yield* send("from Nova", true, fromBot("Nova"));
@@ -355,18 +356,19 @@ describe("BotMind", () => {
         expect(work.identity).not.toMatch(/Ana|diet/u);
         expect(work.beside).toContain(`the person, their family or guests: ${line}`);
         expect(work.beside).toContain("something private about medicine");
-        expect(work.beside).not.toMatch(/Ana|warfarin/u);
+        expect(work.beside).not.toMatch(/Ana|warfarin|divorce/u);
         const sql = yield* SqlClient.SqlClient;
         yield* sql`INSERT INTO bot_task_origins VALUES (${thread.id}, ${chatOf("Nova")}, '[]', '[]', '[]')`;
         expect((yield* send("more from Nova", false, fromBot("Nova"))).beside).toBe("");
 
         const first = yield* send("from the person", false);
+        expect(first.beside).toContain("Never mention the divorce");
         expect(first.beside).not.toContain("their family or guests");
         expect(first.identity).toBe("");
         expect(first.beside).toContain("About them: Has a sister, Ana");
         expect(first.beside).toContain("Is on a diet");
         expect(first.beside).not.toContain("Banner");
-        expect((yield* send("again", false)).beside).toBe("");
+        expect((yield* send("again", false)).beside).not.toContain("<agent_profile_memory>");
 
         expect(yield* prompt.holdsForgotten(thread, session)).toBe(false);
         yield* mind.forget({ profileId, entryId: secret.id });

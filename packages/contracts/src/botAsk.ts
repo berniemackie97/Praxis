@@ -20,6 +20,7 @@ export const BotHandoverPoint = Schema.Union([
     kind: Schema.Literal("limit"),
     owner: BotName,
     entryId: MemoryId,
+    revision: Schema.Int,
     /** Absent when the person has to write it. */
     line: Schema.optionalKey(Schema.String),
   }),

@@ -593,12 +593,28 @@ const botPlaceNames = (entries: ReadonlyArray<BotPlaceEntry>, max: number): stri
   return [...named, ...(rest > 0 ? [`${rest} more`] : [])].join(", ") || "nobody";
 };
 
+/**
+ * What a bot says about work it hands over. It stands in the prompt of bots in a team and in the
+ * refusal, not in the tool schemas, which every thread pays for. Tuned on real models, so rerun
+ * those cases before changing it.
+ */
+export const botHandoverGuide = (people: ReadonlyArray<string>): string =>
+  `\`does\`: what the task itself does, every one that fits, or \`unsure\`. food: choose, buy, cook or recommend it, or where people will eat. medicine: choose, buy or advise on medicine, supplements, treatment. body: exercise, travel, anything physical. data: delete, move or overwrite records. money: spend it. public: publish or send outside. Writing or designing about a subject is not doing it: a restaurant poster is \`none\`.
+\`who\`: every one it is for: \`home\` (your person, their family and guests), ${
+    people.length === 0
+      ? "the name of someone you must respect a limit for"
+      : people.map((name) => `\`${name}\``).join(", ")
+  }, \`other\`, or \`unsure\`.`;
+
 const botPlaceLines = ({ above, below, equals }: BotPlace) => [
   "",
   "Your place in the team:",
   `Above you: ${above.map((level) => botPlaceNames(level, BOT_PLACE_MAX_OTHERS)).join(", then ") || "nobody"}`,
   `Below you: ${botPlaceNames(below, BOT_PLACE_MAX_REPORTS)}`,
   `Equals: ${botPlaceNames(equals, BOT_PLACE_MAX_OTHERS)}`,
+  "",
+  "Whenever you hand work to another bot, with `delegate_task` or any other tool, add `does` and `who`.",
+  botHandoverGuide([]),
 ];
 
 const BOT_WORKS_ALONE =

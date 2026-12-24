@@ -273,7 +273,7 @@ export const make = Effect.gen(function* () {
   });
 
   const learnFrom = Effect.fn("BotLearning.learnFrom")(function* (job: BotMindStore.LearningJob) {
-    const { threadId, learnedTo } = job;
+    const { threadId, learnedTo, contextFrom } = job;
     const profile = yield* learnerOf(job.profileId);
     const read = yield* projections
       .getThreadRecords(threadId, ["messages", "runs"], {
@@ -334,7 +334,11 @@ export const make = Effect.gen(function* () {
       today: today.spoken,
       kept,
       circle,
-      before: said.filter((message) => !isNew(message)).slice(-MESSAGES_BEFORE),
+      before: said
+        .filter(
+          (message) => !isNew(message) && DateTime.isGreaterThan(message.createdAt, contextFrom),
+        )
+        .slice(-MESSAGES_BEFORE),
       heard,
     });
     yield* fileSystem.makeDirectory(cwd, { recursive: true });
