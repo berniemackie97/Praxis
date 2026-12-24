@@ -8,6 +8,7 @@ import {
   ProviderThreadId,
   RunId,
   RuntimeRequestId,
+  ScheduledTaskId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -31,6 +32,7 @@ import * as BotMindStore from "../logos/BotMindStore.ts";
 import { matchLimits, whomItIsFor } from "../logos/handover.ts";
 import * as LogosMemoryService from "../logos/LogosMemoryService.ts";
 import * as MemoryStore from "../logos/MemoryStore.ts";
+import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as BotAskService from "./BotAskService.ts";
 import * as EventSink from "./EventSink.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
@@ -103,7 +105,10 @@ const withAsks = <A, E, R>(
         const [threadId, runId] = [chatOf(name), RunId.make(`run:${name}`)];
         const rootNodeId = NodeId.make(`root:${name}`);
         const providerThreadId = ProviderThreadId.make(`provider:${name}`);
-        yield* team.say(name, runId, "Go on", name === "Vera" ? { createdBy: "agent" } : {});
+        yield* team.say(name, runId, "Go on", {
+          ...(name === "Vera" ? { createdBy: "agent" } : {}),
+          ...(name === "Ivy" ? { scheduledTaskId: ScheduledTaskId.make("morning") } : {}),
+        });
         yield* eventSink.write({
           events: [
             providerThreadUpdatedEvent(
@@ -187,6 +192,7 @@ const withAsks = <A, E, R>(
             const { thread, messages } = yield* projections.getThreadRecords(chatOf("Nova"), [
               "messages",
             ]);
+            if (item.ask?.type !== "handover") return "";
             const heard = messages.find(({ id }) => id === `async-answer:${requestId}`)!;
             expect(heard.createdBy).toBe("agent");
             expect(BotMind.isWithPerson(thread, [heard])).toBe(true);
@@ -296,6 +302,62 @@ describe("BotAskService", () => {
         expect(
           yield* give("Nova", "Vera", "Something", { does: ["unsure"], who: ["home"] }),
         ).toContain("could be about medicine");
+      }),
+    ),
+  );
+});
+
+describe("check-ins", () => {
+  it.effect("writes first only after a yes, takes a no for an answer, and stops at once", () =>
+    withAsks(({ asks, bots, openQuestion, answer }) =>
+      Effect.gen(function* () {
+        const scheduled = yield* ScheduledTaskService.ScheduledTaskService;
+        const caller = { id: chatOf("Nova"), agentProfile: bindingOf(bots.Nova.id, "Nova") };
+        const offer = (
+          what: string,
+          extra: Partial<Parameters<typeof asks.offerCheckIn>[0]> = {},
+        ) =>
+          asks
+            .offerCheckIn({ caller, what, when: { time: "09:00", days: [1, 5] }, ...extra })
+            .pipe(Effect.catch((no) => Effect.succeed(no.message)));
+        const agreed = Effect.map(scheduled.list(), ({ tasks }) =>
+          tasks.map(({ prompt, threadId, createdBy }) => ({ prompt, threadId, createdBy })),
+        );
+
+        expect(yield* offer("the gym", { when: { time: "09:00" } })).toContain("`date` or `days`");
+        expect(yield* offer("the gym", { when: { time: "09:00", date: "1969-02-03" } })).toContain(
+          "has passed",
+        );
+        expect(yield* offer("the gym", { when: { time: "09:00", date: "2026-02-30" } })).toContain(
+          "a real `date`",
+        );
+        for (const [name, { id }] of [
+          ["Vera", bots.Vera],
+          ["Ivy", bots.Ivy],
+        ] as const) {
+          const elsewhere = { id: chatOf(name), agentProfile: bindingOf(id, name) };
+          expect(yield* offer("the gym", { caller: elsewhere })).toContain("answer to the person");
+        }
+
+        expect(yield* offer("the gym")).toBe("asked");
+        const first = yield* openQuestion;
+        expect(first.text).toContain("every Monday and Friday at 09:00? “the gym”");
+        expect(yield* offer("something else")).toBe("already");
+        expect(yield* agreed).toEqual([]);
+        yield* answer(first.id, "no");
+        expect(yield* agreed).toEqual([]);
+        expect(yield* offer("the pool")).toContain("said no");
+
+        expect(yield* offer("the pool", { asked: true })).toBe("asked");
+        const second = yield* openQuestion;
+        yield* answer(second.id, "yes");
+        yield* asks.settle({ threadId: chatOf("Nova"), requestId: second.id });
+        expect(yield* agreed).toEqual([
+          { prompt: "the pool", threadId: chatOf("Nova"), createdBy: "user" },
+        ]);
+        expect(yield* offer("The pool!")).toBe("already");
+        expect(yield* offer("the pool", { stop: true })).toBe("stopped");
+        expect(yield* agreed).toEqual([]);
       }),
     ),
   );

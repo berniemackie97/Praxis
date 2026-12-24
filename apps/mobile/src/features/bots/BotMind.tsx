@@ -48,6 +48,7 @@ import { botMindAtoms } from "../../state/botMind";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { BotCheckInList, useBotCheckIns } from "./BotCheckIns";
 import { BotLinkButton } from "./BotLinkButton";
 import { BotSheetBody } from "./BotSheetBody";
 import { MoreRow } from "./MoreRow";
@@ -419,6 +420,8 @@ export function BotMindView({ bot, onDone }: { readonly bot: Bot; readonly onDon
   } = useEnvironmentQuery(botMindAtoms.mind({ ...bot, momentPage: page }));
   const { forgetAll } = useMindCommands(bot);
   const sections = mind === null ? [] : botMindSections(mind, m);
+  const checkIns = useBotCheckIns(bot);
+  const nothing = sections.length === 0 && checkIns.length === 0;
   return (
     <BotSheetBody footer={<Button fullWidth label={gt`Done`} onPress={onDone} />}>
       {mind === null && error !== null ? (
@@ -435,7 +438,8 @@ export function BotMindView({ bot, onDone }: { readonly bot: Bot; readonly onDon
       ) : (
         <>
           <Learning bot={bot} learning={mind.learning} provider={provider} />
-          {sections.length === 0 && page === 0 ? (
+          <BotCheckInList environmentId={bot.environmentId} checkIns={checkIns} />
+          {nothing && page === 0 ? (
             <Text className="text-sm text-foreground-muted">
               <T>Nothing yet. Say it in the chat, like “keep replies short”.</T>
             </Text>
@@ -460,7 +464,7 @@ export function BotMindView({ bot, onDone }: { readonly bot: Bot; readonly onDon
           {mind.hasOlderMoments ? (
             <Button tone="text" label={gt`Older moments`} onPress={() => setPage(page + 1)} />
           ) : null}
-          {sections.length === 0 ? null : (
+          {nothing ? null : (
             <View className="gap-2">
               <Text className="text-xs text-foreground-muted">
                 {botMindForgetNote(provider, m)}

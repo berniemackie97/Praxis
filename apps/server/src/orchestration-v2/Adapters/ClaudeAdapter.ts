@@ -3225,6 +3225,7 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__t3-code__memory_search",
   "mcp__t3-code__remember_rule",
   "mcp__t3-code__ask_setting",
+  "mcp__t3-code__offer_check_in",
   "mcp__t3-code__send_to_user",
   "mcp__t3-code__t3_submit_output",
 ];

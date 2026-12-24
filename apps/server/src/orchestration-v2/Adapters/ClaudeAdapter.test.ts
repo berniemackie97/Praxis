@@ -977,7 +977,12 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.include(readOnlyToolNames, "mcp__t3-code__t3_background_wait");
     assert.deepEqual(
       [...ClaudeAdapter.CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS].sort(),
-      [...readOnlyToolNames, "mcp__t3-code__remember_rule", "mcp__t3-code__ask_setting"].sort(),
+      [
+        ...readOnlyToolNames,
+        "mcp__t3-code__remember_rule",
+        "mcp__t3-code__ask_setting",
+        "mcp__t3-code__offer_check_in",
+      ].sort(),
     );
   });
 

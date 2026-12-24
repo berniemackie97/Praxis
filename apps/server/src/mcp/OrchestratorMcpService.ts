@@ -1,6 +1,7 @@
 import { graphemePrefix } from "@t3tools/shared/graphemes";
 
 import {
+  checkInBot,
   CommandId,
   ProviderDriverKind,
   type RunId,
@@ -139,6 +140,7 @@ import {
   runOutcome,
 } from "../orchestration-v2/RestartBackgroundNote.ts";
 import * as BotAskService from "../orchestration-v2/BotAskService.ts";
+import * as BotMind from "../logos/BotMind.ts";
 import * as BotTeamWork from "../orchestration-v2/BotTeamWork.ts";
 import { hasAddedLimits } from "../logos/handover.ts";
 import { approvedRequestIn, askInShort } from "../orchestration-v2/botQuestions.ts";
@@ -1660,6 +1662,7 @@ const make = Effect.gen(function* () {
   const secretRequests = yield* SecretRequests.SecretRequests;
   const botAsks = yield* BotAskService.BotAskService;
   const teamWork = yield* BotTeamWork.BotTeamWork;
+  const mind = yield* BotMind.BotMind;
 
   const requireCapability = (scope: McpInvocationScope) =>
     scope.capabilities.has("orchestration")
@@ -1731,6 +1734,19 @@ const make = Effect.gen(function* () {
     const threadScope = yield* requireThreadScope(scope, operation);
     const parent = yield* loadCallerRecords(threadScope.thread.threadId, ["runs"]);
     return { scope: threadScope, parent } as const;
+  });
+
+  /** In its own chat with the person, a bot changes what runs only when they asked. */
+  const assertAskedByPerson = Effect.fn("OrchestratorMcpService.assertAskedByPerson")(function* (
+    parent: Pick<OrchestrationV2ThreadProjection, "thread" | "runs"> | undefined,
+  ) {
+    if (parent?.thread.agentProfile === undefined || parent.thread.createdBy !== "user") return;
+    const run = ThreadManagementService.latestActiveRun(parent);
+    if (run === undefined || (yield* mind.askedByPerson(parent.thread.id, run.id))) return;
+    return yield* failure(
+      "invalid_request",
+      "Nobody asked for this in your chat with the person. To write to them first, use offer_check_in.",
+    );
   });
 
   const botTools = yield* BotTools.make({
@@ -2931,7 +2947,8 @@ const make = Effect.gen(function* () {
         ),
       );
     const task = tasks.find((candidate) => candidate.id === scheduledTaskId);
-    if (task === undefined) {
+    // A bot's check-ins are between it and the person.
+    if (task === undefined || checkInBot(task.id) !== undefined) {
       return yield* failure("task_not_found", `Scheduled task ${scheduledTaskId} was not found.`);
     }
     yield* requireScheduledTaskWithinLimits(task, limits);
@@ -2958,6 +2975,7 @@ const make = Effect.gen(function* () {
       if (!bindToCurrentThread && parent !== undefined) {
         yield* assertNotBot(parent.thread, "schedule a new thread; use bindToCurrentThread: true");
       }
+      yield* assertAskedByPerson(parent);
       const modelSelection =
         parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project));
       const derivedTitle = promptTitle(input.prompt);
@@ -3034,6 +3052,7 @@ const make = Effect.gen(function* () {
           tasks: tasks
             .filter(
               (task) =>
+                checkInBot(task.id) === undefined &&
                 (projectId === undefined || task.projectId === projectId) &&
                 (input.scheduledTaskId === undefined || task.id === input.scheduledTaskId),
             )
@@ -3088,6 +3107,11 @@ const make = Effect.gen(function* () {
         ) {
           yield* assertNotBot(parent.thread, "give work to a scheduled new thread");
         }
+        const { prompt, schedule, bindToCurrentThread, freshSession, sendMode } = input;
+        const work = [prompt, schedule, bindToCurrentThread, freshSession, sendMode];
+        if (input.enabled === true || work.some((change) => change !== undefined)) {
+          yield* assertAskedByPerson(parent);
+        }
         // Reset the workspace only when the binding flips, so unbinding cannot leave runs in the shared checkout.
         const workspaceStrategy =
           (threadId === null) === (existing.threadId === null)
@@ -3138,6 +3162,8 @@ const make = Effect.gen(function* () {
         const { parent, limits } = yield* loadCaller(scope, ["runs"]);
         const existing = yield* loadScheduledTask(input.scheduledTaskId, limits);
         yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
+        // A job a bot made may end itself.
+        if (existing.createdBy === "user") yield* assertAskedByPerson(parent);
         yield* scheduledTasks
           .delete({ id: existing.id })
           .pipe(
@@ -4897,5 +4923,6 @@ export const layer: Layer.Layer<
   | AgentProfileService.AgentProfileService
   | BotAskService.BotAskService
   | BotTeamWork.BotTeamWork
+  | BotMind.BotMind
   | RemoteDelegation.RemoteDelegation
 > = Layer.effect(OrchestratorMcpService, make);

@@ -18,9 +18,11 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as BotMind from "../../logos/BotMind.ts";
 import * as BotMindStore from "../../logos/BotMindStore.ts";
+import { checkInBlock, comingCheckIns } from "../../scheduledTasks/checkIns.ts";
 import * as BotTeamWork from "../../orchestration-v2/BotTeamWork.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as AgentProfileService from "./AgentProfileService.ts";
@@ -93,6 +95,7 @@ export const layer = Layer.effect(
     const agentProfiles = yield* AgentProfileService.AgentProfileService;
     const botMind = yield* BotMind.BotMind;
     const store = yield* BotMindStore.BotMindStore;
+    const sql = yield* SqlClient.SqlClient;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const teamWork = yield* BotTeamWork.BotTeamWork;
 
@@ -187,6 +190,15 @@ export const layer = Layer.effect(
           ),
           Effect.orElseSucceed(() => ""),
         );
+        const checkIns = BotMind.isWithPerson(thread, [input.message])
+          ? yield* comingCheckIns(binding.profileId).pipe(
+              Effect.provideService(SqlClient.SqlClient, sql),
+              Effect.tapCause((cause) =>
+                Effect.logWarning("A bot's check-ins could not be read", { cause }),
+              ),
+              Effect.orElseSucceed(() => []),
+            )
+          : [];
         const today = BotMind.localDay(yield* DateTime.now);
         const given = yield* givenTo(session, introduce);
         const active = mind?.active ?? [];
@@ -214,7 +226,12 @@ export const layer = Layer.effect(
           : "";
         return {
           identity,
-          beside: [changes, team, botRulesPromptBlock(mind?.rules ?? [])]
+          beside: [
+            changes,
+            team,
+            checkInBlock(checkIns, DateTime.zoneMakeLocal()),
+            botRulesPromptBlock(mind?.rules ?? []),
+          ]
             .filter((part) => part !== "")
             .join("\n\n"),
           delivered:

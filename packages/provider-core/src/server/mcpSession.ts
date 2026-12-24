@@ -22,6 +22,7 @@ export const CODEX_DIRECT_ONLY_T3_TOOLS = [
   "delegate_task",
   "remember_rule",
   "ask_setting",
+  "offer_check_in",
 ] as const;
 export const CODEX_DIRECT_ONLY_T3_TOOL_SET: ReadonlySet<string> = new Set(
   CODEX_DIRECT_ONLY_T3_TOOLS,

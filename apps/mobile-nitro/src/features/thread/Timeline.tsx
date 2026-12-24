@@ -15,6 +15,7 @@ import {
   subagentThreadTarget,
 } from "@t3tools/client-runtime/state/thread-subagents";
 import {
+  isCheckInMessage,
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
@@ -92,6 +93,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { Shimmer } from "../../ui/Shimmer.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import { alert, prompt } from "../../ui/uikit.ts";
+import { CheckInDivider } from "../bots/BotCheckIns.tsx";
 import { AgentRequestCard, isAgentRequestActivityGroup } from "./AgentRequestCards.tsx";
 import { VoiceMessage } from "./AttachmentStrip.tsx";
 import {
@@ -481,6 +483,7 @@ export function isAutomationMessage(
   return (
     message.role === "user" &&
     !isThreadMoveMessage(message) &&
+    !isCheckInMessage(message) &&
     resolveUserMessagePresentation(message).attribution === "automation"
   );
 }
@@ -744,6 +747,11 @@ const UserMessage = memo(function UserMessage(props: {
           </View>
         ) : null}
       </View>
+    );
+  }
+  if (message.scheduledTaskId !== undefined && isCheckInMessage(message)) {
+    return (
+      <CheckInDivider environmentId={threadRef.environmentId} taskId={message.scheduledTaskId} />
     );
   }
   const presentation = resolveUserMessagePresentation(message);

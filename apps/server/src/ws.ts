@@ -1,5 +1,6 @@
 import {
   AgentToolsListError,
+  BotMindError,
   GitCommandError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
@@ -4709,7 +4710,21 @@ const layerWsRpc = (
           [WS_METHODS.botMindRemember]: (input) => botMind.rememberFromMessage(input),
           [WS_METHODS.botMindRevise]: (input) => botMind.revise(input),
           [WS_METHODS.botMindForget]: (input) => botMind.forget(input).pipe(Effect.as({})),
-          [WS_METHODS.botMindForgetAll]: (input) => botMind.forgetAll(input).pipe(Effect.as({})),
+          [WS_METHODS.botMindForgetAll]: (input) =>
+            botMind
+              .forgetAll(input)
+              .pipe(
+                Effect.andThen(
+                  scheduledTasks
+                    .deleteCheckIns(input.profileId)
+                    .pipe(
+                      Effect.mapError(
+                        (cause) => new BotMindError({ reason: "store-error", cause }),
+                      ),
+                    ),
+                ),
+                Effect.as({}),
+              ),
           [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
             TraceDiagnostics.readTraceDiagnostics({
               traceFilePath: config.serverTracePath,

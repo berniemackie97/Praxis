@@ -9,6 +9,24 @@ export type BotTaskDoes = typeof BotTaskDoes.Type;
 
 export const BOT_ASK_TASK_MAX_LENGTH = 4_000;
 
+/** In the server's time zone, so a bot needs no clock or offset. */
+export const BotCheckInWhen = Schema.Struct({
+  time: Schema.String.check(Schema.isPattern(/^([01]\d|2[0-3]):[0-5]\d$/)).annotate({
+    description: "Local time, HH:MM.",
+  }),
+  date: Schema.optionalKey(
+    Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/)).annotate({
+      description: "YYYY-MM-DD. For one time.",
+    }),
+  ),
+  days: Schema.optionalKey(
+    Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 6 }))).annotate({
+      description: "For a routine: 0 is Sunday, 6 Saturday. All seven for every day.",
+    }),
+  ),
+});
+export type BotCheckInWhen = typeof BotCheckInWhen.Type;
+
 const BotName = Schema.Struct({ id: AgentProfileId, name: Schema.String });
 
 /** `id` is the question's id on the card. */
@@ -45,11 +63,20 @@ export const BotAsk = Schema.Union([
     bot: BotName,
     what: Schema.String,
   }),
+  Schema.Struct({
+    type: Schema.Literal("checkIn"),
+    bot: BotName,
+    what: Schema.String,
+    when: BotCheckInWhen,
+    /** The same time in words, as the card says it. */
+    words: Schema.String,
+  }),
 ]);
 export type BotAsk = typeof BotAsk.Type;
 export type BotHandoverAsk = Extract<BotAsk, { type: "handover" }>;
 
 export const BOT_ALLOW_QUESTION_ID = "allow";
+export const BOT_CHECK_IN_QUESTION_ID = "check-in";
 
 /** Button values. Any other answer is typed text. */
 export const BOT_ASK_YES = "yes";

@@ -53,6 +53,7 @@ import { idleThreadProjection, liveThreadShell } from "../../McpToolAccess.testk
 import { advertisedJsonSchema } from "../../advertisedJsonSchema.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import type { McpInvocationScope } from "../../McpInvocationContext.ts";
+import * as ScheduledTaskService from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as Mcp from "../../OrchestratorMcpService.ts";
 import { OrchestratorToolkit } from "./tools.ts";
 
@@ -997,7 +998,37 @@ describe("bot tools", () => {
         ),
       ).toBe("capability_denied");
 
-      // Nor is there a profile to carry into a linked environment.
+      // Nobody wrote in this turn, so the person's own job may be paused but not changed or deleted.
+      const schedules = yield* ScheduledTaskService.ScheduledTaskService;
+      const { task: job } = yield* schedules.upsert({
+        title: "Friday report",
+        prompt: "Write it",
+        projectId: ProjectId.make("project:coordinator"),
+        schedule: { type: "interval", everyMs: 60_000 },
+        enabled: true,
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: codexInstanceId, model: "gpt-5" },
+        runtimeMode: "auto",
+        interactionMode: "default",
+      });
+      const id = { scheduledTaskId: job.id };
+      expect(yield* refusalCode(service.deleteScheduledTask(callerScope, id))).toBe(
+        "invalid_request",
+      );
+      expect(
+        yield* refusalCode(
+          service.updateScheduledTask(callerScope, {
+            ...id,
+            schedule: { type: "interval", everyMs: 120_000 },
+          }),
+        ),
+      ).toBe("invalid_request");
+      yield* service.updateScheduledTask(callerScope, { ...id, enabled: false });
+      expect((yield* schedules.list()).tasks).toMatchObject([
+        { schedule: job.schedule, enabled: false },
+      ]);
+
+      // There is no profile to carry into a linked environment.
       expect(
         yield* refusalCode(
           service.delegateTask(callerScope, {

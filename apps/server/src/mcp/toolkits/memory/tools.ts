@@ -1,5 +1,6 @@
 import {
   BOT_MIND_TEXT_MAX_LENGTH,
+  BotCheckInWhen,
   BotMindError,
   BotMindText,
   clampedPositiveInt,
@@ -152,10 +153,47 @@ const AskSettingTool = Tool.make("ask_setting", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots)
   .annotate(Tool.Meta, { "anthropic/alwaysLoad": true });
 
+const OfferCheckInTool = Tool.make("offer_check_in", {
+  description:
+    "Offer to write to the person first, at one time or as a routine. Use it when they ask for that, or once when they tell you about something coming up that matters to them, like an interview or a result. It shows them a Yes / No question and changes nothing by itself. For work to be done at a time use schedule_task.",
+  parameters: Schema.Struct({
+    what: TrimmedNonEmptyString.check(Schema.isMaxLength(200)).annotate({
+      description:
+        "What you will write about, in words they may read: `how the interview went`, `a short plan for the day`.",
+    }),
+    ...BotCheckInWhen.fields,
+    time: Schema.optionalKey(BotCheckInWhen.fields.time),
+    asked: Schema.optionalKey(Schema.Boolean).annotate({
+      description: "true only when they asked for this themselves.",
+    }),
+    stop: Schema.optionalKey(Schema.Boolean).annotate({
+      description: "true to end one. Copy `what` from your list. Done at once, without a question.",
+    }),
+  }),
+  success: Schema.Struct({
+    status: Schema.Literals(["asked", "already", "stopped"]),
+    next: Schema.String,
+  }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    BotAskService.BotAskService,
+  ],
+})
+  .annotate(Tool.Title, "Offer to check in")
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots)
+  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true });
+
 export const MemoryToolkit = Toolkit.make(
   MemorySearchTool,
   MemoryProposeTool,
   MemoryCorrectTool,
   RememberRuleTool,
   AskSettingTool,
+  OfferCheckInTool,
 );

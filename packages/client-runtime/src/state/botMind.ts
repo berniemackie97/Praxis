@@ -7,13 +7,16 @@ import {
   type BotMindEntry,
   BotMindError,
   type BotMindSnapshot,
+  checkInBot,
   type EnvironmentId,
   messageAuthor,
   type ModelSelection,
   type OrchestrationV2ThreadProjection,
+  type ScheduledTask,
   type ThreadId,
   WS_METHODS,
 } from "@t3tools/contracts";
+import { copySorted } from "@t3tools/shared/Array";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
@@ -246,6 +249,16 @@ export function botMindSections(mind: BotMindSnapshot, resolve: M): ReadonlyArra
     return [{ id, title: resolve(title), items: id === "moments" ? [...items].reverse() : items }];
   });
 }
+
+/** When a bot writes to the person first, the next time at the top. */
+export const botCheckIns = (
+  tasks: ReadonlyArray<ScheduledTask>,
+  profileId: AgentProfileId,
+): ReadonlyArray<ScheduledTask> =>
+  copySorted(
+    tasks.filter(({ id, nextRunAt }) => nextRunAt !== null && checkInBot(id) === profileId),
+    (left, right) => Date.parse(left.nextRunAt!) - Date.parse(right.nextRunAt!),
+  );
 
 /** The AI service that reads a bot's chats, or null when it depends on the chat. */
 export function botProviderName(

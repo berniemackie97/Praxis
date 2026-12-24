@@ -17,6 +17,7 @@ import {
 } from "@t3tools/contracts";
 import { messageSenderReference, threadReferenceRef } from "@t3tools/client-runtime/thread-origin";
 import {
+  isCheckInMessage,
   resolveUserMessageDelivery,
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
@@ -71,6 +72,7 @@ import {
   SnapShotAttachmentDetails,
 } from "./SnapShotAttachmentDetails";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
+import { CheckInRow } from "../../agentProfiles/BotCheckIns";
 import { RememberMessage } from "../../agentProfiles/BotReplies";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { promptLinkFor } from "../promptLinks/copyPromptLink";
@@ -406,6 +408,11 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
         from={row.message.linkedSender ?? null}
         toEnvironmentId={ctx.activeThreadEnvironmentId}
         onOpenThread={ctx.onOpenThread}
+      />
+    ) : row.message.scheduledTaskId !== undefined && isCheckInMessage(row.message) ? (
+      <CheckInRow
+        environmentId={ctx.activeThreadEnvironmentId}
+        taskId={row.message.scheduledTaskId}
       />
     ) : null;
   return (

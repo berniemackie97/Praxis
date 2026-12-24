@@ -2,6 +2,7 @@ import {
   BOT_ALLOW_QUESTION_ID,
   BOT_ASK_NO,
   BOT_ASK_YES,
+  BOT_CHECK_IN_QUESTION_ID,
   type BotAsk,
   type BotHandoverAsk,
   type OrchestrationV2UserInputQuestion,
@@ -19,10 +20,16 @@ const taskInShort = (task: string): string => {
 };
 
 /** What other bots, agents and guests see of the card. */
-export const askInShort = (ask: BotAsk): string =>
-  ask.type === "allow"
-    ? `Asked the person about something ${ask.bot.name} may do. Only they can answer.`
-    : `Asked the person about giving ${ask.to.name} a task. Only they can answer.`;
+export const askInShort = (ask: BotAsk): string => {
+  switch (ask.type) {
+    case "allow":
+      return `Asked the person about something ${ask.bot.name} may do. Only they can answer.`;
+    case "checkIn":
+      return `Asked the person whether ${ask.bot.name} may check in. Only they can answer.`;
+    case "handover":
+      return `Asked the person about giving ${ask.to.name} a task. Only they can answer.`;
+  }
+};
 
 /** Undefined for a plain task. */
 export const approvedRequestIn = (task: string): string | undefined => {
@@ -46,6 +53,28 @@ export function questionsOf(ask: BotAsk): ReadonlyArray<OrchestrationV2UserInput
           {
             label: "No",
             description: `${ask.bot.name} keeps asking you first.`,
+            value: BOT_ASK_NO,
+          },
+        ],
+        allowCustomAnswer: false,
+      },
+    ];
+  }
+  if (ask.type === "checkIn") {
+    return [
+      {
+        id: BOT_CHECK_IN_QUESTION_ID,
+        header: ask.bot.name,
+        question: `Shall ${ask.bot.name} write to you first, ${ask.words}? “${ask.what}”`,
+        options: [
+          {
+            label: "Yes",
+            description: `You can stop it any time under “What ${ask.bot.name} knows”.`,
+            value: BOT_ASK_YES,
+          },
+          {
+            label: "No",
+            description: `${ask.bot.name} will not ask again this week.`,
             value: BOT_ASK_NO,
           },
         ],

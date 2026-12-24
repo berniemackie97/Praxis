@@ -74,6 +74,19 @@ only what to do or avoid, not whose limit it is or why. Select **Change** beside
 what other bots hear, or leave it empty to tell them nothing. The first time something private would
 be passed on, the bot asks you.
 
+### Let a bot write to you first
+
+Ask for it in the chat: "write to me every morning at 8 with a plan for the day". A bot may also offer
+once, when you mention something that matters to you, such as an interview on Friday. Either way a
+**Yes** or **No** question appears, and the bot writes first only after **Yes**. If you choose **No**
+to something it suggested, it won't suggest another for a week.
+
+Choose **Stop** beside one of its messages, or under **Writes to you first** in **What … knows**. You
+can also just tell the bot to stop.
+
+Praxis has to be running at that time. If your computer was off, the message comes when it is back,
+but not between 22:00 and 8:00. Several that were missed arrive as one message.
+
 ## Choose a bot model
 
 Open **More** when you create a bot, or edit a bot's **Role**. Under **Bot model**, choose a provider and model

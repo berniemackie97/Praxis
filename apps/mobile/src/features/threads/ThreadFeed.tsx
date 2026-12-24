@@ -81,6 +81,7 @@ import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
 import {
   IDLE_COMPACTING_LABELS,
   fileQuotePreview,
+  isCheckInMessage,
   resolveUserMessageDelivery,
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
@@ -376,6 +377,7 @@ import {
 import { useThreadChipIcons } from "./useThreadChipIcons";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useThreadSelection } from "../../state/use-thread-selection";
+import { CheckInDivider } from "../bots/BotCheckIns";
 import { useEnvironmentQuery } from "../../state/query";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { serverEnvironment } from "../../state/server";
@@ -2729,6 +2731,15 @@ function renderFeedEntry(
           />
           {modelSwitchNote ? <View className="items-end">{modelSwitchNote}</View> : null}
         </>
+      );
+    }
+    if (isUser && message.scheduledTaskId !== undefined && isCheckInMessage(message)) {
+      return (
+        <CheckInDivider
+          environmentId={props.environmentId}
+          taskId={message.scheduledTaskId}
+          iconColor={iconSubtleColor}
+        />
       );
     }
     if (isCompactionCommandFeedEntry(entry)) {
@@ -5556,6 +5567,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               if (entry.message.role === "assistant" && !entry.terminalAssistant) {
                 return "message:assistant-progress";
               }
+              if (isCheckInMessage(entry.message)) return "message:check-in";
               const { attribution } = resolveUserMessagePresentation(entry.message);
               return attribution === "automation" || attribution === "agent"
                 ? `message:${attribution}`

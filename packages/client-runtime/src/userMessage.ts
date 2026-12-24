@@ -1,6 +1,7 @@
 import {
   type ChatAttachment,
   type ChatFileAttachment,
+  checkInBot,
   type ComposerContextRecord,
   type GuestMessageAttribution,
   type OrchestrationMessageContext,
@@ -136,6 +137,12 @@ export function resolveUserMessageFileCards(message: {
   return remaining.trim() === "" ? files : null;
 }
 
+/** A bot writes first here, at a time the person agreed to. */
+export const isCheckInMessage = (message: {
+  readonly scheduledTaskId?: ScheduledTaskId | undefined;
+}): boolean =>
+  message.scheduledTaskId !== undefined && checkInBot(message.scheduledTaskId) !== undefined;
+
 export function resolveUserMessagePresentation(message: {
   readonly id?: string;
   readonly role: string;
@@ -166,7 +173,8 @@ export function resolveUserMessagePresentation(message: {
   }
   if (message.scheduledTaskId !== undefined) {
     return {
-      text: message.text,
+      // The words of a check-in are for the bot alone.
+      text: isCheckInMessage(message) ? "" : message.text,
       attribution: "automation",
       scheduledTaskId: message.scheduledTaskId,
     };
