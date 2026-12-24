@@ -47,7 +47,8 @@ export const layer = McpToolAccess.toLayer(MemoryToolkit, {
         const withPerson =
           caller?.agentProfile !== undefined &&
           (yield* mind.answersPerson(caller.id, caller.activeRunId));
-        return yield* memory.search(input, { ...memoryCaller(caller), withPerson });
+        const context = writeContext(caller, caller?.activeRunId ?? null);
+        return yield* memory.search(input, { ...context, withPerson });
       }),
     { requiredThreadCapability: "memory" },
   ),
