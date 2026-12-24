@@ -150,10 +150,7 @@ export const layer = McpToolAccess.toLayer(
                 : yield* botAsks
                     .handOver({
                       caller,
-                      to: {
-                        profileId: projection.thread.agentProfile?.profileId,
-                        threadId: projection.thread.id,
-                      },
+                      to: projection.thread.agentProfile?.profileId,
                       task: input.message ?? "",
                       does: input.does,
                       who: input.who,

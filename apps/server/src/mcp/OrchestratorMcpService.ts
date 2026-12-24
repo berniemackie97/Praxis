@@ -3564,7 +3564,7 @@ const make = Effect.gen(function* () {
         ? undefined
         : yield* handOver({
             caller: parent.thread,
-            to: { profileId: childAgentProfile?.profileId },
+            to: childAgentProfile?.profileId,
             task: input.task,
             does: input.does,
             who: input.who,
@@ -4019,7 +4019,7 @@ const make = Effect.gen(function* () {
                   ? undefined
                   : yield* handOver({
                       caller: parent.thread,
-                      to: { profileId: childAgentProfile?.profileId },
+                      to: childAgentProfile?.profileId,
                       task: request.prompt,
                       does: request.does,
                       who: request.who,
@@ -4515,7 +4515,7 @@ const make = Effect.gen(function* () {
           ? undefined
           : yield* handOver({
               caller: parent.thread,
-              to: { profileId: target.thread.agentProfile?.profileId, threadId: input.threadId },
+              to: target.thread.agentProfile?.profileId,
               task: input.message,
               does: input.does,
               who: input.who,

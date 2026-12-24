@@ -9,6 +9,7 @@ import {
   type BotMindError,
   BotTaskDoes,
   CommandId,
+  isBotChatThreadId,
   type OrchestrationV2ThreadShell,
   readBotAskAnswer,
   RuntimeRequestId,
@@ -63,9 +64,7 @@ interface AskRow {
 }
 
 interface OriginRow {
-  readonly giver_thread_id: string;
   readonly givers_json: string;
-  readonly does_json: string;
   readonly who_json: string;
 }
 
@@ -73,11 +72,7 @@ type Caller = Pick<OrchestrationV2ThreadShell, "id" | "agentProfile">;
 
 export interface HandOverInput {
   readonly caller: Caller;
-  readonly to: {
-    readonly profileId: AgentProfileId | undefined;
-    /** Set when the task goes to an existing chat. */
-    readonly threadId?: ThreadId;
-  };
+  readonly to: AgentProfileId | undefined;
   readonly task: string;
   readonly does?: ReadonlyArray<BotTaskDoes> | undefined;
   readonly who?: ReadonlyArray<string> | undefined;
@@ -126,17 +121,23 @@ const make = Effect.gen(function* () {
       Effect.mapError(() => refuse(`${NOTHING_SENT} The server could not check it. Try again.`)),
     );
 
-  /** Undefined when the person asked in this turn. */
+  /** Whose work the chat does. A new request from the person is not about the same people. */
   const originOf = Effect.fn("BotAskService.originOf")(function* (threadId: ThreadId) {
     const { runs } = yield* projections.getThreadRecords(threadId, ["runs"], {
       runStatuses: ThreadManagementService.ACTIVE_RUN_STATUSES,
     });
     const run = ThreadManagementService.latestActiveRun({ runs });
-    if (yield* mind.answersPerson(threadId, run?.id ?? null)) return undefined;
-    const [row] = yield* sql<OriginRow>`
-      SELECT * FROM bot_task_origins WHERE thread_id = ${threadId}
-    `;
-    return row;
+    const isNewRequest = yield* mind.answersPerson(threadId, run?.id ?? null);
+    const [row] =
+      isNewRequest && isBotChatThreadId(threadId)
+        ? []
+        : yield* sql<OriginRow>`
+            SELECT givers_json, who_json FROM bot_task_origins WHERE thread_id = ${threadId}
+          `;
+    return {
+      givers: row === undefined ? [] : decodeGivers(row.givers_json),
+      who: row === undefined || isNewRequest ? [] : decodeNames(row.who_json),
+    };
   });
 
   const requestOf = (threadId: ThreadId, requestId: string) =>
@@ -230,15 +231,15 @@ const make = Effect.gen(function* () {
 
   return BotAskService.of({
     handOver: Effect.fn("BotAskService.handOver")(function* (input) {
-      const { caller, to } = input;
+      const { caller, to: receiver } = input;
       const from = caller.agentProfile?.profileId;
-      const receiver = to.profileId;
       const asItIs: HandedOver = { task: input.task, sentTo: () => Effect.void };
       if (from === undefined || receiver === undefined) return asItIs;
       const around = yield* orRefuse(mind.circle(from));
       if (around.leads.has(receiver)) return asItIs;
       const toItself = receiver === from;
-      const name = around.names.get(receiver) ?? "that bot";
+      const ownName = around.names.get(from) ?? "";
+      const name = toItself ? `${ownName}'s helper` : (around.names.get(receiver) ?? "that bot");
 
       const approved = approvedRequestIn(input.task);
       const [asked] = yield* orRefuse(
@@ -272,26 +273,11 @@ const make = Effect.gen(function* () {
       const task = asked !== undefined && decision !== undefined ? asked.task : input.task;
 
       const origin = yield* orRefuse(originOf(caller.id));
-      const earlier =
-        to.threadId === undefined
-          ? undefined
-          : (yield* orRefuse(
-              sql<OriginRow>`
-                SELECT * FROM bot_task_origins
-                WHERE thread_id = ${to.threadId} AND giver_thread_id = ${caller.id}
-              `,
-            ))[0];
       const said =
         asked !== undefined && decision !== undefined
           ? { does: decodeDoes(asked.does_json), who: decodeNames(asked.who_json) }
-          : {
-              // A follow-up without `does` counts as the same work.
-              does: input.does ?? (earlier === undefined ? [] : decodeDoes(earlier.does_json)),
-              who: input.who ?? (earlier === undefined ? [] : decodeNames(earlier.who_json)),
-            };
-      const givers = [
-        ...new Set([from, ...(origin === undefined ? [] : decodeGivers(origin.givers_json))]),
-      ];
+          : { does: input.does ?? [], who: input.who ?? [] };
+      const givers = [...new Set([from, ...origin.givers])];
       const limits = yield* orRefuse(mind.limitsOf([...new Set([...givers, receiver])]));
       if (toItself && limits.length === 0) return asItIs;
       // Names come from the bot's own limits only. Other bots' limits stay private.
@@ -309,14 +295,14 @@ const make = Effect.gen(function* () {
       }
 
       const { who: meant, strangers } = whomItIsFor(said.who, limits);
-      const further = origin === undefined ? [] : decodeNames(origin.who_json);
       const isSure = meant.size + strangers.length > 0 && !meant.has("unsure");
       const who = new Set([
-        ...[...meant].filter((entry) => entry !== "unsure" || further.length === 0),
-        ...further.filter((entry) => entry !== "unsure" || !isSure),
+        ...[...meant].filter((entry) => entry !== "unsure" || origin.who.length === 0),
+        ...origin.who.filter((entry) => entry !== "unsure" || !isSure),
       ]);
+      const helperOf = toItself ? from : undefined;
       const match = (held: typeof limits, as: string) =>
-        matchLimits({ limits: held, work: { does, who: new Set([...who, as]) }, toItself });
+        matchLimits({ limits: held, work: { does, who: new Set([...who, as]) }, helperOf });
       const differs = (held: typeof limits) => {
         const [other, unsure] = [match(held, "other"), match(held, "unsure")];
         return (
@@ -336,14 +322,13 @@ const make = Effect.gen(function* () {
         who.add(differs(limits) ? "unsure" : "other");
       }
 
-      const handover = matchLimits({ limits, work: { does, who }, toItself, answers: decision });
+      const handover = matchLimits({ limits, work: { does, who }, helperOf, answers: decision });
       const sentTo = Effect.fn("BotAskService.sentTo")(
         function* (threadId: ThreadId) {
           yield* sql`
             INSERT OR REPLACE INTO bot_task_origins
-              (thread_id, giver_thread_id, givers_json, does_json, who_json)
-            VALUES (${threadId}, ${caller.id}, ${encodeGivers(givers)}, ${encodeDoes([...does])},
-              ${encodeNames([...who])})
+              (thread_id, giver_thread_id, givers_json, who_json)
+            VALUES (${threadId}, ${caller.id}, ${encodeGivers(givers)}, ${encodeNames([...who])})
           `;
           if (asked !== undefined) yield* forgetAsk(asked.request_id);
         },
@@ -375,7 +360,7 @@ const make = Effect.gen(function* () {
           const now = yield* DateTime.now;
           const requestId = yield* ask(caller.id, {
             type: "handover",
-            from: { id: from, name: around.names.get(from) ?? "" },
+            from: { id: from, name: ownName },
             to: { id: receiver, name },
             task: task.slice(0, BOT_ASK_TASK_MAX_LENGTH),
             lines: handover.lines,

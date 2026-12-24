@@ -134,17 +134,21 @@ export interface BotMindThread {
   readonly limitsMatched?: boolean;
 }
 
+/** The person's answer on a question card, whoever words it. */
+export const isAnswer = ({ id }: Pick<OrchestrationV2ConversationMessage, "id">): boolean =>
+  id.startsWith("async-answer:");
+
 /** Entries about the person are used only when the person is in the chat. */
 export const isWithPerson = (
   thread: Pick<OrchestrationV2AppThread, "lineage" | "delegatedFrom" | "workflowRun">,
-  messages: ReadonlyArray<Parameters<typeof messageAuthor>[0]>,
+  messages: ReadonlyArray<OrchestrationV2ConversationMessage>,
 ): boolean =>
   !isDelegatedAppThread(thread) &&
   thread.workflowRun === undefined &&
   messages.every((message) => {
     const author = messageAuthor(message);
     // The person's schedules and the app's notices count as the person.
-    return author === "owner" || author === "automation";
+    return author === "owner" || author === "automation" || isAnswer(message);
   });
 
 export interface CarriedEntry extends BotMindPromptEntry {

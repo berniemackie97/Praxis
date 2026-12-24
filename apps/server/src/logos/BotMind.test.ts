@@ -298,7 +298,7 @@ describe("BotMind", () => {
         expect(work.beside).toContain("something private about medicine");
         expect(work.beside).not.toMatch(/Ana|warfarin|divorce/u);
         const sql = yield* SqlClient.SqlClient;
-        yield* sql`INSERT INTO bot_task_origins VALUES (${thread.id}, ${chatOf("Nova")}, '[]', '[]', '[]')`;
+        yield* sql`INSERT INTO bot_task_origins VALUES (${thread.id}, ${chatOf("Nova")}, '[]', '[]')`;
         expect((yield* send("more from Nova", false, fromBot("Nova"))).beside).toBe("");
 
         const first = yield* send("from the person", false);
