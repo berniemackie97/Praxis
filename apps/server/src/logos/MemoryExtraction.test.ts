@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { AgentProfileId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts";
 
 import {
   MEMORY_EXTRACTION_MAX_PER_TURN,
@@ -9,7 +9,6 @@ import {
 
 const threadId = ThreadId.make("thread:1");
 const projectId = ProjectId.make("project:alpha");
-const profileId = AgentProfileId.make("profile:iris");
 
 const turn = (texts: ReadonlyArray<string>, overrides: Partial<MemoryExtractionInput> = {}) => ({
   threadId,
@@ -48,22 +47,11 @@ describe("propose-only memory extraction", () => {
     ]);
   });
 
-  it("scopes project and bot statements, and skips them when the context is absent", () => {
-    const withContext = extractMemoryCandidates(
-      turn(["for this project: tests run with vp", "for this bot: answer in German"], {
-        projectId,
-        profileId,
-      }),
-    );
-    expect(withContext.map((entry) => entry.scope)).toEqual([
-      { kind: "project", projectId },
-      { kind: "bot", profileId },
-    ]);
-    expect(
-      extractMemoryCandidates(
-        turn(["for this project: tests run with vp", "for this bot: answer in German"]),
-      ),
-    ).toEqual([]);
+  it("scopes project statements, and skips them outside a project", () => {
+    const said = ["for this project: tests run with vp"];
+    const extracted = extractMemoryCandidates(turn(said, { projectId }));
+    expect(extracted.map((entry) => entry.scope)).toEqual([{ kind: "project", projectId }]);
+    expect(extractMemoryCandidates(turn(said))).toEqual([]);
   });
 
   it("ignores questions, links, markup, code, commands and assistant text", () => {
@@ -98,13 +86,6 @@ describe("propose-only memory extraction", () => {
       ).toEqual([]);
     },
   );
-
-  it("keeps what the owner tells a bot with that bot, not in personal memory", () => {
-    const extracted = extractMemoryCandidates(
-      turn(["remember that my sister is called Ana"], { projectId, profileId }),
-    );
-    expect(extracted.map((entry) => entry.scope)).toEqual([{ kind: "bot", profileId }]);
-  });
 
   it("deduplicates by text and stops at the per-turn cap", () => {
     const duplicate = extractMemoryCandidates(

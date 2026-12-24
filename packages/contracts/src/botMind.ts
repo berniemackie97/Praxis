@@ -3,10 +3,10 @@ import * as Schema from "effect/Schema";
 import { AgentProfileId, BotLearns, escapeAgentProfileText } from "./agentProfile.ts";
 import { MessageId, RunId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import {
-  BotLimitKind,
   BotMindPart,
   type MemoryMindTraits,
   MemoryId,
+  MemoryLimit,
   MindDate,
 } from "./logosMemory.ts";
 
@@ -25,15 +25,6 @@ export const BotMindText = TrimmedNonEmptyString.check(
 
 const BotName = Schema.Struct({ id: AgentProfileId, name: Schema.String });
 
-export const BotMindLimit = Schema.Struct({
-  kinds: Schema.Array(BotLimitKind),
-  /** `home`, `any`, a person's name, or empty when unknown. */
-  who: Schema.String,
-  line: Schema.optionalKey(Schema.String),
-  approved: Schema.Boolean,
-});
-export type BotMindLimit = typeof BotMindLimit.Type;
-
 export const BotMindEntry = Schema.Struct({
   id: MemoryId,
   /** The bot that stores it. A team rule is stored with the bot that leads the team. */
@@ -49,7 +40,7 @@ export const BotMindEntry = Schema.Struct({
   /** `text` is something the bot may do without asking first. */
   allows: Schema.optionalKey(Schema.Boolean),
   private: Schema.optionalKey(Schema.Boolean),
-  limit: Schema.optionalKey(BotMindLimit),
+  limit: Schema.optionalKey(MemoryLimit),
   until: Schema.optionalKey(MindDate),
   source: Schema.optionalKey(
     Schema.Struct({
@@ -132,6 +123,7 @@ export class BotMindError extends Schema.TaggedError<BotMindError>()("BotMindErr
     "not-below-you",
     "store-error",
   ]),
+  cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
     switch (this.reason) {
@@ -211,7 +203,7 @@ const mindLines = (entries: ReadonlyArray<BotMindPromptEntry>): ReadonlyArray<st
   ];
 };
 
-/** The wording is tuned on real models, so rerun those cases before changing it. */
+/** The wording is tuned on real models. */
 export function botMindPromptBlock(input: {
   readonly entries: ReadonlyArray<BotMindPromptEntry>;
   /** More entries exist than fit. */

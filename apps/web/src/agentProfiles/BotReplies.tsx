@@ -160,15 +160,16 @@ export function BotReplies({ messageId }: { readonly messageId: string }) {
   if (context === null) return null;
   const { owner, props } = context;
   const group = context.groups.get(messageId);
-  const { mind, openMind } = context;
+  const rules = context.mind?.rules.get(messageId);
+  const learned = context.mind?.learned.has(messageId) === true;
   return (
     <>
-      {mind === null || owner === null ? null : (
+      {owner === null || (rules === undefined && !learned) ? null : (
         <BotMindNotes
           bot={{ ...owner, environmentId: props.environmentId }}
-          rules={mind.rules.get(messageId) ?? []}
-          learned={mind.learned.has(messageId)}
-          openMind={openMind}
+          rules={rules ?? []}
+          learned={learned}
+          openMind={context.openMind}
         />
       )}
       {group === undefined ? null : <Answers key={messageId} {...props} reviews={group} />}

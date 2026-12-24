@@ -11,7 +11,6 @@ import {
   botMindForgetQuestion,
   type BotMindItem,
   botMindItem,
-  botMindOf,
   botMindSections,
   botProviderName,
 } from "@t3tools/client-runtime/state/bot-mind";
@@ -47,6 +46,7 @@ import { buildModelOptions } from "../../lib/modelOptions";
 import { agentProfileAtoms, agentProfilesUpdateCommand } from "../../state/agentProfiles";
 import { botMindAtoms } from "../../state/botMind";
 import { useEnvironmentServerConfig } from "../../state/entities";
+import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { BotLinkButton } from "./BotLinkButton";
 import { BotSheetBody } from "./BotSheetBody";
@@ -56,14 +56,6 @@ interface Bot {
   readonly environmentId: EnvironmentId;
   readonly profileId: AgentProfileId;
   readonly name: string;
-}
-
-export function useBotMind(
-  environmentId: EnvironmentId | null,
-  profileId: AgentProfileId | null,
-  momentPage?: number,
-) {
-  return botMindOf(useAtomValue(botMindAtoms.mind({ environmentId, profileId, momentPage })));
 }
 
 export function useBotProviderName(
@@ -420,19 +412,30 @@ export function BotMindView({ bot, onDone }: { readonly bot: Bot; readonly onDon
     profile?.modelPreference,
   );
   const [page, setPage] = useState(0);
-  const mind = useBotMind(bot.environmentId, bot.profileId, page);
+  const {
+    data: mind,
+    error,
+    refresh,
+  } = useEnvironmentQuery(botMindAtoms.mind({ ...bot, momentPage: page }));
   const { forgetAll } = useMindCommands(bot);
   const sections = mind === null ? [] : botMindSections(mind, m);
   return (
     <BotSheetBody footer={<Button fullWidth label={gt`Done`} onPress={onDone} />}>
-      {mind === null ? (
+      {mind === null && error !== null ? (
+        <View accessibilityRole="alert" className="gap-2 py-6">
+          <Text className="text-center text-sm text-foreground">
+            <T>Could not load this.</T>
+          </Text>
+          <Button tone="secondary" label={gt`Try again`} onPress={refresh} />
+        </View>
+      ) : mind === null ? (
         <Text className="py-6 text-center text-sm text-foreground-muted">
           <T>Loading…</T>
         </Text>
       ) : (
         <>
           <Learning bot={bot} learning={mind.learning} provider={provider} />
-          {sections.length === 0 ? (
+          {sections.length === 0 && page === 0 ? (
             <Text className="text-sm text-foreground-muted">
               <T>Nothing yet. Say it in the chat, like “keep replies short”.</T>
             </Text>
@@ -452,15 +455,10 @@ export function BotMindView({ bot, onDone }: { readonly bot: Bot; readonly onDon
             ))
           )}
           {page > 0 ? (
-            <Button
-              key="previous"
-              tone="text"
-              label={gt`Previous`}
-              onPress={() => setPage(page - 1)}
-            />
+            <Button tone="text" label={gt`Newer moments`} onPress={() => setPage(page - 1)} />
           ) : null}
-          {mind?.hasOlderMoments ? (
-            <Button key="next" tone="text" label={gt`Next`} onPress={() => setPage(page + 1)} />
+          {mind.hasOlderMoments ? (
+            <Button tone="text" label={gt`Older moments`} onPress={() => setPage(page + 1)} />
           ) : null}
           {sections.length === 0 ? null : (
             <View className="gap-2">
@@ -555,7 +553,7 @@ function Learning({
         checked={learning.on}
         disabled={busy || !allowed}
         onChange={(learnsFromChats) => void save({ learnsFromChats })}
-        promise={botLearningPromise({ name: bot.name, provider }, m)}
+        promise={botLearningPromise({ name: bot.name, provider, learns: learning.learns }, m)}
       />
       {paused === null ? null : (
         <Text accessibilityLiveRegion="polite" className="text-xs text-warning-foreground">

@@ -97,7 +97,7 @@ export type BotLimitKind = typeof BotLimitKind.Type;
 
 export const MindDate = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u));
 
-const MemoryLimit = Schema.Struct({
+export const MemoryLimit = Schema.Struct({
   /** Empty when unknown: the limit then applies to every task. */
   kinds: Schema.Array(BotLimitKind),
   /** `home`, `any`, a person's name, or empty when unknown. */
@@ -366,6 +366,7 @@ export interface MemoryCaller {
 /** What a bot may use when it works for another bot: rules, and work in that project. */
 export const isWorkMind = (
   memory: {
+    readonly kind: MemoryKind;
     readonly mind?: MemoryMindTraits | undefined;
     readonly sensitivity?: MemorySensitivity | undefined;
   },
@@ -373,7 +374,9 @@ export const isWorkMind = (
 ): boolean => {
   if (memory.sensitivity === "private") return false;
   const { mind } = memory;
-  if (mind === undefined || mind.part === "how") return true;
+  // Saved before `mind` existed. Anything but a rule may be about the person.
+  if (mind === undefined) return memory.kind === "procedural.rule";
+  if (mind.part === "how") return true;
   return (
     (mind.part === "notes" || mind.part === "open") &&
     mind.projectId !== undefined &&

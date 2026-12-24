@@ -9,8 +9,9 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import type { AtomRegistry } from "effect/reactivity";
-import { msg, type Msg } from "gt-i18n";
+import { msg, type M, type Msg } from "gt-i18n";
 
+import { thrownErrorMessage } from "../errors/translatable.ts";
 import { type BotLook, botLookInput, type BotStarter, sameBotLook } from "./botAppearance.ts";
 import { sameBotModel } from "./botConversations.ts";
 import { type AtomCommand, runAtomCommand, squashAtomCommandFailure } from "./runtime.ts";
@@ -118,11 +119,8 @@ type Command<Input, Output> = AtomCommand<
   unknown
 >;
 
-export type BotMeetingProblem =
-  /** Another client took the name after the list loaded. */
-  | { readonly reason: "name-taken" }
-  | { readonly reason: "no-chat" }
-  | { readonly reason: "failed"; readonly error: unknown };
+/** `name` when another client took the name after the list loaded. */
+export type BotMeetingProblem = "name" | { readonly message: string };
 
 export async function meetBot(
   registry: AtomRegistry.AtomRegistry,
@@ -134,12 +132,13 @@ export async function meetBot(
     readonly environmentId: EnvironmentId;
     readonly meeting: Pick<ReturnType<typeof botMeeting>, "chatProjectId" | "profile">;
     readonly opensChat: boolean;
+    readonly resolve: M;
   },
 ): Promise<
   | { readonly bot: AgentProfile; readonly chatProjectId: ProjectId | null }
   | { readonly problem: BotMeetingProblem }
 > {
-  const { environmentId, meeting } = request;
+  const { environmentId, meeting, resolve } = request;
   const quiet = { reportFailure: false };
   let chatProjectId = meeting.chatProjectId;
   // First, so a chat that cannot open never leaves a bot behind.
@@ -150,7 +149,9 @@ export async function meetBot(
       { environmentId, input: {} },
       quiet,
     );
-    if (place._tag !== "Success") return { problem: { reason: "no-chat" } };
+    if (place._tag !== "Success") {
+      return { problem: { message: resolve(msg("Couldn’t open the chat. Try again.")) } };
+    }
     chatProjectId = place.value.id;
   }
   const met = await runAtomCommand(
@@ -161,9 +162,9 @@ export async function meetBot(
   );
   if (met._tag === "Success") return { bot: met.value, chatProjectId };
   const error = squashAtomCommandFailure(met);
-  return {
-    problem: isNameTaken(error) ? { reason: "name-taken" } : { reason: "failed", error },
-  };
+  if (isNameTaken(error)) return { problem: "name" };
+  const message = thrownErrorMessage(error, resolve) ?? resolve(msg("Couldn’t create the bot."));
+  return { problem: { message } };
 }
 
 const isNameTaken = Schema.is(AgentProfileNameConflictError);

@@ -10,7 +10,6 @@ import {
   botMindForgetQuestion,
   type BotMindItem,
   botMindItem,
-  botMindOf,
   botMindSections,
 } from "@t3tools/client-runtime/state/bot-mind";
 import {
@@ -52,7 +51,9 @@ import { toastManager } from "../components/ui/toast";
 import { requestConfirmDialog } from "../confirmDialog";
 import { agentProfilesUpdateCommand } from "../state/agentProfiles";
 import { botMindAtoms } from "../state/botMind";
+import { useEnvironmentQuery } from "../state/query";
 import { useAtomCommand } from "../state/use-atom-command";
+import { textDirection } from "../textDirection";
 import { useBotProviderName } from "./BotModelField";
 import { MoreTrigger } from "./MoreTrigger";
 import { useAgentProfiles } from "./useAgentProfiles";
@@ -61,14 +62,6 @@ interface Bot {
   readonly environmentId: EnvironmentId;
   readonly profileId: AgentProfileId;
   readonly name: string;
-}
-
-export function useBotMind(
-  environmentId: EnvironmentId,
-  profileId: AgentProfileId | null,
-  momentPage?: number,
-) {
-  return botMindOf(useAtomValue(botMindAtoms.mind({ environmentId, profileId, momentPage })));
 }
 
 const quiet = { reportFailure: false } as const;
@@ -223,7 +216,10 @@ export function BotMindNotes(props: {
         >
           <span className="min-w-0 py-1 pe-1 text-end wrap-anywhere">
             <T>
-              <Var>{bot.name}</Var> will remember: <Var>{entry.text}</Var>
+              <Var>{bot.name}</Var> will remember:{" "}
+              <Var>
+                <bdi>{entry.text}</bdi>
+              </Var>
             </T>
           </span>
           <FixEntry bot={bot} entry={entry} />
@@ -334,7 +330,9 @@ function MindItem({ bot, item }: { readonly bot: Bot; readonly item: BotMindItem
   return (
     <li className="grid min-w-0 py-1.5">
       <div className="flex min-w-0 items-start gap-1">
-        <span className="min-w-0 flex-1 py-1 wrap-anywhere">{entry.text}</span>
+        <span className="min-w-0 flex-1 py-1 wrap-anywhere" dir={textDirection(entry.text)}>
+          {entry.text}
+        </span>
         <FixEntry bot={bot} entry={entry} />
         <Button size="compact" variant="ghost-muted" onClick={() => void forget(item)}>
           <T>Forget</T>
@@ -396,7 +394,11 @@ export function BotMindDialog({ bot, close }: { readonly bot: Bot; readonly clos
     profile?.modelPreference,
   );
   const [page, setPage] = useState(0);
-  const mind = useBotMind(bot.environmentId, bot.profileId, page);
+  const {
+    data: mind,
+    error,
+    refresh,
+  } = useEnvironmentQuery(botMindAtoms.mind({ ...bot, momentPage: page }));
   const { forgetAll } = useMindCommands(bot);
   const sections = mind === null ? [] : botMindSections(mind, m);
   return (
@@ -416,14 +418,23 @@ export function BotMindDialog({ bot, close }: { readonly bot: Bot; readonly clos
         </DialogHeader>
         <DialogPanel>
           <div className="grid min-w-0 gap-5 text-sm">
-            {mind === null ? (
+            {mind === null && error !== null ? (
+              <div className="grid justify-items-center gap-2 py-6">
+                <p role="alert">
+                  <T>Could not load this.</T>
+                </p>
+                <Button size="sm" variant="outline" onClick={refresh}>
+                  <T>Try again</T>
+                </Button>
+              </div>
+            ) : mind === null ? (
               <p className="py-6 text-center text-muted-foreground">
                 <T>Loading…</T>
               </p>
             ) : (
               <>
                 <Learning bot={bot} learning={mind.learning} provider={provider} />
-                {sections.length === 0 ? (
+                {sections.length === 0 && page === 0 ? (
                   <p className="text-muted-foreground">
                     <T>Nothing yet. Say it in the chat, like “keep replies short”.</T>
                   </p>
@@ -441,12 +452,12 @@ export function BotMindDialog({ bot, close }: { readonly bot: Bot; readonly clos
                 )}
                 {page > 0 ? (
                   <Button variant="outline" onClick={() => setPage(page - 1)}>
-                    <T>Previous</T>
+                    <T>Newer moments</T>
                   </Button>
                 ) : null}
-                {mind?.hasOlderMoments ? (
+                {mind.hasOlderMoments ? (
                   <Button variant="outline" onClick={() => setPage(page + 1)}>
-                    <T>Next</T>
+                    <T>Older moments</T>
                   </Button>
                 ) : null}
                 {sections.length === 0 ? null : (
@@ -503,7 +514,7 @@ function Learning({
         checked={learning.on}
         disabled={busy || !allowed}
         onChange={(learnsFromChats) => void save({ learnsFromChats })}
-        promise={botLearningPromise({ name: bot.name, provider }, m)}
+        promise={botLearningPromise({ name: bot.name, provider, learns: learning.learns }, m)}
       />
       {paused === null ? null : (
         <p role="status" className="text-xs text-warning">

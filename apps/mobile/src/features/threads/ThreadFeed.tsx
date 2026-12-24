@@ -3129,7 +3129,7 @@ function renderFeedEntry(
               ) : null}
               <RememberMessage
                 messageId={message.id}
-                text={message.text}
+                text={renderedText}
                 tintColor={iconSubtleColor}
               />
               {renderedText.trim().length > 0 ? (
