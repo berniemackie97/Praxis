@@ -47,6 +47,8 @@ export interface LearningJob {
   readonly attempts: number;
   /** Messages up to here were read, or were sent while learning was off. */
   readonly learnedTo: DateTime.Utc;
+  /** Nothing up to here may even be shown as context: learning was off, or had not begun. */
+  readonly contextFrom: DateTime.Utc;
 }
 
 export interface LearningDay {
@@ -61,6 +63,7 @@ interface JobRow {
   readonly profile_id: string;
   readonly attempts: number;
   readonly learned_to: string;
+  readonly context_from: string;
 }
 
 interface DayRow {
@@ -123,7 +126,7 @@ export class BotMindStore extends Context.Service<
       },
     ) => Effect.Effect<void, BotMindStoreError>;
     readonly postpone: (
-      job: Pick<LearningJob, "threadId">,
+      job: Pick<LearningJob, "threadId" | "attempts">,
       dueAt: DateTime.Utc,
     ) => Effect.Effect<void, BotMindStoreError>;
     readonly drop: (threadId: ThreadId) => Effect.Effect<void, BotMindStoreError>;
@@ -203,9 +206,11 @@ const make = Effect.gen(function* () {
     heard: Effect.fn("BotMindStore.heard")(function* (input) {
       const now = iso(input.now);
       const dueAt = iso(input.dueAt);
+      const before = iso(DateTime.subtract(input.from, { milliseconds: 1 }));
       yield* sql`
-        INSERT INTO bot_learning_jobs (thread_id, profile_id, learned_to, due_at, waiting)
-        VALUES (${input.threadId}, ${input.profileId}, ${iso(DateTime.subtract(input.from, { milliseconds: 1 }))},
+        INSERT INTO bot_learning_jobs
+          (thread_id, profile_id, learned_to, context_from, due_at, waiting)
+        VALUES (${input.threadId}, ${input.profileId}, ${before}, ${before},
                 ${input.messages >= input.enough ? now : dueAt}, ${input.messages})
         ON CONFLICT DO UPDATE SET
           profile_id = excluded.profile_id,
@@ -217,7 +222,8 @@ const make = Effect.gen(function* () {
 
     passOver: Effect.fn("BotMindStore.passOver")(function* (threadId, now) {
       yield* sql`
-        UPDATE bot_learning_jobs SET learned_to = ${iso(now)}, waiting = 0, due_at = NULL
+        UPDATE bot_learning_jobs
+        SET learned_to = ${iso(now)}, context_from = ${iso(now)}, waiting = 0, due_at = NULL
         WHERE thread_id = ${threadId}
       `.pipe(at("pass-over"));
       yield* due.invalidate;
@@ -245,7 +251,7 @@ const make = Effect.gen(function* () {
           WHERE due_at <= ${now} AND (lease_until IS NULL OR lease_until <= ${now})
           ORDER BY due_at LIMIT 1
         )
-        RETURNING thread_id, profile_id, attempts, learned_to
+        RETURNING thread_id, profile_id, attempts, learned_to, context_from
       `.pipe(at("claim"));
       yield* due.invalidate;
       return row === undefined
@@ -255,6 +261,7 @@ const make = Effect.gen(function* () {
             profileId: row.profile_id as AgentProfileId,
             attempts: row.attempts,
             learnedTo: DateTime.makeUnsafe(row.learned_to),
+            contextFrom: DateTime.makeUnsafe(row.context_from),
           };
     }),
 
@@ -276,9 +283,10 @@ const make = Effect.gen(function* () {
       yield* due.invalidate;
     }),
 
-    postpone: Effect.fn("BotMindStore.postpone")(function* ({ threadId }, dueAt) {
+    postpone: Effect.fn("BotMindStore.postpone")(function* ({ threadId, attempts }, dueAt) {
       yield* sql`
-        UPDATE bot_learning_jobs SET lease_until = NULL, due_at = ${iso(dueAt)}
+        UPDATE bot_learning_jobs
+        SET lease_until = NULL, due_at = ${iso(dueAt)}, attempts = ${attempts}
         WHERE thread_id = ${threadId}
       `.pipe(at("postpone"));
       yield* due.invalidate;

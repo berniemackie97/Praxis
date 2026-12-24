@@ -47,6 +47,7 @@ import * as AgentProfileStore from "../argos/agentProfiles/AgentProfileStore.ts"
 import * as BotMeeting from "../argos/agentProfiles/BotMeeting.ts";
 import * as BotPrompt from "../argos/agentProfiles/BotPrompt.ts";
 import * as BotMind from "../logos/BotMind.ts";
+import * as BotLearning from "../logos/BotLearning.ts";
 import * as BotMindStore from "../logos/BotMindStore.ts";
 import * as LogosMemoryService from "../logos/LogosMemoryService.ts";
 import * as MemoryRecall from "../logos/MemoryRecall.ts";
@@ -115,8 +116,14 @@ const layerMemoryProvided = Layer.mergeAll(
   ),
   MemoryRecall.layer.pipe(Layer.provide(Layer.merge(layerMemoryService, layerBotMind))),
   MemorySettlement.layer.pipe(
-    Layer.provide(layerMemoryService),
-    Layer.provide(ProjectionStore.layer),
+    Layer.provide(
+      Layer.mergeAll(
+        layerMemoryService,
+        BotMindStore.layer,
+        layerAgentProfiles,
+        ProjectionStore.layer,
+      ),
+    ),
   ),
 );
 
@@ -524,6 +531,9 @@ export const layerProduction = Layer.mergeAll(
   GuestShareService.layer.pipe(Layer.provide(layerOrchestratorProvided)),
   UsageLimitRecoveryWorker.layer.pipe(
     Layer.provide(Layer.merge(layerThreadManagementProvided, layerOrchestratorProvided)),
+  ),
+  BotLearning.layer.pipe(
+    Layer.provide(Layer.merge(BotMindStore.layer, layerManagedProjectFoldersProvided)),
   ),
   layerAgentSessionScannerProvided,
   layerAgentSessionImporterProvided,

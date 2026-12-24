@@ -413,7 +413,6 @@ describe("Logos memory store and service", () => {
           threadId,
           turnId: "run:7",
           projectId: projectA,
-          profileId: iris,
           messages: [
             {
               id: "message:1",
@@ -436,7 +435,7 @@ describe("Logos memory store and service", () => {
         expect(proposed).toHaveLength(2);
         expect(proposed.map((proposal) => proposal.source)).toEqual(["extraction", "extraction"]);
         expect(proposed.map((proposal) => proposal.scope)).toEqual([
-          { kind: "bot", profileId: iris },
+          { kind: "personal" },
           { kind: "project", projectId: projectA },
         ]);
         expect(proposed.map((proposal) => proposal.threadId)).toEqual([threadId, threadId]);
@@ -466,7 +465,6 @@ describe("Logos memory store and service", () => {
           threadId,
           turnId: "run:lifecycle",
           projectId: projectA,
-          profileId: iris,
           messages: [
             {
               id: "message:life",
