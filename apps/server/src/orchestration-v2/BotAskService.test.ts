@@ -68,7 +68,7 @@ const withAsks = <A, E, R>(
     team: Parameters<Parameters<typeof seedTeam>[0]>[0] & {
       readonly asks: BotAskService.BotAskService["Service"];
       readonly give: (
-        from: "Nova" | "Vera",
+        from: "Nova" | "Vera" | "Ivy",
         to: "Nova" | "Vera" | "Pixel" | "Ivy",
         task: string,
         about?: { readonly does: ReadonlyArray<BotTaskDoes>; readonly who: ReadonlyArray<string> },
@@ -99,11 +99,11 @@ const withAsks = <A, E, R>(
       const threads = yield* ThreadManagementService.ThreadManagementService;
       const eventSink = yield* EventSink.EventSinkV2;
       const now = yield* DateTime.now;
-      for (const name of ["Nova", "Vera"]) {
+      for (const name of ["Nova", "Vera", "Ivy"]) {
         const [threadId, runId] = [chatOf(name), RunId.make(`run:${name}`)];
         const rootNodeId = NodeId.make(`root:${name}`);
         const providerThreadId = ProviderThreadId.make(`provider:${name}`);
-        yield* team.say(name, runId, "Go on", name === "Nova" ? {} : { createdBy: "agent" });
+        yield* team.say(name, runId, "Go on", name === "Vera" ? { createdBy: "agent" } : {});
         yield* eventSink.write({
           events: [
             providerThreadUpdatedEvent(
@@ -154,7 +154,7 @@ const withAsks = <A, E, R>(
                 id: chatOf(from),
                 agentProfile: bindingOf(team.bots[from].id, from),
               },
-              to: { profileId: team.bots[to].id },
+              to: team.bots[to].id,
               task,
               ...about,
             })
@@ -184,10 +184,13 @@ const withAsks = <A, E, R>(
               creationSource: as === "user" ? "web" : "mcp",
             });
             yield* asks.settle({ threadId: chatOf("Nova"), requestId });
-            const { messages } = yield* projections.getThreadRecords(chatOf("Nova"), ["messages"]);
-            const heard = messages.find(({ id }) => id === `async-answer:${requestId}`);
-            expect(heard?.createdBy).toBe("agent");
-            return heard?.text ?? "";
+            const { thread, messages } = yield* projections.getThreadRecords(chatOf("Nova"), [
+              "messages",
+            ]);
+            const heard = messages.find(({ id }) => id === `async-answer:${requestId}`)!;
+            expect(heard.createdBy).toBe("agent");
+            expect(BotMind.isWithPerson(thread, [heard])).toBe(true);
+            return heard.text;
           }).pipe(Effect.catchCause((cause) => Effect.succeed(`refused: ${String(cause)}`))),
       });
     }),
@@ -215,6 +218,10 @@ describe("BotAskService", () => {
           "Tidy up\n\nLimits for this task. Keep to every one:\n- Keep Originals.",
         );
 
+        const toHelper = yield* give("Vera", "Vera", "Pick the party food", DINNER);
+        expect(toHelper).toContain("Not handed over yet");
+        expect(toHelper).not.toMatch(/peanut|Mia/iu);
+
         const refused = yield* give("Nova", "Vera", "Plan dinner", DINNER);
         expect(refused).toContain("Not handed over yet");
         expect(refused).not.toMatch(/peanut|Mia/iu);
@@ -234,6 +241,10 @@ describe("BotAskService", () => {
           yield* give("Vera", "Pixel", "Order the food", { does: ["food"], who: ["unsure"] }),
         ).toBe(`Order the food\n\nLimits for this task. Keep to every one:\n- ${NO_PEANUTS}`);
         expect(yield* give("Vera", "Nova", "Done")).toBe("Done");
+
+        // The person then talks to Ivy in the chat Nova opened.
+        yield* give("Nova", "Ivy", "Plan dinner", DINNER);
+        expect(yield* give("Ivy", "Pixel", "Order it", DINNER)).toContain(NO_PEANUTS);
       }),
     ),
   );
@@ -280,7 +291,7 @@ describe("BotAskService", () => {
         yield* give("Nova", "Vera", "Pick a syrup", cough);
         const second = yield* openQuestion;
         expect(second.id).not.toBe(first.id);
-        expect(yield* answer(second.id, "no")).toContain("do this yourself");
+        expect(yield* answer(second.id, "No, don't send it")).toContain("do this yourself");
         expect(yield* give("Nova", "Vera", `approved:${second.id}`)).toContain("yourself");
         expect(
           yield* give("Nova", "Vera", "Something", { does: ["unsure"], who: ["home"] }),
@@ -308,7 +319,7 @@ describe("matchLimits", () => {
     who: ReadonlyArray<string>,
   ) => {
     const work = { does: new Set(does), who: whomItIsFor(who, [held]).who };
-    const { lines, points } = matchLimits({ limits: [held], work, toItself: false });
+    const { lines, points } = matchLimits({ limits: [held], work });
     return points.length > 0 ? "asks" : lines.length > 0 ? "goes" : "nothing";
   };
 

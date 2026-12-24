@@ -463,7 +463,18 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         switch (input.action) {
           case "edit": {
             const text = yield* required(input.text, "text");
-            const { threads, projection } = yield* readThread(input.threadId);
+            const { caller, threads, projection } = yield* readThread(input.threadId);
+            const { id, agentProfile } = projection.thread;
+            if (
+              caller?.agentProfile !== undefined &&
+              agentProfile !== undefined &&
+              caller.id !== id
+            )
+              return yield* new OrchestratorMcpFailure({
+                code: "invalid_request",
+                message:
+                  "A task for another bot is checked when it is sent. Cancel this message and send a new one.",
+              });
             // An agent must not turn a person's queued message into a provider sign-out.
             const command = yield* ThreadMessageIntake.withQueuedAttachmentsOnSignOutText({
               type: "queued-run.edit",

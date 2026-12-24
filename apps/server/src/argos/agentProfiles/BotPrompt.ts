@@ -118,9 +118,10 @@ export const layer = Layer.effect(
       (effect, binding) =>
         effect.pipe(
           Effect.catchTags({
-            AgentProfileStoreError: () =>
+            AgentProfileStoreError: (cause) =>
               Effect.logWarning("A bot's teams could not be read; it starts without its place", {
                 profileId: binding.profileId,
+                cause,
               }).pipe(Effect.as(null)),
           }),
         ),
@@ -160,9 +161,10 @@ export const layer = Layer.effect(
       (effect, profileId) =>
         effect.pipe(
           Effect.catchTags({
-            BotMindError: () =>
+            BotMindError: (cause) =>
               Effect.logWarning("A bot's mind could not be read; the message goes without it", {
                 profileId,
+                cause,
               }).pipe(Effect.as(undefined)),
           }),
         ),
@@ -204,19 +206,30 @@ export const layer = Layer.effect(
           beside: [changes, botRulesPromptBlock(mind?.rules ?? [])]
             .filter((part) => part !== "")
             .join("\n\n"),
-          delivered: (taken) => {
-            if (mind === undefined) return Effect.void;
-            const entries: Record<string, number> = { ...given?.entries };
-            for (const { id } of over) delete entries[id];
-            for (const { id, revision } of [...active, ...mind.rules]) entries[id] = revision;
-            return store
-              .saveGiven(taken.providerThreadId, taken.nativeId ?? "", { entries, day: today.day })
-              .pipe(
-                Effect.catchCause((cause) =>
-                  Effect.logWarning("What a bot's session was told could not be saved", { cause }),
-                ),
-              );
-          },
+          delivered:
+            mind === undefined
+              ? NOTHING.delivered
+              : (taken) => {
+                  const before = Object.entries(given?.entries ?? {});
+                  // A compaction may have dropped them, so they are told again when they next apply.
+                  const entries = Object.fromEntries(
+                    introduce ? before.map(([id]) => [id, 0]) : before,
+                  );
+                  for (const { id } of over) delete entries[id];
+                  for (const { id, revision } of [...active, ...mind.rules]) entries[id] = revision;
+                  return store
+                    .saveGiven(taken.providerThreadId, taken.nativeId ?? "", {
+                      entries,
+                      day: today.day,
+                    })
+                    .pipe(
+                      Effect.catchCause((cause) =>
+                        Effect.logWarning("What a bot's session was told could not be saved", {
+                          cause,
+                        }),
+                      ),
+                    );
+                },
         };
       }),
 

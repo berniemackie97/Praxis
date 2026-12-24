@@ -108,7 +108,7 @@ export const messageRef = (message: {
   readonly id: MessageId;
 }): string => `${message.threadId}/${message.id}`;
 
-const storeError = () => new BotMindError({ reason: "store-error" });
+const storeError = (cause: unknown) => new BotMindError({ reason: "store-error", cause });
 
 export interface BotCircle {
   readonly profileId: AgentProfileId;
@@ -134,17 +134,21 @@ export interface BotMindThread {
   readonly limitsMatched?: boolean;
 }
 
+/** The person's answer on a question card, whoever words it. */
+export const isAnswer = ({ id }: Pick<OrchestrationV2ConversationMessage, "id">): boolean =>
+  id.startsWith("async-answer:");
+
 /** Entries about the person are used only when the person is in the chat. */
 export const isWithPerson = (
   thread: Pick<OrchestrationV2AppThread, "lineage" | "delegatedFrom" | "workflowRun">,
-  messages: ReadonlyArray<Parameters<typeof messageAuthor>[0]>,
+  messages: ReadonlyArray<OrchestrationV2ConversationMessage>,
 ): boolean =>
   !isDelegatedAppThread(thread) &&
   thread.workflowRun === undefined &&
   messages.every((message) => {
     const author = messageAuthor(message);
     // The person's schedules and the app's notices count as the person.
-    return author === "owner" || author === "automation";
+    return author === "owner" || author === "automation" || isAnswer(message);
   });
 
 export interface CarriedEntry extends BotMindPromptEntry {
@@ -359,6 +363,7 @@ export class BotMind extends Context.Service<
     readonly changes: (
       input: BotMindSubscribeInput,
     ) => Stream.Stream<BotMindSnapshot, BotMindError>;
+    /** Nobody but the person, their schedules and the app speaks in the turn. */
     readonly answersPerson: (threadId: ThreadId, runId: RunId | null) => Effect.Effect<boolean>;
     readonly carried: (thread: BotMindThread) => Effect.Effect<CarriedMind, BotMindError>;
     readonly anyForgotten: (
@@ -388,6 +393,7 @@ export class BotMind extends Context.Service<
     readonly limitsOf: (
       profileIds: ReadonlyArray<AgentProfileId>,
     ) => Effect.Effect<ReadonlyArray<HeldLimit>, BotMindError>;
+    /** The person typed in the turn, and no bot did. */
     readonly askedByPerson: (threadId: ThreadId, runId: RunId) => Effect.Effect<boolean>;
     readonly allow: (input: {
       readonly threadId: ThreadId;
@@ -525,7 +531,7 @@ const make = Effect.gen(function* () {
         Effect.mapError((cause) =>
           cause._tag === "AgentProfileNotFoundError"
             ? new BotMindError({ reason: "not-a-bot" })
-            : storeError(),
+            : storeError(cause),
         ),
       );
     const today = yield* store
@@ -923,12 +929,20 @@ const make = Effect.gen(function* () {
 
     forget: Effect.fn("BotMind.forget")(function* (input) {
       const { record, owner } = yield* mustHold(input);
+      yield* store
+        .forgetting({ profileId: owner, entryId: record.id })
+        .pipe(Effect.mapError(storeError));
       yield* memory.erase(owner, record.id).pipe(Effect.mapError(storeError));
     }, saving.withPermits(1)),
 
-    forgetAll: Effect.fn("BotMind.forgetAll")(function* ({ profileId }) {
-      yield* memory.erase(profileId).pipe(Effect.mapError(storeError));
-    }, saving.withPermits(1)),
+    forgetAll: Effect.fn("BotMind.forgetAll")(
+      function* ({ profileId }) {
+        yield* store.forgetting({ profileId });
+        yield* memory.erase(profileId);
+      },
+      Effect.mapError(storeError),
+      saving.withPermits(1),
+    ),
   });
 });
 

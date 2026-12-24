@@ -176,8 +176,15 @@ export const make = Effect.fn("BotTools.make")(function* (dependencies: {
     { scope, thread, binding, runtimeMode }: Effect.Success<ReturnType<typeof loadWriter>>,
     input: OrchestratorMcpBotSaveInput,
   ) {
-    const { brief, name, instructions, projectIds, orchestration, spawnPolicy } = input;
-    const { runtimeModeCeiling } = input;
+    const {
+      brief,
+      name,
+      instructions,
+      projectIds,
+      orchestration,
+      spawnPolicy,
+      runtimeModeCeiling,
+    } = input;
     const isDescribed = brief != null;
     if (
       input.archived !== undefined ||

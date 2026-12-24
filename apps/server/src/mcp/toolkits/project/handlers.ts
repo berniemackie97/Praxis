@@ -665,13 +665,13 @@ const launchesThread = McpToolAccess.startsThreads(
       const launchedFrom = McpInvocationContext.callerThread(scope);
       const botAsks = yield* BotAskService.BotAskService;
       const handover =
-        caller === undefined || replaying || !input.message?.trim()
+        caller === undefined || replaying || (!input.message?.trim() && attachments.length === 0)
           ? undefined
           : yield* botAsks
               .handOver({
                 caller,
-                to: { profileId: input.agentProfileId ?? callerProfile?.profileId },
-                task: input.message,
+                to: input.agentProfileId ?? callerProfile?.profileId,
+                task: input.message ?? "",
                 does: input.does,
                 who: input.who,
               })

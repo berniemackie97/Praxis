@@ -1,6 +1,7 @@
 import {
   type AgentProfileId,
   BotLearningPause,
+  type MemoryId,
   type ProviderThreadId,
   ThreadId,
 } from "@t3tools/contracts";
@@ -88,6 +89,11 @@ export class BotMindStore extends Context.Service<
       nativeId: string,
       given: GivenMind,
     ) => Effect.Effect<void, BotMindStoreError>;
+    /** Before an erase: notes the entries in sessions that got them by recall or search. */
+    readonly forgetting: (input: {
+      readonly profileId: AgentProfileId;
+      readonly entryId?: MemoryId;
+    }) => Effect.Effect<void, BotMindStoreError>;
     readonly heard: (input: {
       readonly threadId: ThreadId;
       readonly profileId: AgentProfileId;
@@ -177,6 +183,24 @@ const make = Effect.gen(function* () {
         VALUES (${providerThreadId}, ${nativeId}, ${encodeGiven(given)})
         ON CONFLICT DO UPDATE SET given_json = excluded.given_json
       `.pipe(at("save-given"));
+    }),
+
+    forgetting: Effect.fn("BotMindStore.forgetting")(function* ({ profileId, entryId }) {
+      yield* sql`
+        UPDATE bot_mind_sessions
+        SET given_json = json_set(given_json, '$.entries."' || used.memory_id || '"', 0)
+        FROM (
+          SELECT provider_thread.provider_thread_id, MIN(usage.memory_id) AS memory_id
+          FROM logos_memory_records AS record
+          JOIN logos_memory_usage AS usage ON usage.memory_id = record.memory_id
+          JOIN orchestration_v2_projection_provider_threads AS provider_thread
+            ON provider_thread.thread_id = usage.thread_id
+          WHERE record.scope_kind = 'bot' AND record.scope_ref = ${profileId}
+            AND record.memory_id = COALESCE(${entryId ?? null}, record.memory_id)
+          GROUP BY provider_thread.provider_thread_id
+        ) AS used
+        WHERE bot_mind_sessions.provider_thread_id = used.provider_thread_id
+      `.pipe(at("forgetting"));
     }),
 
     heard: Effect.fn("BotMindStore.heard")(function* (input) {
