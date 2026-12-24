@@ -3598,15 +3598,6 @@ const make = Effect.gen(function* () {
         operation: "delegate-task",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
-      const handover = isRetryOfAcceptedDelegation
-        ? undefined
-        : yield* handOver({
-            caller: parent.thread,
-            to: childAgentProfile?.profileId,
-            task: input.task,
-            does: input.does,
-            who: input.who,
-          });
       const target = yield* resolveTargetRechecking({
         parent,
         target: targetForProfile(input.target, childAgentProfile),
@@ -3706,6 +3697,16 @@ const make = Effect.gen(function* () {
           ...(parent.thread.worktreePath === null ? yield* childRepositories() : {}),
         };
       }
+      // Last, because it sets the bots' money aside.
+      const handover = isRetryOfAcceptedDelegation
+        ? undefined
+        : yield* handOver({
+            caller: parent.thread,
+            to: childAgentProfile?.profileId,
+            task: input.task,
+            does: input.does,
+            who: input.who,
+          });
       const parentNodeId = parentRun.rootNodeId;
       // The command commits the child's preparing run, which only this call
       // prepares, so a caller that goes away must not stop it in between.
@@ -4110,16 +4111,6 @@ const make = Effect.gen(function* () {
                 committedThread === null
                   ? yield* childProfileForSpawn(parent, request.agentProfileId)
                   : (yield* loadThreadRecords(threadId, [])).thread.agentProfile;
-              const handover =
-                committedThread !== null || request.prompt === undefined
-                  ? undefined
-                  : yield* handOver({
-                      caller: parent.thread,
-                      to: childAgentProfile?.profileId,
-                      task: request.prompt,
-                      does: request.does,
-                      who: request.who,
-                    });
               const target = yield* resolveTargetRechecking({
                 parent,
                 target:
@@ -4151,6 +4142,17 @@ const make = Effect.gen(function* () {
                 title: request.title,
                 index,
               });
+              // Last, because it sets the bots' money aside.
+              const handover =
+                committedThread !== null || request.prompt === undefined
+                  ? undefined
+                  : yield* handOver({
+                      caller: parent.thread,
+                      to: childAgentProfile?.profileId,
+                      task: request.prompt,
+                      does: request.does,
+                      who: request.who,
+                    });
               const initialMessage =
                 request.prompt === undefined
                   ? undefined

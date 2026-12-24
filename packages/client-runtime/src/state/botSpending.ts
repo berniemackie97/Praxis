@@ -5,10 +5,11 @@ import { type M, msg } from "gt-i18n";
 
 /** A new limit starts the day over, so an old notice goes away with it. */
 export function readBotLimit(text: string): BotDailySpend | null | "invalid" {
-  const typed = text.trim().replace(",", ".");
-  if (typed === "") return null;
-  const limitUsd = Number(typed);
-  return Number.isFinite(limitUsd) && limitUsd > 0 ? { limitUsd } : "invalid";
+  if (text.trim() === "") return null;
+  // "1,000" is refused: it is a thousand to some people and one to others.
+  const typed = /^\$?(\d+(?:[.,]\d{1,2})?)$/.exec(text.trim())?.[1];
+  const limitUsd = Number(typed?.replace(",", "."));
+  return limitUsd > 0 ? { limitUsd } : "invalid";
 }
 
 /** Asks once the limit stopped the bot, until they answer or the day ends. */

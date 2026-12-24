@@ -160,13 +160,14 @@ const make = Effect.gen(function* () {
   /** Its runs that are open or ended today, and the last few before those. */
   const runsOf = (bot: AgentProfileId, since: DateTime.Utc) => sql<TurnRow>`
     WITH bot_runs AS (
-      SELECT run.* FROM orchestration_v2_projection_threads AS thread
-      JOIN orchestration_v2_projection_runs AS run ON run.thread_id = thread.thread_id
+      SELECT run.run_id, run.completed_at FROM orchestration_v2_projection_threads AS thread
+      -- CROSS keeps SQLite from reading every run first.
+      CROSS JOIN orchestration_v2_projection_runs AS run ON run.thread_id = thread.thread_id
       WHERE CASE WHEN json_valid(thread.payload_json)
         THEN json_extract(thread.payload_json, '$.agentProfile.profileId') END = ${bot}
       UNION
-      SELECT run.* FROM bot_task_origins AS origin, json_each(origin.givers_json) AS giver
-      JOIN orchestration_v2_projection_runs AS run ON run.thread_id = origin.thread_id
+      SELECT run.run_id, run.completed_at FROM bot_task_origins AS origin, json_each(origin.givers_json) AS giver
+      CROSS JOIN orchestration_v2_projection_runs AS run ON run.thread_id = origin.thread_id
       LEFT JOIN orchestration_v2_projection_messages AS message
         ON message.message_id = json_extract(run.payload_json, '$.userMessageId')
       -- What the person asks for in that chat is not the giver's doing.
@@ -176,7 +177,7 @@ const make = Effect.gen(function* () {
       COALESCE(json_extract(turn.payload_json, '$.model'),
         json_extract(run.payload_json, '$.modelSelection.model')) AS model,
       json_extract(turn.payload_json, '$.turnTokenUsage') AS usage
-    FROM bot_runs AS run
+    FROM bot_runs JOIN orchestration_v2_projection_runs AS run ON run.run_id = bot_runs.run_id
     LEFT JOIN orchestration_v2_projection_run_attempts AS attempt ON attempt.run_id = run.run_id
     LEFT JOIN orchestration_v2_projection_provider_turns AS turn
       ON turn.run_attempt_id = attempt.attempt_id
@@ -228,27 +229,31 @@ const make = Effect.gen(function* () {
     return { usedUsd, usualUsd, guessed };
   });
 
+  const limitOf = (id: AgentProfileId) =>
+    agentProfiles.get(id).pipe(
+      Effect.map(({ name, dailySpend }) =>
+        dailySpend === undefined ? undefined : { name, ...dailySpend },
+      ),
+      Effect.catchTags({ AgentProfileNotFoundError: () => Effect.undefined }),
+      orFail,
+    );
+
   const hold = Effect.fn("BotSpending.hold")(function* (ids: ReadonlyArray<AgentProfileId>) {
     const bots = new Set(ids);
-    const profiles = yield* Effect.forEach(bots, (id) =>
-      agentProfiles
-        .get(id)
-        .pipe(Effect.catchTags({ AgentProfileNotFoundError: () => Effect.undefined })),
-    ).pipe(orFail);
-    const limited = profiles.flatMap((profile) =>
-      profile?.dailySpend === undefined
-        ? []
-        : [{ id: profile.id, name: profile.name, ...profile.dailySpend }],
-    );
-    if (limited.length === 0) return Effect.void;
     const now = yield* DateTime.now;
     const today = DateTime.startOf(DateTime.setZone(now, DateTime.zoneMakeLocal()), "day");
     holds = holds.filter(({ until }) => DateTime.isGreaterThan(until, now));
-    for (const { id, name, limitUsd: dailyUsd, stopped: last } of limited) {
-      const stopped =
-        last !== undefined && DateTime.isGreaterThan(last.until, now) ? last : undefined;
-      const limitUsd = stopped?.limitUsd ?? dailyUsd;
+    for (const id of bots) {
+      if ((yield* limitOf(id)) === undefined) continue;
       const { usedUsd, usualUsd, guessed } = yield* spentBy(id, DateTime.toUtc(today)).pipe(orFail);
+      // Read again: the person may have allowed more while the runs were added up.
+      const limit = yield* limitOf(id);
+      if (limit === undefined) continue;
+      const stopped =
+        limit.stopped !== undefined && DateTime.isGreaterThan(limit.stopped.until, now)
+          ? limit.stopped
+          : undefined;
+      const limitUsd = stopped?.limitUsd ?? limit.limitUsd;
       const setAside = holds.filter((held) => held.bots.has(id)).length * usualUsd;
       if (usedUsd + setAside + usualUsd <= limitUsd) continue;
       // Asks once a day, and again only after the person allowed more.
@@ -256,10 +261,10 @@ const make = Effect.gen(function* () {
         const until = DateTime.toUtc(DateTime.add(today, { days: 1 }));
         const asked = { until, usedUsd: usedUsd + setAside, limitUsd, guessed };
         yield* agentProfiles
-          .update({ profileId: id, dailySpend: { limitUsd: dailyUsd, stopped: asked } })
+          .update({ profileId: id, dailySpend: { limitUsd: limit.limitUsd, stopped: asked } })
           .pipe(orFail);
       }
-      return yield* new BotOverLimit({ bot: id, botName: name });
+      return yield* new BotOverLimit({ bot: id, botName: limit.name });
     }
     const held = { bots, until: DateTime.addDuration(now, HOLD_LASTS) };
     holds = [...holds, held];

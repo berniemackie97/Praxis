@@ -338,6 +338,8 @@ export class ScheduledTaskService extends Context.Service<
     /** The dispatched thread, or null if dispatch failed; leaves the task's binding unchanged. */
     readonly runNow: (
       input: ScheduledTaskRunNowInput,
+      /** The spending limit does not stop what the person starts. */
+      by?: "agent",
     ) => Effect.Effect<
       ScheduledTaskRunNowResult & { readonly threadId: ThreadId | null },
       ScheduledTaskError
@@ -1561,7 +1563,7 @@ export const layer = Layer.effect(
         if (Result.isFailure(money)) {
           const reason = money.failure.message;
           if (webhook !== undefined) return yield* new WebhookDeliverySkipped({ reason });
-          yield* rescheduleMissedRun(active, startedAt, "no money left today", reason);
+          yield* rescheduleMissedRun(active, startedAt, "spending limit", reason);
           return { task: active, threadId: null, dispatchFailed: false };
         }
 
@@ -2580,14 +2582,21 @@ export const layer = Layer.effect(
 
     const runNow: ScheduledTaskService["Service"]["runNow"] = Effect.fn(
       "ScheduledTaskService.runNow",
-    )(function* (input: ScheduledTaskRunNowInput) {
+    )(function* (input, by) {
       const task = yield* loadTask(input.id);
       if (task.schedule.type === "webhook") {
         return yield* taskError("Webhook tasks run when their URL receives a request.", {
           taskId: input.id,
         });
       }
+      const release =
+        by === undefined || task.threadId === null
+          ? Effect.void
+          : yield* spending
+              .holdFor(ThreadId.make(task.threadId))
+              .pipe(Effect.mapError(({ message }) => taskError(message, { taskId: input.id })));
       return yield* runTask(task, "manual").pipe(
+        Effect.ensuring(release),
         Effect.mapError((cause) =>
           isScheduledTaskError(cause)
             ? cause
