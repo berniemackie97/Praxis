@@ -39,6 +39,7 @@ import * as BotPrompt from "../argos/agentProfiles/BotPrompt.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as BotMind from "./BotMind.ts";
 import * as LogosMemoryService from "./LogosMemoryService.ts";
 
 const iris = AgentProfileId.make("profile:iris");
@@ -170,7 +171,7 @@ describe("BotMind", () => {
         yield* mind.rememberFromTurn(turn("Nova", "nova", "No puns", "everyone below me"));
         yield* say("Nova", "design", "design never uses red");
         yield* mind.rememberFromTurn(turn("Nova", "design", "Never use red", "design"));
-        yield* say("Vera", "pixel", "tell Pixel to use big type");
+        const told = yield* say("Vera", "pixel", "tell Pixel to use big type");
         const passedOn = yield* mind.rememberFromTurn(turn("Vera", "pixel", "Big type", "pixel"));
         expect(passedOn).toMatchObject({ owner: { name: "Pixel" }, passedOnBy: { name: "Vera" } });
 
@@ -208,6 +209,21 @@ describe("BotMind", () => {
         const [all] = teamOf(bots);
         yield* service.organize({ revision: 1, groups: [{ ...all!, botIds: [bots.Rex.id] }] });
         expect(yield* rules("Pixel")).toEqual(["Big type", "Keep it short"]);
+
+        // Vera's chat still has the message, and Vera can read it again after Pixel forgot the rule.
+        yield* mind.forget({ profileId: bots.Pixel.id, entryId: passedOn.id });
+        const ref = BotMind.messageRef(told);
+        const write = {
+          text: "Big type",
+          mind: { part: "how" as const, passedOnBy: bots.Vera.id },
+          private: false,
+          author: "owner" as const,
+          actor: "learning",
+          evidence: [{ kind: "message" as const, ref, quote: told.text }],
+        };
+        const message = { ref, createdAt: told.createdAt };
+        yield* mind.learned(bots.Vera.id, [{ op: "add", owner: bots.Pixel.id, write, message }]);
+        expect(yield* rules("Pixel")).toEqual(["Keep it short"]);
       }),
     ),
   );
