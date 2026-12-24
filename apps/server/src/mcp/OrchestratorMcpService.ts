@@ -3107,12 +3107,9 @@ const make = Effect.gen(function* () {
         ) {
           yield* assertNotBot(parent.thread, "give work to a scheduled new thread");
         }
-        if (
-          input.prompt !== undefined ||
-          input.schedule !== undefined ||
-          input.bindToCurrentThread !== undefined ||
-          input.enabled === true
-        ) {
+        const { prompt, schedule, bindToCurrentThread, freshSession, sendMode } = input;
+        const work = [prompt, schedule, bindToCurrentThread, freshSession, sendMode];
+        if (input.enabled === true || work.some((change) => change !== undefined)) {
           yield* assertAskedByPerson(parent);
         }
         // Reset the workspace only when the binding flips, so unbinding cannot leave runs in the shared checkout.
@@ -3165,6 +3162,8 @@ const make = Effect.gen(function* () {
         const { parent, limits } = yield* loadCaller(scope, ["runs"]);
         const existing = yield* loadScheduledTask(input.scheduledTaskId, limits);
         yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
+        // A job a bot made may end itself.
+        if (existing.createdBy === "user") yield* assertAskedByPerson(parent);
         yield* scheduledTasks
           .delete({ id: existing.id })
           .pipe(
