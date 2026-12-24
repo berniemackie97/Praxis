@@ -24,8 +24,7 @@ import * as ServerSettings from "../../serverSettings.ts";
 import * as TextGeneration from "../../textGeneration/TextGeneration.ts";
 import * as AgentProfileService from "./AgentProfileService.ts";
 
-const TIMEOUT = "15 seconds";
-const NAMED_TAKEN_MAX = 50;
+const TIMEOUT = "8 seconds";
 
 const FALLBACK_NAMES = [
   "Rosie",
@@ -53,17 +52,13 @@ const Introduction = Schema.Struct({
   learns: Schema.String,
 });
 
-const introductionPrompt = (input: {
-  readonly brief: string;
-  readonly name: string | undefined;
-  readonly taken: ReadonlyArray<string>;
-}) =>
+const introductionPrompt = (input: { readonly brief: string; readonly name: string | undefined }) =>
   `Someone just described a bot they want to talk to. Give it a name, a look and its first words.
 
 Reply with one JSON object with these keys:
 "names": ${
     input.name === undefined
-      ? `three first names, best first, like the ones people give a friend. One word each, easy to say, right for this character, and none of the character names below. If they gave the bot a name, put that one first, in full.${input.taken.length === 0 ? "" : ` Not one of these: ${input.taken.join(", ")}.`}`
+      ? `three first names, best first, like the ones people give a friend. One word each, easy to say, right for this character, and none of the character names below. If they gave the bot a name, put that one first, in full.`
       : `[${JSON.stringify(input.name)}]`
   }
 "job": what it is to them, in one to four words, like "Meal planner" or "Good listener".
@@ -129,7 +124,7 @@ export class BotMeeting extends Context.Reference<{
   readonly imagine: (input: {
     readonly brief: string;
     readonly name: string | undefined;
-    readonly taken: ReadonlyArray<string>;
+    readonly modelPreference: AgentProfilesMeetInput["modelPreference"];
   }) => Effect.Effect<MetBot>;
 }>("t3/argos/agentProfiles/BotMeeting", {
   defaultValue: () => ({ imagine: () => Effect.succeed(met(null)) }),
@@ -150,12 +145,18 @@ export const layer = Layer.effect(
       imagine: Effect.fn("BotMeeting.imagine")(
         function* (input) {
           yield* fileSystem.makeDirectory(cwd, { recursive: true });
-          const { textGenerationModelSelection } = yield* settings.getSettings;
+          const { defaultModelSelection, textGenerationModelSelection } =
+            yield* settings.getSettings;
+          const selected = input.modelPreference ?? defaultModelSelection;
           return yield* textGeneration.generateObject({
             cwd,
             prompt: introductionPrompt(input),
             outputSchema: Introduction,
-            modelSelection: textGenerationModelSelection,
+            modelSelection:
+              selected && selected.instanceId !== textGenerationModelSelection.instanceId
+                ? selected
+                : textGenerationModelSelection,
+            sameProviderOnly: true,
           });
         },
         (effect) =>
@@ -191,7 +192,7 @@ export const makeIntroduceBot = Effect.gen(function* () {
   return Effect.fn("BotMeeting.introduceBot")(function* <A, E, R>(
     input: Pick<
       AgentProfilesMeetInput,
-      "brief" | "name" | "instructions" | "appearance" | "description"
+      "brief" | "name" | "instructions" | "appearance" | "description" | "modelPreference"
     >,
     create: (bot: IntroducedBot) => Effect.Effect<A, E, R>,
   ) {
@@ -199,7 +200,7 @@ export const makeIntroduceBot = Effect.gen(function* () {
     const bot = yield* meeting.imagine({
       brief: input.brief,
       name: input.name,
-      taken: names.slice(0, NAMED_TAKEN_MAX),
+      modelPreference: input.modelPreference,
     });
     const withName = (name: string) =>
       create({

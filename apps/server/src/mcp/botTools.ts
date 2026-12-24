@@ -253,7 +253,15 @@ export const make = Effect.fn("BotTools.make")(function* (dependencies: {
     };
     return yield* (
       isDescribed
-        ? introduceBot({ ...described, brief, name }, create)
+        ? introduceBot(
+            {
+              ...described,
+              brief,
+              name,
+              modelPreference: input.modelPreference ?? thread.modelSelection,
+            },
+            create,
+          )
         : create({ ...described, name: name ?? "" })
     ).pipe(Effect.mapError(botFailure));
   });
