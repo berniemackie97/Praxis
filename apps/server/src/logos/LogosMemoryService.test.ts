@@ -314,7 +314,9 @@ describe("Logos memory store and service", () => {
           { memoryId: memory!.id, text: "Staging resets at noon.", actor: "owner" },
           owner,
         );
+        yield* sql`PRAGMA secure_delete = FAST`;
         yield* service.forget({ memoryId: memory!.id, actor: "owner" }, owner);
+        expect(yield* sql`PRAGMA secure_delete`).toEqual([{ secure_delete: 2 }]);
 
         expect((yield* service.search({ query: "staging", limit: 8 }, owner)).hits).toEqual([]);
         expect((yield* Effect.flip(service.get(memory!.id, owner))).state).toBe("not-found");

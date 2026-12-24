@@ -399,6 +399,7 @@ export const McpToolUseCase = Schema.Struct({
         name: Schema.String,
         instructions: Schema.String,
         rules: Schema.optional(Schema.Array(Schema.String)),
+        leads: Schema.optional(Schema.Array(Schema.String)),
       }),
     ),
     /** false: the project is on no forge T3 reads, so T3 hides its forge tools. */
@@ -1329,7 +1330,16 @@ export const buildMessages = (sample: Sample) => {
     ...notes.flatMap((note) => (note ? [reminder(note)] : [])),
     ...(bot === undefined
       ? []
-      : [text(agentProfilePromptBlock(evalBot(bot), { place: null, worksForBot: false }))]),
+      : [
+          text(
+            agentProfilePromptBlock(evalBot(bot), {
+              place: bot.leads
+                ? { above: [], equals: [], below: bot.leads.map((name) => ({ name })) }
+                : null,
+              worksForBot: false,
+            }),
+          ),
+        ]),
   );
   const toolSearch = findTool(base, "ToolSearch")?.name ?? "ToolSearch";
   let nextId = 0;

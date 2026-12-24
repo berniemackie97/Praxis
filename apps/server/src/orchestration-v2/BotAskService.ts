@@ -5,6 +5,7 @@ import {
   BOT_MIND_TEXT_MAX_LENGTH,
   type BotAsk,
   type BotAskAnswer,
+  botHandoverGuide,
   type BotMindError,
   BotTaskDoes,
   CommandId,
@@ -87,20 +88,6 @@ export interface HandedOver {
   /** Remembers whose work the chat does, for when it hands some of it on. */
   readonly sentTo: (threadId: ThreadId) => Effect.Effect<void>;
 }
-
-/** Tuned on real models, so rerun those cases before changing it. */
-const howToSay = (people: ReadonlyArray<string>): string =>
-  `${NOTHING_SENT} Call again with \`does\` and \`who\`: what the task itself will do and who it is for.
-does: every one that fits, and "unsure" if you cannot tell.
-food: choose, buy, order, cook or recommend food or drink, or a place or event where people will eat
-medicine: choose, buy or give advice about medicine, supplements or treatment
-body: plan exercise, travel or anything physical for a person
-data: delete, move or overwrite files or records
-money: spend or commit money
-public: publish or send something outside
-none: none of these
-Writing or designing something about a subject is not doing it: a poster for a restaurant is not "food".
-who: every one it is for: "home" for the person you work for, their family and guests; ${people.map((name) => `"${name}"; `).join("")}"other" for anyone else; "unsure" if you cannot tell.`;
 
 export class BotAskService extends Context.Service<
   BotAskService,
@@ -205,6 +192,42 @@ const make = Effect.gen(function* () {
     return requestId;
   });
 
+  const settle = Effect.fn("BotAskService.settle")(function* ({
+    threadId,
+    requestId,
+  }: {
+    readonly threadId: ThreadId;
+    readonly requestId: RuntimeRequestId;
+  }) {
+    const { item } = yield* requestOf(threadId, requestId);
+    if (item?.type !== "user_input_request" || item.ask === undefined) return;
+    const answers = item.questionAnswer?.answers ?? {};
+    if (item.ask.type === "allow") {
+      const { bot, what } = item.ask;
+      if (readBotAskAnswer(answers[BOT_ALLOW_QUESTION_ID])?.type !== "yes") return;
+      if (item.runId === null) return;
+      yield* mind.allow({ threadId, runId: item.runId, for: bot.id, what });
+      return;
+    }
+    for (const point of item.ask.points) {
+      if (point.kind !== "limit") continue;
+      const answer = readBotAskAnswer(answers[point.id]);
+      const line =
+        answer?.type === "text"
+          ? answer.text.slice(0, BOT_MIND_TEXT_MAX_LENGTH)
+          : answer?.type === "yes" && point.line;
+      if (typeof line !== "string") continue;
+      const { owner, entryId, revision } = point;
+      yield* mind.revise({ profileId: owner.id, entryId, revision, line }).pipe(
+        // The entry was changed or forgotten while the question was open.
+        Effect.catchIf(
+          (error) => error.reason === "not-found",
+          () => Effect.void,
+        ),
+      );
+    }
+  });
+
   return BotAskService.of({
     handOver: Effect.fn("BotAskService.handOver")(function* (input) {
       const { caller, to } = input;
@@ -241,6 +264,11 @@ const make = Effect.gen(function* () {
           `${NOTHING_SENT} That go-ahead was used, is too old, or was for another bot. Call again with the task itself.`,
         );
       }
+      if (asked !== undefined && decision !== undefined) {
+        // The outbox may not have saved their answer yet.
+        const requestId = RuntimeRequestId.make(asked.request_id);
+        yield* orRefuse(settle({ threadId: caller.id, requestId }));
+      }
       const task = asked !== undefined && decision !== undefined ? asked.task : input.task;
 
       const origin = yield* orRefuse(originOf(caller.id));
@@ -269,7 +297,9 @@ const make = Effect.gen(function* () {
       // Names come from the bot's own limits only. Other bots' limits stay private.
       const own = limits.filter(({ owner }) => owner.id === from);
       if (said.does.length === 0 || said.who.length === 0) {
-        return yield* refuse(howToSay(peopleIn(own)));
+        return yield* refuse(
+          `${NOTHING_SENT} Call again with \`does\` and \`who\`.\n${botHandoverGuide(peopleIn(own))}`,
+        );
       }
       const does = new Set(said.does);
       if (does.has("unsure")) {
@@ -417,34 +447,7 @@ const make = Effect.gen(function* () {
       return "asked";
     }),
 
-    settle: Effect.fn("BotAskService.settle")(function* ({ threadId, requestId }) {
-      const { item } = yield* requestOf(threadId, requestId);
-      if (item?.type !== "user_input_request" || item.ask === undefined) return;
-      const answers = item.questionAnswer?.answers ?? {};
-      if (item.ask.type === "allow") {
-        const { bot, what } = item.ask;
-        if (readBotAskAnswer(answers[BOT_ALLOW_QUESTION_ID])?.type !== "yes") return;
-        if (item.runId === null) return;
-        yield* mind.allow({ threadId, runId: item.runId, for: bot.id, what });
-        return;
-      }
-      for (const point of item.ask.points) {
-        if (point.kind !== "limit") continue;
-        const answer = readBotAskAnswer(answers[point.id]);
-        const line =
-          answer?.type === "text"
-            ? answer.text.slice(0, BOT_MIND_TEXT_MAX_LENGTH)
-            : answer?.type === "yes" && point.line;
-        if (typeof line !== "string") continue;
-        yield* mind.revise({ profileId: point.owner.id, entryId: point.entryId, line }).pipe(
-          // The entry was forgotten while the question was open.
-          Effect.catchIf(
-            (error) => error.reason === "not-found",
-            () => Effect.void,
-          ),
-        );
-      }
-    }),
+    settle,
   });
 });
 

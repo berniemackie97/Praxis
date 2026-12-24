@@ -165,6 +165,12 @@ it("shows limits that say something, hides unadvertised parameters, and folds un
         Schema.Struct({ stored: Schema.Boolean }),
       ]),
       legacy: Schema.optional(Schema.String).annotateKey({ advertised: false }),
+      items: Schema.Array(
+        Schema.Struct({
+          id: Schema.String,
+          old: Schema.optional(Schema.String).annotateKey({ advertised: false }),
+        }),
+      ),
     }),
   });
 
@@ -179,10 +185,14 @@ it("shows limits that say something, hides unadvertised parameters, and folds un
           { type: "object", properties: { ref: { type: "string" }, stored: { type: "boolean" } } },
         ],
       },
+      items: {
+        type: "array",
+        items: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+      },
     },
-    required: ["count", "notes", "secret"],
+    required: ["count", "notes", "secret", "items"],
   });
-  expect([...hiddenParameters(tool)]).toEqual(["/legacy"]);
+  expect([...hiddenParameters(tool)]).toEqual(["/legacy", "/items/old"]);
 });
 
 const decodeNavigate = Schema.decodeUnknownSync(
