@@ -573,6 +573,7 @@ import {
   AgentProfilesCreateInput,
   AgentProfilesGetInput,
   AgentProfilesListInput,
+  AgentProfilesMeetInput,
   AgentProfilesListResult,
   AgentProfilesSubscribeInput,
   AgentProfilesSubscribeResult,
@@ -745,6 +746,7 @@ export const WS_METHODS = {
   agentProfilesList: "agentProfiles.list",
   agentProfilesGet: "agentProfiles.get",
   agentProfilesCreate: "agentProfiles.create",
+  agentProfilesMeet: "agentProfiles.meet",
   agentProfilesUpdate: "agentProfiles.update",
   agentProfilesArchive: "agentProfiles.archive",
   agentProfilesUnarchive: "agentProfiles.unarchive",
@@ -1395,6 +1397,12 @@ const WsAgentProfilesGetRpc = Rpc.make(WS_METHODS.agentProfilesGet, {
 
 const WsAgentProfilesCreateRpc = Rpc.make(WS_METHODS.agentProfilesCreate, {
   payload: AgentProfilesCreateInput,
+  success: AgentProfile,
+  error: AgentProfileRpcErrorUnion,
+});
+
+const WsAgentProfilesMeetRpc = Rpc.make(WS_METHODS.agentProfilesMeet, {
+  payload: AgentProfilesMeetInput,
   success: AgentProfile,
   error: AgentProfileRpcErrorUnion,
 });
@@ -3111,6 +3119,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentProfilesListRpc,
   WsAgentProfilesGetRpc,
   WsAgentProfilesCreateRpc,
+  WsAgentProfilesMeetRpc,
   WsAgentProfilesUpdateRpc,
   WsAgentProfilesArchiveRpc,
   WsAgentProfilesUnarchiveRpc,

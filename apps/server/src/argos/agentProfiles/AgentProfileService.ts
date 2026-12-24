@@ -159,15 +159,19 @@ const agentProfileSpawnFingerprint = (input: {
   JSON.stringify([
     input.parentProfileId,
     input.callerThreadId,
-    input.request.name,
-    input.request.description ?? null,
+    // A model names a described bot, and a retry may get another name.
+    ...(input.request.brief === undefined
+      ? [input.request.name, input.request.description ?? null]
+      : [{ brief: input.request.brief }]),
     input.request.instructions,
     input.request.spawnPolicy ?? null,
     input.request.runtimeModeCeiling ?? null,
     canonicalModel(input.request.modelPreference),
     canonicalAccess(input.request.toolAccess),
     // Only when present, so a receipt written before looks existed still matches its retry.
-    ...(input.request.appearance === undefined ? [] : [canonicalLook(input.request.appearance)]),
+    ...(input.request.appearance === undefined || input.request.brief !== undefined
+      ? []
+      : [canonicalLook(input.request.appearance)]),
     ...(input.request.customLook === undefined ? [] : [{ customLook: input.request.customLook }]),
   ]);
 
@@ -217,7 +221,8 @@ export class AgentProfileService extends Context.Service<
       profileId: AgentProfileId,
     ) => Effect.Effect<AgentProfile, AgentProfileNotFoundError | AgentProfileStoreError>;
     readonly create: (
-      input: AgentProfilesCreateInput & { readonly createdBy: AgentProfileCreator },
+      input: AgentProfilesCreateInput &
+        Pick<AgentProfile, "hello" | "learns"> & { readonly createdBy: AgentProfileCreator },
     ) => Effect.Effect<AgentProfile, AgentProfileNameConflictError | AgentProfileStoreError>;
     /** Edits a bot, and puts on it the parts drawn for it in the same transaction. */
     readonly update: (
@@ -241,6 +246,14 @@ export class AgentProfileService extends Context.Service<
     readonly setPartRemoved: (
       input: BotPartSetRemovedInput,
     ) => Effect.Effect<void, BotPartNotFoundError | AgentProfileStoreError>;
+    /**
+     * Returns the hello once, and again only for the same thread, so a retried launch still gets
+     * it.
+     */
+    readonly takeHello: (input: {
+      readonly profileId: AgentProfileId;
+      readonly threadId: ThreadId;
+    }) => Effect.Effect<string | undefined, AgentProfileStoreError>;
     readonly archive: (
       profileId: AgentProfileId,
     ) => Effect.Effect<AgentProfile, AgentProfileNotFoundError | AgentProfileStoreError>;
@@ -435,7 +448,11 @@ const make = Effect.gen(function* () {
         ...(input.appearance === undefined ? {} : { appearance: input.appearance }),
         ...(input.customLook === undefined ? {} : { customLook: input.customLook }),
         ...(input.description === undefined ? {} : { description: input.description }),
+        ...(input.brief === undefined ? {} : { brief: input.brief }),
         instructions: input.instructions,
+        ...(input.hello === undefined ? {} : { hello: input.hello }),
+        ...(input.learns === undefined ? {} : { learns: input.learns }),
+        ...(input.learnsFromChats === undefined ? {} : { learnsFromChats: input.learnsFromChats }),
         ...(input.modelPreference === undefined ? {} : { modelPreference: input.modelPreference }),
         spawnPolicy: input.spawnPolicy,
         depth: 0,
@@ -463,12 +480,20 @@ const make = Effect.gen(function* () {
       );
       const change = (current: AgentProfile, library: BotPartIndex["parts"]): AgentProfile => ({
         ...current,
-        ...(input.name === undefined ? {} : { name: input.name }),
+        ...(input.name === undefined
+          ? {}
+          : {
+              name: input.name,
+              ...(current.hello === undefined
+                ? {}
+                : { hello: current.hello.replaceAll(current.name, () => input.name ?? "") }),
+            }),
         ...(input.description === undefined
           ? {}
           : input.description === null
             ? { description: undefined }
             : { description: input.description }),
+        ...(input.brief === undefined ? {} : { brief: input.brief ?? undefined }),
         ...(input.instructions === undefined ? {} : { instructions: input.instructions }),
         ...(input.modelPreference === undefined
           ? {}
@@ -495,6 +520,8 @@ const make = Effect.gen(function* () {
           library,
         ),
         ...(input.orchestration === undefined ? {} : { orchestration: input.orchestration }),
+        ...(input.learns === undefined ? {} : { learns: input.learns }),
+        ...(input.learnsFromChats === undefined ? {} : { learnsFromChats: input.learnsFromChats }),
         updatedAt: now,
       });
       const updated = yield* store.update({
@@ -505,6 +532,13 @@ const make = Effect.gen(function* () {
       });
       yield* announce;
       return updated;
+    }),
+
+    takeHello: Effect.fn("AgentProfileService.takeHello")(function* ({ profileId, threadId }) {
+      const taken = yield* store.takeHello({ profileId, threadId });
+      if (taken === undefined) return undefined;
+      if (taken.first) yield* announce;
+      return taken.hello;
     }),
 
     partIndex: store.partIndex,
@@ -728,7 +762,11 @@ const make = Effect.gen(function* () {
               ...(input.appearance === undefined ? {} : { appearance: input.appearance }),
               ...(input.customLook === undefined ? {} : { customLook: input.customLook }),
               ...(input.description === undefined ? {} : { description: input.description }),
+              ...(input.brief === undefined ? {} : { brief: input.brief }),
               instructions: input.instructions,
+              ...(input.hello === undefined ? {} : { hello: input.hello }),
+              ...(input.learns === undefined ? {} : { learns: input.learns }),
+              learnsFromChats: input.learnsFromChats ?? parent.learnsFromChats === true,
               ...(modelPreference === undefined ? {} : { modelPreference }),
               spawnPolicy,
               parentProfileId: parent.id,

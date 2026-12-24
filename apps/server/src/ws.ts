@@ -83,6 +83,7 @@ import {
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2ThreadProjection,
   OrchestrationGetTurnDiffError,
+  NEW_BOT_SPAWN_POLICY,
   ORCHESTRATION_V2_WS_METHODS,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   CLIENT_CAPABILITIES_QUERY_PARAM,
@@ -314,6 +315,7 @@ import {
 } from "./auth/RpcAuthorization.ts";
 import * as LogosKnowledge from "./knowledge/LogosKnowledgeClient.ts";
 import * as AgentProfileService from "./argos/agentProfiles/AgentProfileService.ts";
+import * as BotMeeting from "./argos/agentProfiles/BotMeeting.ts";
 import * as LogosMemoryService from "./logos/LogosMemoryService.ts";
 import * as CloudLink from "./cloud/CloudLink.ts";
 import { AuthKnowledgeReadScope, KnowledgeOperationError } from "@t3tools/contracts";
@@ -3652,6 +3654,7 @@ const layerWsRpc = (
         const secretCheck = yield* SecretCheck.SecretCheck;
         const logosKnowledge = yield* LogosKnowledge.LogosKnowledgeClient;
         const agentProfiles = yield* AgentProfileService.AgentProfileService;
+        const introduceBot = yield* BotMeeting.makeIntroduceBot;
         const logosMemory = yield* LogosMemoryService.LogosMemoryService;
         const ownerMemory = { owner: true } as const;
         const cloudLink = yield* Effect.serviceOption(CloudLink.CloudLink);
@@ -4672,6 +4675,18 @@ const layerWsRpc = (
           // children, not profile authoring (A2).
           [WS_METHODS.agentProfilesCreate]: (input) =>
             agentProfiles.create({ ...input, createdBy: { kind: "owner" } }),
+          [WS_METHODS.agentProfilesMeet]: (input) =>
+            introduceBot(input, (bot) =>
+              agentProfiles.create({
+                ...bot,
+                modelPreference: input.modelPreference,
+                spawnPolicy: input.spawnPolicy ?? NEW_BOT_SPAWN_POLICY,
+                runtimeModeCeiling: input.runtimeModeCeiling,
+                projectIds: input.projectIds,
+                learnsFromChats: input.learnsFromChats,
+                createdBy: { kind: "owner" },
+              }),
+            ),
           [WS_METHODS.agentProfilesUpdate]: (input) =>
             agentProfiles.update(input).pipe(
               // Only a drawing can be refused, and the app sends none.

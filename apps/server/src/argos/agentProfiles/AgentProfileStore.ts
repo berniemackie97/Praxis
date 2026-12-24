@@ -226,6 +226,14 @@ export class AgentProfileStore extends Context.Service<
       | AgentProfileNameConflictError
       | AgentProfileStoreError
     >;
+    /** `first` is true for the call that claimed it. */
+    readonly takeHello: (input: {
+      readonly profileId: AgentProfileId;
+      readonly threadId: ThreadId;
+    }) => Effect.Effect<
+      { readonly hello: string; readonly first: boolean } | undefined,
+      AgentProfileStoreError
+    >;
     /**
      * Archives or restores a profile. Idempotent: one already in that state comes back unchanged.
      * Restoring fails when a live profile took the name meanwhile.
@@ -546,6 +554,24 @@ const make = Effect.gen(function* () {
             SqlError.isSqlError(cause) ? failed("update", cause) : cause,
           ),
         );
+    }),
+
+    takeHello: Effect.fn("AgentProfileStore.takeHello")(function* ({ profileId, threadId }) {
+      const taken = yield* sql<{ readonly hello: string }>`
+        UPDATE agent_profiles
+        SET payload_json = json_set(payload_json, '$.helloThreadId', ${threadId})
+        WHERE profile_id = ${profileId}
+          AND json_extract(payload_json, '$.hello') IS NOT NULL
+          AND json_extract(payload_json, '$.helloThreadId') IS NULL
+        RETURNING json_extract(payload_json, '$.hello') AS hello
+      `.pipe(at("update"));
+      if (taken[0] !== undefined) return { hello: taken[0].hello, first: true };
+      const [kept] = yield* sql<{ readonly hello: string }>`
+        SELECT json_extract(payload_json, '$.hello') AS hello FROM agent_profiles
+        WHERE profile_id = ${profileId}
+          AND json_extract(payload_json, '$.helloThreadId') = ${threadId}
+      `.pipe(at("get"));
+      return kept === undefined ? undefined : { hello: kept.hello, first: false };
     }),
 
     setArchived: Effect.fn("AgentProfileStore.setArchived")(function* ({

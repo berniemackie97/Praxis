@@ -175,6 +175,7 @@ import {
 } from "./CommandPolicy.ts";
 import { CommandReceiptStoreV2, type CommandReceiptV2 } from "./CommandReceiptStore.ts";
 import { idleCompactionWindow } from "./IdleCompaction.ts";
+import { importedMessageEvents } from "./importedHistory.ts";
 import {
   ContextHandoffServiceV2,
   readForkHistoryItems,
@@ -5070,6 +5071,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       occurredAt: now,
       payload: thread,
     });
+    if (command.hello !== undefined) {
+      const hello = importedMessageEvents({
+        prefix: "bot-hello",
+        threadId: command.threadId,
+        index: 0,
+        message: { role: "assistant", text: command.hello, createdAt: DateTime.formatIso(now) },
+      });
+      yield* Ref.update(events, (existing) => [...existing, ...hello]);
+    }
     if (command.importedNativeThread !== undefined) {
       const providerThreadId = nativeImportProviderThreadId(
         command.modelSelection.instanceId,

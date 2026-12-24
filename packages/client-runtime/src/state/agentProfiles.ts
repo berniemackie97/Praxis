@@ -104,6 +104,10 @@ export function createAgentProfileAtoms<R, E>(
   });
 
   return {
+    meet: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agent-profiles:meet",
+      tag: WS_METHODS.agentProfilesMeet,
+    }),
     organize: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agent-profiles:organize",
       tag: WS_METHODS.agentProfilesOrganize,

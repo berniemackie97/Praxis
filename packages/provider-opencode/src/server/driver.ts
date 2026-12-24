@@ -219,6 +219,11 @@ function selectOpenCodeRuntimeTextGeneration(
   v2: ProviderTextGeneration,
 ): ProviderTextGeneration {
   return {
+    generateObject: (input) =>
+      byOpenCodeRuntime(resolve, {
+        v1: v1.generateObject(input),
+        v2: v2.generateObject(input),
+      }),
     generateCommitMessage: (input) =>
       byOpenCodeRuntime(resolve, {
         v1: v1.generateCommitMessage(input),

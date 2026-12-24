@@ -3,7 +3,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import {
+  type AgentProfile,
   AgentProfileId,
+  DEFAULT_AGENT_ORCHESTRATION_HINT,
   OWNER_AGENT_SPAWN_POLICY,
   ProjectId,
   ThreadId,
@@ -11,6 +13,7 @@ import {
   type AgentProfilesSubscribeResult,
   type BotGroup,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -27,6 +30,8 @@ import BotOrganizationMigration from "../../persistence/PraxisMigrations/011_Bot
 import BotPartsMigration from "../../persistence/PraxisMigrations/012_BotParts.ts";
 import * as AgentProfileService from "./AgentProfileService.ts";
 import * as AgentProfileStore from "./AgentProfileStore.ts";
+import * as BotMeeting from "./BotMeeting.ts";
+import { botPlace } from "./botManagement.ts";
 
 const database = NodeSqliteClient.layer({ filename: ":memory:" });
 const dependencies = Layer.mergeAll(database, NodeServices.layer, NodeCrypto.layer);
@@ -1042,6 +1047,128 @@ describe("AgentProfile bot spawning", () => {
       expect((yield* service.organize(saved)).revision).toBe(2);
     }).pipe(Effect.provide(serviceLayer)),
   );
+
+  it.effect("a described bot takes the first free name; a name the person typed is theirs", () =>
+    Effect.gen(function* () {
+      yield* AgentProfilesMigration;
+      yield* AgentProfileLineageMigration;
+      yield* AgentProfileLiveNamesMigration;
+      yield* AgentProfileProjectsMigration;
+      yield* BotPartsMigration;
+      yield* BotOrganizationMigration;
+      const service = yield* AgentProfileService.AgentProfileService;
+      const answer = {
+        names: ["Rosie", "Wren"],
+        job: "Good listener.",
+        character: "bun",
+        color: "Rose",
+        accessory: "a tiny hat",
+        gesture: "Hop",
+        hello: "Oh, hello! I'm {name}. Tell me everything.",
+        learns: "everything",
+      };
+      const introduceBot = yield* BotMeeting.makeIntroduceBot.pipe(
+        Effect.provideService(BotMeeting.BotMeeting, {
+          imagine: () => Effect.succeed(BotMeeting.met(answer)),
+        }),
+      );
+      const brief = "a nice happy friend who listens";
+      const meet = (name?: string) =>
+        introduceBot({ brief, name }, (bot) =>
+          service.create({ ...bot, spawnPolicy: OWNER_AGENT_SPAWN_POLICY, createdBy: owner }),
+        );
+      expect(yield* meet()).toMatchObject({
+        name: "Rosie",
+        brief,
+        instructions: "",
+        description: "Good listener",
+        appearance: { character: "Bun", color: "Rose", accessory: "None", gesture: ["Hop"] },
+        hello: "Oh, hello! I'm Rosie. Tell me everything.",
+        learns: "everything",
+      });
+      const second = yield* meet();
+      expect(second.hello).toBe("Oh, hello! I'm Wren. Tell me everything.");
+      expect(yield* service.update({ profileId: second.id, name: "Robin" })).toMatchObject({
+        hello: "Oh, hello! I'm Robin. Tell me everything.",
+      });
+      expect(yield* meet("rosie").pipe(Effect.flip)).toMatchObject({
+        _tag: "AgentProfileNameConflictError",
+      });
+
+      const unaided = yield* BotMeeting.makeIntroduceBot;
+      const plain = yield* unaided({ brief }, (bot) =>
+        service.create({ ...bot, spawnPolicy: OWNER_AGENT_SPAWN_POLICY, createdBy: owner }),
+      );
+      expect(plain.name).not.toBe("Rosie");
+      expect(plain.hello).toBe(`Hi, I'm ${plain.name}.`);
+    }).pipe(Effect.provide(serviceLayer)),
+  );
+
+  it("places a bot between its direct leads and direct reports", () => {
+    const at = DateTime.makeUnsafe("2026-12-23T10:00:00.000Z");
+    const bot = (name: string, createdBy?: string): AgentProfile => ({
+      id: AgentProfileId.make(name),
+      name,
+      description: `${name}'s job`,
+      instructions: "",
+      projectIds: [],
+      orchestration: DEFAULT_AGENT_ORCHESTRATION_HINT,
+      spawnPolicy: OWNER_AGENT_SPAWN_POLICY,
+      depth: 0,
+      runtimeModeCeiling: "full-access",
+      createdBy: owner,
+      createdAt: at,
+      updatedAt: at,
+      ...(createdBy === undefined ? {} : { parentProfileId: AgentProfileId.make(createdBy) }),
+    });
+    const ids = (...names: ReadonlyArray<string>) => names.map((name) => AgentProfileId.make(name));
+    const profiles = [
+      ...["Nova", "Vera", "Pixel", "Ivy", "Rex", "Bolt", "Solo"].map((name) => bot(name)),
+      bot("Helper", "Pixel"),
+    ];
+    const groups: ReadonlyArray<BotGroup> = [
+      { id: "all", name: "All", parentId: null, botIds: ids("Nova"), tiers: [] },
+      {
+        id: "design",
+        name: "Design",
+        parentId: "all",
+        botIds: [],
+        tiers: [
+          { id: "lead", name: "Lead", botIds: ids("Vera") },
+          { id: "gone", name: "Gone", botIds: ids("Archived") },
+          { id: "crew", name: "Crew", botIds: ids("Pixel", "Ivy") },
+        ],
+      },
+      { id: "empty", name: "Empty", parentId: "all", botIds: [], tiers: [] },
+      { id: "code", name: "Code", parentId: "empty", botIds: ids("Rex", "Bolt"), tiers: [] },
+    ];
+    const placeOf = (name: string) => {
+      const place = botPlace({ profileId: AgentProfileId.make(name) }, profiles, groups);
+      const names = (entries: ReadonlyArray<{ readonly name: string }>) =>
+        entries.map((entry) => entry.name);
+      return (
+        place && {
+          above: place.above.map(names),
+          below: names(place.below),
+          equals: names(place.equals),
+        }
+      );
+    };
+    expect(placeOf("Nova")).toEqual({ above: [], below: ["Vera", "Rex", "Bolt"], equals: [] });
+    expect(placeOf("Vera")).toEqual({ above: [["Nova"]], below: ["Pixel", "Ivy"], equals: [] });
+    expect(placeOf("Pixel")).toEqual({
+      above: [["Vera"], ["Nova"]],
+      below: ["Helper"],
+      equals: ["Ivy"],
+    });
+    expect(placeOf("Helper")).toEqual({
+      above: [["Pixel"], ["Vera"], ["Nova"]],
+      below: [],
+      equals: [],
+    });
+    expect(placeOf("Rex")).toEqual({ above: [["Nova"]], below: [], equals: ["Bolt"] });
+    expect(placeOf("Solo")).toBeNull();
+  });
 
   it.effect("concurrent team edits from one revision accept exactly one", () =>
     Effect.gen(function* () {

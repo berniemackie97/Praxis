@@ -6,15 +6,23 @@ import {
   BOT_ORGANIZATION_MAX_GROUPS,
   type BotGroup,
   type BotPartId,
+  type BotPlace,
   isAgentToolAccessSubset,
   isRuntimeModeAbove,
   narrowRuntimeMode,
+  type OrchestratorMcpBotLearning,
   type OrchestratorMcpBotOrganizeInput,
   type OrchestratorMcpBotSaveInput,
   type RuntimeMode,
   sameModelSelection,
 } from "@t3tools/contracts";
-import { moveBots, removeGroup, saveGroup, teamStanding } from "@t3tools/shared/botTeams";
+import {
+  moveBots,
+  removeGroup,
+  saveGroup,
+  teamChildren,
+  teamStanding,
+} from "@t3tools/shared/botTeams";
 
 interface Place {
   readonly group: BotGroup;
@@ -32,6 +40,19 @@ export function placesOf(groups: ReadonlyArray<BotGroup>): ReadonlyMap<AgentProf
   }
   return places;
 }
+
+const LEARNING_REACH: Record<OrchestratorMcpBotLearning, number> = {
+  off: 0,
+  work: 1,
+  everything: 2,
+};
+
+export const isLearningAbove = (
+  learning: OrchestratorMcpBotLearning,
+  { learns, learnsFromChats }: Pick<AgentProfile, "learns" | "learnsFromChats">,
+): boolean =>
+  LEARNING_REACH[learning] >
+  LEARNING_REACH[learnsFromChats === true ? (learns ?? "everything") : "off"];
 
 /** Who is changing bots. An ordinary thread has no `bot` and is limited only by its mode. */
 export interface BotManager {
@@ -52,19 +73,19 @@ export interface ManagingBot {
  * A bot leads the bots below it in the teams and, until someone gives them a place there, the
  * ones it or its unplaced helpers created. `profiles` are those it may work with, so it leads none outside its project.
  */
-export function managingBot(
-  binding: AgentProfileBinding,
+export function ledBots(
+  profileId: AgentProfileId,
   profiles: ReadonlyArray<AgentProfile>,
   groups: ReadonlyArray<BotGroup>,
-): ManagingBot {
-  const standing = teamStanding(groups, binding.profileId);
+): ReadonlySet<AgentProfileId> {
+  const standing = teamStanding(groups, profileId);
   const placed = placesOf(groups);
   const byId = new Map(profiles.map((profile) => [profile.id, profile]));
   const isCreatedByIt = (profile: AgentProfile) => {
     const seen = new Set<AgentProfileId>();
     let parentId = profile.parentProfileId;
     while (parentId !== undefined && !seen.has(parentId)) {
-      if (parentId === binding.profileId) return true;
+      if (parentId === profileId) return true;
       // Whoever leads a placed bot leads the helpers it makes.
       if (placed.has(parentId) && standing?.relations.get(parentId) !== "below") return false;
       seen.add(parentId);
@@ -74,11 +95,131 @@ export function managingBot(
   };
   const led = profiles.filter(
     (profile) =>
-      profile.id !== binding.profileId &&
+      profile.id !== profileId &&
       (standing?.relations.get(profile.id) === "below" ||
         (!placed.has(profile.id) && isCreatedByIt(profile))),
   );
-  return { binding, standing, led: new Set(led.map((profile) => profile.id)) };
+  return new Set(led.map((profile) => profile.id));
+}
+
+export const managingBot = (
+  binding: AgentProfileBinding,
+  profiles: ReadonlyArray<AgentProfile>,
+  groups: ReadonlyArray<BotGroup>,
+): ManagingBot => ({
+  binding,
+  standing: teamStanding(groups, binding.profileId),
+  led: ledBots(binding.profileId, profiles, groups),
+});
+
+export interface BotRelations {
+  /** Direct leads first. */
+  readonly above: ReadonlyArray<ReadonlyArray<AgentProfileId>>;
+  readonly below: ReadonlyArray<AgentProfileId>;
+  readonly equals: ReadonlyArray<AgentProfileId>;
+  /** Its own group first, then the ones above. */
+  readonly groupIds: ReadonlyArray<string>;
+}
+
+/**
+ * A bot in no group stands under the bot that created it. `profiles` are the ones it may work with.
+ */
+export function botRelations(
+  profileId: AgentProfileId,
+  profiles: ReadonlyArray<AgentProfile>,
+  groups: ReadonlyArray<BotGroup>,
+): BotRelations {
+  const byId = new Map(profiles.map((profile) => [profile.id, profile]));
+  const groupById = new Map(groups.map((group) => [group.id, group]));
+  const childGroups = teamChildren(groups);
+  const placed = placesOf(groups);
+
+  /** Ranks from the top. Members without a tier join the `untiered` end. */
+  const ranksOf = (group: BotGroup, untiered: "top" | "bottom") => {
+    const known = (ids: ReadonlyArray<AgentProfileId>) => ids.filter((id) => byId.has(id));
+    const ranks = group.tiers.map((tier) => known(tier.botIds)).filter((ids) => ids.length > 0);
+    const loose = known(group.botIds);
+    if (loose.length === 0) return ranks;
+    if (ranks.length === 0) return [loose];
+    return ranks.with(untiered === "top" ? 0 : -1, [
+      ...(ranks.at(untiered === "top" ? 0 : -1) ?? []),
+      ...loose,
+    ]);
+  };
+  const topsUnder = (groupId: string): ReadonlyArray<AgentProfileId> =>
+    (childGroups.get(groupId) ?? []).flatMap(
+      (group) => ranksOf(group, "top")[0] ?? topsUnder(group.id),
+    );
+  const helpersOf = (id: AgentProfileId) =>
+    profiles
+      .filter((profile) => profile.parentProfileId === id && !placed.has(profile.id))
+      .map((profile) => profile.id);
+
+  const above: Array<ReadonlyArray<AgentProfileId>> = [];
+  const seen = new Set([profileId]);
+  let at = profileId;
+  while (!placed.has(at)) {
+    const creator = byId.get(at)?.parentProfileId;
+    if (creator === undefined || !byId.has(creator) || seen.has(creator)) break;
+    seen.add(creator);
+    above.push([creator]);
+    at = creator;
+  }
+  const below = helpersOf(profileId);
+  const equals: Array<AgentProfileId> = [];
+  const groupIds: Array<string> = [];
+  const home = placed.get(at);
+  if (home !== undefined) {
+    const { group, tierId } = home;
+    groupIds.push(group.id);
+    const tierOf = (id: AgentProfileId) => placed.get(id)?.tierId ?? null;
+    const ranks = group.tiers
+      .map(({ id, botIds }) => ({ id, botIds: botIds.filter((botId) => byId.has(botId)) }))
+      .filter(({ id, botIds }) => id === tierId || botIds.length > 0);
+    const rank = ranks.findIndex(({ id }) => id === tierId);
+    above.push(
+      ...ranks
+        .slice(0, Math.max(rank, 0))
+        .map(({ botIds }) => botIds)
+        .toReversed(),
+    );
+    let parentId = group.parentId;
+    while (parentId !== null) {
+      const parent = groupById.get(parentId);
+      if (parent === undefined) break;
+      groupIds.push(parent.id);
+      above.push(...ranksOf(parent, "bottom").toReversed());
+      parentId = parent.parentId;
+    }
+    if (at === profileId) {
+      const beside = [...group.botIds, ...group.tiers.flatMap((tier) => tier.botIds)].filter(
+        (id) =>
+          id !== profileId &&
+          byId.has(id) &&
+          (tierId === null || tierOf(id) === null || tierOf(id) === tierId),
+      );
+      equals.push(...beside);
+      const next = rank === -1 ? undefined : ranks[rank + 1];
+      below.push(...(next?.botIds ?? topsUnder(group.id)));
+    }
+  }
+  return { above, below, equals, groupIds };
+}
+
+export function botPlace(
+  { profileId }: Pick<AgentProfileBinding, "profileId">,
+  profiles: ReadonlyArray<AgentProfile>,
+  groups: ReadonlyArray<BotGroup>,
+): BotPlace | null {
+  const { above, below, equals } = botRelations(profileId, profiles, groups);
+  if (above.length + below.length + equals.length === 0) return null;
+  const byId = new Map(profiles.map((profile) => [profile.id, profile]));
+  const entries = (ids: ReadonlyArray<AgentProfileId>) =>
+    ids.flatMap((id) => {
+      const profile = byId.get(id);
+      return profile === undefined ? [] : [{ name: profile.name, job: profile.description }];
+    });
+  return { above: above.map(entries), below: entries(below), equals: entries(equals) };
 }
 
 const isSpawnPolicyWithin = (next: AgentSpawnPolicy, current: AgentSpawnPolicy) =>
@@ -145,6 +286,9 @@ export function botUpdateRefusal(
   if (change.archived === false) return "Only the user or an ordinary thread may restore a bot.";
   if (change.archived === true && isSelf) return "You may not archive yourself.";
   if (change.projectIds !== undefined) return "A bot may not change which projects a bot works in.";
+  if (change.learning !== undefined && isLearningAbove(change.learning, target)) {
+    return `Only the user may let ${name} learn more, in "What ${target.name} knows".`;
+  }
   if (
     change.runtimeModeCeiling !== undefined &&
     isRuntimeModeAbove(change.runtimeModeCeiling, target.runtimeModeCeiling)

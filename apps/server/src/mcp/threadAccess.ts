@@ -6,8 +6,11 @@ import {
   agentSpawnRefusal,
   CommandId,
   EnvironmentId,
+  isBotChatThreadId,
+  isDelegatedAppThread,
   isProviderNativeSubagentThread,
   isRuntimeModeAbove,
+  messageAuthor,
   OrchestratorMcpFailure,
   orchestratorMcpReadOnlySubagentSend,
   type ProjectId,
@@ -386,6 +389,56 @@ const resolveThreadId = (context: Caller, threadId: ThreadId | undefined) =>
           }),
         );
 
+type ChatParty = Pick<
+  OrchestrationV2ThreadShell,
+  "id" | "agentProfile" | "lineage" | "delegatedFrom"
+>;
+
+/** Only the bot itself may read a direct chat, and not while it works for another bot. */
+export const isClosedBotChat = (caller: ChatParty | undefined, target: ChatParty): boolean => {
+  if (caller?.agentProfile === undefined || caller.id === target.id) return false;
+  const { relationshipToParent, rootThreadId } = target.lineage;
+  const isDirect =
+    isBotChatThreadId(target.id) ||
+    (relationshipToParent === "fork" && isBotChatThreadId(rootThreadId));
+  return (
+    isDirect &&
+    (target.agentProfile?.profileId !== caller.agentProfile.profileId ||
+      isDelegatedAppThread(caller))
+  );
+};
+
+/** The person can open it for one turn by mentioning the chat. */
+export const assertOpenBotChat = Effect.fn("mcp.assertOpenBotChat")(function* (
+  threads: Pick<
+    ThreadManagement.ThreadManagementService["Service"],
+    "getThreadShell" | "getThreadRecords"
+  >,
+  caller: ChatParty | undefined,
+  target: ChatParty,
+) {
+  if (caller === undefined || !isClosedBotChat(caller, target)) return;
+  const runId = (yield* threads.getThreadShell(caller.id).pipe(Effect.mapError(unavailable)))
+    ?.activeRunId;
+  if (runId != null) {
+    const { messages } = yield* threads
+      .getThreadRecords(caller.id, ["messages"], { messageRunIds: [runId] })
+      .pipe(Effect.mapError(unavailable));
+    const isPointedAt = messages.some(
+      (message) => messageAuthor(message) === "owner" && message.text.includes(target.id),
+    );
+    if (isPointedAt) return;
+  }
+  const bot = target.agentProfile?.name;
+  return yield* new OrchestratorMcpFailure({
+    code: "capability_denied",
+    message:
+      target.agentProfile?.profileId === caller.agentProfile?.profileId
+        ? "That is your private chat with the person, and this work is for someone else. Leave it out."
+        : `That is ${bot === undefined ? "another bot's" : `${bot}'s`} private chat with the person. For something from ${bot ?? "that bot"}, use \`delegate_task\`, or ask the person.`,
+  });
+});
+
 export const readThread = Effect.fn("mcp.readThread")(function* <
   K extends ProjectionRecordField = never,
 >(threadId?: ThreadId, fields: ReadonlyArray<K> = [], filter?: ProjectionRecordFilter) {
@@ -400,6 +453,7 @@ export const readThread = Effect.fn("mcp.readThread")(function* <
       "The thread was not found.",
     );
   }
+  yield* assertOpenBotChat(context.threads, context.caller, shell);
   const projection = yield* context.threads
     .getProjectThreadRecords({ projectId: shell.projectId, threadId: targetId }, fields, {
       turnItemTypes: ["user_input_request"],
