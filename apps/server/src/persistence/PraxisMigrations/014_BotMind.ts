@@ -1,3 +1,4 @@
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -49,6 +50,7 @@ export default Effect.gen(function* () {
       attempts INTEGER NOT NULL DEFAULT 0,
       lease_until TEXT,
       learned_to TEXT NOT NULL,
+      context_from TEXT NOT NULL DEFAULT '',
       waiting INTEGER NOT NULL DEFAULT 0
     )
   `;
@@ -122,11 +124,12 @@ export default Effect.gen(function* () {
     SELECT memory_id, text FROM logos_memory_records WHERE status = 'active'
   `;
   for (const record of records) {
-    for (const term of memoryTerms(record.text)) {
-      yield* sql`
-        INSERT OR IGNORE INTO logos_memory_terms (term, memory_id)
-        VALUES (${term}, ${record.memory_id})
-      `;
+    const terms = memoryTerms(record.text).map<Record<string, unknown>>((term) => ({
+      term,
+      memory_id: record.memory_id,
+    }));
+    if (Arr.isReadonlyArrayNonEmpty(terms)) {
+      yield* sql`INSERT OR IGNORE INTO logos_memory_terms ${sql.insert(terms)}`;
     }
   }
 });
