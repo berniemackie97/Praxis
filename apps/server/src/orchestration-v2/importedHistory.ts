@@ -16,8 +16,6 @@ export interface ImportedHistoryMessage {
   readonly createdAt: string;
 }
 
-const importedSuffix = (index: number) => String(index).padStart(6, "0");
-
 /**
  * The run-less events for one imported message. A thread marked `v1_import` hands these to its
  * first run as context. `prefix` names the importer, so two importers' ids never collide.
@@ -29,7 +27,7 @@ export function importedMessageEvents(input: {
   readonly message: ImportedHistoryMessage;
 }): ReadonlyArray<OrchestrationV2DomainEvent> {
   const ordinal = input.index + 1;
-  const suffix = importedSuffix(input.index);
+  const suffix = String(input.index).padStart(6, "0");
   const messageId = MessageId.make(`${input.threadId}:${suffix}`);
   const turnItemId = TurnItemId.make(`${input.prefix}:turn-item:${input.threadId}:${suffix}`);
   const at = DateTime.makeUnsafe(input.message.createdAt);

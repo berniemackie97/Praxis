@@ -196,8 +196,14 @@ describe("Logos memory store and service", () => {
         expect(
           (yield* service.recall({ query: "staging", projectId: projectA, profileId: iris })).text,
         ).toBe("");
-        expect(yield* idsFor(callerIn(projectA, iris), "German")).toEqual([irisMemory.id]);
-        expect(yield* idsFor(callerIn(projectA, moss), "German")).toEqual([]);
+        const withPerson = (profileId: AgentProfileId) => ({
+          ...callerIn(projectA, profileId),
+          withPerson: true,
+        });
+        expect(yield* idsFor(withPerson(iris), "German")).toEqual([irisMemory.id]);
+        expect(yield* idsFor(withPerson(moss), "German")).toEqual([]);
+        // It has no part, so it may be about the person and stays out of work for other bots.
+        expect(yield* idsFor(callerIn(projectA, iris), "German")).toEqual([]);
         for (const scope of [{ kind: "bot", profileId: iris }, { kind: "personal" }] as const) {
           const refused = yield* service
             .propose(proposalInput({ scope }), callerIn(projectA, moss))

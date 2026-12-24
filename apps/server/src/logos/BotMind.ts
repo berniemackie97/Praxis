@@ -421,7 +421,7 @@ const make = Effect.gen(function* () {
   const store = yield* BotMindStore.BotMindStore;
   const agentProfiles = yield* AgentProfileService.AgentProfileService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
-  // Two saves at once could otherwise both miss a duplicate.
+  // Two saves at once could both miss a duplicate, and a late one could undo a forget.
   const saving = yield* Semaphore.make(1);
 
   const roster = Effect.fn("BotMind.roster")(function* () {
@@ -501,9 +501,7 @@ const make = Effect.gen(function* () {
       ...(mind.passedOnBy === undefined ? {} : { passedOnBy: named(mind.passedOnBy) }),
       ...(mind.allows === true ? { allows: true } : {}),
       ...(record.sensitivity === "private" ? { private: true } : {}),
-      ...(mind.limit === undefined
-        ? {}
-        : { limit: { ...mind.limit, approved: mind.limit.approved === true } }),
+      ...(mind.limit === undefined ? {} : { limit: mind.limit }),
       ...(mind.until === undefined ? {} : { until: mind.until }),
       ...(source === undefined ? {} : { source }),
       ...((mind.broken ?? 0) < STRUGGLING_AFTER ? {} : { struggling: true }),
@@ -723,12 +721,13 @@ const make = Effect.gen(function* () {
     }),
 
     learned: Effect.fn("BotMind.learned")(function* (profileId, changes) {
-      const messages = changes.map(({ message }) => message);
-      const forgotten = yield* memory
-        .forgotten(profileId, messages)
-        .pipe(Effect.mapError(storeError));
       for (const change of changes) {
-        if (forgotten.has(change.message.ref)) continue;
+        // A rule passed on to another bot may have been forgotten there.
+        const owners = new Set([profileId, change.op === "add" ? change.owner : profileId]);
+        const forgotten = yield* Effect.forEach(owners, (owner) =>
+          memory.forgotten(owner, [change.message]).pipe(Effect.mapError(storeError)),
+        );
+        if (forgotten.some((refs) => refs.has(change.message.ref))) continue;
         if (change.op === "add") {
           const { owner, write } = change;
           const kept = yield* minds([owner]);
@@ -925,11 +924,11 @@ const make = Effect.gen(function* () {
     forget: Effect.fn("BotMind.forget")(function* (input) {
       const { record, owner } = yield* mustHold(input);
       yield* memory.erase(owner, record.id).pipe(Effect.mapError(storeError));
-    }),
+    }, saving.withPermits(1)),
 
     forgetAll: Effect.fn("BotMind.forgetAll")(function* ({ profileId }) {
       yield* memory.erase(profileId).pipe(Effect.mapError(storeError));
-    }),
+    }, saving.withPermits(1)),
   });
 });
 
