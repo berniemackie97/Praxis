@@ -461,25 +461,15 @@ export const OrchestratorMcpBotSaveInput = Schema.Struct({
     description: '"self" is the bot running this thread. Omit to create.',
   }),
   ...botFields,
-  brief: Schema.optional(AgentProfileBrief).annotate({
-    description:
-      "Who the bot is, in the user's own sentence, unchanged. Enough to create one: what you omit is made up to fit.",
-  }),
-  instructions: botFields.instructions.annotate({
-    description: "Longer job instructions. Max 8192 characters.",
-  }),
+  brief: Schema.optional(AgentProfileBrief),
   modelPreference: Schema.optional(Schema.NullOr(OrchestratorMcpModelSelection)).annotate({
     description: "`instanceId` and `model` from `orchestrator_capabilities`.",
-  }),
-  spawnPolicy: botFields.spawnPolicy.annotate({
-    description: "Up to depth 8 and 32 children.",
   }),
   projectIds: botFields.projectIds.annotate({
     description: "Limits the bot to these projects.",
   }),
   learning: Schema.optional(OrchestratorMcpBotLearning).annotate({
-    description:
-      "What it keeps from its chats: also about the user, only how to work, or nothing. Omit it on a new bot unless the user said.",
+    description: "Only set if requested. Work excludes personal details.",
   }),
   wear: Schema.optional(BotWornParts).annotate({
     description: "Ids of custom look parts, replacing all it wears.",
