@@ -28,6 +28,7 @@ import {
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemJson,
+  messageAuthor,
   withMessageSenderNote,
 } from "./orchestrationV2.ts";
 
@@ -706,6 +707,34 @@ describe("withMessageSenderNote", () => {
     [{ createdBy: "user", creationSource: "web" }, "Hi", "Hi"],
   ] as const)("labels %j's message %j for the provider", (message, text, expected) => {
     expect(withMessageSenderNote(message, text)).toBe(expected);
+  });
+});
+
+describe("messageAuthor", () => {
+  const typed = { role: "user", createdBy: "user", creationSource: "web" } as const;
+  it.each([
+    ["owner", typed],
+    ["owner", { ...typed, creationSource: "mobile" }],
+    ["self", { ...typed, role: "assistant", createdBy: "agent", creationSource: "provider" }],
+    ["agent", { ...typed, createdBy: "agent", creationSource: "mcp" }],
+    ["agent", { ...typed, senderThreadId: ThreadId.make("lead") }],
+    [
+      "agent",
+      {
+        ...typed,
+        linkedSender: {
+          environmentId: EnvironmentId.make("e"),
+          threadId: ThreadId.make("r"),
+          title: "x",
+        },
+      },
+    ],
+    ["guest", { ...typed, context: { version: 1, text: "", records: [], guest: { name: "Sam" } } }],
+    ["automation", { ...typed, scheduledTaskId: ScheduledTaskId.make("s") }],
+    ["automation", { ...typed, creationSource: "server" }],
+    ["automation", { ...typed, createdBy: "system", creationSource: "server" }],
+  ] as const)("reads %s from %j", (author, message) => {
+    expect(messageAuthor(message)).toBe(author);
   });
 });
 

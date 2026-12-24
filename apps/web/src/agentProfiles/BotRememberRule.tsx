@@ -108,7 +108,7 @@ export function RememberRule(props: {
                 variant="outline"
                 disabled={busy}
                 onClick={async () => {
-                  if (await forget({ memoryId: saved.id, reason: "" })) setSaved(null);
+                  if (await forget(saved.id)) setSaved(null);
                 }}
               >
                 <T>Undo</T>

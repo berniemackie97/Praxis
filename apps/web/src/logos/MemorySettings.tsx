@@ -28,7 +28,7 @@ const SCOPE_KINDS: ReadonlyArray<ScopeKind> = ["personal", "project", "bot"];
 
 /**
  * The Logos memory inbox and a scoped view of what memory holds. Presentation only: proposals,
- * scope filtering, revision history and revocation are all decided by the server.
+ * scope filtering, revision history and forgetting are all decided by the server.
  */
 export function MemorySettings() {
   const gt = useGT();
@@ -38,7 +38,6 @@ export function MemorySettings() {
   const [scopeRef, setScopeRef] = useState("");
   const [query, setQuery] = useState("");
   const [rejectReason, setRejectReason] = useState("");
-  const [forgetReason, setForgetReason] = useState("");
   const [correcting, setCorrecting] = useState<{
     readonly id: MemoryId;
     readonly text: string;
@@ -259,15 +258,7 @@ export function MemorySettings() {
                   size="sm"
                   variant="outline"
                   disabled={hit.record.status === "revoked" || memory.busy}
-                  onClick={() =>
-                    void memory.forget({
-                      memoryId: hit.record.id,
-                      reason:
-                        forgetReason.trim() === ""
-                          ? "Forgotten from the memory inbox."
-                          : forgetReason.trim(),
-                    })
-                  }
+                  onClick={() => void memory.forget(hit.record.id)}
                 >
                   <XIcon />
                   <T>Forget</T>
@@ -276,17 +267,6 @@ export function MemorySettings() {
             </div>
           ))
         )}
-
-        <div className="flex flex-col gap-1.5 border-t px-3 py-3 sm:px-4">
-          <Label htmlFor="memory-forget-reason">
-            <T>Forget reason</T>
-          </Label>
-          <Input
-            id="memory-forget-reason"
-            value={forgetReason}
-            onChange={(event) => setForgetReason(event.target.value)}
-          />
-        </div>
 
         {correcting === null ? null : (
           <div className="flex flex-col gap-2 border-t px-3 py-3 sm:px-4">

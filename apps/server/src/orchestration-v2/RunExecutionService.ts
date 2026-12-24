@@ -762,6 +762,8 @@ export interface RunExecutionServiceV2StartRootRunInput {
     ProviderAdapter.ProviderAdapterError
   >;
   readonly message: ProviderAdapter.ProviderAdapterTurnMessage;
+  /** The bot is answering the person, so it may recall what it knows about them. */
+  readonly withPerson?: boolean | undefined;
   readonly modelSelection: ModelSelection;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
 }
@@ -2708,11 +2710,7 @@ export const layer: Layer.Layer<
                     ? {}
                     : {
                         profileId: input.appThread.agentProfile.profileId,
-                        ...(input.appThread.agentProfile.parentProfileId === undefined
-                          ? {}
-                          : {
-                              grantedProfileIds: [input.appThread.agentProfile.parentProfileId],
-                            }),
+                        withPerson: input.withPerson,
                       }),
                   threadId: input.run.threadId,
                   turnId: input.run.id,

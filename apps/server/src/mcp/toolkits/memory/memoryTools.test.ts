@@ -15,6 +15,7 @@ import * as LogosMemoryService from "../../../logos/LogosMemoryService.ts";
 import * as MemoryStore from "../../../logos/MemoryStore.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import LogosMemoryMigration from "../../../persistence/PraxisMigrations/008_LogosMemory.ts";
+import LogosMemoryAuthorMigration from "../../../persistence/PraxisMigrations/013_LogosMemoryAuthor.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccessTestkit from "../../McpToolAccess.testkit.ts";
@@ -32,7 +33,9 @@ const layerBase = McpToolkitSupport.makeMcpTestBaseLayer({
 });
 
 // Both threads answer from the shell override below; only the migration touches the database.
-const layerSeed = Layer.effectDiscard(LogosMemoryMigration);
+const layerSeed = Layer.effectDiscard(
+  Effect.andThen(LogosMemoryMigration, LogosMemoryAuthorMigration),
+);
 
 const layerThreadShells = Layer.effect(
   ThreadManagementService.ThreadManagementService,

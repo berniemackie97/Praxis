@@ -11,6 +11,8 @@ import * as SqlError from "effect/sql/SqlError";
 import AgentProfilesMigration from "./PraxisMigrations/002_AgentProfiles.ts";
 import AgentProfileLineageMigration from "./PraxisMigrations/003_AgentProfileLineage.ts";
 import AgentProfileLiveNamesMigration from "./PraxisMigrations/004_AgentProfileLiveNames.ts";
+import LogosMemoryMigration from "./PraxisMigrations/008_LogosMemory.ts";
+import LogosMemoryAuthorMigration from "./PraxisMigrations/013_LogosMemoryAuthor.ts";
 import { checkMigrations, praxisMigrationManifest, runMigrations } from "./Migrations.ts";
 import * as SqlitePersistence from "./Sqlite.ts";
 
@@ -185,6 +187,44 @@ describe("fork migration ledger", () => {
         yield* assertForkLedgerCurrent;
       }).pipe(Effect.provide(SqlitePersistence.layerFromPath(dbPath)));
     }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("keeps the owner's words from agents when memory gains an author", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* LogosMemoryMigration;
+      const at = "2026-12-20T00:00:00.000Z";
+      const seed = [
+        ["owner-rule", "proposal:owner", ["owner"]],
+        ["extracted", "proposal:extraction", ["owner"]],
+        ["bot-note", "proposal:agent", ["owner"]],
+        ["bot-note-fixed-by-bot", "proposal:agent", ["owner", "bot:profile:iris"]],
+        ["bot-note-fixed-by-owner", "proposal:agent", ["owner", "owner"]],
+      ] as const;
+      for (const [id, extractor, actors] of seed) {
+        yield* sql`
+          INSERT INTO logos_memory_records (
+            memory_id, scope_kind, scope_ref, kind, text, status, sensitivity, confidence,
+            importance, revision, extractor, created_at, updated_at
+          ) VALUES (${id}, 'bot', 'profile:iris', 'procedural.rule', 'Text.', 'active', 'internal',
+                    1, 1, ${actors.length}, ${extractor}, ${at}, ${at})
+        `;
+        for (const [index, actor] of actors.entries()) {
+          yield* sql`
+            INSERT INTO logos_memory_revisions (memory_id, revision, text, actor, created_at)
+            VALUES (${id}, ${index + 1}, 'Text.', ${actor}, ${at})
+          `;
+        }
+      }
+      yield* LogosMemoryAuthorMigration;
+      const rows = yield* sql<{ readonly memory_id: string }>`
+        SELECT memory_id FROM logos_memory_records WHERE author = 'agent' ORDER BY memory_id
+      `;
+      assert.deepStrictEqual(
+        rows.map((row) => row.memory_id),
+        ["bot-note", "bot-note-fixed-by-bot"],
+      );
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
   const assertBadState = (

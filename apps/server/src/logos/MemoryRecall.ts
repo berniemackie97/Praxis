@@ -10,8 +10,8 @@ export interface MemoryRecallRequest {
   readonly query: string;
   readonly projectId?: ProjectId | undefined;
   readonly profileId?: AgentProfileId | undefined;
-  readonly grantedProfileIds?: ReadonlyArray<AgentProfileId> | undefined;
   readonly threadId?: ThreadId | undefined;
+  readonly withPerson?: boolean | undefined;
   readonly turnId?: string | undefined;
 }
 

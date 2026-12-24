@@ -1,4 +1,4 @@
-import { type RunId, type ThreadId } from "@t3tools/contracts";
+import { messageAuthor, type RunId, type ThreadId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -46,7 +46,7 @@ export const layer = Layer.effect(
       if (records === null) return;
       const messages = records.messages
         .filter((message) => message.runId === runId)
-        .map((message) => ({ id: message.id, role: message.role, text: message.text }));
+        .map((message) => ({ id: message.id, author: messageAuthor(message), text: message.text }));
       if (messages.length === 0) return;
       yield* memory
         .proposeFromTurn({

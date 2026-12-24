@@ -3,19 +3,14 @@ import type {
   MemoryEvidence,
   MemoryKind,
   MemoryScope,
+  OrchestrationV2MessageAuthor,
   ProjectId,
   ThreadId,
 } from "@t3tools/contracts";
 
-/**
- * Conservative, propose-only extraction. It reads what the user explicitly asked to keep and
- * nothing else: no model, no inference from the assistant's reply, no write. Everything it finds
- * becomes a pending proposal, and a person still accepts it.
- */
-
 export interface MemoryExtractionMessage {
   readonly id: string;
-  readonly role: "user" | "assistant" | "system";
+  readonly author: OrchestrationV2MessageAuthor;
   readonly text: string;
 }
 
@@ -121,16 +116,15 @@ const candidateFor = (
   const text = normalize(rule.render === undefined ? match[1]! : rule.render(match));
   if (isRejectedFact(text)) return null;
   const projectScoped = rule.projectScoped === true;
-  const botScoped = rule.botScoped === true;
   if (projectScoped && input.projectId === undefined) return null;
-  if (botScoped && input.profileId === undefined) return null;
+  if (rule.botScoped === true && input.profileId === undefined) return null;
   return {
     kind: rule.kind,
     text,
     scope: projectScoped
       ? { kind: "project", projectId: input.projectId! }
-      : botScoped
-        ? { kind: "bot", profileId: input.profileId! }
+      : input.profileId !== undefined
+        ? { kind: "bot", profileId: input.profileId }
         : { kind: "personal" },
     evidence: [
       {
@@ -145,8 +139,8 @@ const candidateFor = (
 };
 
 /**
- * One pass over the turn's user messages in order, first rule per message, deduplicated by text.
- * The turn id is the idempotency key the proposal store enforces.
+ * One pass over the owner's messages in order, first rule per message, deduplicated by text. The
+ * turn id is the idempotency key the proposal store enforces.
  */
 export function extractMemoryCandidates(
   input: MemoryExtractionInput,
@@ -154,7 +148,7 @@ export function extractMemoryCandidates(
   const seen = new Set<string>();
   const extracted: Array<ExtractedMemory> = [];
   for (const message of input.messages) {
-    if (message.role !== "user") continue;
+    if (message.author !== "owner") continue;
     const text = normalize(message.text);
     if (text.startsWith("/")) continue;
     for (const rule of RULES) {

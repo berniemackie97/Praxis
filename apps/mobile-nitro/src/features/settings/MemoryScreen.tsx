@@ -96,11 +96,8 @@ function MemoryEnvironmentSection(props: {
   const forget = async (memoryId: MemoryHit["record"]["id"]) => {
     const result = await run(memoryForgetCommand, {
       environmentId: props.environmentId,
-      input: {
-        memoryId,
-        actor: "owner",
-        reason: reason.trim() || "Forgotten from the memory inbox.",
-      },
+      // Older servers require a reason.
+      input: { memoryId, actor: "owner", reason: "Forgotten from the memory inbox." },
     });
     if (result !== undefined)
       setHits((current) => current.filter((hit) => hit.record.id !== memoryId));
@@ -142,7 +139,7 @@ function MemoryEnvironmentSection(props: {
       )}
       <View layout={{ paddingLeft: 18, paddingRight: 18, paddingTop: 8, paddingBottom: 8 }}>
         <TextInput
-          placeholder={m(msg("Rejection or forget reason (optional)"))}
+          placeholder={m(msg("Rejection reason (optional)"))}
           onTextChanged={(change) => setReason(change.text)}
           layout={{ minHeight: 32 }}
         />

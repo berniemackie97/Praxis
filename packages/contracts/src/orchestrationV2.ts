@@ -807,6 +807,38 @@ export function withMessageSenderNote(
   return text === "" ? note : `${note}\n\n${text}`;
 }
 
+export type OrchestrationV2MessageAuthor = "owner" | "self" | "agent" | "guest" | "automation";
+
+/**
+ * Reads what the server stamped. Orders from agents, schedules and guest notes all have role
+ * `user`, so the role proves nothing.
+ */
+export function messageAuthor(message: {
+  readonly role: "user" | "assistant" | "system";
+  readonly createdBy: OrchestrationV2Actor;
+  readonly creationSource: OrchestrationV2CreationSource;
+  readonly scheduledTaskId?: ScheduledTaskId | undefined;
+  readonly senderThreadId?: ThreadId | undefined;
+  readonly linkedSender?: OrchestrationV2LinkedSender | undefined;
+  readonly context?: { readonly guest?: unknown } | undefined;
+}): OrchestrationV2MessageAuthor {
+  if (message.role === "assistant") return "self";
+  if (message.context?.guest !== undefined) return "guest";
+  if (
+    message.createdBy === "agent" ||
+    message.senderThreadId !== undefined ||
+    message.linkedSender !== undefined
+  ) {
+    return "agent";
+  }
+  return message.role === "user" &&
+    message.createdBy === "user" &&
+    message.scheduledTaskId === undefined &&
+    (message.creationSource === "web" || message.creationSource === "mobile")
+    ? "owner"
+    : "automation";
+}
+
 export type OrchestrationV2GoalCommand =
   | { readonly type: "show" }
   | { readonly type: "clear" }

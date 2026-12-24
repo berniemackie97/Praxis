@@ -40,7 +40,14 @@ export type MemoryKind = typeof MemoryKind.Type;
 export const MemorySensitivity = Schema.Literals(["public", "internal", "private"]);
 export type MemorySensitivity = typeof MemorySensitivity.Type;
 
-/** `superseded` keeps history for a merged or replaced record; `revoked` is the tombstone. */
+/** An agent may correct what an agent wrote. Only the owner changes the owner's words. */
+export const MemoryAuthor = Schema.Literals(["owner", "agent"]);
+export type MemoryAuthor = typeof MemoryAuthor.Type;
+
+/**
+ * `superseded` is out of use and deleted later. Only old records are `revoked`, because forgetting
+ * now deletes.
+ */
 export const MemoryStatus = Schema.Literals(["active", "superseded", "revoked"]);
 export type MemoryStatus = typeof MemoryStatus.Type;
 
@@ -74,6 +81,64 @@ export const MemoryScope = Schema.Union([
 ]);
 export type MemoryScope = typeof MemoryScope.Type;
 
+/** A `moment` is one line about a past chat, found only by search. */
+export const BotMindPart = Schema.Literals(["about", "how", "open", "notes", "moment"]);
+export type BotMindPart = typeof BotMindPart.Type;
+
+export const BotLimitKind = Schema.Literals([
+  "food",
+  "medicine",
+  "body",
+  "data",
+  "money",
+  "public",
+]);
+export type BotLimitKind = typeof BotLimitKind.Type;
+
+/** In the server's time zone. */
+export const MindDate = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u));
+
+const MemoryLimit = Schema.Struct({
+  /** Empty when unknown: the limit then applies to every task. */
+  kinds: Schema.Array(BotLimitKind),
+  /** `home`, `any`, a person's name, or empty when unknown. */
+  who: Schema.String.check(Schema.isMaxLength(120)),
+  /** What to do or avoid, without the name or the reason. The only part other bots are told. */
+  line: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(400))),
+  /** The person agreed that `line` is sent along without asking. */
+  approved: Schema.optionalKey(Schema.Boolean),
+});
+export type MemoryLimit = typeof MemoryLimit.Type;
+
+export const MemoryMindTraits = Schema.Struct({
+  part: BotMindPart,
+  /** Set when a rule covers more than its owner. */
+  audience: Schema.optionalKey(
+    Schema.Union([
+      Schema.Struct({ kind: Schema.Literal("team") }),
+      Schema.Struct({ kind: Schema.Literal("group"), groupId: TrimmedNonEmptyString }),
+    ]),
+  ),
+  /** Absent when the person taught it. */
+  taughtBy: Schema.optionalKey(AgentProfileId),
+  /** The bot the person told, when the rule is for another bot. */
+  passedOnBy: Schema.optionalKey(AgentProfileId),
+  /**
+   * The text is something the bot may do without asking first. Only the person's button sets it.
+   */
+  allows: Schema.optionalKey(Schema.Boolean),
+  /** Set for anything that could hurt someone if forgotten. */
+  limit: Schema.optionalKey(MemoryLimit),
+  until: Schema.optionalKey(MindDate),
+  /** Absent for a chat outside every project. */
+  projectId: Schema.optionalKey(ProjectId),
+  /** The person wrote this wording, so learning does not reword it. */
+  fixed: Schema.optionalKey(Schema.Boolean),
+  /** How often replies broke this rule since the person last changed it. */
+  broken: Schema.optionalKey(Schema.Int),
+});
+export type MemoryMindTraits = typeof MemoryMindTraits.Type;
+
 export const MemoryRecord = Schema.Struct({
   id: MemoryId,
   scope: MemoryScope,
@@ -87,8 +152,12 @@ export const MemoryRecord = Schema.Struct({
   supersededBy: Schema.optionalKey(MemoryId),
   revokedAt: Schema.optionalKey(Schema.DateTimeUtc),
   revokedReason: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(1000))),
+  /** Absent from older servers. */
+  author: Schema.optionalKey(MemoryAuthor),
   /** Who or what produced the record, such as `extraction:heuristic-v1` or an actor id. */
   extractor: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
+  /** Set on a memory that belongs to a bot's mind. */
+  mind: Schema.optionalKey(MemoryMindTraits),
   evidence: Schema.Array(MemoryEvidence).check(
     Schema.isMinLength(1),
     Schema.isMaxLength(MEMORY_EVIDENCE_MAX),
@@ -144,7 +213,7 @@ export type MemorySearchResult = typeof MemorySearchResult.Type;
 export const MemoryProposeInput = Schema.Struct({
   kind: MemoryKind,
   text: MemoryText,
-  /** Defaults to the caller's own scope; a bot may only propose into scopes it writes. */
+  /** Defaults to the caller's own scope: the bot's for a bot, personal for a plain thread. */
   scope: Schema.optionalKey(MemoryScope),
   evidence: Schema.Array(MemoryEvidence).check(
     Schema.isMinLength(1),
@@ -244,7 +313,8 @@ export type MemoryCorrectInput = typeof MemoryCorrectInput.Type;
 export const MemoryForgetInput = Schema.Struct({
   memoryId: MemoryId,
   actor: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
-  reason: Schema.String.check(Schema.isMaxLength(1000)),
+  /** Unused. Older apps still send it. */
+  reason: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(1000))),
 });
 export type MemoryForgetInput = typeof MemoryForgetInput.Type;
 
@@ -276,17 +346,37 @@ export class MemoryOperationError extends Schema.TaggedError<MemoryOperationErro
 }
 
 /**
- * What a caller may read or write. The owner sees every scope; a thread sees its personal memory,
- * its project, and its bot plus explicitly granted parent bots. No field means no widening: an
- * empty caller resolves to personal only.
+ * The owner sees every scope. A plain thread has personal memory and its project's. A bot has its
+ * own memory and its project's, never personal memory or another bot's.
  */
 export interface MemoryCaller {
   readonly owner: boolean;
   readonly projectId?: ProjectId | undefined;
   readonly profileId?: AgentProfileId | undefined;
-  /** Parent bot scopes granted to this bot; a sibling is never in this list. */
-  readonly grantedProfileIds?: ReadonlyArray<AgentProfileId> | undefined;
+  /**
+   * The bot is answering the person. Without it, the bot works for another bot and gets only its
+   * work entries.
+   */
+  readonly withPerson?: boolean | undefined;
 }
+
+/** What a bot may use when it works for another bot: rules, and work in that project. */
+export const isWorkMind = (
+  memory: {
+    readonly mind?: MemoryMindTraits | undefined;
+    readonly sensitivity?: MemorySensitivity | undefined;
+  },
+  projectId: ProjectId | undefined,
+): boolean => {
+  if (memory.sensitivity === "private") return false;
+  const { mind } = memory;
+  if (mind === undefined || mind.part === "how") return true;
+  return (
+    (mind.part === "notes" || mind.part === "open") &&
+    mind.projectId !== undefined &&
+    mind.projectId === projectId
+  );
+};
 
 export function memoryScopeKey(scope: MemoryScope): string {
   switch (scope.kind) {
@@ -303,79 +393,23 @@ function sameMemoryScope(left: MemoryScope, right: MemoryScope): boolean {
   return memoryScopeKey(left) === memoryScopeKey(right);
 }
 
-/** The scopes a caller reads: always its own, then only the contextual ones it holds. */
-export function resolveMemoryReadScopes(caller: MemoryCaller): ReadonlyArray<MemoryScope> {
-  const scopes: Array<MemoryScope> = [{ kind: "personal" }];
-  if (caller.projectId !== undefined) {
-    scopes.push({ kind: "project", projectId: caller.projectId });
-  }
-  if (caller.profileId !== undefined) {
-    scopes.push({ kind: "bot", profileId: caller.profileId });
-  }
-  for (const granted of caller.grantedProfileIds ?? []) {
-    if (granted !== caller.profileId) scopes.push({ kind: "bot", profileId: granted });
-  }
-  const seen = new Set<string>();
-  return scopes.filter((scope) => {
-    const key = memoryScopeKey(scope);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+/** The caller's own scope comes first. */
+export function resolveMemoryScopes(
+  caller: MemoryCaller,
+): readonly [MemoryScope, ...ReadonlyArray<MemoryScope>] {
+  const own: MemoryScope =
+    caller.owner || caller.profileId === undefined
+      ? { kind: "personal" }
+      : { kind: "bot", profileId: caller.profileId };
+  return caller.projectId === undefined
+    ? [own]
+    : [own, { kind: "project", projectId: caller.projectId }];
 }
 
-/**
- * The scopes a caller writes. The owner writes where it reads; an agent may add to personal, its
- * project, and its own bot memory, but never a granted parent's and never another bot's.
- */
-export function resolveMemoryWriteScopes(caller: MemoryCaller): ReadonlyArray<MemoryScope> {
-  if (caller.owner) return resolveMemoryReadScopes(caller);
-  const scopes: Array<MemoryScope> = [{ kind: "personal" }];
-  if (caller.projectId !== undefined) {
-    scopes.push({ kind: "project", projectId: caller.projectId });
-  }
-  if (caller.profileId !== undefined) {
-    scopes.push({ kind: "bot", profileId: caller.profileId });
-  }
-  return scopes;
-}
-
-export function memoryScopeAllowed(
-  allowed: ReadonlyArray<MemoryScope>,
-  target: MemoryScope,
-): boolean {
-  return allowed.some((scope) => sameMemoryScope(scope, target));
-}
-
-/** The owner sees every scope; a thread only the scopes its context resolved. */
-export function memoryScopeVisible(caller: MemoryCaller, target: MemoryScope): boolean {
-  return caller.owner || memoryScopeAllowed(resolveMemoryReadScopes(caller), target);
-}
-
-export function memoryScopeWritable(caller: MemoryCaller, target: MemoryScope): boolean {
-  return caller.owner || memoryScopeAllowed(resolveMemoryWriteScopes(caller), target);
-}
-
-/**
- * The read scopes a child bot gets under a parent: the parent's own scope set, with every other
- * bot's scope dropped except the child's own. The child inherits the parent's project and the
- * parent's personally granted scopes, never a sibling's.
- */
-export function narrowMemoryScopesForChild(input: {
-  readonly parent: ReadonlyArray<MemoryScope>;
-  readonly childProfileId: AgentProfileId;
-}): ReadonlyArray<MemoryScope> {
-  const scopes = input.parent.filter(
-    (scope) => scope.kind !== "bot" || scope.profileId === input.childProfileId,
+export function memoryScopeHeld(caller: MemoryCaller, target: MemoryScope): boolean {
+  return (
+    caller.owner || resolveMemoryScopes(caller).some((scope) => sameMemoryScope(scope, target))
   );
-  scopes.push({ kind: "bot", profileId: input.childProfileId });
-  const seen = new Set<string>();
-  return scopes.filter((scope) => {
-    const key = memoryScopeKey(scope);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
 }
 
 /** Recall's line labels; a bot never sees a scope it does not hold. */

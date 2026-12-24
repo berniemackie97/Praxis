@@ -97,10 +97,10 @@ function MemoryEnvironmentSection(props: {
   };
 
   const forget = async (memoryId: MemoryHit["record"]["id"]) => {
-    const reason = rejectReason.trim() || "Forgotten from the memory inbox.";
     const result = await run(memoryForgetCommand, {
       environmentId,
-      input: { memoryId, actor: "owner", reason },
+      // Older servers require a reason.
+      input: { memoryId, actor: "owner", reason: "Forgotten from the memory inbox." },
     });
     if (result !== undefined)
       setHits((current) => current.filter((hit) => hit.record.id !== memoryId));
