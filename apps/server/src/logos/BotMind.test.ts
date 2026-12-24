@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   AgentProfileId,
   CommandId,
+  GuestMessageId,
   type MemoryLimit,
   MessageId,
   type OrchestrationV2ConversationMessage,
@@ -34,12 +35,16 @@ import {
 } from "../../testkit/CapturingCodexAdapter.ts";
 import { makeThread, threadCreatedEvent } from "../../testkit/PersistenceFixtures.ts";
 import { makeScheduledTaskServiceLayer } from "../../testkit/ScheduledTaskHarness.ts";
+import { seedProject } from "../../testkit/seedProject.ts";
 import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
 import * as BotPrompt from "../argos/agentProfiles/BotPrompt.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
 import * as LogosMemoryService from "./LogosMemoryService.ts";
+import { searchPastChats } from "./pastChats.ts";
 
 const iris = AgentProfileId.make("profile:iris");
 const irisThread = ThreadId.make("thread:iris");
@@ -158,6 +163,55 @@ describe("BotMind", () => {
     ),
   );
 
+  it.effect("a bot finds what it and the person wrote, except what it was told to forget", () =>
+    withTeam(({ bots, mind, say }) =>
+      Effect.gen(function* () {
+        yield* Effect.forEach(["Rex", "Pixel"], (name) =>
+          seedProject(makeThread(chatOf(name), at).projectId),
+        );
+        const reply = { role: "assistant", ...byAgent } as const;
+        yield* say("Rex", "shoes", "I bought the red shoes in Lisbon");
+        yield* say("Rex", "shoes", "Lovely, red shoes suit you.", reply);
+        const secret = yield* say("Rex", "gift", "The red scarf is a gift for Ana");
+        yield* say("Rex", "gift", "I will keep the red scarf quiet.", reply);
+        yield* say("Rex", "guest", "red shoes are ugly", {
+          context: {
+            version: 1,
+            guest: { guestMessageId: GuestMessageId.make("guest:1"), name: "Sam", text: "ugly" },
+            records: [],
+          },
+        });
+        yield* say("Rex", "boss", "Order red paint", fromBot("Vera"));
+        yield* say("Pixel", "other", "Pixel, make the red shoes bigger");
+        yield* say("Rex", "now", "which red shoes did I buy?");
+        const find = (query: string) =>
+          searchPastChats({
+            query,
+            profileId: bots.Rex.id,
+            askingRunId: RunId.make("now"),
+          }).pipe(Effect.map((found) => found.map(({ by, text }) => `${by}: ${text}`)));
+
+        const shoes = [
+          "you: Lovely, red shoes suit you.",
+          "person: I bought the red shoes in Lisbon",
+        ];
+        expect(yield* find("red shoes")).toEqual(shoes);
+        expect(yield* find("shoes bought yesterday")).toEqual(shoes.toReversed());
+        expect(yield* find("scarf")).toHaveLength(2);
+
+        const saved = yield* mind.rememberFromMessage({
+          threadId: secret.threadId,
+          messageId: secret.id,
+          text: "Ana gets the scarf",
+        });
+        yield* mind.forget({ profileId: bots.Rex.id, entryId: saved.id });
+        expect(yield* find("scarf")).toEqual([]);
+        yield* mind.forgetAll({ profileId: bots.Rex.id });
+        expect(yield* find("red shoes")).toEqual([]);
+      }).pipe(Effect.provide(Layer.merge(ProjectStore.layer, ThreadSearch.layer))),
+    ),
+  );
+
   it.effect("rules reach down a team, the person first and the highest lead next", () =>
     withTeam(({ bots, mind, say, rules }) =>
       Effect.gen(function* () {
@@ -208,6 +262,33 @@ describe("BotMind", () => {
         const [all] = teamOf(bots);
         yield* service.organize({ revision: 1, groups: [{ ...all!, botIds: [bots.Rex.id] }] });
         expect(yield* rules("Pixel")).toEqual(["Big type", "Keep it short"]);
+      }),
+    ),
+  );
+
+  it.effect("older moments stay individually removable", () =>
+    withTeam(({ bots, mind }) =>
+      Effect.gen(function* () {
+        const memory = yield* LogosMemoryService.LogosMemoryService;
+        const profileId = bots.Rex.id;
+        for (let i = 0; i < 31; i++) {
+          yield* memory.keep(profileId, {
+            text: String(i),
+            mind: { part: "moment" },
+            private: true,
+            evidence: [{ kind: "message", ref: "thread:Rex/m:1" }],
+            author: "agent",
+            actor: "learning",
+          });
+        }
+        const first = yield* mind.read({ profileId, momentPage: 0 });
+        expect(first.hasOlderMoments).toBe(true);
+        const last = yield* mind.read({ profileId, momentPage: 1 });
+        expect(last.entries).toHaveLength(1);
+        const entryId = last.entries[0]!.id;
+        expect(first.entries.some((entry) => entry.id === entryId)).toBe(false);
+        yield* mind.forget({ profileId, entryId });
+        expect((yield* mind.read({ profileId, momentPage: 0 })).hasOlderMoments).toBe(false);
       }),
     ),
   );

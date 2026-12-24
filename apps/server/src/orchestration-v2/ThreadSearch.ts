@@ -1,6 +1,7 @@
 import { graphemeSegmenter } from "@t3tools/shared/graphemes";
 
 import {
+  AgentProfileId,
   IsoDateTime,
   MessageId,
   OrchestrationThreadSearchSource,
@@ -15,6 +16,7 @@ import {
   type OrchestrationV2SearchThreadsResult,
   type OrchestrationV2ThreadShellSnapshot,
   ProjectId,
+  RunId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -104,12 +106,15 @@ const SearchRequest = Schema.Struct({
   /** How many of the newest hits to read. */
   hitLimit: Schema.Number,
   projectIds: Schema.NullOr(TokenList),
+  /** Only this bot's chats, without guest messages. */
+  agentProfileId: Schema.optionalKey(AgentProfileId),
   /** Threads the caller already lists, left out before the hit limit. */
   excludedThreadIds: TokenList,
 });
 const SearchRow = Schema.Struct({
   messageId: MessageId,
   threadId: ThreadId,
+  runId: Schema.NullOr(RunId),
   projectId: ProjectId,
   source: OrchestrationThreadSearchSource,
   text: Schema.String,
@@ -132,6 +137,10 @@ const decodeThreadOpens = Schema.decodeUnknownOption(
 );
 
 const SNIPPET_LENGTH = 240;
+/** Long enough for the bot to read the message itself. */
+const BOT_CHAT_TEXT_LENGTH = 600;
+/** Tried one by one when no message has all of them. */
+const BOT_CHAT_LOOSE_WORDS = 5;
 // The newest hits read per query. A common word stops here instead of reading
 // every message, so time stays flat as history grows.
 const MESSAGE_HIT_LIMIT = 2000;
@@ -212,7 +221,7 @@ function buildMessageSearch(
   query: string,
   hasIndex: boolean,
   hasCjkIndex: boolean,
-): Omit<typeof SearchRequest.Type, "projectIds" | "excludedThreadIds"> | null {
+): Omit<typeof SearchRequest.Type, "projectIds" | "agentProfileId" | "excludedThreadIds"> | null {
   const { long, short, words, exact } = messageSearchTokens(query);
   if (long.length === 0) return null;
   const quoted = (tokens: ReadonlyArray<string>) =>
@@ -346,11 +355,15 @@ function sliceWithoutMarks(text: string, start: number, end: number): string {
 }
 
 /**
- * Up to 240 characters starting a few words before the match at `matchStart`,
- * whitespace collapsed, with ellipses where the text was cut. The client finds
- * the highlights again in the result.
+ * Up to `length` characters starting a few words before the match at `matchStart`, whitespace
+ * collapsed, with ellipses where the text was cut. The client finds the highlights again in the
+ * result.
  */
-export function buildSearchSnippet(text: string, matchStart: number): string {
+export function buildSearchSnippet(
+  text: string,
+  matchStart: number,
+  length = SNIPPET_LENGTH,
+): string {
   let start = Math.max(0, matchStart - SNIPPET_LEAD);
   const wordStart = text.slice(start, matchStart).search(/\s/);
   if (start > 0 && wordStart !== -1) start += wordStart + 1;
@@ -366,7 +379,7 @@ export function buildSearchSnippet(text: string, matchStart: number): string {
     while (segmentStart > 0 && !hasSimpleGraphemesAround(text, segmentStart)) {
       segmentStart--;
     }
-    const segmentEnd = Math.min(text.length, start + SNIPPET_LENGTH * 2);
+    const segmentEnd = Math.min(text.length, start + length * 2);
     const grapheme = graphemeSegmenter()
       .segment(text.slice(segmentStart, segmentEnd))
       .containing(start - segmentStart);
@@ -381,20 +394,20 @@ export function buildSearchSnippet(text: string, matchStart: number): string {
     }
   }
   // Collapsing whitespace shortens the text, so read more of it.
-  let rawEnd = Math.min(text.length, start + SNIPPET_LENGTH * 2);
+  let rawEnd = Math.min(text.length, start + length * 2);
   if (rawEnd < text.length) {
     if (text[rawEnd - 1] === "\r" && text[rawEnd] === "\n") {
       rawEnd++;
     } else if (!hasSimpleGraphemesAround(text, rawEnd)) {
       const lastRaw = graphemeSegmenter()
-        .segment(text.slice(start, rawEnd + SNIPPET_LENGTH))
+        .segment(text.slice(start, rawEnd + length))
         .containing(rawEnd - start - 1);
       if (lastRaw) rawEnd = start + lastRaw.index + lastRaw.segment.length;
     }
   }
   const shown = sliceWithoutMarks(text, start, rawEnd).replace(/\s+/g, " ").trim();
   // Stop between grapheme clusters: half a flag or a joined emoji draws as another character.
-  let end = Math.min(shown.length, SNIPPET_LENGTH - 2);
+  let end = Math.min(shown.length, length - 2);
   if (end < shown.length && !hasSimpleGraphemesAround(shown, end)) {
     end = graphemeSegmenter().segment(shown).containing(end)?.index ?? end;
   }
@@ -440,6 +453,7 @@ export const messageHitsQuery = (
     shortSpellings,
     hitLimit,
     projectIds,
+    agentProfileId,
     excludedThreadIds,
   }: typeof SearchRequest.Encoded,
 ) => {
@@ -475,12 +489,18 @@ export const messageHitsQuery = (
     WHERE ${searchableThreadCondition(sql, "threads")}
       AND projects.deleted_at IS NULL
       ${projectIds === null ? sql`` : sql`AND threads.project_id IN (SELECT value FROM json_each(${projectIds}))`}
+      ${
+        agentProfileId === undefined
+          ? sql``
+          : sql`AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.agentProfile.profileId') END) = ${agentProfileId}`
+      }
       AND threads.thread_id NOT IN (SELECT value FROM json_each(${excludedThreadIds}))
   `;
-  // SQLite checks the join to eligible after every WHERE term, so with a project scope most
+  // SQLite checks the join to eligible after every WHERE term, so with a project or bot scope most
   // hits would pay for the run lookups and text checks below before eligible drops them.
   // Wrapped in a CASE on eligible's row, they run only after that probe; AND still short-circuits.
-  const deferToEligible = indexMatch !== null && projectIds !== null;
+  const deferToEligible =
+    indexMatch !== null && (projectIds !== null || agentProfileId !== undefined);
   return sql`
     WITH ${
       indexMatch === null
@@ -520,6 +540,7 @@ export const messageHitsQuery = (
           SELECT
             messages.message_id AS "messageId",
             messages.thread_id AS "threadId",
+            messages.run_id AS "runId",
             eligible.project_id AS "projectId",
             messages.role AS source,
             COALESCE(messages.search_text, json_extract(messages.payload_json, '$.text')) AS text,
@@ -548,6 +569,7 @@ export const messageHitsQuery = (
           SELECT
             messages.message_id AS "messageId",
             messages.thread_id AS "threadId",
+            messages.run_id AS "runId",
             eligible.project_id AS "projectId",
             messages.role AS source,
             COALESCE(messages.search_text, json_extract(messages.payload_json, '$.text')) AS text,
@@ -561,6 +583,7 @@ export const messageHitsQuery = (
             ${nonPlaceholderMessageCondition(sql)}
         `
     }
+      ${agentProfileId === undefined ? sql`` : sql`AND json_type(messages.payload_json, '$.context.guest') IS NULL`}
       -- Answers to an agent's question show inside its question card, where
       -- neither find nor a jump can reach them.
       AND messages.message_id NOT LIKE 'async-answer:%'
@@ -639,6 +662,20 @@ export interface ThreadSearchHit {
   readonly messageCreatedAt?: string | null;
 }
 
+export interface BotChatMessage {
+  readonly threadId: ThreadId;
+  readonly id: MessageId;
+  readonly createdAt: DateTime.Utc;
+}
+
+export interface BotChatHit extends BotChatMessage {
+  readonly runId: RunId | null;
+  readonly source: OrchestrationThreadSearchSource;
+  readonly text: string;
+  /** The person's messages this reply answers. */
+  readonly answers: ReadonlyArray<BotChatMessage>;
+}
+
 export class ThreadSearch extends Context.Service<
   ThreadSearch,
   {
@@ -667,6 +704,12 @@ export class ThreadSearch extends Context.Service<
       readonly environmentLabel?: string | undefined;
       readonly messageThreadIds: ReadonlyArray<ThreadId>;
     }) => Effect.Effect<ReadonlyArray<ThreadId>, ThreadSearchError>;
+    /** Best matches first. When no message has every word, the ones with the most words. */
+    readonly searchBotChats: (input: {
+      readonly query: string;
+      readonly profileId: AgentProfileId;
+      readonly limit: number;
+    }) => Effect.Effect<ReadonlyArray<BotChatHit>, ThreadSearchError>;
   }
 >()("t3/orchestration-v2/ThreadSearch") {}
 
@@ -930,6 +973,35 @@ export const make = Effect.gen(function* () {
       ),
     );
 
+  const readMessageHits = Effect.fn("ThreadSearch.readMessageHits")(function* (
+    query: string,
+    scope: Pick<typeof SearchRequest.Type, "projectIds" | "agentProfileId" | "excludedThreadIds">,
+  ) {
+    return yield* read(
+      Effect.gen(function* () {
+        const indexes = yield* sql<{ readonly name: string }>`
+          SELECT name FROM sqlite_master
+          WHERE name IN ('orchestration_v2_message_search', 'orchestration_v2_message_cjk_search')
+        `;
+        const has = (name: string) => indexes.some((index) => index.name === name);
+        const messageSearch = buildMessageSearch(
+          query,
+          has("orchestration_v2_message_search"),
+          has("orchestration_v2_message_cjk_search"),
+        );
+        return messageSearch === null ? [] : yield* searchRows({ ...messageSearch, ...scope });
+      }),
+    );
+  });
+
+  // A thread shows a link as its text, so messages are matched as they read. Webhook URL
+  // tokens are withheld before matching, so a snippet cut inside the URL has none.
+  // search_text is already the readable text; streaming rows have none yet.
+  const readableHit = (row: typeof SearchRow.Type) => {
+    const readable = row.hasSearchText === 1 ? row.text : plainSearchText(row.text);
+    return readable.includes("/hooks/") ? withoutWebhookUrlToken(readable) : readable;
+  };
+
   // A project scope applies before ranking, so other projects' stronger hits
   // cannot use up the limit.
   const searchMessages = Effect.fn("ThreadSearch.search")(function* (
@@ -952,26 +1024,10 @@ export const make = Effect.gen(function* () {
       readonly offset: number;
     };
     const limit = input.limit ?? 50;
-    const rows = yield* read(
-      Effect.gen(function* () {
-        const indexes = yield* sql<{ readonly name: string }>`
-          SELECT name FROM sqlite_master
-          WHERE name IN ('orchestration_v2_message_search', 'orchestration_v2_message_cjk_search')
-        `;
-        const has = (name: string) => indexes.some((index) => index.name === name);
-        const messageSearch = buildMessageSearch(
-          input.query,
-          has("orchestration_v2_message_search"),
-          has("orchestration_v2_message_cjk_search"),
-        );
-        if (messageSearch === null) return [];
-        return yield* searchRows({
-          ...messageSearch,
-          projectIds: input.projectIds,
-          excludedThreadIds: [...(input.excludedThreadIds ?? [])],
-        });
-      }),
-    );
+    const rows = yield* readMessageHits(input.query, {
+      projectIds: input.projectIds,
+      excludedThreadIds: [...(input.excludedThreadIds ?? [])],
+    });
     const best = new Map<ThreadId, Hit>();
     // Matching messages per thread at its best quality: a thread that keeps
     // using the word ranks above a passing mention, and weaker hits ("Trust"
@@ -980,11 +1036,7 @@ export const make = Effect.gen(function* () {
     const hitCount = (threadId: ThreadId) => hitCounts.get(threadId) ?? 1;
     const matchMessage = messageMatcher(input.query);
     for (const row of rows) {
-      // A thread shows a link as its text, so messages are matched as they read. Webhook URL
-      // tokens are withheld before matching, so a snippet cut inside the URL has none.
-      // search_text is already the readable text; streaming rows have none yet.
-      const readable = row.hasSearchText === 1 ? row.text : plainSearchText(row.text);
-      const text = readable.includes("/hooks/") ? withoutWebhookUrlToken(readable) : readable;
+      const text = readableHit(row);
       const match = matchMessage(text);
       if (match === null) continue;
       const current = best.get(row.threadId);
@@ -1353,7 +1405,100 @@ export const make = Effect.gen(function* () {
     return [...titleIds, ...messageCandidates.filter((id) => older.has(id))];
   });
 
-  return ThreadSearch.of({ search, searchThreads, searchOlderSettled });
+  const runPrompts = SqlSchema.findAll({
+    Request: Schema.Struct({ runIds: TokenList }),
+    Result: Schema.Struct({
+      id: MessageId,
+      threadId: ThreadId,
+      runId: RunId,
+      createdAt: Schema.DateTimeUtcFromString,
+    }),
+    execute: ({ runIds }) => sql`
+      SELECT message_id AS id, thread_id AS "threadId", run_id AS "runId", created_at AS "createdAt"
+      FROM orchestration_v2_projection_messages
+      WHERE run_id IN (SELECT value FROM json_each(${runIds})) AND role = 'user'
+    `,
+  });
+
+  const searchBotChats: ThreadSearch["Service"]["searchBotChats"] = Effect.fn(
+    "ThreadSearch.searchBotChats",
+  )(function* ({ query, profileId, limit }) {
+    type Hit = {
+      readonly row: typeof SearchRow.Type;
+      readonly text: string;
+      readonly offset: number;
+      readonly quality: number;
+      readonly words: number;
+    };
+    const hits = new Map<MessageId, Hit>();
+    const collect = Effect.fnUntraced(function* (words: string) {
+      const matchMessage = messageMatcher(words);
+      const rows = yield* readMessageHits(words, {
+        projectIds: null,
+        agentProfileId: profileId,
+        excludedThreadIds: [],
+      });
+      for (const row of rows) {
+        const text = readableHit(row);
+        const match = matchMessage(text);
+        if (match === null) continue;
+        const known = hits.get(row.messageId);
+        hits.set(row.messageId, {
+          row,
+          text,
+          offset: Math.min(match.offset, known?.offset ?? match.offset),
+          quality: Math.max(match.quality, known?.quality ?? 0),
+          words: (known?.words ?? 0) + 1,
+        });
+      }
+    });
+    yield* collect(query);
+    if (hits.size === 0) {
+      const words = [...new Set(messageSearchTokens(query).long)]
+        .sort((left, right) => right.length - left.length)
+        .slice(0, BOT_CHAT_LOOSE_WORDS);
+      if (words.length > 1) yield* Effect.forEach(words, collect, { discard: true });
+    }
+    const best = [...hits.values()]
+      .sort(
+        (left, right) =>
+          right.words - left.words ||
+          right.quality - left.quality ||
+          (right.row.messageCreatedAt ?? "").localeCompare(left.row.messageCreatedAt ?? ""),
+      )
+      .slice(0, limit);
+    const prompts =
+      best.length === 0
+        ? []
+        : yield* read(
+            runPrompts({
+              runIds: best.flatMap(({ row }) =>
+                row.source === "assistant" && row.runId !== null ? [row.runId] : [],
+              ),
+            }),
+          );
+    return best.flatMap(({ row, text, offset }) => {
+      const createdAt = Option.getOrUndefined(DateTime.make(row.messageCreatedAt ?? ""));
+      if (createdAt === undefined) return [];
+      return [
+        {
+          threadId: row.threadId,
+          id: row.messageId,
+          createdAt: DateTime.toUtc(createdAt),
+          runId: row.runId,
+          source: row.source,
+          text:
+            text.length <= BOT_CHAT_TEXT_LENGTH
+              ? text
+              : buildSearchSnippet(text, offset, BOT_CHAT_TEXT_LENGTH),
+          answers:
+            row.source === "assistant" ? prompts.filter(({ runId }) => runId === row.runId) : [],
+        },
+      ];
+    });
+  });
+
+  return ThreadSearch.of({ search, searchThreads, searchOlderSettled, searchBotChats });
 });
 
 export const layer = Layer.effect(ThreadSearch, make);

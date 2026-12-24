@@ -24,6 +24,7 @@ import * as BotMind from "../../../logos/BotMind.ts";
 import * as LogosMemoryService from "../../../logos/LogosMemoryService.ts";
 import * as BotAskService from "../../../orchestration-v2/BotAskService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 /** The memory failure, plus the access wrapper's own refusal when a capability is missing. */
@@ -38,7 +39,7 @@ const dependencies = [
 
 const MemorySearchTool = Tool.make("memory_search", {
   description:
-    "Search this thread's Praxis memory: its project's notes, plus a bot's own or, outside a bot, the owner's personal ones. Returns only active, evidence-backed records, with ids, and never a pending proposal or a forgotten one. Results are scoped to what this thread may read.",
+    "Search this thread's Praxis memory: its project's notes, plus a bot's own or, outside a bot, the owner's personal ones. Returns only active, evidence-backed records, with ids, and never a pending proposal or a forgotten one. Results are scoped to what this thread may read. For a bot answering its person, `pastMessages` holds what the two of you wrote in earlier chats, word for word: when they bring up something from before, search for the one or two words they would have used then.",
   parameters: MemorySearchInput.mapFields((fields) => ({
     ...fields,
     limit: clampedPositiveInt(MEMORY_SEARCH_LIMIT_MAX).pipe(
@@ -48,7 +49,7 @@ const MemorySearchTool = Tool.make("memory_search", {
   success: MemorySearchResult,
   failure: MemoryToolFailure,
   failureMode: "return",
-  dependencies,
+  dependencies: [...dependencies, ThreadSearch.ThreadSearch],
 })
   .annotate(Tool.Title, "Search Praxis memory")
   .annotate(Tool.Readonly, true)
