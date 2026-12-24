@@ -258,8 +258,7 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   ),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
   agentProfileId: Schema.optional(AgentProfileId).annotate({
-    description:
-      "A bot from `bot_list` to run the child, within your mode, tools and spawn budget.",
+    description: "A bot from `bot_list` to run it.",
   }),
 });
 export type OrchestratorMcpDelegateTaskInput = typeof OrchestratorMcpDelegateTaskInput.Type;
