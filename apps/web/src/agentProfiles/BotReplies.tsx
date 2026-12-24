@@ -16,10 +16,12 @@ import {
   type BotReview,
   type BotReviewState,
 } from "@t3tools/client-runtime/state/bot-reviews";
+import type { BotMindInChat } from "@t3tools/client-runtime/state/bot-mind";
 import {
   isAgentProfileEligibleInProject,
   type AgentProfileSummary,
   type EnvironmentId,
+  type MessageId,
   type ProjectId,
   type RuntimeMode,
   type ThreadId,
@@ -36,6 +38,7 @@ import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { BotCharacter } from "./BotCharacter";
 import { RememberRule } from "./BotRememberRule";
+import { BotMindCue, BotMindDialog, BotMindNotes, RememberThis } from "./BotMind";
 import { BotReviewDialog } from "./BotReviewDialog";
 import { useBotPickerStore } from "./botPickerStore";
 import { BotStudio } from "./BotStudio";
@@ -72,27 +75,58 @@ const ReplyContext = createContext<{
   readonly props: BotReplyProps;
   readonly groups: ReturnType<typeof botRepliesByMessage>;
   readonly owner: Owner | null;
+  readonly mind: BotMindInChat | null;
+  readonly openMind: () => void;
 } | null>(null);
 
 export function BotConversation({
   info,
   children,
   owner,
+  mind,
 }: {
   readonly info: BotReplyProps | null;
   readonly children: ReactNode;
   readonly owner: Owner | null;
+  readonly mind: BotMindInChat | null;
 }) {
+  // The line that opens this disappears when its entry is forgotten, so the open state lives here.
+  const [mindOpen, setMindOpen] = useState(false);
   const value =
-    info === null ? null : { props: info, groups: botRepliesByMessage(info.reviews), owner };
-  return <ReplyContext value={value}>{children}</ReplyContext>;
+    info === null
+      ? null
+      : {
+          props: info,
+          groups: botRepliesByMessage(info.reviews),
+          owner,
+          mind,
+          openMind: () => setMindOpen(true),
+        };
+  return (
+    <ReplyContext value={value}>
+      {children}
+      {mindOpen && info !== null && owner !== null ? (
+        <BotMindDialog
+          bot={{ ...owner, environmentId: info.environmentId }}
+          close={() => setMindOpen(false)}
+        />
+      ) : null}
+    </ReplyContext>
+  );
 }
 
-export function BotAuthor({ working }: { readonly working: boolean }) {
+export function BotAuthor({
+  messageId,
+  working,
+}: {
+  readonly messageId: string;
+  readonly working: boolean;
+}) {
   const context = use(ReplyContext);
   if (!context?.owner) return null;
   const { owner, props } = context;
   const profile = props.profiles.find((p) => p.id === owner.profileId);
+  const used = context.mind?.used.get(messageId);
   return (
     <div className="mb-1 flex min-w-0 items-center gap-2">
       <BotCharacter
@@ -110,15 +144,57 @@ export function BotAuthor({ working }: { readonly working: boolean }) {
           profile={profile}
         />
       )}
+      {used === undefined ? null : (
+        <BotMindCue
+          bot={{ ...owner, environmentId: props.environmentId }}
+          entries={used}
+          openMind={context.openMind}
+        />
+      )}
     </div>
   );
 }
 
 export function BotReplies({ messageId }: { readonly messageId: string }) {
   const context = use(ReplyContext);
-  const group = context?.groups.get(messageId);
-  if (!context || !group) return null;
-  return <Answers key={messageId} {...context.props} reviews={group} />;
+  if (context === null) return null;
+  const { owner, props } = context;
+  const group = context.groups.get(messageId);
+  const { mind, openMind } = context;
+  return (
+    <>
+      {mind === null || owner === null ? null : (
+        <BotMindNotes
+          bot={{ ...owner, environmentId: props.environmentId }}
+          rules={mind.rules.get(messageId) ?? []}
+          learned={mind.learned.has(messageId)}
+          openMind={openMind}
+        />
+      )}
+      {group === undefined ? null : <Answers key={messageId} {...props} reviews={group} />}
+    </>
+  );
+}
+
+export function RememberMessage({
+  messageId,
+  text,
+}: {
+  readonly messageId: MessageId;
+  readonly text: string;
+}) {
+  const context = use(ReplyContext);
+  if (!context?.owner || context.mind?.teachable.has(messageId) !== true) return null;
+  const { environmentId, threadId } = context.props;
+  return (
+    <RememberThis
+      {...context.owner}
+      environmentId={environmentId}
+      threadId={threadId}
+      messageId={messageId}
+      text={text}
+    />
+  );
 }
 
 export function BotReviewOffer() {

@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { sameBotModel } from "@t3tools/client-runtime/state/bot-conversations";
+import { botProviderName } from "@t3tools/client-runtime/state/bot-mind";
 import { formatModelSelectionEffort } from "@t3tools/client-runtime/state/thread-execution";
 import type {
   AgentProfileSummary,
@@ -22,6 +23,7 @@ import { Popover, PopoverTrigger, PopoverPopup, PopoverTitle } from "../componen
 import { useEnvironmentSettings } from "../hooks/useSettings";
 import { getCustomModelOptionsByInstance } from "../modelSelection";
 import {
+  isProviderInstanceHealthy,
   NO_PROVIDER_MODEL_SELECTION,
   providerInstanceEntriesFor,
   resolveProjectDefaultProviderModelSelection,
@@ -131,6 +133,20 @@ export function useBotModelName(environmentId: EnvironmentId) {
       .filter(Boolean)
       .join(" · ");
   };
+}
+
+export function useBotProviderName(
+  environmentId: EnvironmentId,
+  projectId: ProjectId | null,
+  preference: ModelSelection | null | undefined,
+): string | null {
+  const settings = useEnvironmentSettings(environmentId);
+  const providers =
+    useEnvironmentProvidersIgnoringCheckedAt().get(environmentId) ?? EMPTY_SERVER_PROVIDERS;
+  const ready = providerInstanceEntriesFor(providers, settings, projectId)
+    .filter(isProviderInstanceHealthy)
+    .map(({ instanceId, displayName }) => ({ instanceId, name: displayName }));
+  return botProviderName(ready, preference);
 }
 
 export function BotLaunchModel({

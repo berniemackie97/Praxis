@@ -264,6 +264,7 @@
     "./state/bot-call-ins": "./src/state/botCallIns.ts",
     "./state/bot-chats": "./src/state/botChats.ts",
     "./state/bot-conversations": "./src/state/botConversations.ts",
+    "./state/bot-mind": "./src/state/botMind.ts",
     "./state/bot-reviews": "./src/state/botReviews.ts",
     "./state/memory-inbox": "./src/state/memoryInbox.ts",
     "./state/agent-profiles": "./src/state/agentProfiles.ts"

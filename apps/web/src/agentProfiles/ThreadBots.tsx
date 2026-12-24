@@ -7,6 +7,7 @@ import {
   botReviews,
   lastSentAt,
 } from "@t3tools/client-runtime/state/bot-reviews";
+import { botMindInChat } from "@t3tools/client-runtime/state/bot-mind";
 import {
   isAgentProfileEligibleInProject,
   type AgentProfileId,
@@ -18,6 +19,7 @@ import { childThreadApprovalsAtom } from "../state/threads";
 import { BotCompanion } from "./BotCompanion";
 import { BotConversation, type BotReplyProps } from "./BotReplies";
 import { BotFixBar } from "./BotFixBar";
+import { useBotMind } from "./BotMind";
 import type { ReactNode } from "react";
 import { useBotCompanionEnabled, useBotFixDrafts, useBotsEnabled } from "./botPreferences";
 import { useAgentProfilesList } from "./useAgentProfilesList";
@@ -45,8 +47,12 @@ export function ThreadBotTimeline({
   const info = active
     ? { ...props, profiles, reviews, offer, sentAt: lastSentAt(props.projection) }
     : null;
+  const mindOf = active && props.canOperate ? (props.owner?.profileId ?? null) : null;
+  const known = useBotMind(props.environmentId, mindOf);
+  const mind =
+    mindOf === null ? null : botMindInChat(known, props.threadId, props.projection?.messages ?? []);
   return (
-    <BotConversation owner={props.owner} info={info}>
+    <BotConversation owner={props.owner} info={info} mind={mind}>
       {children}
     </BotConversation>
   );
