@@ -197,10 +197,19 @@ export const MemoryHit = Schema.Struct({
 });
 export type MemoryHit = typeof MemoryHit.Type;
 
+export const MemoryPastMessage = Schema.Struct({
+  threadId: ThreadId,
+  by: Schema.Literals(["person", "you"]),
+  at: Schema.DateTimeUtc,
+  text: Schema.String,
+});
+export type MemoryPastMessage = typeof MemoryPastMessage.Type;
+
 export const MemorySearchResult = Schema.Struct({
   hits: Schema.Array(MemoryHit),
   /** More active records matched the scopes than the limit showed. */
   truncated: Schema.Boolean,
+  pastMessages: Schema.optionalKey(Schema.Array(MemoryPastMessage)),
 });
 export type MemorySearchResult = typeof MemorySearchResult.Type;
 

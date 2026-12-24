@@ -5,9 +5,10 @@ import { BotMindError, type MemoryCaller, OrchestratorMcpFailure } from "@t3tool
 import * as BotMind from "../../../logos/BotMind.ts";
 import type { MemoryWriteContext } from "../../../logos/LogosMemoryService.ts";
 import * as LogosMemoryService from "../../../logos/LogosMemoryService.ts";
+import { searchPastChats } from "../../../logos/pastChats.ts";
 import * as BotAskService from "../../../orchestration-v2/BotAskService.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
-import { type Caller, loadCaller } from "../../threadAccess.ts";
+import { type Caller, loadCaller, unavailable } from "../../threadAccess.ts";
 import { MemoryToolkit } from "./tools.ts";
 
 const memoryCaller = (caller: Caller["caller"]): MemoryCaller => ({
@@ -48,7 +49,14 @@ export const layer = McpToolAccess.toLayer(MemoryToolkit, {
           caller?.agentProfile !== undefined &&
           (yield* mind.answersPerson(caller.id, caller.activeRunId));
         const context = writeContext(caller, caller?.activeRunId ?? null);
-        return yield* memory.search(input, { ...context, withPerson });
+        const found = yield* memory.search(input, { ...context, withPerson });
+        if (caller?.agentProfile === undefined || !withPerson) return found;
+        const pastMessages = yield* searchPastChats({
+          query: input.query,
+          profileId: caller.agentProfile.profileId,
+          askingRunId: caller.activeRunId,
+        }).pipe(Effect.catchTags({ ThreadSearchError: () => Effect.fail(unavailable()) }));
+        return { ...found, pastMessages };
       }),
     { requiredThreadCapability: "memory" },
   ),
