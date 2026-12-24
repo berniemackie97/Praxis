@@ -622,7 +622,7 @@ export function agentProfilePromptBlock(
     readonly worksForBot: boolean;
     readonly memory?: string | undefined;
     readonly hello?: string | undefined;
-  } = { place: null, worksForBot: false },
+  },
 ): string {
   return [
     "<agent_profile_configuration>",

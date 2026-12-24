@@ -44,6 +44,9 @@ import * as ProjectStore from "./ProjectStore.ts";
 import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
 import * as AgentProfileStore from "../argos/agentProfiles/AgentProfileStore.ts";
 import * as BotMeeting from "../argos/agentProfiles/BotMeeting.ts";
+import * as BotPrompt from "../argos/agentProfiles/BotPrompt.ts";
+import * as BotMind from "../logos/BotMind.ts";
+import * as BotMindStore from "../logos/BotMindStore.ts";
 import * as LogosMemoryService from "../logos/LogosMemoryService.ts";
 import * as MemoryRecall from "../logos/MemoryRecall.ts";
 import * as MemorySettlement from "../logos/MemorySettlement.ts";
@@ -91,9 +94,25 @@ export const layerEventInfrastructure = Layer.mergeAll(
 
 const layerAgentProfiles = AgentProfileService.layer.pipe(Layer.provide(AgentProfileStore.layer));
 const layerMemoryService = LogosMemoryService.layer.pipe(Layer.provide(MemoryStore.layer));
+const layerBotMind = BotMind.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      layerMemoryService,
+      BotMindStore.layer,
+      layerAgentProfiles,
+      ProjectionStore.layer,
+    ),
+  ),
+);
 const layerMemoryProvided = Layer.mergeAll(
   layerMemoryService,
-  MemoryRecall.layer.pipe(Layer.provide(layerMemoryService)),
+  layerBotMind,
+  BotPrompt.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(layerBotMind, BotMindStore.layer, layerAgentProfiles, ProjectionStore.layer),
+    ),
+  ),
+  MemoryRecall.layer.pipe(Layer.provide(Layer.merge(layerMemoryService, layerBotMind))),
   MemorySettlement.layer.pipe(
     Layer.provide(layerMemoryService),
     Layer.provide(ProjectionStore.layer),

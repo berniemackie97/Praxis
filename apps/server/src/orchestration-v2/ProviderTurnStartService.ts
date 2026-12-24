@@ -10,7 +10,6 @@ import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCi
 import {
   CommandId,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  agentProfilePromptBlock,
   findProviderHandoffAtRewindBoundary,
   latestProviderTurnForAttempt,
   type CheckpointId,
@@ -58,6 +57,8 @@ import { projectFolders } from "../workspace/WorkspaceFolders.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import type * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
+import * as BotPrompt from "../argos/agentProfiles/BotPrompt.ts";
+import * as BotMind from "../logos/BotMind.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -503,6 +504,7 @@ export const layer: Layer.Layer<
     const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+    const botPrompt = yield* BotPrompt.BotPrompt;
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
     const runtimePolicy = yield* RuntimePolicy.RuntimePolicyV2;
@@ -1943,6 +1945,7 @@ export const layer: Layer.Layer<
         providerMessage: promptMessage,
         manualResume,
         session,
+        senderOf: (sent) => botPrompt.senderOf(projection.thread, sent),
       }).pipe(Effect.provideService(ProjectionStore.ProjectionStoreV2, projectionStore));
       // Part of the user text, so every way a turn starts carries it, after the user's own words.
       const userText =
@@ -2818,6 +2821,13 @@ export const layer: Layer.Layer<
             (handoff) =>
               handoff.delivery?.nativeThreadId === providerThread.nativeThreadRef?.nativeId,
           );
+        // The provider keeps what it was told, so forgetting means starting a new session. While
+        // work is still running, a later message does that instead.
+        const holdsForgotten =
+          (yield* botPrompt.holdsForgotten(projection.thread, {
+            providerThreadId: providerThread.id,
+            nativeId: providerThread.nativeThreadRef?.nativeId,
+          })) && !(yield* hasPendingWork(providerThread));
         // The failed start that this run retries can leave the thread loaded, and then no load
         // tells the provider which run its restart load is for.
         if (
@@ -2833,7 +2843,8 @@ export const layer: Layer.Layer<
         const resumed = yield* Effect.result(
           uncertainDelivery ||
             (nativeSessionLacksKeptTurns && !nativeSessionUnprompted) ||
-            rejectedHistory
+            rejectedHistory ||
+            holdsForgotten
             ? Effect.fail(
                 new ProviderAdapter.ProviderAdapterTurnStartError({
                   driver: session.driver,
@@ -2844,7 +2855,9 @@ export const layer: Layer.Layer<
                     ? "Uncertain native history injection"
                     : nativeSessionLacksKeptTurns
                       ? "Native session holds none of the kept conversation"
-                      : "Rejected native history",
+                      : rejectedHistory
+                        ? "Rejected native history"
+                        : "Native session holds something the bot was told to forget",
                 }),
               )
             : session.resumeThread({
@@ -2933,9 +2946,11 @@ export const layer: Layer.Layer<
               ? "native_session_lacks_kept_turns"
               : rejectedHistory
                 ? "rejected_native_history"
-                : resumed._tag === "Success"
-                  ? "handoff_budget_exhausted"
-                  : "resume_failed",
+                : holdsForgotten
+                  ? "told_to_forget"
+                  : resumed._tag === "Success"
+                    ? "handoff_budget_exhausted"
+                    : "resume_failed",
           errorTag: resumed._tag === "Failure" ? resumed.failure._tag : "ContextHandoffBudgetError",
         });
         // Until a replacement starts, a retry must not resume or prompt the abandoned native
@@ -3024,7 +3039,8 @@ export const layer: Layer.Layer<
         if (!replacementWrite.committed) return undefined;
         effectiveHandoffs = withRecoveryHandoff(handoff);
         resumeFellBack = true;
-        recoveryTurnItem = handoffTurnItem;
+        // The person asked to forget, so the chat needs no explanation.
+        recoveryTurnItem = holdsForgotten ? undefined : handoffTurnItem;
         return replacement;
       });
       const loadedProviderThread = yield* loadProviderThread;
@@ -3115,9 +3131,18 @@ export const layer: Layer.Layer<
       // Configuration, not the user's words: inline context keeps adapters from treating it as a
       // request. One native session keeps it in history, so it is sent once per session and again
       // after a compaction; a pure resume turn already has it in history.
-      const agentProfileBinding = projection.thread.agentProfile;
-      let agentProfileContext = "";
-      if (!manualResume && agentProfileBinding !== undefined) {
+      const readBotContext = (thread: OrchestrationV2ProviderThread, introduce: boolean) =>
+        botPrompt.forMessage({
+          thread: projection.thread,
+          message: providerMessage,
+          session: {
+            providerThreadId: providerThread.id,
+            nativeId: thread.nativeThreadRef?.nativeId,
+          },
+          introduce,
+        });
+      let botContext: BotPrompt.BotMessageContext = BotPrompt.NOTHING;
+      if (!manualResume && projection.thread.agentProfile !== undefined) {
         const nativeThreadId = loadedProviderThread.nativeThreadRef?.nativeId;
         const lastDeliveredRunOrdinal = loadedProviderThread.lastRunOrdinal ?? undefined;
         // Only runs at or after the last delivery can hold a compaction the session has not seen.
@@ -3146,25 +3171,26 @@ export const layer: Layer.Layer<
                   ),
                   Effect.orElseSucceed(() => []),
                 );
-        if (
+        botContext = yield* readBotContext(
+          loadedProviderThread,
           needsAgentProfileBlock({
             sameNativeThread,
             nativeThreadId,
             lastDeliveredRunOrdinal,
             compactionRunOrdinals: compactions,
-          })
-        ) {
-          agentProfileContext = agentProfilePromptBlock(agentProfileBinding);
-        }
+          }),
+        );
       }
-      agentProfileContextForBudget = agentProfileContext;
+      agentProfileContextForBudget = [botContext.identity, botContext.beside]
+        .filter((part) => part !== "")
+        .join("\n\n");
       const carriesPendingContext =
         effectiveHandoffs.length > 0 ||
         retryHandoff.handoffs.length > 0 ||
         pendingAttachments(retryHandoff).length > 0 ||
         sideChatHandoffForThread(loadedProviderThread) !== undefined ||
         turnContext !== "" ||
-        agentProfileContext !== "" ||
+        agentProfileContextForBudget !== "" ||
         noteContinuation;
       // Pending context turns the resume into a prompted turn, which needs no native resume.
       if (
@@ -3472,10 +3498,12 @@ export const layer: Layer.Layer<
             ...(pendingSideChatHandoff === undefined ? [] : [pendingSideChatHandoff]),
           ];
           const context = [
-            turnInput.resume === true ? "" : agentProfileContext,
+            turnInput.resume === true ? "" : botContext.identity,
             delivery.context,
             sideChatContext,
             turnContext,
+            // Last, right above the message: small models follow what is next to it.
+            turnInput.resume === true ? "" : botContext.beside,
           ]
             .filter((part) => part !== "")
             .join("\n\n");
@@ -3549,6 +3577,14 @@ export const layer: Layer.Layer<
               yield* Effect.forEach(
                 [
                   delivery.delivered,
+                  ...(slashCommand || turnInput.resume === true
+                    ? []
+                    : [
+                        botContext.delivered({
+                          providerThreadId: targetThread.id,
+                          nativeId: nativeThreadId,
+                        }),
+                      ]),
                   ...(deferSideChatContext && redeliveredSideChatHandoff !== undefined
                     ? [persistHandoff(redeliveredSideChatHandoff)]
                     : sideChatContext === "" ||
@@ -3686,6 +3722,10 @@ export const layer: Layer.Layer<
           if (!recoveryWrite.committed) return undefined;
           resumeFellBack = true;
           effectiveHandoffs = withRecoveryHandoff(handoff);
+          // The new session does not know who the bot is.
+          if (projection.thread.agentProfile !== undefined) {
+            botContext = yield* readBotContext(recoveredThread, true);
+          }
           deliveryTarget = {
             providerThread: recoveredThread,
             budget: freshContext.budget,
@@ -3777,6 +3817,7 @@ export const layer: Layer.Layer<
             ? {}
             : { senderThreadId: message.senderThreadId }),
         },
+        withPerson: BotMind.isWithPerson(projection.thread, [message]),
         modelSelection: run.modelSelection,
         runtimePolicy: resolvedRuntimePolicy,
       });
