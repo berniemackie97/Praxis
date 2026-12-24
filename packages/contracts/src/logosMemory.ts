@@ -98,7 +98,7 @@ export type BotLimitKind = typeof BotLimitKind.Type;
 /** In the server's time zone. */
 export const MindDate = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u));
 
-const MemoryLimit = Schema.Struct({
+export const MemoryLimit = Schema.Struct({
   /** Empty when unknown: the limit then applies to every task. */
   kinds: Schema.Array(BotLimitKind),
   /** `home`, `any`, a person's name, or empty when unknown. */

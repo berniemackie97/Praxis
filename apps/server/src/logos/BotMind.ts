@@ -498,9 +498,7 @@ const make = Effect.gen(function* () {
       ...(mind.passedOnBy === undefined ? {} : { passedOnBy: named(mind.passedOnBy) }),
       ...(mind.allows === true ? { allows: true } : {}),
       ...(record.sensitivity === "private" ? { private: true } : {}),
-      ...(mind.limit === undefined
-        ? {}
-        : { limit: { ...mind.limit, approved: mind.limit.approved === true } }),
+      ...(mind.limit === undefined ? {} : { limit: mind.limit }),
       ...(mind.until === undefined ? {} : { until: mind.until }),
       ...(source === undefined ? {} : { source }),
       ...((mind.broken ?? 0) < STRUGGLING_AFTER ? {} : { struggling: true }),
