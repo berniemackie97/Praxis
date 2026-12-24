@@ -1,6 +1,7 @@
 import { graphemePrefix } from "@t3tools/shared/graphemes";
 
 import {
+  checkInBot,
   CommandId,
   ProviderDriverKind,
   type RunId,
@@ -139,6 +140,7 @@ import {
   runOutcome,
 } from "../orchestration-v2/RestartBackgroundNote.ts";
 import * as BotAskService from "../orchestration-v2/BotAskService.ts";
+import * as BotMind from "../logos/BotMind.ts";
 import * as BotTeamWork from "../orchestration-v2/BotTeamWork.ts";
 import { hasAddedLimits } from "../logos/handover.ts";
 import { approvedRequestIn, askInShort } from "../orchestration-v2/botQuestions.ts";
@@ -1660,6 +1662,7 @@ const make = Effect.gen(function* () {
   const secretRequests = yield* SecretRequests.SecretRequests;
   const botAsks = yield* BotAskService.BotAskService;
   const teamWork = yield* BotTeamWork.BotTeamWork;
+  const mind = yield* BotMind.BotMind;
 
   const requireCapability = (scope: McpInvocationScope) =>
     scope.capabilities.has("orchestration")
@@ -2931,7 +2934,8 @@ const make = Effect.gen(function* () {
         ),
       );
     const task = tasks.find((candidate) => candidate.id === scheduledTaskId);
-    if (task === undefined) {
+    // A bot's check-ins are between it and the person.
+    if (task === undefined || checkInBot(task.id) !== undefined) {
       return yield* failure("task_not_found", `Scheduled task ${scheduledTaskId} was not found.`);
     }
     yield* requireScheduledTaskWithinLimits(task, limits);
@@ -2957,6 +2961,19 @@ const make = Effect.gen(function* () {
       }
       if (!bindToCurrentThread && parent !== undefined) {
         yield* assertNotBot(parent.thread, "schedule a new thread; use bindToCurrentThread: true");
+      }
+      const asking =
+        parent === undefined ? undefined : ThreadManagementService.latestActiveRun(parent);
+      if (
+        parent?.thread.agentProfile !== undefined &&
+        parent.thread.createdBy === "user" &&
+        asking !== undefined &&
+        !(yield* mind.askedByPerson(parent.thread.id, asking.id))
+      ) {
+        return yield* failure(
+          "invalid_request",
+          "Nobody asked for this in your chat with the person. To write to them first, use offer_check_in.",
+        );
       }
       const modelSelection =
         parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project));
@@ -3034,6 +3051,7 @@ const make = Effect.gen(function* () {
           tasks: tasks
             .filter(
               (task) =>
+                checkInBot(task.id) === undefined &&
                 (projectId === undefined || task.projectId === projectId) &&
                 (input.scheduledTaskId === undefined || task.id === input.scheduledTaskId),
             )
@@ -4897,5 +4915,6 @@ export const layer: Layer.Layer<
   | AgentProfileService.AgentProfileService
   | BotAskService.BotAskService
   | BotTeamWork.BotTeamWork
+  | BotMind.BotMind
   | RemoteDelegation.RemoteDelegation
 > = Layer.effect(OrchestratorMcpService, make);

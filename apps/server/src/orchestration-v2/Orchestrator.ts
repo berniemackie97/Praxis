@@ -14268,7 +14268,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             } satisfies PendingOrchestrationEffectV2,
           ]);
           // Nothing waits for this answer. The bot reads it with its next message.
-          if (botAsk.type === "allow") return;
+          if (botAsk.type !== "handover") return;
         }
         let dispatchMode: Extract<
           OrchestrationV2Command,

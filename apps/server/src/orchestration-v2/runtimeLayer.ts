@@ -23,6 +23,7 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "../project/ThreadWorkspaceService.ts";
 import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
 import * as BotAskService from "./BotAskService.ts";
+import * as BotCheckIns from "./BotCheckIns.ts";
 import * as BotTeamWork from "./BotTeamWork.ts";
 import * as BotCallInService from "./BotCallInService.ts";
 import * as CheckpointCaptureService from "./CheckpointCaptureService.ts";
@@ -551,7 +552,11 @@ export const layerProduction = Layer.mergeAll(
   layerAgentSessionImporterProvided,
   EffectOutbox.layerPruneWorker.pipe(Layer.provide(EffectOutbox.layer)),
 ).pipe(
-  Layer.provide(ResourceCleanupService.layer.pipe(Layer.provide(layerScheduledTaskProvided))),
+  Layer.provide(
+    Layer.merge(ResourceCleanupService.layer, BotCheckIns.layer).pipe(
+      Layer.provide(Layer.merge(layerScheduledTaskProvided, layerThreadManagementProvided)),
+    ),
+  ),
   Layer.provideMerge(layerLeaves),
   Layer.provideMerge(layerProjectService),
   Layer.provide(Scheduler.layer),

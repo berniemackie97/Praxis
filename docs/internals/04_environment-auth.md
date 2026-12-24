@@ -60,7 +60,8 @@ model.
   refuse outside callers in handlers—hiding from tool listings is only discovery. A bot thread's
   bot may also allow-list T3 MCP tools: the server applies that list to listings and to
   calls, so a tool outside it is refused even when called directly or through `tool_call`. Only
-  `remember_rule` and `ask_setting` ignore the list, because the person decides what they do. A
+  `remember_rule`, `ask_setting` and `offer_check_in` ignore the list, because the person decides
+  what they do. A
   workflow run
   picks its own modes, so only a caller at the broadest mode a thread may run in here (full access,
   or an administrator's ceiling below it) can start or change runs, change what workflows store, or

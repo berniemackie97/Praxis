@@ -1,5 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import {
+  AgentProfileId,
+  checkInTaskId,
   CommandId,
   EventId,
   MessageId,
@@ -662,4 +664,116 @@ it.effect("a dispatch that never returns does not stop other due tasks", () =>
       expect(yield* Ref.get(launched)).toContain("Healthy");
     }).pipe(Effect.provide(serviceLayer));
   }),
+);
+
+it.effect("check-ins missed while the computer was off arrive as one message in the morning", () =>
+  Effect.gen(function* () {
+    const at = (day: number, hour: number, minute = 0) =>
+      DateTime.makeZonedUnsafe(
+        { year: 2026, month: 7, day, hour, minute, second: 0, millisecond: 0 },
+        { timeZone: DateTime.zoneMakeLocal(), adjustForTimeZone: true },
+      );
+    const threadId = ThreadId.make("thread:rosie");
+    const projectId = ProjectId.make("project-check-in");
+    const rosie = AgentProfileId.make("agent-profile:rosie");
+    const sent: Array<string> = [];
+    const sql = yield* SqlClient.SqlClient;
+    const runDueWork = yield* Ref.make<Effect.Effect<void>>(Effect.void);
+    const pollAt = Effect.fnUntraced(function* (now: DateTime.Zoned) {
+      yield* TestClock.setTime(DateTime.toEpochMillis(now));
+      yield* yield* Ref.get(runDueWork);
+      yield* TestClock.adjust("1 second");
+    });
+
+    yield* TestClock.setTime(DateTime.toEpochMillis(at(1, 12)));
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          {
+            id: EventId.make("seed:check-in:thread"),
+            type: "thread.created",
+            threadId,
+            occurredAt: DateTime.toUtc(at(1, 12)),
+            payload: makeThread(threadId, DateTime.toUtc(at(1, 12)), { projectId }),
+          },
+        ],
+      });
+      const agree = Effect.fnUntraced(function* (
+        name: string,
+        schedule: (typeof ScheduledTaskUpsertInput.Encoded)["schedule"],
+      ) {
+        yield* service.upsert(
+          yield* decodeUpsertInput({
+            id: checkInTaskId(rosie, name),
+            title: name,
+            prompt: name,
+            enabled: true,
+            schedule,
+            projectId,
+            threadId,
+            threadMode: "continue",
+            workspaceStrategy: { type: "root" },
+            modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+            runtimeMode: "full-access",
+            interactionMode: "default",
+          }),
+        );
+      });
+      const once = (when: DateTime.Zoned) =>
+        ({ type: "once", runAt: DateTime.formatIso(when) }) as const;
+      yield* agree("the interview", once(at(1, 18)));
+      yield* agree("the evening walk", { type: "fixed_time", timeOfDay: "20:00" });
+      yield* agree("the week", { type: "fixed_time", timeOfDay: "19:00", weekdays: [3] });
+      yield* agree("the plan for the day", { type: "fixed_time", timeOfDay: "09:00" });
+      yield* agree("the late film", once(at(2, 23)));
+
+      // Off from noon, back at 03:00. Nobody is woken up, and the walk waits for the evening.
+      yield* pollAt(at(2, 3));
+      expect(sent).toEqual([]);
+      yield* pollAt(at(2, 8, 1));
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toContain("- the week\n- the interview\n");
+      // Five hours late.
+      yield* pollAt(at(2, 14));
+      expect(sent.slice(1)).toEqual([expect.stringContaining("- the plan for the day\n")]);
+      yield* pollAt(at(2, 20));
+      expect(sent.slice(2)).toEqual([expect.stringContaining("- the evening walk\n")]);
+      // They agreed to 23:00 themselves.
+      yield* pollAt(at(2, 23));
+      expect(sent.slice(3)).toEqual([expect.stringContaining("- the late film\n")]);
+
+      yield* sql`
+        INSERT INTO agent_profiles (profile_id, name_key, archived_at, created_at, updated_at, payload_json)
+        VALUES (${rosie}, 'rosie', '2026-07-03', '2026-07-01', '2026-07-03', '{}')
+      `;
+      yield* pollAt(at(3, 9));
+      expect(sent).toHaveLength(4);
+      yield* service.deleteCheckIns(rosie);
+      expect((yield* service.list()).tasks).toEqual([]);
+    }).pipe(
+      Effect.provide(
+        makeScheduledTaskServiceLayer({
+          sql,
+          scheduler: {
+            register: (name, work) =>
+              name !== "scheduled-tasks"
+                ? Effect.void
+                : Effect.context<Effect.Services<typeof work>>().pipe(
+                    Effect.flatMap((context) =>
+                      Ref.set(runDueWork, work.pipe(Effect.provideContext(context), Effect.ignore)),
+                    ),
+                  ),
+          },
+          decorateThreadManagement: (real) => ({
+            ...real,
+            sendToThread: (input) =>
+              Effect.sync(() => void sent.push(input.text)).pipe(
+                Effect.as({ delivery: "started" } as never),
+              ),
+          }),
+        }),
+      ),
+    );
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

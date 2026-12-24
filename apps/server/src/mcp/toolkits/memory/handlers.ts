@@ -38,6 +38,23 @@ const SETTING_NEXT = {
   stopped: "Done. Ask them first again from now on.",
 } as const;
 
+const CHECK_IN_NEXT = {
+  asked:
+    "They now see a Yes / No question with the time. Go on with the chat and do not repeat the question.",
+  already: "It is already agreed, or a question about a check-in is still open. Do not repeat it.",
+  stopped: "Done. You will not write first about this.",
+} as const;
+
+const refusalToMcp = Effect.mapError(
+  ({ message }: BotAskService.BotAskRefusal) =>
+    new OrchestratorMcpFailure({ code: "invalid_request", message }),
+);
+
+const onlyInBotChat = new OrchestratorMcpFailure({
+  code: "thread_credential_required",
+  message: "Only a bot in its own chat can use this.",
+});
+
 export const layer = McpToolAccess.toLayer(MemoryToolkit, {
   memory_search: McpToolAccess.readsAsCaller(
     (input) =>
@@ -86,20 +103,22 @@ export const layer = McpToolAccess.toLayer(MemoryToolkit, {
       Effect.gen(function* () {
         const botAsks = yield* BotAskService.BotAskService;
         const { caller } = yield* loadCaller();
-        if (caller === undefined) {
-          return yield* new OrchestratorMcpFailure({
-            code: "thread_credential_required",
-            message: "Only a bot in its own chat can use this.",
-          });
-        }
-        const status = yield* botAsks
-          .askToAllow({ caller, ...input })
-          .pipe(
-            Effect.mapError(
-              ({ message }) => new OrchestratorMcpFailure({ code: "invalid_request", message }),
-            ),
-          );
+        if (caller === undefined) return yield* onlyInBotChat;
+        const status = yield* botAsks.askToAllow({ caller, ...input }).pipe(refusalToMcp);
         return { status, next: SETTING_NEXT[status] };
+      }),
+    { requiredThreadCapability: "memory" },
+  ),
+  offer_check_in: McpToolAccess.actsAsCaller(
+    ({ what, asked, stop, ...when }) =>
+      Effect.gen(function* () {
+        const botAsks = yield* BotAskService.BotAskService;
+        const { caller } = yield* loadCaller();
+        if (caller === undefined) return yield* onlyInBotChat;
+        const status = yield* botAsks
+          .offerCheckIn({ caller, what, when, asked, stop })
+          .pipe(refusalToMcp);
+        return { status, next: CHECK_IN_NEXT[status] };
       }),
     { requiredThreadCapability: "memory" },
   ),

@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { AgentProfileId } from "./agentProfile.ts";
 import {
   CommandId,
   ForwardCompatibleArray,
@@ -316,6 +317,16 @@ export const ScheduledTask = Schema.Struct({
   blockedByPolicy: Schema.optionalKey(Schema.String),
 });
 export type ScheduledTask = typeof ScheduledTask.Type;
+
+/** A bot writes to the person first only at a time they agreed to. Each is a scheduled task. */
+export const checkInTaskId = (bot: AgentProfileId, uniqueId: string): ScheduledTaskId =>
+  ScheduledTaskId.make(`check-in:${bot}:${uniqueId}`);
+
+/** The bot that checks in, or undefined for any other scheduled task. */
+export const checkInBot = (taskId: string): AgentProfileId | undefined => {
+  const bot = /^check-in:(.+):[^:]+$/u.exec(taskId)?.[1];
+  return bot === undefined ? undefined : AgentProfileId.make(bot);
+};
 
 /** The last run's status, or `queued` while its accepted message still waits behind a turn. */
 export const reportedScheduledRunStatus = (

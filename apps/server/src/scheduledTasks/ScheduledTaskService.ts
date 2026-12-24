@@ -1,4 +1,6 @@
 import {
+  type AgentProfileId,
+  checkInBot,
   CommandId,
   MessageId,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
@@ -78,6 +80,7 @@ import {
   isSameSchedule,
   nextScheduledRunAt,
 } from "./Schedule.ts";
+import { checkInMessage, checkInTiming, isCheckInOf } from "./checkIns.ts";
 import {
   redactHeaders,
   redactQuery,
@@ -325,6 +328,7 @@ export class ScheduledTaskService extends Context.Service<
     ) => Effect.Effect<ScheduledTaskDeleteResult, ScheduledTaskError>;
     /** Deletes only tasks that still target this thread, including their webhook deliveries. */
     readonly deleteForThread: (threadId: ThreadId) => Effect.Effect<void, ScheduledTaskError>;
+    readonly deleteCheckIns: (bot: AgentProfileId) => Effect.Effect<void, ScheduledTaskError>;
     /** Points tasks bound to these threads at the project the threads moved to. */
     readonly moveThreadTasks: (input: {
       readonly threadIds: ReadonlyArray<ThreadId>;
@@ -1393,6 +1397,8 @@ export const layer = Layer.effect(
         readonly dispatched: Ref.Ref<boolean>;
       },
       slot?: DateTime.DateTime,
+      /** Check-ins that go out in the same message. */
+      together: ReadonlyArray<ScheduledTask> = [],
     ) {
       // Read before reserving: nothing between the reservation and its release may fail.
       const startedAt = yield* localNow;
@@ -1571,7 +1577,11 @@ export const layer = Layer.effect(
             : `${active.id}:webhook:${webhook.deliveryId}`;
         const commandId = CommandId.make(`scheduled-task:${fireKey}`);
         const messageId = MessageId.make(`scheduled-task-message:${fireKey}`);
-        const prompt = webhook?.prompt ?? active.prompt;
+        const prompt =
+          webhook?.prompt ??
+          (checkInBot(active.id) === undefined
+            ? active.prompt
+            : checkInMessage([active, ...together]));
         const threadMode = scheduledTaskThreadMode(active);
 
         const boundThreadId = active.threadId === null ? null : ThreadId.make(active.threadId);
@@ -1854,6 +1864,63 @@ export const layer = Layer.effect(
       if (updated.length > 0) yield* notifyChanged;
     });
 
+    const isRetired = Effect.fn("ScheduledTaskService.isRetired")(function* (bot: AgentProfileId) {
+      const [profile] = yield* sql<{ archived_at: string | null }>`
+        SELECT archived_at FROM agent_profiles WHERE profile_id = ${bot}
+      `.pipe(
+        NodeSqliteClient.readOnly,
+        Effect.mapError((cause) => taskError("Could not read the bot that checks in.", { cause })),
+      );
+      return profile?.archived_at != null;
+    });
+
+    /** Due in one chat. They go out as one message, and each is settled only once it was sent. */
+    const runCheckIns = Effect.fn("ScheduledTaskService.runCheckIns")(function* (
+      due: ReadonlyArray<ScheduledTask>,
+      now: DateTime.Zoned,
+    ) {
+      const settle = (task: ScheduledTask, reason: string) =>
+        task.schedule.type === "once"
+          ? deleteRow(task.id).pipe(Effect.andThen(notifyChanged))
+          : rescheduleMissedRun(task, now, reason);
+      const retired = yield* isRetired(checkInBot(due[0]!.id)!);
+      const busy = yield* Ref.get(activeRuns);
+      const timed = Map.groupBy(
+        due.filter(({ id }) => !busy.has(id)),
+        (task) =>
+          retired ? "skip" : checkInTiming(task, DateTime.makeUnsafe(task.nextRunAt!), now),
+      );
+      yield* Effect.forEach(
+        timed.get("skip") ?? [],
+        (task) => settle(task, retired ? "its bot is retired" : "comes again soon"),
+        { discard: true },
+      );
+      // A routine leads, because the message offers to stop it.
+      const [first, ...rest] = (timed.get("send") ?? []).toSorted(
+        (a, b) => Number(a.schedule.type === "once") - Number(b.schedule.type === "once"),
+      );
+      if (first === undefined) return;
+      const ids = rest.map(({ id }) => id);
+      yield* Effect.acquireUseRelease(
+        Ref.update(activeRuns, (active) => new Set([...active, ...ids])),
+        () =>
+          Effect.gen(function* () {
+            const { threadId } = yield* runTask(first, "scheduled", undefined, undefined, rest);
+            if (threadId === null) return;
+            yield* Effect.forEach(
+              first.schedule.type === "once" ? [first, ...rest] : rest,
+              (task) => settle(task, "sent with another check-in"),
+              { discard: true },
+            );
+          }),
+        () =>
+          Ref.update(
+            activeRuns,
+            (active) => new Set([...active].filter((id) => !ids.includes(id))),
+          ),
+      );
+    });
+
     const runDueTasks = Effect.fn("ScheduledTaskService.runDueTasks", { attributes: routineSpan })(
       function* () {
         const nowMs = yield* Clock.currentTimeMillis;
@@ -1882,8 +1949,20 @@ export const layer = Layer.effect(
         const tasks = yield* listDueTasks(now).pipe(
           Effect.mapError((cause) => taskError("Could not list schedule tasks.", { cause })),
         );
+        const checkIns = tasks.filter(({ id }) => checkInBot(id) !== undefined);
+        yield* Effect.forEach(
+          Map.groupBy(checkIns, ({ threadId }) => threadId),
+          ([threadId, inChat]) =>
+            runCheckIns(inChat, now).pipe(
+              Effect.catch((cause) => Effect.logWarning("A check-in failed", { threadId, cause })),
+              Effect.forkIn(serviceScope, { startImmediately: true }),
+            ),
+          { discard: true },
+        );
         const due = tasks.flatMap((task) =>
-          task.nextRunAt === null ? [] : [{ task, dueAt: DateTime.makeUnsafe(task.nextRunAt) }],
+          task.nextRunAt === null || checkInBot(task.id) !== undefined
+            ? []
+            : [{ task, dueAt: DateTime.makeUnsafe(task.nextRunAt) }],
         );
         yield* Effect.forEach(
           due,
@@ -2457,6 +2536,15 @@ export const layer = Layer.effect(
         discard: true,
       });
       if (removed.length > 0) yield* notifyChanged;
+    });
+
+    const deleteCheckIns = Effect.fn("ScheduledTaskService.deleteCheckIns")(function* (
+      bot: AgentProfileId,
+    ) {
+      yield* sql`DELETE FROM scheduled_tasks WHERE ${isCheckInOf(sql, bot)}`.pipe(
+        Effect.mapError((cause) => taskError("Could not delete a bot's check-ins.", { cause })),
+      );
+      yield* notifyChanged;
     });
 
     const moveThreadTasks: ScheduledTaskService["Service"]["moveThreadTasks"] = Effect.fn(
@@ -3458,6 +3546,7 @@ export const layer = Layer.effect(
       setEnabled,
       delete: deleteTask,
       deleteForThread,
+      deleteCheckIns,
       moveThreadTasks,
       runNow,
       rotateWebhookToken,

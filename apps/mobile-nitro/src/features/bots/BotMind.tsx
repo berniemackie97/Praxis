@@ -52,6 +52,7 @@ import { useTheme } from "../../ui/theme.ts";
 import { alert, confirmAlert } from "../../ui/uikit.ts";
 import { buildModelOptions } from "../modelPicker/modelOptions.ts";
 import { Switch } from "../settings/controls.tsx";
+import { BotCheckInList, useBotCheckIns } from "./BotCheckIns.tsx";
 import { BotLinkButton } from "./BotLinkButton.tsx";
 import { BotNote, BotPage, BotTextField, focusInput } from "./BotPage.tsx";
 import { MoreRow } from "./MoreRow.tsx";
@@ -420,6 +421,7 @@ export function BotMindView(props: {
   const refresh = useAtomRefresh(known);
   const mind = botMindOf(result);
   const { forgetAll } = useMindCommands(bot);
+  const checkIns = useBotCheckIns(bot);
   if (mind !== null && !everything && used !== undefined) {
     const shown = mind.entries.filter(({ id }) => used.includes(id));
     return (
@@ -454,6 +456,7 @@ export function BotMindView(props: {
     );
   }
   const sections = mind === null ? [] : botMindSections(mind, m);
+  const nothing = sections.length === 0 && checkIns.length === 0;
   return (
     <BotPage footer={<Button fullWidth label={m(msg("Done"))} onPress={props.onDone} />}>
       {props.back ?? (
@@ -481,7 +484,10 @@ export function BotMindView(props: {
       ) : (
         <Learning key="learning" bot={bot} learning={mind.learning} provider={provider} />
       )}
-      {mind !== null && sections.length === 0 && page === 0 ? (
+      {mind === null || checkIns.length === 0 ? null : (
+        <BotCheckInList key="check-ins" environmentId={bot.environmentId} checkIns={checkIns} />
+      )}
+      {mind !== null && nothing && page === 0 ? (
         <Text key="empty" fontSize={14} color={theme.muted} numberOfLines={0}>
           {m(msg("Nothing yet. Say it in the chat, like “keep replies short”."))}
         </Text>
@@ -518,7 +524,7 @@ export function BotMindView(props: {
           onPress={() => setPage(page + 1)}
         />
       ) : null}
-      {sections.length === 0 ? null : (
+      {mind === null || nothing ? null : (
         <View key="forget" layout={{ gap: 8 }}>
           <BotNote>{botMindForgetNote(provider, m)}</BotNote>
           <Button

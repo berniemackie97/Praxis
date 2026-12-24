@@ -2,17 +2,21 @@ import {
   AgentProfileId,
   BOT_ALLOW_QUESTION_ID,
   BOT_ASK_TASK_MAX_LENGTH,
+  BOT_CHECK_IN_QUESTION_ID,
   BOT_MIND_TEXT_MAX_LENGTH,
   type BotAsk,
   type BotAskAnswer,
+  type BotCheckInWhen,
   botHandoverGuide,
   type BotMindError,
   BotTaskDoes,
   CommandId,
   isBotChatThreadId,
   type OrchestrationV2ThreadShell,
+  type OrchestrationV2TurnItem,
   readBotAskAnswer,
   RuntimeRequestId,
+  type ScheduledTaskError,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -26,13 +30,17 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as BotMind from "../logos/BotMind.ts";
 import { matchLimits, peopleIn, taskWithLimits, whomItIsFor } from "../logos/handover.ts";
+import { checkInSchedule, checkInWords, comingCheckIns } from "../scheduledTasks/checkIns.ts";
+import * as BotCheckIns from "./BotCheckIns.ts";
 import { approvedRequestIn, questionsOf } from "./botQuestions.ts";
+import type { OrchestratorV2Error } from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 
 /**
- * Two things need the person: sending something private or medical to another bot, and letting a
- * bot stop asking. The answer is the person's click on a card, so no bot can give or fake it.
+ * Three things need the person: sending something private or medical to another bot, letting a bot
+ * stop asking, and letting it write first. The answer is the person's click on a card, so no bot can
+ * give or fake it.
  */
 
 /** The message is written for the bot that tried. */
@@ -43,6 +51,8 @@ export class BotAskRefusal extends Schema.TaggedError<BotAskRefusal>()("BotAskRe
 /** An approval covers one task and expires. */
 const APPROVAL_HOLDS = Duration.hours(24);
 const FORGOTTEN_ASK_AFTER = Duration.days(30);
+/** After a No, the bot offers no check-in by itself for this long. */
+const NO_CHECK_IN_FOR = Duration.days(7);
 const NOTHING_SENT = "Nothing was handed over.";
 
 const DoesJson = Schema.fromJsonString(Schema.Array(BotTaskDoes));
@@ -98,16 +108,36 @@ export class BotAskService extends Context.Service<
       readonly for?: string | undefined;
       readonly stop?: boolean | undefined;
     }) => Effect.Effect<"asked" | "already" | "stopped", BotAskRefusal>;
+    readonly offerCheckIn: (input: {
+      readonly caller: Caller;
+      readonly what: string;
+      readonly when: Partial<BotCheckInWhen>;
+      /** The person asked for this one, so an earlier No does not count. */
+      readonly asked?: boolean | undefined;
+      readonly stop?: boolean | undefined;
+    }) => Effect.Effect<"asked" | "already" | "stopped", BotAskRefusal>;
     /** Safe to run twice. */
     readonly settle: (input: {
       readonly threadId: ThreadId;
       readonly requestId: RuntimeRequestId;
-    }) => Effect.Effect<void, BotMindError | ProjectionStore.ProjectionStoreV2Error>;
+    }) => Effect.Effect<
+      void,
+      | BotMindError
+      | ProjectionStore.ProjectionStoreV2Error
+      | ScheduledTaskError
+      | OrchestratorV2Error
+    >;
   }
 >()("t3/orchestration-v2/BotAskService") {}
 
+const isCheckInOffer = (
+  item: OrchestrationV2TurnItem,
+): item is Extract<OrchestrationV2TurnItem, { type: "user_input_request" }> =>
+  item.type === "user_input_request" && item.ask?.type === "checkIn";
+
 const make = Effect.gen(function* () {
   const mind = yield* BotMind.BotMind;
+  const checkIns = yield* BotCheckIns.BotCheckIns;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const sql = yield* SqlClient.SqlClient;
@@ -208,6 +238,13 @@ const make = Effect.gen(function* () {
       if (readBotAskAnswer(answers[BOT_ALLOW_QUESTION_ID])?.type !== "yes") return;
       if (item.runId === null) return;
       yield* mind.allow({ threadId, runId: item.runId, for: bot.id, what });
+      return;
+    }
+    if (item.ask.type === "checkIn") {
+      const { bot, what, when } = item.ask;
+      if (readBotAskAnswer(answers[BOT_CHECK_IN_QUESTION_ID])?.type !== "yes") return;
+      const uniqueId = requestId.slice(requestId.lastIndexOf(":") + 1);
+      yield* checkIns.start({ threadId, bot: bot.id, uniqueId, what, when });
       return;
     }
     for (const point of item.ask.points) {
@@ -427,6 +464,68 @@ const make = Effect.gen(function* () {
           type: "allow",
           bot: { id: target, name: around.names.get(target) ?? "" },
           what,
+        }),
+      );
+      return "asked";
+    }),
+
+    offerCheckIn: Effect.fn("BotAskService.offerCheckIn")(function* (input) {
+      const { caller, when } = input;
+      const from = caller.agentProfile?.profileId;
+      if (from === undefined) return yield* refuse("Only a bot can use this.");
+      const what = BotMind.oneLine(input.what);
+      const coming = yield* orRefuse(
+        comingCheckIns(from).pipe(Effect.provideService(SqlClient.SqlClient, sql)),
+      );
+      const same = coming.filter(({ prompt }) => BotMind.sameWords(prompt, what));
+      if (input.stop === true) {
+        yield* orRefuse(Effect.forEach(same, ({ id }) => checkIns.stop(id), { discard: true }));
+        return same.length > 0
+          ? "stopped"
+          : yield* refuse("There is no such check-in. Copy `what` exactly as it is listed.");
+      }
+      if (same.length > 0) return "already";
+      const zone = DateTime.zoneMakeLocal();
+      const now = DateTime.setZone(yield* DateTime.now, zone);
+      const { time } = when;
+      const schedule = time === undefined ? undefined : checkInSchedule({ ...when, time }, zone);
+      if (time === undefined || schedule === undefined) {
+        return yield* refuse("Give `time` and either a real `date` or `days`, not both.");
+      }
+      if (schedule.type === "once" && Date.parse(schedule.runAt) <= DateTime.toEpochMillis(now)) {
+        return yield* refuse(`That time has passed. Here it is ${DateTime.formatIsoZoned(now)}.`);
+      }
+      const { runs, turnItems } = yield* orRefuse(
+        projections.getThreadRecords(caller.id, ["runs", "turnItems"], {
+          runStatuses: ThreadManagementService.ACTIVE_RUN_STATUSES,
+          turnItemTypes: ["user_input_request"],
+        }),
+      );
+      const run = ThreadManagementService.latestActiveRun({ runs });
+      if (run === undefined || !(yield* mind.answersPerson(caller.id, run.id))) {
+        return yield* refuse("Only in your own chat with the person.");
+      }
+      const offers = turnItems.filter(isCheckInOffer);
+      if (offers.some(({ status }) => status === "waiting")) return "already";
+      const quietSince = DateTime.subtractDuration(now, NO_CHECK_IN_FOR);
+      const saidNo = offers.some(
+        ({ questionAnswer, updatedAt }) =>
+          readBotAskAnswer(questionAnswer?.answers?.[BOT_CHECK_IN_QUESTION_ID])?.type === "no" &&
+          DateTime.isGreaterThan(updatedAt, quietSince),
+      );
+      if (saidNo && input.asked !== true) {
+        return yield* refuse(
+          "They said no to a check-in this week. Do not bring it up unless they ask for one.",
+        );
+      }
+      const around = yield* orRefuse(mind.circle(from));
+      yield* orRefuse(
+        ask(caller.id, {
+          type: "checkIn",
+          bot: { id: from, name: around.names.get(from) ?? "" },
+          what,
+          when: { ...when, time },
+          words: checkInWords(schedule, zone),
         }),
       );
       return "asked";

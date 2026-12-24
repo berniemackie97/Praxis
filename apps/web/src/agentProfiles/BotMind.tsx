@@ -54,6 +54,7 @@ import { botMindAtoms } from "../state/botMind";
 import { useEnvironmentQuery } from "../state/query";
 import { useAtomCommand } from "../state/use-atom-command";
 import { textDirection } from "../textDirection";
+import { BotCheckInList, useBotCheckIns } from "./BotCheckIns";
 import { useBotProviderName } from "./BotModelField";
 import { MoreTrigger } from "./MoreTrigger";
 import { useAgentProfiles } from "./useAgentProfiles";
@@ -401,6 +402,8 @@ export function BotMindDialog({ bot, close }: { readonly bot: Bot; readonly clos
   } = useEnvironmentQuery(botMindAtoms.mind({ ...bot, momentPage: page }));
   const { forgetAll } = useMindCommands(bot);
   const sections = mind === null ? [] : botMindSections(mind, m);
+  const checkIns = useBotCheckIns(bot);
+  const nothing = sections.length === 0 && checkIns.length === 0;
   return (
     <Dialog
       open
@@ -434,7 +437,8 @@ export function BotMindDialog({ bot, close }: { readonly bot: Bot; readonly clos
             ) : (
               <>
                 <Learning bot={bot} learning={mind.learning} provider={provider} />
-                {sections.length === 0 && page === 0 ? (
+                <BotCheckInList environmentId={bot.environmentId} checkIns={checkIns} />
+                {nothing && page === 0 ? (
                   <p className="text-muted-foreground">
                     <T>Nothing yet. Say it in the chat, like “keep replies short”.</T>
                   </p>
@@ -460,7 +464,7 @@ export function BotMindDialog({ bot, close }: { readonly bot: Bot; readonly clos
                     <T>Older moments</T>
                   </Button>
                 ) : null}
-                {sections.length === 0 ? null : (
+                {nothing ? null : (
                   <p className="text-xs text-muted-foreground">{botMindForgetNote(provider, m)}</p>
                 )}
               </>
@@ -468,7 +472,7 @@ export function BotMindDialog({ bot, close }: { readonly bot: Bot; readonly clos
           </div>
         </DialogPanel>
         <DialogFooter>
-          {sections.length === 0 ? null : (
+          {nothing ? null : (
             <Button variant="ghost" className="sm:me-auto" onClick={() => void forgetAll()}>
               <T>Forget everything</T>
             </Button>

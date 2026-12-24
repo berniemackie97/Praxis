@@ -12,6 +12,7 @@ const DIRECT_TOOLS: ReadonlySet<string> = new Set([
   "task_status",
   "remember_rule",
   "ask_setting",
+  "offer_check_in",
   TOOL_SEARCH,
 ]);
 
