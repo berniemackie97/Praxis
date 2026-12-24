@@ -129,7 +129,7 @@ export const saveSkill = Effect.fn("botSkills.save")(function* (input: BotSkillS
     old.record,
     write(
       words,
-      { state, locked, before: beforeChange(old, words) },
+      { state, locked: locked ?? old.skill.locked, before: beforeChange(old, words) },
       { author: "owner", evidence: old.record.evidence },
     ),
   );

@@ -568,7 +568,7 @@ const AGENT_PROFILE_CONFIGURATION_CLOSE = "</agent_profile_configuration>";
  */
 export const escapeAgentProfileText = (text: string): string =>
   text.replace(
-    /<(\s*\/?\s*agent_profile_(?:instructions|configuration|rules|memory|team))/giu,
+    /<(\s*\/?\s*agent_profile_(?:instructions|configuration|rules|memory|team|skills))/giu,
     "<\\$1",
   );
 

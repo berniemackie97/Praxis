@@ -12,8 +12,8 @@ const UNSAFE: ReadonlyArray<RegExp> = [
   /[\u{200B}\u{202A}-\u{202E}\u{2060}-\u{2064}\u{2066}-\u{2069}\u{E0000}-\u{E007F}]/u,
   /<!--/u,
   // Runs what it downloads or decodes.
-  /\b(?:curl|wget|iwr|invoke-webrequest|base64)\b[^\n]*(?:\||;|&&)\s*(?:sudo\s+)?(?:(?:ba|z|k|da)?sh|python\d?|perl|ruby|node|iex|eval|source)\b/iu,
-  /\b(?:eval|source|iex|(?:ba|z)?sh\s+-c)\b[^\n]*(?:\$?\(|`|<\()\s*(?:curl|wget|base64|iwr|invoke-webrequest)\b/iu,
+  /\b(?:curl|wget|iwr|irm|invoke-(?:webrequest|restmethod)|base64)\b[^\n]*(?:\||;|&&)\s*(?:sudo\s+)?(?:(?:ba|z|k|da)?sh|python\d?|perl|ruby|node|iex|invoke-expression|eval|source)\b/iu,
+  /\b(?:eval|source|iex|invoke-expression|(?:ba|z)?sh\s+-c)\b[^\n]*(?:\$?\(|`|<\()\s*(?:curl|wget|base64|iwr|irm|invoke-(?:webrequest|restmethod))\b/iu,
   // Reads or sends keys and passwords.
   /(?:~|\$HOME|\/Users\/\w+|\/home\/\w+)\/\.(?:ssh|aws|gnupg|kube|netrc|docker)\b/iu,
   /\b(?:cat|type|curl|wget|scp|cp|nc)\b[^\n]*(?:\.env\b|\bid_(?:rsa|ed25519)\b|\bcredentials\b|\.pem\b)/iu,

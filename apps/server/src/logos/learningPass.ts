@@ -205,7 +205,9 @@ export const namesSecret = (said: string): boolean =>
   [...said.matchAll(/\d(?:[ -]?\d){12,18}/gu)].some(([found]) =>
     isCardNumber(found.replaceAll(/\D/gu, "")),
   ) ||
-  /\b(?:sk-|gh[opsu]_|github_pat_|xox[abp]-|AKIA|eyJ)[\w-]{16,}/u.test(said) ||
+  /\b(?:sk-|gh[oprsu]_|github_pat_|xox[abp]-|AKIA|AIza|eyJ)[\w-]{16,}|\bBEGIN [A-Z ]*PRIVATE KEY/u.test(
+    said,
+  ) ||
   /\b(?:pass(?:word|code|phrase)|pin(?: code)?|cvv|cvc|api[ _-]?key|secret[ _-]?key|access[ _-]?token|private[ _-]?key)\b\W{0,3}(?:is|was|=|:)/iu.test(
     said,
   );
