@@ -704,7 +704,7 @@ function Role(props: {
                 onChange={(event) => change({ dailyLimit: event.target.value })}
               />
               <p id="bot-limit-note" className="text-xs text-muted-foreground">
-                {botLimitNote(m)}
+                {botLimitNote(draft.dailyLimit, m)}
               </p>
             </div>
           </div>

@@ -7704,6 +7704,7 @@
   "2a80f39382149e23": [["name"], " startet heute nichts mehr von selbst. Grob geschätzt sind ", ["used"], " von ", ["limit"], " verbraucht oder in Arbeit, und die nächste Aufgabe würde darüber liegen."],
   "72a9d1f98f85275a": [["name"], " startet heute nichts mehr von selbst. Etwa ", ["used"], " von ", ["limit"], " sind verbraucht oder in Arbeit, und die nächste Aufgabe würde darüber liegen."],
   "56695ef49b45d3b2": ["Heute ", ["amount"], " mehr erlauben"],
+  "c43d32689d37a9c3": "Gib einen Betrag wie 5 oder 2,50 ein, oder lass das Feld leer für kein Limit.",
   "eae73785f92d4943": "Gerechnet nach Listenpreisen, auch wenn du einen Festpreis zahlst. Ist das Limit erreicht, startet er bis morgen nichts mehr von selbst. Chatten geht immer, und Nachrichten, denen du zugestimmt hast, kommen weiterhin.",
   "136b9eb916fb1064": "Das ist kein Chat mit einem Bot.",
   "2a31213ab77603fd": "Merken lässt sich nur, was du hier geschrieben hast.",

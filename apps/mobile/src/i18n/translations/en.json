@@ -7097,6 +7097,7 @@
   "2a80f39382149e23": [["name"], " starts nothing more by itself today. By a rough guess ", ["used"], " of ", ["limit"], " is used or under way, and the next job would go over."],
   "72a9d1f98f85275a": [["name"], " starts nothing more by itself today. About ", ["used"], " of ", ["limit"], " is used or under way, and the next job would go over."],
   "56695ef49b45d3b2": ["Allow ", ["amount"], " more today"],
+  "c43d32689d37a9c3": "Type an amount such as 5 or 2.50, or leave it empty for no limit.",
   "eae73785f92d4943": "Counted at list prices, even if you pay a flat fee. At the limit it starts nothing by itself until tomorrow. You can always chat, and check-ins you said yes to still come.",
   "136b9eb916fb1064": "This chat is not with a bot.",
   "2a31213ab77603fd": "Only something you typed here can be remembered.",

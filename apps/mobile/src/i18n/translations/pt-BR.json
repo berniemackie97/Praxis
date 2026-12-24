@@ -7512,6 +7512,7 @@
   "2a80f39382149e23": [["name"], " não inicia mais nada sozinho hoje. Em uma estimativa aproximada, ", ["used"], " de ", ["limit"], " já foram usados ou estão em andamento, e a próxima tarefa passaria do limite."],
   "72a9d1f98f85275a": [["name"], " não inicia mais nada sozinho hoje. Cerca de ", ["used"], " de ", ["limit"], " já foram usados ou estão em andamento, e a próxima tarefa passaria do limite."],
   "56695ef49b45d3b2": ["Permitir mais ", ["amount"], " hoje"],
+  "c43d32689d37a9c3": "Digite um valor como 5 ou 2,50, ou deixe vazio para não ter limite.",
   "eae73785f92d4943": "Calculado a preços de tabela, mesmo que você pague um valor fixo. Ao chegar ao limite, ele não inicia nada sozinho até amanhã. Você sempre pode conversar, e as mensagens que você aceitou continuam chegando.",
   "136b9eb916fb1064": "Esta conversa não é com um bot.",
   "2a31213ab77603fd": "Só é possível lembrar algo que você escreveu aqui.",

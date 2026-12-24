@@ -12558,6 +12558,7 @@
   "2a80f39382149e23": [["name"], " no inicia nada más por su cuenta hoy. Según un cálculo aproximado, ", ["used"], " de ", ["limit"], " ya están gastados o en curso, y la próxima tarea superaría el límite."],
   "72a9d1f98f85275a": [["name"], " no inicia nada más por su cuenta hoy. Unos ", ["used"], " de ", ["limit"], " ya están gastados o en curso, y la próxima tarea superaría el límite."],
   "56695ef49b45d3b2": ["Permitir ", ["amount"], " más hoy"],
+  "c43d32689d37a9c3": "Escribe una cantidad como 5 o 2,50, o déjalo vacío para no poner límite.",
   "eae73785f92d4943": "Se calcula con precios de lista, aunque pagues una tarifa fija. Al llegar al límite no inicia nada por su cuenta hasta mañana. Siempre puedes chatear, y los mensajes que aceptaste siguen llegando.",
   "136b9eb916fb1064": "Este chat no es con un bot.",
   "2a31213ab77603fd": "Solo se puede recordar algo que hayas escrito aquí.",

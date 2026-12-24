@@ -1266,7 +1266,9 @@ function BotRoleFields(props: {
               placeholder={gt`No limit`}
               onChangeText={(dailyLimit) => change({ dailyLimit })}
             />
-            <Text className="text-xs text-foreground-muted">{botLimitNote(m)}</Text>
+            <Text className="text-xs text-foreground-muted">
+              {botLimitNote(draft.dailyLimit, m)}
+            </Text>
           </Field>
         </>
       ) : null}

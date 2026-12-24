@@ -52,7 +52,9 @@ export const botSpendAnswer = (
       }),
 });
 
-export const botLimitNote = (resolve: M): string =>
+export const botLimitNote = (limit: string, resolve: M): string =>
   resolve(
-    msg`Counted at list prices, even if you pay a flat fee. At the limit it starts nothing by itself until tomorrow. You can always chat, and check-ins you said yes to still come.`,
+    readBotLimit(limit) === "invalid"
+      ? msg`Type an amount such as 5 or 2.50, or leave it empty for no limit.`
+      : msg`Counted at list prices, even if you pay a flat fee. At the limit it starts nothing by itself until tomorrow. You can always chat, and check-ins you said yes to still come.`,
   );

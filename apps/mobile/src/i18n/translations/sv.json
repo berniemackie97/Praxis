@@ -7339,6 +7339,7 @@
   "2a80f39382149e23": [["name"], " startar inget mer på egen hand i dag. Grovt uppskattat är ", ["used"], " av ", ["limit"], " förbrukat eller pågår, och nästa jobb skulle gå över."],
   "72a9d1f98f85275a": [["name"], " startar inget mer på egen hand i dag. Ungefär ", ["used"], " av ", ["limit"], " är förbrukat eller pågår, och nästa jobb skulle gå över."],
   "56695ef49b45d3b2": ["Tillåt ", ["amount"], " till i dag"],
+  "c43d32689d37a9c3": "Skriv ett belopp som 5 eller 2,50, eller lämna tomt för ingen gräns.",
   "eae73785f92d4943": "Räknas efter listpris, även om du betalar en fast avgift. När gränsen är nådd startar den inget på egen hand förrän i morgon. Du kan alltid chatta, och meddelanden du sagt ja till kommer ändå.",
   "136b9eb916fb1064": "Det här är inte en chatt med en bot.",
   "2a31213ab77603fd": "Bara sådant du har skrivit här kan sparas i minnet.",

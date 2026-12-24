@@ -1160,7 +1160,7 @@ function BotRoleFields(props: {
               placeholder={m(msg("No limit"))}
               onChange={(dailyLimit) => change({ dailyLimit })}
             />
-            <BotNote>{botLimitNote(m)}</BotNote>
+            <BotNote>{botLimitNote(draft.dailyLimit, m)}</BotNote>
           </Field>
         </>
       ) : null}
