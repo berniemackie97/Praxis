@@ -244,6 +244,16 @@ describe("Logos memory store and service", () => {
           .pipe(Effect.flip);
         expect(refused.state).toBe("scope-denied");
 
+        const ownRule = yield* proposeAndAccept(
+          service,
+          proposalInput({ kind: "procedural.rule", scope }),
+          bot,
+        );
+        const ruleRefused = yield* service
+          .correct({ memoryId: ownRule.id, ...byBot }, bot)
+          .pipe(Effect.flip);
+        expect(ruleRefused.state).toBe("scope-denied");
+
         const learned = yield* proposeAndAccept(service, proposalInput({ scope }), bot);
         expect((yield* service.correct({ memoryId: learned.id, ...byBot }, bot)).text).toBe(
           "Bot text.",
