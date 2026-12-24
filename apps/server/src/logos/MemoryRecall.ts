@@ -3,6 +3,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import * as BotMind from "./BotMind.ts";
 import * as LogosMemoryService from "./LogosMemoryService.ts";
 import type { MemoryRecallPack } from "./MemoryRetrieval.ts";
 
@@ -37,9 +38,17 @@ export const layer = Layer.effect(
   MemoryRecall,
   Effect.gen(function* () {
     const memory = yield* LogosMemoryService.LogosMemoryService;
+    const botMind = yield* BotMind.BotMind;
     return MemoryRecall.of({
       forTurn: Effect.fn("MemoryRecall.forTurn")(function* (input) {
-        return yield* memory.recall(input);
+        const { profileId, projectId, withPerson = false } = input;
+        const carried =
+          profileId === undefined
+            ? undefined
+            : yield* botMind
+                .carried({ profileId, projectId, withPerson })
+                .pipe(Effect.orElseSucceed(() => undefined));
+        return yield* memory.recall({ ...input, known: carried?.active.map(({ id }) => id) });
       }),
     });
   }),

@@ -777,6 +777,12 @@ export function isCompactionCommandMessage(message: CompactionMessageFields): bo
 
 const LEADING_COMMAND = /^\s*(?:\/|\p{Sc}[a-zA-Z0-9:_-]*[a-zA-Z])/u;
 
+export interface OrchestrationV2SenderBot {
+  readonly name: string;
+  /** Such as `above you`. Absent when the reader is not a bot. */
+  readonly standing?: string | undefined;
+}
+
 /**
  * Who sent a message, in a line the model reads before its text, or the text unchanged when a
  * person typed it. Providers parse slash commands and skill mentions such as `$deploy` from the
@@ -791,13 +797,20 @@ export function withMessageSenderNote(
     readonly linkedSender?: OrchestrationV2LinkedSender | undefined;
   },
   text: string,
+  bot?: OrchestrationV2SenderBot | undefined,
 ): string {
   const agent = message.createdBy === "agent";
+  const sender =
+    bot === undefined
+      ? undefined
+      : `the bot ${JSON.stringify(bot.name)}${bot.standing === undefined ? "" : `, ${bot.standing},`}`;
   const note =
     agent && message.linkedSender !== undefined
       ? `[Praxis: the agent in Praxis thread ${JSON.stringify(message.linkedSender.threadId)} on linked environment ${JSON.stringify(message.linkedSender.environmentId)} sent this message, not the user.]`
       : agent && message.senderThreadId !== undefined
-        ? `[Praxis: the agent in Praxis thread ${JSON.stringify(message.senderThreadId)} sent this message, not the user.]`
+        ? sender === undefined
+          ? `[Praxis: the agent in Praxis thread ${JSON.stringify(message.senderThreadId)} sent this message, not the user.]`
+          : `[Praxis: ${sender} sent this message from Praxis thread ${JSON.stringify(message.senderThreadId)}, not the user.]`
         : message.scheduledTaskId !== undefined
           ? `[Praxis: scheduled task ${JSON.stringify(message.scheduledTaskId)} sent this prompt, not the user typing in this chat.]`
           : agent && message.creationSource === "mcp"

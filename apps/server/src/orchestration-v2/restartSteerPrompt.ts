@@ -1,6 +1,7 @@
 import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2RunAttempt,
+  type OrchestrationV2SenderBot,
   withMessageSenderNote,
 } from "@t3tools/contracts";
 import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/server/ProviderAdapter";
@@ -19,6 +20,9 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
     readonly providerMessage: OrchestrationV2ConversationMessage;
     readonly manualResume: boolean;
     readonly session: ProviderAdapterSessionRuntime;
+    readonly senderOf: (
+      message: Pick<OrchestrationV2ConversationMessage, "senderThreadId">,
+    ) => Effect.Effect<OrchestrationV2SenderBot | undefined>;
   }) {
     const { attempt, providerMessage } = input;
     const store = yield* ProjectionStore.ProjectionStoreV2;
@@ -54,6 +58,7 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
             .toSorted((a, b) => a.ordinal - b.ordinal)
         : [];
     const promptMessages = [...carriedSteers, providerMessage];
+    const senders = yield* Effect.forEach(promptMessages, (part) => input.senderOf(part));
     const promptText = promptMessages
       .map((part, index) => {
         const text = withMessageSenderNote(
@@ -62,6 +67,7 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
             text: part.text,
             records: part.context?.records ?? [],
           }),
+          senders[index],
         );
         return part.createdBy === "user" && promptMessages[index - 1]?.createdBy === "agent"
           ? `User message:\n${text}`

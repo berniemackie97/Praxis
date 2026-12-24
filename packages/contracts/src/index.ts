@@ -46,6 +46,7 @@ export * from "./orchestrationDispatch.ts";
 export * from "./orchestrationProject.ts";
 export * from "./orchestrationV2.ts";
 export * from "./agentProfile.ts";
+export * from "./botMind.ts";
 export * from "./botLooks.ts";
 export * from "./botMention.ts";
 export * from "./guestShare.ts";

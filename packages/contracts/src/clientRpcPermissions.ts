@@ -45,6 +45,12 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentProfilesUnarchive]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentProfilesOrganize]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentProfilesPartSetRemoved]: AuthOrchestrationOperateScope,
+  // What a person tells a bot is personal, so reading it needs more than the read scope.
+  [WS_METHODS.botMindSubscribe]: AuthOrchestrationOperateScope,
+  [WS_METHODS.botMindRemember]: AuthOrchestrationOperateScope,
+  [WS_METHODS.botMindRevise]: AuthOrchestrationOperateScope,
+  [WS_METHODS.botMindForget]: AuthOrchestrationOperateScope,
+  [WS_METHODS.botMindForgetAll]: AuthOrchestrationOperateScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,

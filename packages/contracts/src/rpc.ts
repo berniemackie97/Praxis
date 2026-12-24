@@ -583,6 +583,16 @@ import {
   BotOrganizeError,
 } from "./agentProfile.ts";
 import {
+  BotMindEntry,
+  BotMindError,
+  BotMindForgetAllInput,
+  BotMindForgetInput,
+  BotMindRememberInput,
+  BotMindReviseInput,
+  BotMindSnapshot,
+  BotMindSubscribeInput,
+} from "./botMind.ts";
+import {
   BotPartNotFoundError,
   BotPartSetRemovedInput,
   BotPartsGetInput,
@@ -754,6 +764,11 @@ export const WS_METHODS = {
   agentProfilesSubscribe: "agentProfiles.subscribe",
   agentProfilesPartsGet: "agentProfiles.partsGet",
   agentProfilesPartSetRemoved: "agentProfiles.partSetRemoved",
+  botMindSubscribe: "botMind.subscribe",
+  botMindRemember: "botMind.remember",
+  botMindRevise: "botMind.revise",
+  botMindForget: "botMind.forget",
+  botMindForgetAll: "botMind.forgetAll",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
   serverPrepareAcpRegistryAgent: "server.prepareAcpRegistryAgent",
   serverUninstallAcpRegistryManagedBinary: "server.uninstallAcpRegistryManagedBinary",
@@ -1448,6 +1463,39 @@ const WsAgentProfilesPartSetRemovedRpc = Rpc.make(WS_METHODS.agentProfilesPartSe
   payload: BotPartSetRemovedInput,
   success: Schema.Struct({}),
   error: Schema.Union([AgentProfileRpcErrorUnion, BotPartNotFoundError]),
+});
+
+const BotMindRpcError = Schema.Union([EnvironmentAuthorizationError, BotMindError]);
+
+const WsBotMindSubscribeRpc = Rpc.make(WS_METHODS.botMindSubscribe, {
+  payload: BotMindSubscribeInput,
+  success: BotMindSnapshot,
+  error: BotMindRpcError,
+  stream: true,
+});
+
+const WsBotMindRememberRpc = Rpc.make(WS_METHODS.botMindRemember, {
+  payload: BotMindRememberInput,
+  success: BotMindEntry,
+  error: BotMindRpcError,
+});
+
+const WsBotMindReviseRpc = Rpc.make(WS_METHODS.botMindRevise, {
+  payload: BotMindReviseInput,
+  success: BotMindEntry,
+  error: BotMindRpcError,
+});
+
+const WsBotMindForgetRpc = Rpc.make(WS_METHODS.botMindForget, {
+  payload: BotMindForgetInput,
+  success: Schema.Struct({}),
+  error: BotMindRpcError,
+});
+
+const WsBotMindForgetAllRpc = Rpc.make(WS_METHODS.botMindForgetAll, {
+  payload: BotMindForgetAllInput,
+  success: Schema.Struct({}),
+  error: BotMindRpcError,
 });
 
 const WsServerCheckSecretSourceRpc = Rpc.make(WS_METHODS.serverCheckSecretSource, {
@@ -3127,6 +3175,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentProfilesSubscribeRpc,
   WsAgentProfilesPartsGetRpc,
   WsAgentProfilesPartSetRemovedRpc,
+  WsBotMindSubscribeRpc,
+  WsBotMindRememberRpc,
+  WsBotMindReviseRpc,
+  WsBotMindForgetRpc,
+  WsBotMindForgetAllRpc,
   WsServerSearchAcpRegistryRpc,
   WsServerPrepareAcpRegistryAgentRpc,
   WsServerUninstallAcpRegistryManagedBinaryRpc,

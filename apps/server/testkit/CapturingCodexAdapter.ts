@@ -44,6 +44,7 @@ export const makeCapturingCodexAdapter = (
     readonly modelSelection: ModelSelection;
     /** Holds each turn open until this completes, so a test can act mid-turn. */
     readonly holdTurn?: Effect.Effect<void>;
+    readonly onSteer?: (text: string) => Effect.Effect<void>;
   },
 ) =>
   ({
@@ -155,9 +156,13 @@ export const makeCapturingCodexAdapter = (
           ensureThread: (threadInput) =>
             Effect.gen(function* () {
               const createdAt = yield* DateTime.now;
-              const nativeThreadId = `${driver}:${threadInput.threadId}`;
+              const providerThreadId = `${driver}:${threadInput.threadId}`;
+              const nativeThreadId =
+                threadInput.forceNewNativeThread === true
+                  ? `${providerThreadId}:${DateTime.formatIso(createdAt)}`
+                  : providerThreadId;
               return {
-                id: ProviderThreadId.make(`provider-thread:${nativeThreadId}`),
+                id: ProviderThreadId.make(`provider-thread:${providerThreadId}`),
                 driver,
                 providerInstanceId: instanceId,
                 providerSessionId: sessionInput.providerSessionId,
@@ -210,7 +215,7 @@ export const makeCapturingCodexAdapter = (
               }
               yield* finishTurn(turnInput);
             }),
-          steerTurn: () => Effect.void,
+          steerTurn: ({ message }) => options.onSteer?.(message.text) ?? Effect.void,
           // A held turn ends as interrupted, as a live provider reports after Stop.
           interruptTurn: ({ providerTurnId }) =>
             Effect.gen(function* () {

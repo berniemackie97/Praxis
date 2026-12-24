@@ -20,7 +20,9 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as BotPrompt from "../argos/agentProfiles/BotPrompt.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
+import { isSlashCommandMessage, withInlineContext } from "./ContextHandoffDelivery.ts";
 import * as EventSink from "./EventSink.ts";
 import { isLaunchCompletion, withMessageReferences } from "./NotificationMailbox.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -116,6 +118,7 @@ export const layer: Layer.Layer<
   Effect.gen(function* () {
     const eventSink = yield* EventSink.EventSinkV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const botPrompt = yield* BotPrompt.BotPrompt;
     const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
 
@@ -436,6 +439,27 @@ export const layer: Layer.Layer<
             mcpAppModelContext,
             input.threadId,
           );
+          const { thread } = yield* projections.getThreadRecords(input.threadId, []);
+          const text = withMessageSenderNote(
+            message,
+            projectComposerContextForProvider({
+              text: message.text,
+              records: message.context?.records ?? [],
+            }),
+            yield* botPrompt.senderOf(thread, message),
+          );
+          const botSession = {
+            providerThreadId: loaded.providerThread.id,
+            nativeId: loaded.providerThread.nativeThreadRef?.nativeId,
+          };
+          const botContext = isSlashCommandMessage(message)
+            ? BotPrompt.NOTHING
+            : yield* botPrompt.forMessage({
+                thread,
+                message,
+                session: botSession,
+                introduce: false,
+              });
           yield* loaded.session.value
             .steerTurn({
               threadId: input.threadId,
@@ -449,13 +473,7 @@ export const layer: Layer.Layer<
               ...(isLaunchCompletion(storedMessage) ? { requeuedIfUnread: true } : {}),
               message: {
                 messageId: message.id,
-                text: withMessageSenderNote(
-                  message,
-                  projectComposerContextForProvider({
-                    text: message.text,
-                    records: message.context?.records ?? [],
-                  }),
-                ),
+                text: withInlineContext(botContext.beside, text),
                 attachments: message.attachments,
                 createdBy: message.createdBy,
                 creationSource: message.creationSource,
@@ -468,6 +486,7 @@ export const layer: Layer.Layer<
               },
             })
             .pipe(
+              Effect.tap(() => botContext.delivered(botSession)),
               Effect.catchTags({
                 ProviderAdapterSteerDeclinedError: (cause) =>
                   Effect.fail(

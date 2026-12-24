@@ -316,6 +316,7 @@ import {
 import * as LogosKnowledge from "./knowledge/LogosKnowledgeClient.ts";
 import * as AgentProfileService from "./argos/agentProfiles/AgentProfileService.ts";
 import * as BotMeeting from "./argos/agentProfiles/BotMeeting.ts";
+import * as BotMind from "./logos/BotMind.ts";
 import * as LogosMemoryService from "./logos/LogosMemoryService.ts";
 import * as CloudLink from "./cloud/CloudLink.ts";
 import { AuthKnowledgeReadScope, KnowledgeOperationError } from "@t3tools/contracts";
@@ -3656,6 +3657,7 @@ const layerWsRpc = (
         const agentProfiles = yield* AgentProfileService.AgentProfileService;
         const introduceBot = yield* BotMeeting.makeIntroduceBot;
         const logosMemory = yield* LogosMemoryService.LogosMemoryService;
+        const botMind = yield* BotMind.BotMind;
         const ownerMemory = { owner: true } as const;
         const cloudLink = yield* Effect.serviceOption(CloudLink.CloudLink);
         // Knowledge operations are local-owner only: desktop-managed-local policy, a session
@@ -4701,6 +4703,13 @@ const layerWsRpc = (
             agentProfiles.parts(ids).pipe(Effect.map((parts) => ({ parts }))),
           [WS_METHODS.agentProfilesPartSetRemoved]: (input) =>
             agentProfiles.setPartRemoved(input).pipe(Effect.as({})),
+          // Allowed on any device that may run the bot's chats, so a rule saved on a phone can be
+          // fixed there.
+          [WS_METHODS.botMindSubscribe]: (input) => botMind.changes(input),
+          [WS_METHODS.botMindRemember]: (input) => botMind.rememberFromMessage(input),
+          [WS_METHODS.botMindRevise]: (input) => botMind.revise(input),
+          [WS_METHODS.botMindForget]: (input) => botMind.forget(input).pipe(Effect.as({})),
+          [WS_METHODS.botMindForgetAll]: (input) => botMind.forgetAll(input).pipe(Effect.as({})),
           [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
             TraceDiagnostics.readTraceDiagnostics({
               traceFilePath: config.serverTracePath,
