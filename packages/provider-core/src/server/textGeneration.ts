@@ -8,6 +8,7 @@ import type {
 } from "@t3tools/contracts";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
+import type * as Schema from "effect/Schema";
 
 import type { TextGenerationPolicy } from "./textGenerationPolicy.ts";
 import type { ChangeProducer, ThreadTitleForkSource } from "./textGenerationPrompts.ts";
@@ -121,7 +122,23 @@ export interface TranscriptionPostProcessingResult {
   transcription: string;
 }
 
+/** `prompt` must name the keys, for models that cannot be given a schema. */
+export interface ObjectGenerationInput<S extends Schema.Top> {
+  cwd: string;
+  prompt: string;
+  outputSchema: S;
+  modelSelection: ModelSelection;
+  projectId?: ProjectId | null | undefined;
+  responseTimeout?: `${number} ${Duration.Unit}` | undefined;
+  /** Fails instead of sending the prompt to another provider. */
+  sameProviderOnly?: boolean | undefined;
+}
+
 export interface ProviderTextGeneration {
+  readonly generateObject: <S extends Schema.Top>(
+    input: ObjectGenerationInput<S>,
+  ) => Effect.Effect<S["Type"], TextGenerationError, S["DecodingServices"]>;
+
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
   ) => Effect.Effect<TranscriptionPostProcessingResult, TextGenerationError>;

@@ -244,7 +244,18 @@ export function fromRunner(
     });
   });
 
+  const generateObject: ProviderTextGeneration["generateObject"] = (input) =>
+    run({
+      operation: "generateObject",
+      cwd: input.cwd,
+      prompt: input.prompt,
+      outputSchema: input.outputSchema,
+      modelSelection: input.modelSelection,
+      responseTimeout: input.responseTimeout,
+    });
+
   return {
+    generateObject,
     generateCommitMessage,
     generatePrContent,
     generateBranchName,

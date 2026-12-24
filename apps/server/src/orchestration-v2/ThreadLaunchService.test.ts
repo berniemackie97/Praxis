@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import {
+  botHelloMessageId,
   CommandId,
   EventId,
   MessageId,
@@ -492,6 +493,55 @@ it.live("a launch binds the resolved profile, narrowed, and later edits leave it
       yield* profiles.archive(profile.id);
       const live = yield* threads.getThreadProjection(created.threadId);
       assert.equal(live.thread.agentProfile?.instructions, "Review carefully.");
+    }).pipe(Effect.provide(fixture.layer));
+  }),
+);
+
+it.live("a bot greets the person once, ahead of their first message", () =>
+  withGitRepo("launch-bot-hello-", ({ repo }) => {
+    const fixture = makeLaunchFixture({ workspaceRoot: repo });
+    return Effect.gen(function* () {
+      const profiles = yield* AgentProfileService.AgentProfileService;
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const { id: agentProfileId } = yield* profiles.create({
+        name: "Rosie",
+        brief: "a nice happy friend who listens",
+        instructions: "",
+        hello: "Hi! I'm Rosie. How was your day?",
+        spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 3 },
+        createdBy: { kind: "owner" },
+      });
+      const said = (threadId: ThreadId) =>
+        Effect.map(threads.getThreadProjection(threadId), ({ visibleTurnItems }) =>
+          visibleTurnItems.flatMap(({ item }) =>
+            item.type === "user_message" || item.type === "assistant_message" ? [item.text] : [],
+          ),
+        );
+      const start = (name: string, createdBy: "user" | "agent" = "user") => ({
+        ...launchInput({ command: `command:${name}`, thread: `thread:${name}`, message: "hey" }),
+        agentProfileId,
+        createdBy,
+      });
+
+      const handed = yield* launches.launch(start("handed-over", "agent"));
+      assert.deepEqual(yield* said(handed.threadId), ["hey"]);
+
+      const first = yield* launches.launch(start("first"));
+      yield* launches.launch(start("first"));
+      assert.deepEqual(yield* said(first.threadId), ["Hi! I'm Rosie. How was your day?", "hey"]);
+      const { messages } = yield* threads.getThreadProjection(first.threadId);
+      assert.include(
+        messages.map(({ id }) => id),
+        botHelloMessageId(first.threadId),
+      );
+      assert.equal(
+        first.projection.thread.agentProfile?.instructions,
+        "a nice happy friend who listens",
+      );
+
+      const second = yield* launches.launch(start("second"));
+      assert.deepEqual(yield* said(second.threadId), ["hey"]);
     }).pipe(Effect.provide(fixture.layer));
   }),
 );

@@ -126,6 +126,7 @@ export function withCreationProvenance(
         reviewPullRequest: _reviewPullRequest,
         workflowRun: _workflowRun,
         agentProfile: _agentProfile,
+        hello: _hello,
         ...rest
       } = command;
       return { ...rest, ...provenance };

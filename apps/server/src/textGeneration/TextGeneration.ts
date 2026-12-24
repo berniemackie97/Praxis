@@ -42,6 +42,7 @@ export class TextGeneration extends Context.Service<TextGeneration, ProviderText
 ) {}
 
 type TextGenerationOp =
+  | "generateObject"
   | "generateCommitMessage"
   | "generatePrContent"
   | "generateBranchName"
@@ -74,14 +75,15 @@ export const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
   const textGenerators = yield* TextGenerators.TextGenerators;
-  const generate = Effect.fn("TextGeneration.generate")(function* <A>(
+  const generate = Effect.fn("TextGeneration.generate")(function* <A, R = never>(
     operation: TextGenerationOp,
     selection: ModelSelection,
     projectId: ProjectId | null | undefined,
     invoke: (
       service: ProviderTextGeneration,
       modelSelection: ModelSelection,
-    ) => Effect.Effect<A, TextGenerationError>,
+    ) => Effect.Effect<A, TextGenerationError, R>,
+    sameProviderOnly = false,
   ) {
     const textGenerator = yield* textGenerators.runner(selection.instanceId);
     const rejectedId = selection.instanceId;
@@ -115,7 +117,14 @@ export const make = Effect.gen(function* () {
             ?.supportsTextGeneration === false ||
           (selected.status === "error" &&
             (!selected.installed || selected.auth.status === "unauthenticated"))));
-    if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
+    const isExhausted = exhaustedUsageWindow(selected, now, selection.model);
+    if (sameProviderOnly && (unusable || isExhausted)) {
+      return yield* new TextGenerationError({
+        operation,
+        detail: `Provider '${selection.instanceId}' cannot generate text now, and no other may.`,
+      });
+    }
+    if (unusable || isExhausted) {
       const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError(
           (cause) =>
@@ -174,6 +183,15 @@ export const make = Effect.gen(function* () {
     );
   });
   return TextGeneration.of({
+    generateObject: Effect.fn("TextGeneration.generateObject")(function (input) {
+      return generate(
+        "generateObject",
+        input.modelSelection,
+        input.projectId,
+        (service, model) => service.generateObject({ ...input, modelSelection: model }),
+        input.sameProviderOnly,
+      );
+    }),
     generateCommitMessage: Effect.fn("TextGeneration.generateCommitMessage")(function (input) {
       return generate(
         "generateCommitMessage",

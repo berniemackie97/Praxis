@@ -21,6 +21,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import {
   dispatchFailure,
+  isClosedBotChat,
   newCommandId,
   readCaller,
   readThread,
@@ -222,12 +223,21 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   ),
   t3_thread_search: McpToolAccess.readsHistory((input) =>
     Effect.gen(function* () {
-      const { caller } = yield* readCaller();
+      const { caller, threads } = yield* readCaller();
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const threadSearch = yield* ThreadSearch.ThreadSearch;
-      const { matches } = yield* threadSearch
+      const found = yield* threadSearch
         .searchThreads({ ...input, projectId: input.projectId ?? caller?.projectId })
         .pipe(Effect.mapError(unavailable));
+      const matches =
+        caller?.agentProfile === undefined
+          ? found.matches
+          : yield* Effect.filter(found.matches, ({ threadId }) =>
+              threads.getThreadShell(threadId).pipe(
+                Effect.map((shell) => shell !== null && !isClosedBotChat(caller, shell)),
+                Effect.mapError(unavailable),
+              ),
+            );
       return {
         currentThreadId: scope.thread?.threadId ?? null,
         matches: matches.map((match) => ({

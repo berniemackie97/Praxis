@@ -3,13 +3,13 @@ import {
   type AgentProfile,
   type AgentProfileId,
   agentProfileSummaryOf,
-  type AgentSpawnPolicy,
   type BotGroup,
   type BotPart,
   type BotPartId,
   isAgentProfileEligibleInProject,
   isRuntimeModeAbove,
   narrowRuntimeMode,
+  NEW_BOT_SPAWN_POLICY,
   type OrchestrationV2ThreadProjection,
   type OrchestratorMcpBotGetInput,
   type OrchestratorMcpBotGetResult,
@@ -34,11 +34,13 @@ import type {
 } from "../argos/agentProfiles/AgentProfileService.ts";
 import { readBotArt, readBotPicture } from "../argos/agentProfiles/botArt.ts";
 import { BOT_DRAWING_GUIDE } from "../argos/agentProfiles/botDrawingGuide.ts";
+import { type IntroducedBot, makeIntroduceBot } from "../argos/agentProfiles/BotMeeting.ts";
 import {
   botPartRefusal,
   botTeamsRefusal,
   botUpdateRefusal,
   editTeams,
+  isLearningAbove,
   managingBot,
   placesOf,
 } from "../argos/agentProfiles/botManagement.ts";
@@ -46,13 +48,6 @@ import { assertNotLinked } from "./linkOrigin.ts";
 import type { McpInvocationScope, McpThreadInvocationScope } from "./McpInvocationContext.ts";
 
 type CallerThread = OrchestrationV2ThreadProjection["thread"];
-
-/** What a bot made by an ordinary thread may start, the same as one made in the app. */
-const NEW_BOT_SPAWN_POLICY: AgentSpawnPolicy = {
-  canCreateAgents: true,
-  maxChildDepth: 2,
-  maxChildren: 4,
-};
 
 const TEAM_WRITE_RETRIES = 3;
 
@@ -71,6 +66,13 @@ const botFailure = (error: { readonly _tag: string; readonly message: string }) 
     : INVALID_REQUESTS.has(error._tag)
       ? refuse("invalid_request", error.message)
       : refuse("capability_denied", error.message);
+
+const learningFields = (learning: OrchestratorMcpBotSaveInput["learning"]) =>
+  learning === undefined
+    ? {}
+    : learning === "off"
+      ? { learnsFromChats: false }
+      : { learnsFromChats: true, learns: learning };
 
 /** A part as an agent would write it, so it can be changed and saved again. */
 const artSourceOf = ({ art }: BotPart) => {
@@ -104,6 +106,7 @@ export const make = Effect.fn("BotTools.make")(function* (dependencies: {
 }) {
   const { agentProfiles, maxRuntimeMode, loadThread } = dependencies;
   const fileSystem = yield* FileSystem.FileSystem;
+  const introduceBot = yield* makeIntroduceBot;
 
   /** A bot caller keeps its thread's binding, but only while it is still eligible in the project. */
   const assertEligible = (profile: AgentProfile, thread: CallerThread) =>
@@ -173,64 +176,101 @@ export const make = Effect.fn("BotTools.make")(function* (dependencies: {
     { scope, thread, binding, runtimeMode }: Effect.Success<ReturnType<typeof loadWriter>>,
     input: OrchestratorMcpBotSaveInput,
   ) {
-    const { name, instructions, projectIds, orchestration, spawnPolicy, runtimeModeCeiling } =
-      input;
-    if (name === undefined || instructions === undefined || input.archived !== undefined) {
-      return yield* refuse(
-        "invalid_request",
-        "A new bot needs `name` and `instructions`, and no `archived`. To change a bot, pass its `botId`.",
-      );
-    }
-    const request = {
+    const {
+      brief,
       name,
       instructions,
-      appearance: input.appearance ?? undefined,
+      projectIds,
+      orchestration,
+      spawnPolicy,
+      runtimeModeCeiling,
+    } = input;
+    const isDescribed = brief != null;
+    if (
+      input.archived !== undefined ||
+      (!isDescribed && (name === undefined || instructions === undefined))
+    ) {
+      return yield* refuse(
+        "invalid_request",
+        "A new bot needs `brief`, or `name` and `instructions`, and no `archived`. To change a bot, pass its `botId`.",
+      );
+    }
+    if (
+      binding !== undefined &&
+      input.learning !== undefined &&
+      isLearningAbove(input.learning, yield* readBot(binding.profileId))
+    ) {
+      return yield* refuse("capability_denied", "A bot you create may not learn more than you do.");
+    }
+    const chosen = {
+      // A child starts with its creator's setting.
+      ...(binding === undefined ? { learnsFromChats: true } : {}),
+      ...learningFields(input.learning),
       customLook: input.wear,
-      description: input.description ?? undefined,
       modelPreference: input.modelPreference ?? undefined,
       toolAccess: input.toolAccess ?? undefined,
     };
-    if (binding === undefined) {
-      const ceiling = runtimeModeCeiling ?? runtimeMode;
-      if (isRuntimeModeAbove(ceiling, runtimeMode)) {
-        return yield* refuse(
-          "capability_denied",
-          `The ceiling ${ceiling} is above this thread's ${runtimeMode}.`,
-        );
-      }
-      return yield* agentProfiles
-        .create({
-          ...request,
-          projectIds,
-          orchestration,
-          spawnPolicy: spawnPolicy ?? NEW_BOT_SPAWN_POLICY,
-          runtimeModeCeiling: ceiling,
-          createdBy: { kind: "owner" },
-        })
-        .pipe(Effect.mapError(botFailure));
+    const ceiling = runtimeModeCeiling ?? runtimeMode;
+    if (binding === undefined && isRuntimeModeAbove(ceiling, runtimeMode)) {
+      return yield* refuse(
+        "capability_denied",
+        `The ceiling ${ceiling} is above this thread's ${runtimeMode}.`,
+      );
     }
-    if (projectIds !== undefined || orchestration !== undefined) {
+    if (binding !== undefined && (projectIds !== undefined || orchestration !== undefined)) {
       return yield* refuse(
         "invalid_request",
         "A bot you create shares your projects. Omit `projectIds` and `orchestration`.",
       );
     }
-    const record = yield* agentProfiles
-      .createChild(
-        binding.profileId,
-        scope.thread.threadId,
-        { ...request, spawnPolicy, runtimeModeCeiling },
-        yield* dependencies.requestKey(scope, input.clientRequestId),
-        {
-          runtimeMode,
-          spawnPolicy: binding.spawnPolicy,
-          ...agentModelPin(binding),
-          ...(binding.toolAccess === undefined ? {} : { toolAccess: binding.toolAccess }),
-        },
-        thread.projectId,
-      )
-      .pipe(Effect.mapError(botFailure));
-    return record.child;
+    const requestKey =
+      binding === undefined
+        ? undefined
+        : yield* dependencies.requestKey(scope, input.clientRequestId);
+    const create = (bot: IntroducedBot) =>
+      binding === undefined || requestKey === undefined
+        ? agentProfiles.create({
+            ...bot,
+            ...chosen,
+            projectIds,
+            orchestration,
+            spawnPolicy: spawnPolicy ?? NEW_BOT_SPAWN_POLICY,
+            runtimeModeCeiling: ceiling,
+            createdBy: { kind: "owner" },
+          })
+        : agentProfiles
+            .createChild(
+              binding.profileId,
+              scope.thread.threadId,
+              { ...bot, ...chosen, spawnPolicy, runtimeModeCeiling },
+              requestKey,
+              {
+                runtimeMode,
+                spawnPolicy: binding.spawnPolicy,
+                ...agentModelPin(binding),
+                ...(binding.toolAccess === undefined ? {} : { toolAccess: binding.toolAccess }),
+              },
+              thread.projectId,
+            )
+            .pipe(Effect.map(({ child }) => child));
+    const described = {
+      instructions: instructions ?? "",
+      description: input.description ?? undefined,
+      appearance: input.appearance ?? undefined,
+    };
+    return yield* (
+      isDescribed
+        ? introduceBot(
+            {
+              ...described,
+              brief,
+              name,
+              modelPreference: input.modelPreference ?? thread.modelSelection,
+            },
+            create,
+          )
+        : create({ ...described, name: name ?? "" })
+    ).pipe(Effect.mapError(botFailure));
   });
 
   const changeBot = Effect.fn("BotTools.change")(function* (
@@ -241,6 +281,7 @@ export const make = Effect.fn("BotTools.make")(function* (dependencies: {
       wear,
       draw: _draw,
       removeParts,
+      learning,
       ...change
     }: Omit<OrchestratorMcpBotSaveInput, "botId" | "clientRequestId">,
     drafts: ReadonlyArray<BotPartDraft>,
@@ -251,12 +292,15 @@ export const make = Effect.fn("BotTools.make")(function* (dependencies: {
     const refusal = botUpdateRefusal({ runtimeMode, maxRuntimeMode, bot }, target, {
       ...change,
       archived,
+      learning,
     });
     if (refusal !== null) return yield* refuse("capability_denied", refusal);
 
     const changesFields =
       drafts.length > 0 ||
-      Object.values({ ...change, wear, removeParts }).some((value) => value !== undefined);
+      Object.values({ ...change, wear, removeParts, learning }).some(
+        (value) => value !== undefined,
+      );
     if (archived !== undefined && changesFields) {
       return yield* refuse(
         "invalid_request",
@@ -265,7 +309,10 @@ export const make = Effect.fn("BotTools.make")(function* (dependencies: {
     }
     return yield* (
       archived === undefined
-        ? agentProfiles.update({ ...change, customLook: wear, profileId: botId }, drafts)
+        ? agentProfiles.update(
+            { ...change, ...learningFields(learning), customLook: wear, profileId: botId },
+            drafts,
+          )
         : archived
           ? agentProfiles.archive(botId)
           : agentProfiles.unarchive(botId)

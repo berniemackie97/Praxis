@@ -13,7 +13,9 @@ import {
   BOT_GROUP_MAX_TIERS,
   BOT_ORGANIZATION_MAX_GROUPS,
   BotGroup,
+  BotLearns,
   BotTier,
+  AgentProfileBrief,
 } from "./agentProfile.ts";
 import {
   BOT_PART_ART_MAX_CHARS,
@@ -428,23 +430,28 @@ export type OrchestratorMcpCreateThreadsResult = typeof OrchestratorMcpCreateThr
 const {
   profileId: _profileId,
   customLook: _customLook,
+  learns: _learns,
+  learnsFromChats: _learnsFromChats,
   ...botFields
 } = AgentProfilesUpdateInput.fields;
+
+export const OrchestratorMcpBotLearning = Schema.Literals(["off", ...BotLearns.literals]);
+export type OrchestratorMcpBotLearning = typeof OrchestratorMcpBotLearning.Type;
 
 export const OrchestratorMcpBotSaveInput = Schema.Struct({
   botId: Schema.optional(AgentProfileId).annotate({
     description: '"self" is the bot running this thread. Omit to create.',
   }),
   ...botFields,
-  instructions: botFields.instructions.annotate({ description: "Max 8192 characters." }),
+  brief: Schema.optional(AgentProfileBrief),
   modelPreference: Schema.optional(Schema.NullOr(OrchestratorMcpModelSelection)).annotate({
     description: "`instanceId` and `model` from `orchestrator_capabilities`.",
   }),
-  spawnPolicy: botFields.spawnPolicy.annotate({
-    description: "Up to depth 8 and 32 children.",
-  }),
   projectIds: botFields.projectIds.annotate({
     description: "Limits the bot to these projects.",
+  }),
+  learning: Schema.optional(OrchestratorMcpBotLearning).annotate({
+    description: "Only set if requested. Work excludes personal details.",
   }),
   wear: Schema.optional(BotWornParts).annotate({
     description: "Ids of custom look parts, replacing all it wears.",

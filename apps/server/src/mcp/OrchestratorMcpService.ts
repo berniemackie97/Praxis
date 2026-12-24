@@ -170,11 +170,13 @@ import {
 } from "./delegatedTaskModes.ts";
 import * as BotTools from "./botTools.ts";
 import {
+  assertOpenBotChat,
   assertSendableThread,
   DEFAULT_WAIT_TIMEOUT_MS,
   MAX_WAIT_TIMEOUT_MS,
   assertNotBot,
   assertTargetWithinLimits,
+  isClosedBotChat,
   isLiveCallerShell,
   launchCommandId,
   readableDelegatedTaskId,
@@ -1114,6 +1116,9 @@ const LIVE_LISTED_THREAD_STATUSES: ReadonlySet<OrchestratorMcpThreadListItem["st
   "waiting",
 ]);
 
+/** A chat's title can repeat what the person told the bot. */
+const PRIVATE_BOT_CHAT = "Private chat with the person";
+
 function listItemFromShell(
   scope: McpInvocationScope,
   shell: OrchestrationV2ThreadShell,
@@ -1990,6 +1995,7 @@ const make = Effect.gen(function* () {
         `Thread ${threadId} is no longer available.`,
       );
     }
+    yield* assertOpenBotChat(threadManagement, parent?.thread, shell);
     const input = { projectId: shell.projectId, threadId: shell.id };
     // Acknowledging a caller's child-task result matches it against every run and transfer.
     if (
@@ -4292,7 +4298,13 @@ const make = Effect.gen(function* () {
         }
       }
       const currentThreadId = parent?.thread.id ?? null;
-      const rows = page.map((shell) => listItemFromShell(scope, shell, nowMs));
+      const rows = page.map((shell) =>
+        listItemFromShell(
+          scope,
+          isClosedBotChat(parent?.thread, shell) ? { ...shell, title: PRIVATE_BOT_CHAT } : shell,
+          nowMs,
+        ),
+      );
       const kept = threadListRowsWithinBudget({ projectId, currentThreadId, total }, rows);
       // A page cut short for size resumes at the first thread left out.
       const leftOut = page.at(kept);

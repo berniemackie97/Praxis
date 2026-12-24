@@ -1864,6 +1864,25 @@ const make = Effect.gen(function* () {
                 : { outputSchema: input.initialMessage.outputSchema }),
               ...(input.generateTitle === true ? { titleSeed: input.title } : {}),
             };
+      // The hello is for a person, not for work handed to the bot.
+      const hello =
+        input.agentProfileId !== undefined &&
+        input.createdBy === "user" &&
+        input.agentAuthority === undefined &&
+        input.initialMessage?.scheduledTaskId === undefined &&
+        input.reuseExistingThread !== true &&
+        !replaysAcceptedLaunch
+          ? yield* agentProfiles
+              .takeHello({ profileId: input.agentProfileId, threadId: candidateThreadId })
+              .pipe(
+                Effect.catchTags({
+                  AgentProfileStoreError: (cause) =>
+                    Effect.logWarning("A bot's first words could not be read", { cause }).pipe(
+                      Effect.as(undefined),
+                    ),
+                }),
+              )
+          : undefined;
       const claimDispatch =
         input.reuseExistingThread === true
           ? threads.dispatch({
@@ -1897,6 +1916,7 @@ const make = Effect.gen(function* () {
               ...(input.launchedFrom === undefined ? {} : { launchedFrom: input.launchedFrom }),
               ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
               ...(agentProfileBinding === undefined ? {} : { agentProfile: agentProfileBinding }),
+              ...(hello === undefined ? {} : { hello }),
               createdBy: input.createdBy,
               creationSource: input.creationSource,
               ...(initialMessage === undefined

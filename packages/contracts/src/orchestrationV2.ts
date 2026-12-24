@@ -3686,6 +3686,8 @@ export const OrchestrationV2Command = Schema.Union([
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
     /** Only the server sets this: the profile resolved and narrowed at launch. */
     agentProfile: Schema.optional(AgentProfileBinding),
+    /** Set only by the server: the bot's first words. */
+    hello: Schema.optional(TrimmedNonEmptyString),
     importedNativeThread: Schema.optional(
       Schema.Struct({
         ref: Schema.Struct({
