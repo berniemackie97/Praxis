@@ -33,7 +33,12 @@ import {
   type CapturedTurn,
   makeCapturingCodexAdapter,
 } from "../../testkit/CapturingCodexAdapter.ts";
-import { makeThread, threadCreatedEvent } from "../../testkit/PersistenceFixtures.ts";
+import {
+  makeProviderThread,
+  makeThread,
+  providerThreadUpdatedEvent,
+  threadCreatedEvent,
+} from "../../testkit/PersistenceFixtures.ts";
 import { makeScheduledTaskServiceLayer } from "../../testkit/ScheduledTaskHarness.ts";
 import { seedProject } from "../../testkit/seedProject.ts";
 import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
@@ -43,6 +48,7 @@ import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
+import * as BotMind from "./BotMind.ts";
 import * as LogosMemoryService from "./LogosMemoryService.ts";
 import { searchPastChats } from "./pastChats.ts";
 
@@ -224,7 +230,7 @@ describe("BotMind", () => {
         yield* mind.rememberFromTurn(turn("Nova", "nova", "No puns", "everyone below me"));
         yield* say("Nova", "design", "design never uses red");
         yield* mind.rememberFromTurn(turn("Nova", "design", "Never use red", "design"));
-        yield* say("Vera", "pixel", "tell Pixel to use big type");
+        const told = yield* say("Vera", "pixel", "tell Pixel to use big type");
         const passedOn = yield* mind.rememberFromTurn(turn("Vera", "pixel", "Big type", "pixel"));
         expect(passedOn).toMatchObject({ owner: { name: "Pixel" }, passedOnBy: { name: "Vera" } });
 
@@ -262,6 +268,21 @@ describe("BotMind", () => {
         const [all] = teamOf(bots);
         yield* service.organize({ revision: 1, groups: [{ ...all!, botIds: [bots.Rex.id] }] });
         expect(yield* rules("Pixel")).toEqual(["Big type", "Keep it short"]);
+
+        // Vera's chat still has the message, and Vera can read it again after Pixel forgot the rule.
+        yield* mind.forget({ profileId: bots.Pixel.id, entryId: passedOn.id });
+        const ref = BotMind.messageRef(told);
+        const write = {
+          text: "Big type",
+          mind: { part: "how" as const, passedOnBy: bots.Vera.id },
+          private: false,
+          author: "owner" as const,
+          actor: "learning",
+          evidence: [{ kind: "message" as const, ref, quote: told.text }],
+        };
+        const message = { ref, createdAt: told.createdAt };
+        yield* mind.learned(bots.Vera.id, [{ op: "add", owner: bots.Pixel.id, write, message }]);
+        expect(yield* rules("Pixel")).toEqual(["Keep it short"]);
       }),
     ),
   );
@@ -306,7 +327,7 @@ describe("BotMind", () => {
         };
         const keep = (
           text: string,
-          part: "about" | "how" | "notes",
+          part: "about" | "how" | "notes" | "moment",
           isPrivate = false,
           limit?: MemoryLimit,
         ) =>
@@ -358,7 +379,7 @@ describe("BotMind", () => {
         expect(work.beside).toContain("something private about medicine");
         expect(work.beside).not.toMatch(/Ana|warfarin|divorce/u);
         const sql = yield* SqlClient.SqlClient;
-        yield* sql`INSERT INTO bot_task_origins VALUES (${thread.id}, ${chatOf("Nova")}, '[]', '[]', '[]')`;
+        yield* sql`INSERT INTO bot_task_origins VALUES (${thread.id}, ${chatOf("Nova")}, '[]', '[]')`;
         expect((yield* send("more from Nova", false, fromBot("Nova"))).beside).toBe("");
 
         const first = yield* send("from the person", false);
@@ -369,6 +390,8 @@ describe("BotMind", () => {
         expect(first.beside).toContain("Is on a diet");
         expect(first.beside).not.toContain("Banner");
         expect((yield* send("again", false)).beside).not.toContain("<agent_profile_memory>");
+        yield* send("Nova after a compaction", true, fromBot("Nova"));
+        expect((yield* send("the person after it", false)).beside).toContain("Is on a diet");
 
         expect(yield* prompt.holdsForgotten(thread, session)).toBe(false);
         yield* mind.forget({ profileId, entryId: secret.id });
@@ -378,6 +401,23 @@ describe("BotMind", () => {
         expect(fresh.identity).toContain("Ana");
         expect(fresh.identity).not.toContain("diet");
         expect(yield* prompt.holdsForgotten(thread, next)).toBe(false);
+
+        const moment = yield* keep("The day the bakery opened", "moment");
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            providerThreadUpdatedEvent(
+              "provider:Rex",
+              makeProviderThread(thread.id, session.providerThreadId, at),
+            ),
+          ],
+        });
+        yield* memory.search(
+          { query: "bakery", limit: 5 },
+          { owner: false, profileId, withPerson: true, threadId: thread.id, turnId: "run:1" },
+        );
+        expect(yield* prompt.holdsForgotten(thread, next)).toBe(false);
+        yield* mind.forget({ profileId, entryId: moment.id });
+        expect(yield* prompt.holdsForgotten(thread, next)).toBe(true);
       }),
     ),
   );

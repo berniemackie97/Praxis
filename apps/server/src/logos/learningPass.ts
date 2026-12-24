@@ -30,7 +30,7 @@ import { mindOf } from "./LogosMemoryService.ts";
  * words exist.
  */
 
-/** The wording is tuned on real small models, so rerun those cases before changing it. */
+/** The wording is tuned on real small models. */
 const INSTRUCTIONS = `You keep the private memory of the bot described below. A conversation just ended. Update what the bot carries into future conversations.
 
 Return only JSON: {"changes":[{"op":"add"|"replace"|"retire","id":"existing id for replace or retire","part":"about"|"how"|"open"|"notes","text":"","msg":"m3","quote":"","for":"me"|"team"|"name of one bot or group below","until":"YYYY-MM-DD or empty","today":false,"critical":false,"kinds":[],"who":"","rule":"","private":false}],"broken":[{"id":"","msg":"m4","better":""}],"moment":""}
@@ -217,7 +217,7 @@ const MAY_TEACH: Record<LearnedPart, ReadonlyArray<HeardMessage["speaker"]>> = {
   notes: ["PERSON", "LEAD", "OTHER", "BOT"],
 };
 
-/** These are always private, whatever the model says. */
+/** Limits of these kinds about the person are private, whatever the model says. */
 const PERSONAL_KINDS: ReadonlyArray<string> = ["food", "medicine", "body"];
 
 const isDay = (day: string): boolean =>
@@ -302,18 +302,6 @@ export function learnedFrom(input: LearningInput): ReadonlyArray<LearnedChange> 
 
     const taughtBy = speaker === "LEAD" && part !== "notes" ? message.profileId : undefined;
     const limit = limitOf(suggestion, old?.limit);
-    const isPrivate =
-      suggestion.private ||
-      entry?.sensitivity === "private" ||
-      (part === "about" && limit?.kinds.some((kind) => PERSONAL_KINDS.includes(kind)) === true);
-    // `work` keeps nothing about the person.
-    if (
-      input.learns === "work" &&
-      (part === "about" || isPrivate || (part === "open" && speaker !== "LEAD"))
-    ) {
-      return undefined;
-    }
-
     // Only rules can be for other bots.
     const mayReach =
       speaker === "PERSON"
@@ -324,6 +312,19 @@ export function learnedFrom(input: LearningInput): ReadonlyArray<LearnedChange> 
     const isForMe = target === circle.profileId;
     const audience =
       typeof target !== "string" ? target : isForMe && part === "how" ? old?.audience : undefined;
+
+    const isPrivate =
+      suggestion.private ||
+      entry?.sensitivity === "private" ||
+      ((part === "about" || (isForMe && audience === undefined && limit?.who === "home")) &&
+        limit?.kinds.some((kind) => PERSONAL_KINDS.includes(kind)) === true);
+    // `work` keeps nothing about the person.
+    if (
+      input.learns === "work" &&
+      (part === "about" || isPrivate || (part === "open" && speaker !== "LEAD"))
+    ) {
+      return undefined;
+    }
 
     const mind: MemoryMindTraits = {
       part,

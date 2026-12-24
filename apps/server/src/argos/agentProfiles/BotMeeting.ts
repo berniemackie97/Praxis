@@ -24,7 +24,8 @@ import * as ServerSettings from "../../serverSettings.ts";
 import * as TextGeneration from "../../textGeneration/TextGeneration.ts";
 import * as AgentProfileService from "./AgentProfileService.ts";
 
-const TIMEOUT = "8 seconds";
+/** Small models took 5 to 15 seconds on a busy machine. */
+const TIMEOUT = "15 seconds";
 
 const FALLBACK_NAMES = [
   "Rosie",
