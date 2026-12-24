@@ -291,7 +291,7 @@ describe("BotAskService", () => {
         yield* give("Nova", "Vera", "Pick a syrup", cough);
         const second = yield* openQuestion;
         expect(second.id).not.toBe(first.id);
-        expect(yield* answer(second.id, "No, don't send it")).toContain("do this yourself");
+        expect(yield* answer(second.id, "Don't send it")).toContain("do this yourself");
         expect(yield* give("Nova", "Vera", `approved:${second.id}`)).toContain("yourself");
         expect(
           yield* give("Nova", "Vera", "Something", { does: ["unsure"], who: ["home"] }),
