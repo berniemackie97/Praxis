@@ -485,16 +485,22 @@ const make = Effect.gen(function* () {
           ]) {
             yield* sql`DELETE FROM ${sql(table)} WHERE memory_id IN ${sql.in(ids)}`;
           }
-        }).pipe(
-          sql.withTransaction,
-          // Overwrites the freed pages, so the words do not stay in the file.
-          (deleting) =>
-            Effect.acquireUseRelease(
-              sql`PRAGMA secure_delete = ON`,
-              () => deleting,
-              () => sql`PRAGMA secure_delete = OFF`.pipe(Effect.ignore),
+        });
+
+  // secure_delete is connection-wide. Hold the writer until its previous mode is restored.
+  const deleting = (work: Effect.Effect<void, SqlError.SqlError>) =>
+    sql
+      .withTransaction(
+        Effect.acquireUseRelease(
+          sql<{ secure_delete: number }>`PRAGMA secure_delete`,
+          () => sql`PRAGMA secure_delete = ON`.pipe(Effect.andThen(work)),
+          ([mode]) =>
+            sql`PRAGMA secure_delete = ${sql.literal(mode?.secure_delete === 2 ? "FAST" : String(mode?.secure_delete ?? 1))}`.pipe(
+              Effect.ignore,
             ),
-        );
+        ),
+      )
+      .pipe(at("erase"));
 
   return MemoryStore.of({
     insertProposal: Effect.fn("MemoryStore.insertProposal")(function* (proposal, origin) {
@@ -693,36 +699,41 @@ const make = Effect.gen(function* () {
         .pipe(at("retire"));
     }),
 
-    eraseRetired: Effect.fn("MemoryStore.eraseRetired")(function* (before) {
+    eraseRetired: Effect.fn("MemoryStore.eraseRetired")(function* (before: DateTime.Utc) {
       const rows = yield* sql<{ readonly memory_id: string }>`
         SELECT memory_id FROM logos_memory_records
         WHERE status = 'superseded' AND updated_at < ${iso(before)} LIMIT 500
-      `.pipe(at("erase"));
-      yield* erase(rows.map((row) => row.memory_id)).pipe(at("erase"));
-    }),
+      `;
+      yield* erase(rows.map((row) => row.memory_id));
+    }, deleting),
 
-    eraseRecords: Effect.fn("MemoryStore.eraseRecords")(function* (input) {
-      yield* erase(input.memoryIds, input.at).pipe(at("erase"));
-    }),
+    eraseRecords: Effect.fn("MemoryStore.eraseRecords")(function* (
+      input: Parameters<MemoryStore["Service"]["eraseRecords"]>[0],
+    ) {
+      yield* erase(input.memoryIds, input.at);
+    }, deleting),
 
-    eraseMind: Effect.fn("MemoryStore.eraseMind")(function* ({ profileId, at: forgottenAt }) {
+    eraseMind: Effect.fn("MemoryStore.eraseMind")(function* ({
+      profileId,
+      at: forgottenAt,
+    }: Parameters<MemoryStore["Service"]["eraseMind"]>[0]) {
       yield* sql`
         INSERT INTO logos_memory_forgotten (scope_kind, scope_ref, message_ref, forgotten_at)
         VALUES ('bot', ${profileId}, ${EVERY_MESSAGE}, ${iso(forgottenAt)})
         ON CONFLICT DO UPDATE SET forgotten_at = excluded.forgotten_at
-      `.pipe(at("erase"));
+      `;
       yield* sql`
         DELETE FROM logos_memory_proposals WHERE scope_kind = 'bot' AND scope_ref = ${profileId}
-      `.pipe(at("erase"));
+      `;
       const rows = yield* sql<{ readonly memory_id: string }>`
         SELECT memory_id FROM logos_memory_records
         WHERE scope_kind = 'bot' AND scope_ref = ${profileId}
-      `.pipe(at("erase"));
+      `;
       yield* erase(
         rows.map((row) => row.memory_id),
         forgottenAt,
-      ).pipe(at("erase"));
-    }),
+      );
+    }, deleting),
 
     forgottenMessages: Effect.fn("MemoryStore.forgottenMessages")(function* ({ scope, messages }) {
       if (messages.length === 0) return new Set<string>();

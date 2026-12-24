@@ -595,6 +595,8 @@ describe("AgentProfile bot spawning", () => {
       const parent = yield* service.create({
         ...createInput,
         name: "Parent",
+        learns: "work",
+        learnsFromChats: true,
         spawnPolicy: { canCreateAgents: true, maxChildDepth: 3, maxChildren: 3 },
         runtimeModeCeiling: "auto",
         toolAccess: { tools: ["delegate_task", "t3_thread_read"], skills: ["research"] },
@@ -603,11 +605,13 @@ describe("AgentProfile bot spawning", () => {
       const spawned = yield* service.createChild(
         parent.id,
         callerThreadId,
-        childInput(),
+        childInput({ learns: "everything" }),
         "request-1",
       );
       expect(spawned.child.parentProfileId).toBe(parent.id);
       expect(spawned.child.depth).toBe(1);
+      expect(spawned.child.learns).toBe("work");
+      expect(spawned.child.learnsFromChats).toBe(true);
       expect(spawned.child.createdByThreadId).toBe(callerThreadId);
       expect(spawned.child.createdBy).toMatchObject({
         kind: "agent",

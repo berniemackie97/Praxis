@@ -3,6 +3,7 @@ import {
   type BotTaskDoes,
   CommandId,
   type MemoryLimit,
+  type MemoryRecord,
   NodeId,
   ProviderThreadId,
   RunId,
@@ -77,7 +78,7 @@ const withAsks = <A, E, R>(
         text: string,
         limit: MemoryLimit,
         isPrivate?: boolean,
-      ) => Effect.Effect<unknown>;
+      ) => Effect.Effect<MemoryRecord>;
       readonly openQuestion: Effect.Effect<{
         readonly id: RuntimeRequestId;
         readonly text: string;
@@ -237,6 +238,34 @@ describe("BotAskService", () => {
     ),
   );
 
+  it.effect("an answer counts only for the limit the person was shown", () =>
+    withAsks(({ bots, mind, give, keep, openQuestion, answer }) =>
+      Effect.gen(function* () {
+        const { id: entryId } = yield* keep("Nova", "Mia has a peanut allergy", {
+          kinds: ["food"],
+          who: "home",
+          line: NO_PEANUTS,
+        });
+        const change = (to: { readonly text?: string; readonly line?: string }) =>
+          mind.revise({ profileId: bots.Nova.id, entryId, ...to }).pipe(Effect.orDie);
+
+        yield* give("Nova", "Vera", "Plan dinner", DINNER);
+        const before = yield* openQuestion;
+        yield* change({ text: "Mia has a nut allergy" });
+        yield* answer(before.id, "yes");
+        expect(yield* give("Nova", "Vera", `approved:${before.id}`)).toContain("Not handed over");
+
+        const after = yield* openQuestion;
+        expect(after.text).not.toContain("peanuts");
+        yield* answer(after.id, "No nuts.");
+        yield* change({ line: "No nuts or nut oil." });
+        expect(yield* give("Nova", "Vera", `approved:${after.id}`)).toBe(
+          "Plan dinner\n\nLimits for this task. Keep to every one:\n- No nuts or nut oil.",
+        );
+      }),
+    ),
+  );
+
   it.effect("never hands medicine over by itself, and does what the person decides", () =>
     withAsks(({ give, openQuestion, answer }) =>
       Effect.gen(function* () {
@@ -268,6 +297,7 @@ describe("matchLimits", () => {
     line: "Line.",
     approved: true,
     entryId: "entry" as never,
+    revision: 1,
     owner: { id: "nova" as never, name: "Nova" },
     text: "Text",
     private: isPrivate,

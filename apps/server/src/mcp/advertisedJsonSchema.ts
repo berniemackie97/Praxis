@@ -188,7 +188,9 @@ const compact = (
                 compact(property, !required.has(name) && !keepsNull.has(at), keepsNull, hidden, at),
               ]),
           )
-        : compact(value, false);
+        : key === "items"
+          ? compact(value, false, keepsNull, hidden, path)
+          : compact(value, false);
   }
   if (Array.isArray(result.anyOf)) {
     const distinctBranches = distinct(
@@ -221,13 +223,16 @@ export const advertiseAs = <S extends Schema.Top>(shown: Schema.Top, accepted: S
     ),
   );
 
-/** Paths of the properties whose annotations match, through objects nested directly in objects. */
+/** Paths of the properties whose annotations match, through nested objects and lists of objects. */
 const annotatedPaths = (
   ast: SchemaAST.AST,
   matches: (annotations: Schema.Annotations.Annotations) => boolean,
   path = "",
 ): ReadonlyArray<string> => {
   const encoded = SchemaAST.toEncoded(ast);
+  if (SchemaAST.isArrays(encoded)) {
+    return encoded.rest.flatMap((item) => annotatedPaths(item, matches, path));
+  }
   if (!SchemaAST.isObjects(encoded)) return [];
   return encoded.propertySignatures.flatMap(({ name, type }) => {
     const propertyPath = `${path}/${String(name)}`;
