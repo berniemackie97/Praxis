@@ -8,7 +8,7 @@ import {
 import type {
   EnvironmentId,
   MemoryCorrectInput,
-  MemoryForgetInput,
+  MemoryId,
   MemoryHistoryResult,
   MemoryHit,
   MemoryProposal,
@@ -109,14 +109,15 @@ export function useLogosMemory(environmentId: EnvironmentId | null) {
       );
   };
 
-  const forget = async (input: Omit<MemoryForgetInput, "actor">) => {
+  const forget = async (memoryId: MemoryId) => {
     if (environmentId === null) return false;
     const result = await run(memoryForgetCommand, {
       environmentId,
-      input: { ...input, actor: "owner" },
+      // Older servers require a reason.
+      input: { memoryId, actor: "owner", reason: "Forgotten from the memory inbox." },
     });
     if (result !== undefined) {
-      setHits((current) => current.filter((hit) => hit.record.id !== input.memoryId));
+      setHits((current) => current.filter((hit) => hit.record.id !== memoryId));
       setHistory(null);
     }
     return result !== undefined;

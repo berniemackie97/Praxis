@@ -20,12 +20,9 @@ import {
   MemoryScope,
   MemorySearchInput,
   MemorySearchResult,
-  narrowMemoryScopesForChild,
+  memoryScopeHeld,
   memoryScopeKey,
-  memoryScopeVisible,
-  memoryScopeWritable,
-  resolveMemoryReadScopes,
-  resolveMemoryWriteScopes,
+  resolveMemoryScopes,
 } from "./logosMemory.ts";
 
 const now = DateTime.makeUnsafe("2026-12-20T10:00:00.000Z");
@@ -173,59 +170,25 @@ describe("Logos memory contract", () => {
     expect(Option.getOrThrow(decodeSearch({ query: "x" })).query).toBe("x");
   });
 
-  it("resolves read scopes fail-closed and never widens to a sibling", () => {
-    expect(resolveMemoryReadScopes({ owner: false }).map(memoryScopeKey)).toEqual([
-      "personal:owner",
+  it("holds a bot to its own scope and its project, never personal or another bot's", () => {
+    const own: MemoryScope = { kind: "bot", profileId };
+    const bot = { owner: false, projectId, profileId };
+    expect(resolveMemoryScopes(bot).map(memoryScopeKey)).toEqual([
+      `bot:${profileId}`,
+      `project:${projectId}`,
     ]);
-    expect(
-      resolveMemoryReadScopes({
-        owner: false,
-        projectId,
-        profileId,
-        grantedProfileIds: [parentId],
-      }).map(memoryScopeKey),
-    ).toEqual(["personal:owner", `project:${projectId}`, `bot:${profileId}`, `bot:${parentId}`]);
-
-    const sibling: MemoryScope = { kind: "bot", profileId: parentId };
-    const childScopes = resolveMemoryReadScopes({
-      owner: false,
-      profileId,
-      grantedProfileIds: [],
-    });
-    expect(childScopes.some((scope) => memoryScopeKey(scope) === memoryScopeKey(sibling))).toBe(
-      false,
-    );
-    // The owner sees every scope, including one no thread context names.
-    expect(memoryScopeVisible({ owner: true }, sibling)).toBe(true);
-    expect(memoryScopeVisible({ owner: false, profileId }, sibling)).toBe(false);
-    expect(memoryScopeVisible({ owner: false, profileId }, { kind: "bot", profileId })).toBe(true);
+    expect(memoryScopeHeld(bot, own)).toBe(true);
+    expect(memoryScopeHeld(bot, { kind: "personal" })).toBe(false);
+    expect(memoryScopeHeld(bot, { kind: "bot", profileId: parentId })).toBe(false);
   });
 
-  it("narrows writes for a bot: no granted parent, no other bot", () => {
-    const caller = { owner: false, projectId, profileId, grantedProfileIds: [parentId] };
-    expect(resolveMemoryWriteScopes(caller).map(memoryScopeKey)).toEqual([
+  it("gives a plain thread personal and project memory, and the owner everything", () => {
+    expect(resolveMemoryScopes({ owner: false }).map(memoryScopeKey)).toEqual(["personal:owner"]);
+    expect(resolveMemoryScopes({ owner: false, projectId }).map(memoryScopeKey)).toEqual([
       "personal:owner",
       `project:${projectId}`,
-      `bot:${profileId}`,
     ]);
-    expect(
-      memoryScopeWritable(caller, {
-        kind: "bot",
-        profileId: parentId,
-      }),
-    ).toBe(false);
-    expect(memoryScopeWritable({ owner: true }, { kind: "bot", profileId: parentId })).toBe(true);
-  });
-
-  it("narrows a child's inherited scopes under its parent", () => {
-    const parent: ReadonlyArray<MemoryScope> = [
-      { kind: "personal" },
-      { kind: "project", projectId },
-      { kind: "bot", profileId: parentId },
-      { kind: "bot", profileId: AgentProfileId.make("profile:sibling") },
-    ];
-    expect(
-      narrowMemoryScopesForChild({ parent, childProfileId: profileId }).map(memoryScopeKey),
-    ).toEqual(["personal:owner", `project:${projectId}`, `bot:${profileId}`]);
+    expect(memoryScopeHeld({ owner: false, projectId }, { kind: "bot", profileId })).toBe(false);
+    expect(memoryScopeHeld({ owner: true }, { kind: "bot", profileId: parentId })).toBe(true);
   });
 });

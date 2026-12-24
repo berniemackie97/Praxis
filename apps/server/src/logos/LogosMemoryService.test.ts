@@ -14,6 +14,8 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import LogosMemoryMigration from "../persistence/PraxisMigrations/008_LogosMemory.ts";
+import LogosMemoryAuthorMigration from "../persistence/PraxisMigrations/013_LogosMemoryAuthor.ts";
+import BotMindMigration from "../persistence/PraxisMigrations/014_BotMind.ts";
 import * as LogosMemoryService from "./LogosMemoryService.ts";
 import * as MemoryStore from "./MemoryStore.ts";
 
@@ -49,6 +51,10 @@ const withMigration = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     yield* LogosMemoryMigration;
     yield* LogosMemoryMigration;
+    yield* LogosMemoryAuthorMigration;
+    yield* LogosMemoryAuthorMigration;
+    yield* BotMindMigration;
+    yield* BotMindMigration;
     return yield* effect;
   }).pipe(Effect.provide(serviceLayer));
 
@@ -67,21 +73,25 @@ const proposeAndAccept = (
   });
 
 describe("Logos memory store and service", () => {
-  it.effect("private bot records stay owner-only during recall, search and correction", () =>
+  it.effect("a private memory of a bot is there with the person, never at work or pushed", () =>
     withMigration(
       Effect.gen(function* () {
         const service = yield* LogosMemoryService.LogosMemoryService;
-        const sql = yield* SqlClient.SqlClient;
-        const record = yield* proposeAndAccept(
-          service,
-          proposalInput({ scope: { kind: "bot", profileId: iris } }),
-        );
-        yield* sql`UPDATE logos_memory_records SET sensitivity = 'private' WHERE memory_id = ${record.id}`;
+        const record = yield* service.keep(iris, {
+          text: "The staging of the play was for Frank.",
+          mind: { part: "about" },
+          private: true,
+          evidence: proposalInput().evidence,
+          author: "agent",
+          actor: "test",
+        });
         const bot = callerIn(projectA, iris);
         const search = { query: "staging", limit: 8, scope: record.scope };
         expect((yield* service.search(search, owner)).hits).toHaveLength(1);
+        expect((yield* service.search(search, { ...bot, withPerson: true })).hits).toHaveLength(1);
         expect((yield* service.search(search, bot)).hits).toEqual([]);
-        expect((yield* service.recall({ query: "staging", profileId: iris })).text).toBe("");
+        const recall = { query: "staging", profileId: iris, withPerson: true };
+        expect((yield* service.recall(recall)).text).toBe("");
         expect(
           yield* service
             .correct({ memoryId: record.id, text: "replacement", actor: "bot" }, bot)
@@ -179,30 +189,73 @@ describe("Logos memory store and service", () => {
             .search({ query, limit: 8 }, caller)
             .pipe(Effect.map((r) => r.hits.map((h) => h.record.id)));
 
-        // Personal is always readable; alpha's project memory only in alpha.
-        expect(yield* idsFor(callerIn(projectA, iris), "staging")).toEqual([personal.id]);
+        expect(yield* idsFor(callerIn(projectA), "staging")).toEqual([personal.id]);
+        expect(yield* idsFor(callerIn(projectA, iris), "staging")).toEqual([]);
         expect(yield* idsFor(callerIn(projectA, iris), "deploys")).toEqual([inA.id]);
         expect(yield* idsFor(callerIn(projectB, moss), "deploys")).toEqual([]);
-        // Iris's bot memory is hers; Moss and a sibling bot see nothing.
-        expect(yield* idsFor(callerIn(projectA, iris), "German")).toEqual([irisMemory.id]);
-        expect(yield* idsFor(callerIn(projectA, moss), "German")).toEqual([]);
-        // A granted parent scope is readable, but not writable.
-        const granted: MemoryCaller = {
-          owner: false,
-          projectId: projectA,
+        expect(
+          (yield* service.recall({ query: "staging", projectId: projectA, profileId: iris })).text,
+        ).toBe("");
+        const withPerson = (profileId: AgentProfileId) => ({
+          ...callerIn(projectA, profileId),
+          withPerson: true,
+        });
+        expect(yield* idsFor(withPerson(iris), "German")).toEqual([irisMemory.id]);
+        expect(yield* idsFor(withPerson(moss), "German")).toEqual([]);
+        // It has no part, so it may be about the person and stays out of work for other bots.
+        expect(yield* idsFor(callerIn(projectA, iris), "German")).toEqual([]);
+        for (const scope of [{ kind: "bot", profileId: iris }, { kind: "personal" }] as const) {
+          const refused = yield* service
+            .propose(proposalInput({ scope }), callerIn(projectA, moss))
+            .pipe(Effect.flip);
+          expect(refused.state).toBe("scope-denied");
+        }
+        expect((yield* service.propose(proposalInput(), callerIn(projectA, moss))).scope).toEqual({
+          kind: "bot",
           profileId: moss,
-          grantedProfileIds: [iris],
-        };
-        expect(yield* idsFor(granted, "German")).toEqual([irisMemory.id]);
-        const refused = yield* service
-          .propose(proposalInput({ scope: { kind: "bot", profileId: iris } }), granted)
-          .pipe(Effect.flip);
-        expect(refused.state).toBe("scope-denied");
+        });
         // Reading one record by id is scoped too.
         const denied = yield* service
           .get(irisMemory.id, callerIn(projectA, moss))
           .pipe(Effect.flip);
         expect(denied.state).toBe("scope-denied");
+      }),
+    ),
+  );
+
+  it.effect("a bot corrects what an agent wrote, never what the owner wrote or corrected", () =>
+    withMigration(
+      Effect.gen(function* () {
+        const service = yield* LogosMemoryService.LogosMemoryService;
+        const bot = callerIn(projectA, iris);
+        const scope = { kind: "bot", profileId: iris } as const;
+        const byBot = { text: "Bot text.", actor: "bot:profile:iris" };
+        const rule = yield* service.remember(
+          {
+            kind: "procedural.rule",
+            text: "Never use emojis.",
+            scope,
+            evidence: proposalInput().evidence,
+          },
+          owner,
+        );
+        const refused = yield* service
+          .correct({ memoryId: rule.id, ...byBot }, bot)
+          .pipe(Effect.flip);
+        expect(refused.state).toBe("scope-denied");
+
+        const learned = yield* proposeAndAccept(service, proposalInput({ scope }), bot);
+        expect((yield* service.correct({ memoryId: learned.id, ...byBot }, bot)).text).toBe(
+          "Bot text.",
+        );
+        yield* service.correct(
+          { memoryId: learned.id, text: "Owner text.", actor: "owner" },
+          owner,
+        );
+        const afterOwner = yield* service
+          .correct({ memoryId: learned.id, ...byBot }, bot)
+          .pipe(Effect.flip);
+        expect(afterOwner.state).toBe("scope-denied");
       }),
     ),
   );
@@ -242,27 +295,46 @@ describe("Logos memory store and service", () => {
     ),
   );
 
-  it.effect("forget revokes: recall drops it at once, history and the tombstone stay", () =>
+  it.effect("forget deletes the words everywhere, and the message never teaches again", () =>
     withMigration(
       Effect.gen(function* () {
         const service = yield* LogosMemoryService.LogosMemoryService;
-        const memory = yield* proposeAndAccept(service);
-        yield* service.forget({ memoryId: memory.id, actor: "owner", reason: "Wrong." }, owner);
-        expect((yield* service.search({ query: "staging", limit: 8 }, owner)).hits).toEqual([]);
-        expect((yield* service.recall({ query: "staging" })).memoryIds).toEqual([]);
-        const stored = yield* service.get(memory.id, owner);
-        expect(stored.status).toBe("revoked");
-        expect(stored.revokedReason).toBe("Wrong.");
-        expect((yield* service.history(memory.id, owner)).revisions).toHaveLength(1);
-        const corrected = yield* service
-          .correct({ memoryId: memory.id, text: "New text.", actor: "owner" }, owner)
-          .pipe(Effect.flip);
-        expect(corrected.state).toBe("revoked");
-        // Forgetting twice is the same state, not an error.
-        yield* service.forget(
-          { memoryId: memory.id, actor: "owner", reason: "Wrong again." },
+        const sql = yield* SqlClient.SqlClient;
+        const turn = {
+          threadId,
+          turnId: "run:forget",
+          messages: [
+            {
+              id: "message:life",
+              author: "owner" as const,
+              text: "remember that staging resets at midnight",
+            },
+          ],
+        };
+        const [proposal] = yield* service.proposeFromTurn(turn);
+        const { memory } = yield* service.review(
+          { proposalId: proposal!.id, decision: "accept", actor: "owner" },
           owner,
         );
+        yield* service.correct(
+          { memoryId: memory!.id, text: "Staging resets at noon.", actor: "owner" },
+          owner,
+        );
+        yield* sql`PRAGMA secure_delete = FAST`;
+        yield* service.forget({ memoryId: memory!.id, actor: "owner" }, owner);
+        expect(yield* sql`PRAGMA secure_delete`).toEqual([{ secure_delete: 2 }]);
+
+        expect((yield* service.search({ query: "staging", limit: 8 }, owner)).hits).toEqual([]);
+        expect((yield* Effect.flip(service.get(memory!.id, owner))).state).toBe("not-found");
+        const tables = yield* sql<{ readonly name: string }>`
+          SELECT name FROM sqlite_master WHERE type = 'table'
+        `;
+        for (const { name } of tables) {
+          const rows = yield* sql`SELECT * FROM ${sql(name)}`;
+          expect(JSON.stringify(rows), name).not.toMatch(/staging|midnight|noon/i);
+        }
+        yield* service.forget({ memoryId: memory!.id, actor: "owner" }, owner);
+        expect(yield* service.proposeFromTurn(turn)).toEqual([]);
       }),
     ),
   );
@@ -345,22 +417,26 @@ describe("Logos memory store and service", () => {
           messages: [
             {
               id: "message:1",
-              role: "user" as const,
+              author: "owner" as const,
               text: "remember that staging resets at midnight",
             },
             {
               id: "message:2",
-              role: "assistant" as const,
+              author: "self" as const,
               text: "remember that I am an assistant",
             },
-            { id: "message:3", role: "user" as const, text: "for this project: tests run with vp" },
+            {
+              id: "message:3",
+              author: "owner" as const,
+              text: "for this project: tests run with vp",
+            },
           ],
         };
         const proposed = yield* service.proposeFromTurn(turn);
         expect(proposed).toHaveLength(2);
         expect(proposed.map((proposal) => proposal.source)).toEqual(["extraction", "extraction"]);
         expect(proposed.map((proposal) => proposal.scope)).toEqual([
-          { kind: "personal" },
+          { kind: "bot", profileId: iris },
           { kind: "project", projectId: projectA },
         ]);
         expect(proposed.map((proposal) => proposal.threadId)).toEqual([threadId, threadId]);
@@ -394,7 +470,7 @@ describe("Logos memory store and service", () => {
           messages: [
             {
               id: "message:life",
-              role: "user",
+              author: "owner",
               text: "for this project: the release branch is cut on Fridays",
             },
           ],
@@ -433,15 +509,10 @@ describe("Logos memory store and service", () => {
         expect(second.text).toContain("Thursdays");
         expect(second.text).not.toContain("Fridays");
 
-        // Forgetting is the tombstone: recall is empty, history is not.
-        yield* service.forget(
-          { memoryId: record.id, actor: "owner", reason: "No longer true." },
-          owner,
-        );
+        yield* service.forget({ memoryId: record.id, actor: "owner" }, owner);
         expect((yield* service.recall({ query: "release branch", projectId: projectA })).text).toBe(
           "",
         );
-        expect((yield* service.history(record.id, owner)).revisions).toHaveLength(2);
         expect(bot.profileId).toBe(iris);
       }),
     ),

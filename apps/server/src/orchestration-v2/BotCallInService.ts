@@ -5,7 +5,6 @@ import {
   AgentProfileStoreError,
   type AgentAuthority,
   agentModelPin,
-  type OrchestrationV2ConversationMessage,
   CommandId,
   MessageId,
   NodeId,
@@ -15,6 +14,7 @@ import {
   OWNER_AGENT_SPAWN_POLICY,
   ThreadId,
   agentSpawnRefusal,
+  messageAuthor,
   narrowRuntimeMode,
   stripBotMentions,
 } from "@t3tools/contracts";
@@ -56,19 +56,6 @@ export class BotCallInFailedError extends Schema.TaggedError<BotCallInFailedErro
     return `Could not call bot ${this.profileId} into thread ${this.threadId}.`;
   }
 }
-
-/**
- * Whether the owner wrote the mention. The server stamps `createdBy`; anything relayed, scheduled
- * or written by a guest, and any message that cannot be read, keeps the thread's model pin.
- */
-const isOwnerMention = (message: OrchestrationV2ConversationMessage | undefined): boolean =>
-  message !== undefined &&
-  message.role === "user" &&
-  message.createdBy === "user" &&
-  message.senderThreadId === undefined &&
-  message.linkedSender === undefined &&
-  message.scheduledTaskId === undefined &&
-  message.context?.guest === undefined;
 
 interface BotCallInInput {
   readonly threadId: ThreadId;
@@ -225,7 +212,7 @@ const make = Effect.gen(function* () {
       const parentBinding = thread.agentProfile;
       const modelPin = agentModelPin(parentBinding);
       // The pin limits what an agent may pick. The owner naming a bot picks that bot's own model.
-      const ownerMention = isOwnerMention(message);
+      const ownerMention = message !== undefined && messageAuthor(message) === "owner";
       const authority: AgentAuthority = {
         runtimeMode: thread.runtimeMode,
         spawnPolicy: parentBinding?.spawnPolicy ?? OWNER_AGENT_SPAWN_POLICY,

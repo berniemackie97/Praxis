@@ -17,17 +17,25 @@ import {
   type MemoryReviewResult,
   type MemorySearchInput,
   type MemorySearchResult,
+  type MemoryAuthor,
+  type MemoryEvidence,
   type MemoryId,
-  memoryScopeAllowed,
-  memoryScopeVisible,
-  memoryScopeWritable,
-  resolveMemoryReadScopes,
+  type MemoryMindTraits,
+  type MemoryScope,
+  type MemorySensitivity,
+  type AgentProfileId,
+  isWorkMind,
+  memoryScopeHeld,
+  resolveMemoryScopes,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import type * as Option from "effect/Option";
 import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
+import type * as Scope from "effect/Scope";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import { extractMemoryCandidates, type MemoryExtractionInput } from "./MemoryExtraction.ts";
@@ -39,9 +47,10 @@ import {
 import * as MemoryStore from "./MemoryStore.ts";
 
 /**
- * The one Logos memory authority. Every write is a proposal until a review accepts it; every
- * read is filtered by the caller's resolved scopes on the server, never by a client-supplied
- * filter alone. Recall is best-effort by design: a memory failure must never stop a turn.
+ * The one Logos memory authority. A write is a proposal until a review accepts it, except in a
+ * bot's own mind, where the writer has already checked who said it. Every read is filtered by the
+ * caller's resolved scopes on the server, never by a client-supplied filter alone. Recall is
+ * best-effort: a memory failure never stops a turn.
  */
 
 export interface MemoryWriteContext extends MemoryCaller {
@@ -53,11 +62,37 @@ export interface MemoryRecallInput {
   readonly query: string;
   readonly projectId?: MemoryCaller["projectId"];
   readonly profileId?: MemoryCaller["profileId"];
-  readonly grantedProfileIds?: MemoryCaller["grantedProfileIds"];
   readonly threadId?: ThreadId | undefined;
   readonly turnId?: string | undefined;
   readonly limit?: number | undefined;
+  readonly withPerson?: MemoryCaller["withPerson"];
+  /** Entries the bot already has in its prompt. */
+  readonly known?: ReadonlyArray<string> | undefined;
 }
+
+export interface MindWrite {
+  readonly text: string;
+  readonly mind: MemoryMindTraits;
+  readonly private: boolean;
+  readonly evidence: ReadonlyArray<MemoryEvidence>;
+  readonly author: MemoryAuthor;
+  readonly actor: string;
+}
+
+const MIND_KINDS = {
+  about: "semantic.profile",
+  how: "procedural.rule",
+  open: "semantic.fact",
+  notes: "episodic.summary",
+  moment: MemoryStore.MOMENT_KIND,
+} as const satisfies Record<MemoryMindTraits["part"], MemoryRecord["kind"]>;
+
+const sensitivityOf = (write: Pick<MindWrite, "private">): MemorySensitivity =>
+  write.private ? "private" : "internal";
+
+/** For entries saved before `mind` existed. */
+export const mindOf = (memory: MemoryRecord): MemoryMindTraits =>
+  memory.mind ?? { part: memory.kind === MIND_KINDS.how ? "how" : "notes" };
 
 const failed = (state: MemoryOperationError["state"]): MemoryError => new MemoryError({ state });
 
@@ -72,13 +107,28 @@ const fromStore = <A, R>(
       ),
   });
 
-/** Read authorization for one record: scope containment plus the private-sensitivity ceiling. */
-const readableRecord = (record: MemoryRecord, caller: MemoryCaller): boolean =>
-  memoryScopeVisible(caller, record.scope) && (caller.owner || record.sensitivity !== "private");
+const readableRecord = (
+  record: {
+    readonly scope: MemoryScope;
+    readonly kind: MemoryRecord["kind"];
+    readonly sensitivity?: MemorySensitivity | undefined;
+    readonly mind?: MemoryMindTraits | undefined;
+  },
+  caller: MemoryCaller,
+): boolean => {
+  if (caller.owner) return true;
+  if (!memoryScopeHeld(caller, record.scope)) return false;
+  if (record.scope.kind !== "bot") return record.sensitivity !== "private";
+  return caller.withPerson === true || isWorkMind(record, caller.projectId);
+};
 
+/** An agent may not rewrite the owner's words, a lead's rule, or a limit. */
 const writableRecord = (record: MemoryRecord, caller: MemoryCaller): boolean =>
   caller.owner ||
   (record.sensitivity !== "private" &&
+    record.author === "agent" &&
+    record.mind?.part !== "how" &&
+    record.mind?.limit === undefined &&
     caller.profileId !== undefined &&
     record.scope.kind === "bot" &&
     record.scope.profileId === caller.profileId);
@@ -119,7 +169,10 @@ export class LogosMemoryService extends Context.Service<
       input: MemoryCorrectInput,
       caller: MemoryCaller,
     ) => Effect.Effect<MemoryRecord, MemoryError>;
-    /** Tombstones the record; recall stops returning it immediately and history stays. */
+    /**
+     * Deletes the record, its history and its quotes. Only the ids of the messages behind it are
+     * kept.
+     */
     readonly forget: (
       input: MemoryForgetInput,
       caller: MemoryCaller,
@@ -130,6 +183,55 @@ export class LogosMemoryService extends Context.Service<
     ) => Effect.Effect<MemoryHistoryResult, MemoryError>;
     /** Bounded, scoped recall block for a turn. A failure yields no block, never a failed turn. */
     readonly recall: (input: MemoryRecallInput) => Effect.Effect<MemoryRecallPack>;
+    /**
+     * Oldest first. `moments` keeps only that many of the latest moments. `over` lists retired
+     * entries instead.
+     */
+    readonly minds: (
+      profileIds: ReadonlyArray<AgentProfileId>,
+      options?: {
+        readonly moments?: number | undefined;
+        readonly offset?: number | undefined;
+        readonly over?: boolean;
+      },
+    ) => Effect.Effect<ReadonlyArray<MemoryRecord>, MemoryError>;
+    /** Saves without a review. The caller has checked who said it. */
+    readonly keep: (
+      profileId: AgentProfileId,
+      write: MindWrite,
+    ) => Effect.Effect<MemoryRecord, MemoryError>;
+    /** None when the entry changed or was deleted since it was read. */
+    readonly rewrite: (
+      entry: Pick<MemoryRecord, "id" | "revision">,
+      write: MindWrite,
+    ) => Effect.Effect<Option.Option<MemoryRecord>, MemoryError>;
+    readonly retire: (
+      entry: Pick<MemoryRecord, "id" | "revision" | "scope">,
+    ) => Effect.Effect<boolean, MemoryError>;
+    /** One entry, or everything the bot keeps. */
+    readonly erase: (
+      profileId: AgentProfileId,
+      memoryId?: MemoryId,
+    ) => Effect.Effect<void, MemoryError>;
+    readonly eraseRetired: (before: DateTime.Utc) => Effect.Effect<void, MemoryError>;
+    /** Which of these messages may not teach this bot again. */
+    readonly forgotten: (
+      profileId: AgentProfileId,
+      messages: ReadonlyArray<MemoryStore.ForgettableMessage>,
+    ) => Effect.Effect<ReadonlySet<string>, MemoryError>;
+    readonly existing: (
+      memoryIds: ReadonlyArray<string>,
+    ) => Effect.Effect<ReadonlySet<string>, MemoryError>;
+    readonly shownIn: (
+      memoryIds: ReadonlyArray<string>,
+    ) => Effect.Effect<ReadonlyMap<string, ReadonlyArray<MemoryStore.ShownIn>>, MemoryError>;
+    readonly markShown: (input: {
+      readonly profileId: AgentProfileId;
+      readonly memoryIds: ReadonlyArray<MemoryId>;
+      readonly threadId: ThreadId;
+      readonly turnId: string;
+    }) => Effect.Effect<void, MemoryError>;
+    readonly subscribeChanges: Effect.Effect<PubSub.Subscription<MemoryScope>, never, Scope.Scope>;
     /** Conservative extraction of one settled turn into pending proposals. */
     readonly proposeFromTurn: (
       input: MemoryExtractionInput,
@@ -140,14 +242,15 @@ export class LogosMemoryService extends Context.Service<
 const make = Effect.gen(function* () {
   const store = yield* MemoryStore.MemoryStore;
   const random = yield* SecureRandom.SecureRandom;
+  const changes = yield* PubSub.unbounded<MemoryScope>();
   const newId = Effect.fn("LogosMemory.newId")(function* (prefix: string) {
     return `${prefix}:${yield* random.uuidV4()}`;
   });
 
   const propose: LogosMemoryService["Service"]["propose"] = Effect.fn("LogosMemory.propose")(
     function* (input, caller, source = "agent") {
-      const scope = input.scope ?? { kind: "personal" };
-      if (!memoryScopeWritable(caller, scope)) return yield* failed("scope-denied");
+      const scope = input.scope ?? resolveMemoryScopes(caller)[0];
+      if (!memoryScopeHeld(caller, scope)) return yield* failed("scope-denied");
       if (input.evidence.length === 0) return yield* failed("evidence-required");
       const now = yield* DateTime.now;
       const proposal: MemoryProposal = {
@@ -205,6 +308,7 @@ const make = Effect.gen(function* () {
         confidence: pending.confidence,
         importance: pending.importance,
         revision: 1,
+        author: pending.source === "agent" ? "agent" : "owner",
         extractor: `proposal:${pending.source}`,
         evidence: pending.evidence,
         createdAt: now,
@@ -229,6 +333,7 @@ const make = Effect.gen(function* () {
         }),
       );
       if (accepted._tag === "None") return yield* failed("invalid-request");
+      yield* PubSub.publish(changes, memory.scope);
       const reviewed = yield* fromStore("getProposal", store.getProposal(input.proposalId));
       if (reviewed._tag === "None") return yield* failed("not-found");
       return { proposal: reviewed.value, memory: accepted.value };
@@ -264,20 +369,20 @@ const make = Effect.gen(function* () {
 
   const search: LogosMemoryService["Service"]["search"] = Effect.fn("LogosMemory.search")(
     function* (input, caller) {
-      const resolved = resolveMemoryReadScopes(caller);
-      let scopes = resolved;
-      if (input.scope !== undefined) {
-        if (!memoryScopeAllowed(resolved, input.scope) && !caller.owner) {
-          return yield* failed("scope-denied");
-        }
-        scopes = [input.scope];
+      if (input.scope !== undefined && !memoryScopeHeld(caller, input.scope)) {
+        return yield* failed("scope-denied");
       }
+      const scopes = input.scope === undefined ? resolveMemoryScopes(caller) : [input.scope];
       const candidates = yield* fromStore(
         "searchCandidates",
-        store.searchCandidates(scopes, caller.owner),
+        store.searchCandidates(scopes, input.query),
       );
       const now = yield* DateTime.now;
-      const ranked = rankMemoryCandidates(input.query, candidates, DateTime.formatIso(now));
+      const ranked = rankMemoryCandidates(
+        input.query,
+        candidates.filter((candidate) => readableRecord(candidate, caller)),
+        DateTime.formatIso(now),
+      );
       const limited = ranked.slice(0, input.limit);
       const records = yield* fromStore(
         "getRecord",
@@ -307,13 +412,13 @@ const make = Effect.gen(function* () {
       if (current._tag === "None") return yield* failed("not-found");
       const record = current.value;
       if (!writableRecord(record, caller)) return yield* failed("scope-denied");
-      if (record.status === "revoked") return yield* failed("revoked");
       const now = yield* DateTime.now;
       const corrected = yield* fromStore(
         "correctRecord",
         store.correctRecord({
           memoryId: input.memoryId,
           text: input.text,
+          author: caller.owner ? "owner" : "agent",
           actor: input.actor,
           reason: input.reason,
           evidence: input.evidence ?? record.evidence,
@@ -321,33 +426,151 @@ const make = Effect.gen(function* () {
           expectedRevision: record.revision,
         }),
       );
-      if (corrected._tag === "Some") return corrected.value;
-      const reread = yield* fromStore("getRecord", store.getRecord(input.memoryId));
-      if (reread._tag === "Some" && reread.value.status === "revoked") {
-        return yield* failed("revoked");
+      if (corrected._tag === "Some") {
+        yield* PubSub.publish(changes, corrected.value.scope);
+        return corrected.value;
       }
-      return yield* failed("invalid-request");
+      const reread = yield* fromStore("getRecord", store.getRecord(input.memoryId));
+      return yield* failed(reread._tag === "None" ? "not-found" : "invalid-request");
     },
   );
 
   const forget: LogosMemoryService["Service"]["forget"] = Effect.fn("LogosMemory.forget")(
     function* (input, caller) {
       const current = yield* fromStore("getRecord", store.getRecord(input.memoryId));
-      if (current._tag === "None") return yield* failed("not-found");
+      // Forgetting twice is not an error.
+      if (current._tag === "None") return;
       const record = current.value;
       if (!writableRecord(record, caller)) return yield* failed("scope-denied");
-      if (record.status === "revoked") return;
       const now = yield* DateTime.now;
-      const revoked = yield* fromStore(
-        "revokeRecord",
-        store.revokeRecord({ memoryId: input.memoryId, reason: input.reason, at: now }),
+      yield* fromStore("erase", store.eraseRecords({ memoryIds: [record.id], at: now }));
+      yield* PubSub.publish(changes, record.scope);
+    },
+  );
+
+  const minds: LogosMemoryService["Service"]["minds"] = (profileIds, options) =>
+    fromStore(
+      "minds",
+      store.listMinds({
+        profileIds,
+        status: options?.over ? "superseded" : "active",
+        moments: options?.moments,
+        offset: options?.offset,
+      }),
+    );
+
+  const keep: LogosMemoryService["Service"]["keep"] = Effect.fn("LogosMemory.keep")(
+    function* (profileId, write) {
+      const now = yield* DateTime.now;
+      const memory: MemoryRecord = {
+        id: (yield* newId("memory")) as MemoryId,
+        scope: { kind: "bot", profileId },
+        kind: MIND_KINDS[write.mind.part],
+        text: write.text,
+        status: "active",
+        sensitivity: sensitivityOf(write),
+        confidence: 1,
+        importance: write.mind.limit === undefined ? 0.7 : 1,
+        revision: 1,
+        author: write.author,
+        extractor: write.actor,
+        mind: write.mind,
+        evidence: write.evidence,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const revision = {
+        memoryId: memory.id,
+        revision: 1,
+        text: memory.text,
+        actor: write.actor,
+        evidence: memory.evidence,
+        createdAt: now,
+      };
+      yield* fromStore("insertRecord", store.insertRecord({ memory, revision }));
+      yield* PubSub.publish(changes, memory.scope);
+      return memory;
+    },
+  );
+
+  const rewrite: LogosMemoryService["Service"]["rewrite"] = Effect.fn("LogosMemory.rewrite")(
+    function* (entry, write) {
+      const rewritten = yield* fromStore(
+        "correctRecord",
+        store.correctRecord({
+          memoryId: entry.id,
+          expectedRevision: entry.revision,
+          text: write.text,
+          mind: write.mind,
+          sensitivity: sensitivityOf(write),
+          author: write.author,
+          actor: write.actor,
+          reason: undefined,
+          evidence: write.evidence,
+          at: yield* DateTime.now,
+        }),
       );
-      if (revoked._tag === "None") {
-        // A concurrent forget won; forgetting twice is the same state.
-        const reread = yield* fromStore("getRecord", store.getRecord(input.memoryId));
-        if (reread._tag === "Some" && reread.value.status === "revoked") return;
-        return yield* failed("invalid-request");
-      }
+      if (rewritten._tag === "Some") yield* PubSub.publish(changes, rewritten.value.scope);
+      return rewritten;
+    },
+  );
+
+  const retire: LogosMemoryService["Service"]["retire"] = Effect.fn("LogosMemory.retire")(
+    function* (entry) {
+      const retired = yield* fromStore(
+        "retireRecord",
+        store.retireRecord({
+          memoryId: entry.id,
+          expectedRevision: entry.revision,
+          at: yield* DateTime.now,
+        }),
+      );
+      if (retired) yield* PubSub.publish(changes, entry.scope);
+      return retired;
+    },
+  );
+
+  const erase: LogosMemoryService["Service"]["erase"] = Effect.fn("LogosMemory.erase")(
+    function* (profileId, memoryId) {
+      const at = yield* DateTime.now;
+      yield* fromStore(
+        "erase",
+        memoryId === undefined
+          ? store.eraseMind({ profileId, at })
+          : store.eraseRecords({ memoryIds: [memoryId], at }),
+      );
+      yield* PubSub.publish(changes, { kind: "bot", profileId } as const);
+    },
+  );
+
+  const eraseRetired: LogosMemoryService["Service"]["eraseRetired"] = (before) =>
+    fromStore("erase", store.eraseRetired(before));
+
+  const markShown: LogosMemoryService["Service"]["markShown"] = Effect.fn("LogosMemory.markShown")(
+    function* ({ profileId, ...usage }) {
+      if (usage.memoryIds.length === 0) return;
+      const at = yield* DateTime.now;
+      yield* fromStore("usage", store.recordUsage({ ...usage, at, shown: true }));
+      yield* PubSub.publish(changes, { kind: "bot", profileId } as const);
+    },
+  );
+
+  const forgotten: LogosMemoryService["Service"]["forgotten"] = Effect.fn("LogosMemory.forgotten")(
+    function* (profileId, messages) {
+      const scope = { kind: "bot", profileId } as const;
+      return yield* fromStore("forgotten", store.forgottenMessages({ scope, messages }));
+    },
+  );
+
+  const existing: LogosMemoryService["Service"]["existing"] = Effect.fn("LogosMemory.existing")(
+    function* (memoryIds) {
+      return new Set((yield* fromStore("getRecords", store.getRecords(memoryIds))).keys());
+    },
+  );
+
+  const shownIn: LogosMemoryService["Service"]["shownIn"] = Effect.fn("LogosMemory.shownIn")(
+    function* (memoryIds) {
+      return yield* fromStore("shownIn", store.shownIn(memoryIds));
     },
   );
 
@@ -365,15 +588,24 @@ const make = Effect.gen(function* () {
     function* (input) {
       const query = input.query.trim();
       if (query.length === 0) return { text: "", memoryIds: [], omitted: 0, bytes: 0 };
-      const scopes = resolveMemoryReadScopes({
+      const caller: MemoryCaller = {
         owner: false,
         projectId: input.projectId,
         profileId: input.profileId,
-        grantedProfileIds: input.grantedProfileIds,
-      });
-      const candidates = yield* store
-        .searchCandidates(scopes)
+        withPerson: input.withPerson,
+      };
+      const known = new Set(input.known);
+      const stored = yield* store
+        .searchCandidates(resolveMemoryScopes(caller), query)
         .pipe(Effect.catchTags({ MemoryStoreError: () => Effect.succeed([]) }));
+      // Skips entries that are already in the bot's prompt, and private ones.
+      const candidates = stored.filter(
+        (candidate) =>
+          readableRecord(candidate, caller) &&
+          candidate.sensitivity !== "private" &&
+          !known.has(candidate.id) &&
+          (candidate.scope.kind !== "bot" || candidate.kind !== MIND_KINDS.how),
+      );
       if (candidates.length === 0) return { text: "", memoryIds: [], omitted: 0, bytes: 0 };
       const now = yield* DateTime.now;
       const ranked = rankMemoryCandidates(query, candidates, DateTime.formatIso(now));
@@ -396,8 +628,11 @@ const make = Effect.gen(function* () {
     "LogosMemory.proposeFromTurn",
   )(function* (input) {
     const extracted = extractMemoryCandidates(input);
+    const forgotten = yield* Effect.forEach(extracted, ({ scope, evidence }) =>
+      fromStore("forgottenMessages", store.forgottenMessages({ scope, messages: evidence })),
+    );
     return yield* Effect.forEach(
-      extracted,
+      extracted.filter((_, index) => forgotten[index]?.size === 0),
       (candidate) =>
         propose(
           {
@@ -432,6 +667,17 @@ const make = Effect.gen(function* () {
     forget,
     history,
     recall,
+    minds,
+    keep,
+    rewrite,
+    retire,
+    erase,
+    eraseRetired,
+    forgotten,
+    existing,
+    shownIn,
+    markShown,
+    subscribeChanges: PubSub.subscribe(changes),
     proposeFromTurn,
   });
 });

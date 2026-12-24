@@ -2,13 +2,13 @@ import { describe, expect, it } from "vite-plus/test";
 import { MEMORY_RECALL_MAX_BYTES, MEMORY_RECALL_MAX_ITEMS } from "@t3tools/contracts";
 
 import {
-  memoryTerms,
   memoryUtf8Bytes,
   packMemoryRecall,
   rankMemoryCandidates,
   scoreMemoryCandidate,
   type MemoryRetrievalCandidate,
 } from "./MemoryRetrieval.ts";
+import { memoryTerms } from "./memoryTerms.ts";
 
 const now = "2026-12-20T10:00:00.000Z";
 
@@ -28,7 +28,8 @@ const candidate = (
 
 describe("memory retrieval", () => {
   it("tokenizes unicode text, lowercases, drops stopwords and duplicates", () => {
-    expect(memoryTerms("The Café is OPEN, open! 東京")).toEqual(["café", "open", "東京"]);
+    expect(memoryTerms("The Café is OPEN, open! 東京")).toEqual(["cafe", "open", "東京"]);
+    expect(memoryTerms("花生过敏,不要放花生")).toContain("花生");
     expect(memoryTerms("   ")).toEqual([]);
   });
 

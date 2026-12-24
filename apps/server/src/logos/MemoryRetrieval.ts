@@ -1,9 +1,14 @@
 import {
   MEMORY_RECALL_MAX_BYTES,
   MEMORY_RECALL_MAX_ITEMS,
+  type MemoryKind,
+  type MemoryMindTraits,
   type MemoryScope,
+  type MemorySensitivity,
   memoryScopeTag,
 } from "@t3tools/contracts";
+
+import { memoryTerms, memoryWords } from "./memoryTerms.ts";
 
 /**
  * Deterministic lexical retrieval. Nothing here reads a clock, a random source, or the database:
@@ -14,65 +19,19 @@ import {
 export interface MemoryRetrievalCandidate {
   readonly id: string;
   readonly text: string;
-  readonly kind: string;
+  readonly kind: MemoryKind;
   readonly scope: MemoryScope;
   readonly importance: number;
   /** ISO timestamp of the record's last change. */
   readonly updatedAt: string;
+  readonly sensitivity?: MemorySensitivity | undefined;
+  readonly mind?: MemoryMindTraits | undefined;
 }
 
 export interface MemoryRetrievalHit<Candidate extends MemoryRetrievalCandidate> {
   readonly candidate: Candidate;
   readonly score: number;
   readonly matchedTerms: ReadonlyArray<string>;
-}
-
-const STOPWORDS = new Set([
-  "a",
-  "an",
-  "and",
-  "are",
-  "as",
-  "at",
-  "be",
-  "but",
-  "by",
-  "for",
-  "from",
-  "has",
-  "have",
-  "i",
-  "in",
-  "is",
-  "it",
-  "its",
-  "my",
-  "of",
-  "on",
-  "or",
-  "that",
-  "the",
-  "this",
-  "to",
-  "was",
-  "we",
-  "were",
-  "with",
-  "you",
-  "your",
-]);
-
-/** Maximal runs of Unicode letters or digits, lowercased, duplicates dropped in first-seen order. */
-export function memoryTerms(text: string): ReadonlyArray<string> {
-  const seen = new Set<string>();
-  const terms: Array<string> = [];
-  for (const match of text.toLowerCase().matchAll(/[\p{L}\p{N}]+/gu)) {
-    const term = match[0];
-    if (term.length < 2 || STOPWORDS.has(term) || seen.has(term)) continue;
-    seen.add(term);
-    terms.push(term);
-  }
-  return terms;
 }
 
 const DAY_MS = 86_400_000;
@@ -103,8 +62,7 @@ function score(
   candidate: MemoryRetrievalCandidate,
   now: string,
 ) {
-  const text = candidate.text.toLowerCase();
-  const words = text.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const words = [...memoryWords(candidate.text)];
   const tokens = new Set(words);
   const matchedTerms: Array<string> = [];
   let score = 0;
@@ -121,7 +79,7 @@ function score(
   }
   // A phrase made only of stopwords matches nothing: recall needs a real term.
   if (matchedTerms.length === 0) return { score: 0, matchedTerms: [] };
-  if (phrase.length >= 3 && text.includes(phrase)) score += 2;
+  if (phrase.length >= 3 && candidate.text.toLowerCase().includes(phrase)) score += 2;
   score += candidate.importance;
   score += 0.5 * recencyFactor(candidate.updatedAt, now);
   return { score, matchedTerms };
