@@ -50,7 +50,7 @@ export default Effect.gen(function* () {
       attempts INTEGER NOT NULL DEFAULT 0,
       lease_until TEXT,
       learned_to TEXT NOT NULL,
-      context_from TEXT NOT NULL DEFAULT '',
+      context_from TEXT NOT NULL,
       waiting INTEGER NOT NULL DEFAULT 0
     )
   `;
