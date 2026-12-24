@@ -166,6 +166,7 @@ export interface CarriedMind {
 
 export interface HeldLimit extends MemoryLimit {
   readonly entryId: MemoryId;
+  readonly revision: number;
   readonly owner: { readonly id: AgentProfileId; readonly name: string };
   readonly text: string;
   readonly private: boolean;
@@ -404,8 +405,10 @@ export class BotMind extends Context.Service<
       profileId: AgentProfileId,
       changes: ReadonlyArray<LearnedChange>,
     ) => Effect.Effect<void, BotMindError>;
-    /** An entry another bot taught becomes the person's. */
-    readonly revise: (input: BotMindReviseInput) => Effect.Effect<BotMindEntry, BotMindError>;
+    /** An entry another bot taught becomes the person's. Any other `revision` counts as gone. */
+    readonly revise: (
+      input: BotMindReviseInput & { readonly revision?: number },
+    ) => Effect.Effect<BotMindEntry, BotMindError>;
     readonly forget: (input: BotMindForgetInput) => Effect.Effect<void, BotMindError>;
     readonly forgetAll: (input: BotMindForgetAllInput) => Effect.Effect<void, BotMindError>;
   }
@@ -672,6 +675,7 @@ const make = Effect.gen(function* () {
         const limit: HeldLimit = {
           ...mind.limit,
           entryId: record.id,
+          revision: record.revision,
           owner: { id, name: names.get(id) ?? "" },
           text: record.text,
           private: record.sensitivity === "private",
@@ -796,8 +800,17 @@ const make = Effect.gen(function* () {
         thread.withPerson || thread.limitsMatched === true
           ? []
           : unmatchedLimits(own, thread.projectId, today);
+      const mayFollow = (record: MemoryRecord) =>
+        thread.withPerson || record.sensitivity !== "private";
+      const rules = rulesOf(
+        own.filter(mayFollow),
+        fromLeads.filter(mayFollow),
+        around,
+        thread.projectId,
+        today,
+      );
       return {
-        rules: [...limits, ...rulesOf(own, fromLeads, around, thread.projectId, today)],
+        rules: [...limits, ...rules],
         ...activeMind(own, thread, today),
         over: retired
           .filter((record) => thread.withPerson || isWorkMind(record, thread.projectId))
@@ -873,11 +886,17 @@ const make = Effect.gen(function* () {
 
     revise: Effect.fn("BotMind.revise")(function* (input) {
       const { around, record } = yield* mustHold(input);
+      if (input.revision !== undefined && input.revision !== record.revision) {
+        return yield* new BotMindError({ reason: "not-found" });
+      }
       const { taughtBy: _taughtBy, broken: _broken, limit, ...mind } = mindOf(record);
-      const line = input.line === undefined ? limit?.line : (input.line ?? undefined);
+      const text = input.text === undefined ? record.text : oneLine(input.text);
+      // The old line was worded from the old text.
+      const kept = sameWords(text, record.text) ? limit?.line : undefined;
+      const line = input.line === undefined ? kept : (input.line ?? undefined);
       const revised = yield* memory
         .rewrite(record, {
-          text: input.text === undefined ? record.text : oneLine(input.text),
+          text,
           mind: {
             ...mind,
             ...(input.text === undefined ? {} : { fixed: true }),
@@ -889,7 +908,7 @@ const make = Effect.gen(function* () {
                     who: limit.who,
                     ...(line === undefined ? {} : { line: oneLine(line) }),
                     approved:
-                      input.line === undefined ? limit.approved === true : line !== undefined,
+                      line !== undefined && (input.line !== undefined || limit.approved === true),
                   },
                 }),
           },

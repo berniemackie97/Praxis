@@ -208,8 +208,7 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
     ),
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
     agentProfileId: Schema.optional(AgentProfileId).annotate({
-      description:
-        "A bot from `bot_list` to run the new thread, within your mode, tools and spawn budget.",
+      description: "As in `delegate_task`.",
     }),
     ...OrchestratorMcpHandoverFields,
     notifyOnCompletion: Schema.optional(
