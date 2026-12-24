@@ -30,11 +30,11 @@ import {
   BOT_MEETING_SLOW_MS,
   botMeeting,
   type BotMeetingDraft,
+  type BotMeetingProblem,
   isBotMeetingChanged,
   meetBot,
   newBotMeeting,
 } from "@t3tools/client-runtime/state/bot-meeting";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -462,7 +462,7 @@ export function BotCreateForm(props: {
   const [picking, setPicking] = useState<"look" | "model" | null>(null);
   const [progress, setProgress] = useState<"idle" | "busy" | "slow">("idle");
   const busy = progress !== "idle";
-  const [problem, setProblem] = useState<"name" | { readonly message: string } | null>(null);
+  const [problem, setProblem] = useState<BotMeetingProblem | null>(null);
   const edit = (patch: Partial<BotMeetingDraft>) => {
     setDraft((latest) => ({ ...latest, ...patch }));
     setProblem(null);
@@ -496,7 +496,7 @@ export function BotCreateForm(props: {
     const result = await meetBot(
       registry,
       { meet: agentProfileAtoms.meet, openScratch: projectEnvironment.openScratch },
-      { environmentId, meeting, opensChat: true },
+      { environmentId, meeting, opensChat: true, resolve: m },
     );
     clearTimeout(slow);
     if (!("problem" in result)) {
@@ -504,17 +504,8 @@ export function BotCreateForm(props: {
       return;
     }
     setProgress("idle");
-    if (result.problem.reason === "name-taken") {
-      setMore(true);
-      setProblem("name");
-      return;
-    }
-    setProblem({
-      message:
-        result.problem.reason === "no-chat"
-          ? gt`Couldn’t open the chat. Try again.`
-          : (thrownErrorMessage(result.problem.error, m) ?? gt`Couldn’t create the bot.`),
-    });
+    setProblem(result.problem);
+    if (result.problem === "name") setMore(true);
   };
 
   if (picking === "look") {
@@ -652,7 +643,7 @@ export function BotCreateForm(props: {
               <Failure message={gt`You already have a bot with this name.`} />
             ) : null}
           </Field>
-          <Field label={gt`Look`}>
+          <Field label={gt({ context: "what the bot looks like" })`Look`}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={gt`Choose a look`}

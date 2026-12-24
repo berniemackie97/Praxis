@@ -1,6 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import {
   BOT_STARTERS,
@@ -13,6 +12,7 @@ import {
   BOT_MEETING_SLOW_MS,
   botMeeting,
   type BotMeetingDraft,
+  type BotMeetingProblem,
   isBotMeetingChanged,
   meetBot,
   newBotMeeting,
@@ -126,7 +126,7 @@ function CreateBotDialog({
   const [customizing, setCustomizing] = useState(false);
   const [progress, setProgress] = useState<"idle" | "busy" | "slow">("idle");
   const busy = progress !== "idle";
-  const [problem, setProblem] = useState<"name" | { readonly message: string } | null>(null);
+  const [problem, setProblem] = useState<BotMeetingProblem | null>(null);
   const edit = (patch: Partial<BotMeetingDraft>) => {
     setDraft({ ...draft, ...patch });
     setProblem(null);
@@ -151,30 +151,18 @@ function CreateBotDialog({
     setProblem(null);
     setProgress("busy");
     const slow = setTimeout(() => setProgress("slow"), BOT_MEETING_SLOW_MS);
-    const stop = (reason: typeof problem) => {
-      clearTimeout(slow);
-      setProgress("idle");
-      setProblem(reason);
-    };
     const result = await meetBot(
       registry,
       { meet: agentProfileAtoms.meet, openScratch: projectEnvironment.openScratch },
-      { environmentId, meeting, opensChat: legacy === undefined },
+      { environmentId, meeting, opensChat: legacy === undefined, resolve: m },
     );
-    if ("problem" in result) {
-      const { problem } = result;
-      if (problem.reason === "name-taken") {
-        setMore(true);
-        return stop("name");
-      }
-      return stop({
-        message:
-          problem.reason === "no-chat"
-            ? gt`Couldn’t open the chat. Try again.`
-            : (thrownErrorMessage(problem.error, m) ?? gt`Could not create the bot.`),
-      });
-    }
     clearTimeout(slow);
+    if ("problem" in result) {
+      setProgress("idle");
+      setProblem(result.problem);
+      if (result.problem === "name") setMore(true);
+      return;
+    }
     close();
     const { bot, chatProjectId } = result;
     if (legacy) {
@@ -280,7 +268,7 @@ function CreateBotDialog({
                       </div>
                       <div className="grid min-w-0 gap-1.5">
                         <Label htmlFor="new-bot-look">
-                          <T>Look</T>
+                          <T context="what the bot looks like">Look</T>
                         </Label>
                         <Button
                           id="new-bot-look"
