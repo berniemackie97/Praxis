@@ -9,6 +9,7 @@ import {
   OrchestrationV2RunStatus,
   OrchestratorMcpClientRequestId,
   OrchestratorMcpFailure,
+  OrchestratorMcpHandoverFields,
 } from "@t3tools/contracts";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -18,6 +19,7 @@ import { Tool, Toolkit } from "effect/ai";
 import * as ServerSecretStore from "../../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../../config.ts";
 import * as DocumentText from "../../../provider/DocumentText.ts";
+import * as BotAskService from "../../../orchestration-v2/BotAskService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
@@ -51,13 +53,19 @@ const AttachmentDiscardTool = Tool.make("t3_attachment_discard", {
 }).annotate(Tool.Destructive, true);
 const AttachmentSendTool = Tool.make("t3_thread_send_attachments", {
   ...shared,
-  dependencies: [...shared.dependencies, DocumentText.DocumentText, Digest.Digest],
+  dependencies: [
+    ...shared.dependencies,
+    DocumentText.DocumentText,
+    Digest.Digest,
+    BotAskService.BotAskService,
+  ],
   description:
     "Send attachments to a thread within your mode limits. Retry with the same `clientRequestId`. Success confirms Praxis accepted it.",
   parameters: Schema.Struct({
     threadId: Schema.optional(ThreadId),
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
     message: Schema.optional(Schema.String.check(Schema.isMaxLength(120000))),
+    ...OrchestratorMcpHandoverFields,
     attachments: Schema.Array(McpAttachmentInput).check(
       Schema.isMinLength(1),
       Schema.isMaxLength(8),

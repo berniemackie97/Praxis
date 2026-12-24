@@ -33,6 +33,7 @@ import * as ThreadImportService from "../../../orchestration-v2/ThreadImportServ
 import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
 import { resolveTarget } from "../../../pullRequest/pullRequestTarget.ts";
+import * as BotAskService from "../../../orchestration-v2/BotAskService.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
 import * as Project from "../../../project/ProjectService.ts";
@@ -662,6 +663,23 @@ const launchesThread = McpToolAccess.startsThreads(
         });
       }
       const launchedFrom = McpInvocationContext.callerThread(scope);
+      const botAsks = yield* BotAskService.BotAskService;
+      const handover =
+        caller === undefined || replaying || !input.message?.trim()
+          ? undefined
+          : yield* botAsks
+              .handOver({
+                caller,
+                to: { profileId: input.agentProfileId ?? callerProfile?.profileId },
+                task: input.message,
+                does: input.does,
+                who: input.who,
+              })
+              .pipe(
+                Effect.mapError(
+                  ({ message }) => new OrchestratorMcpFailure({ code: "invalid_request", message }),
+                ),
+              );
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
         threadId,
@@ -687,7 +705,7 @@ const launchesThread = McpToolAccess.startsThreads(
                 ...(caller === undefined && scope.client?.senderThread !== undefined
                   ? { linkedSender: scope.client.senderThread }
                   : {}),
-                text: input.message ?? "",
+                text: handover?.task ?? input.message ?? "",
                 attachments,
                 ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
               },
@@ -748,6 +766,7 @@ const launchesThread = McpToolAccess.startsThreads(
         }),
       );
       const thread = result.projection.thread;
+      yield* handover?.sentTo(thread.id) ?? Effect.void;
       const run = result.projection.runs.find((run) => run.userMessageId === messageId);
       // A retry leaves the thread's group to the user. One that raced the first call only
       // shows as resumed.

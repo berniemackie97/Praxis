@@ -53,6 +53,11 @@ import * as ProjectCloneTracker from "../src/project/ProjectCloneTracker.ts";
 import * as ProjectEnrichmentService from "../src/project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../src/project/ProjectFaviconResolver.ts";
 import * as ProjectService from "../src/project/ProjectService.ts";
+import * as BotAskService from "../src/orchestration-v2/BotAskService.ts";
+import * as BotMind from "../src/logos/BotMind.ts";
+import * as BotMindStore from "../src/logos/BotMindStore.ts";
+import * as LogosMemoryService from "../src/logos/LogosMemoryService.ts";
+import * as MemoryStore from "../src/logos/MemoryStore.ts";
 import * as AgentProfileService from "../src/argos/agentProfiles/AgentProfileService.ts";
 import * as AgentProfileStore from "../src/argos/agentProfiles/AgentProfileStore.ts";
 import * as ProjectSetupScriptRunner from "../src/project/ProjectSetupScriptRunner.ts";
@@ -169,9 +174,15 @@ const layerLaunch = ThreadLaunch.layer.pipe(Layer.provideMerge(layerProjectOrche
  * environment's own SQLite database, settings, secrets, orchestration, and peer-link layers.
  * Tests that customize a service can provide their override before providing this layer.
  */
-export const layerMcpToolkitSupport = ScheduledTaskService.layer.pipe(
-  Layer.provideMerge(layerLaunch),
-);
+export const layerMcpToolkitSupport = Layer.merge(
+  ScheduledTaskService.layer,
+  BotAskService.layer.pipe(
+    Layer.provide(BotMind.layer),
+    Layer.provide(BotMindStore.layer),
+    Layer.provide(LogosMemoryService.layer),
+    Layer.provide(MemoryStore.layer),
+  ),
+).pipe(Layer.provideMerge(layerLaunch));
 
 const defaultEnvironmentDescriptor: ExecutionEnvironmentDescriptor = {
   environmentId: EnvironmentId.make("env-local"),

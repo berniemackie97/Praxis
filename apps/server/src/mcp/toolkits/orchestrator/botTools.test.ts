@@ -34,6 +34,7 @@ import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
 import { seedProject } from "../../../../testkit/seedProject.ts";
 import * as AgentProfileService from "../../../argos/agentProfiles/AgentProfileService.ts";
 import { CodexProviderCapabilities } from "../../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import * as BotAskService from "../../../orchestration-v2/BotAskService.ts";
 import * as ProviderAdapterRegistry from "../../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistryMock from "../../../provider/testUtils/providerRegistryMock.ts";
@@ -825,6 +826,16 @@ describe("bot tools", () => {
       ),
     );
 
+    // The real service cannot look up the stand-in chat above.
+    const layerNoLimits = Layer.effect(
+      BotAskService.BotAskService,
+      Effect.map(BotAskService.BotAskService, (real) => ({
+        ...real,
+        handOver: ({ task }: BotAskService.HandOverInput) =>
+          Effect.succeed({ task, sentTo: () => Effect.void }),
+      })),
+    );
+
     return Effect.gen(function* () {
       const service = yield* Mcp.OrchestratorMcpService;
       const profiles = yield* AgentProfileService.AgentProfileService;
@@ -988,7 +999,11 @@ describe("bot tools", () => {
       expect(dispatched).toHaveLength(3);
     }).pipe(
       Effect.provide(
-        Mcp.layer.pipe(Layer.provide(layerThreads), Layer.provideMerge(layerCoreWithProvider)),
+        Mcp.layer.pipe(
+          Layer.provide(layerNoLimits),
+          Layer.provide(layerThreads),
+          Layer.provideMerge(layerCoreWithProvider),
+        ),
       ),
     );
   });

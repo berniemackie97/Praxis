@@ -74,7 +74,16 @@ export const EMPTY_THREAD_CAPABILITIES: ThreadCapabilities = {
   automations: false,
 };
 
-export function deriveThreadCapabilities(kind: ProjectKind | undefined | null): ThreadCapabilities {
+/** A bot's memory belongs to the bot, not the project, so every project kind grants it. */
+export function deriveThreadCapabilities(
+  kind: ProjectKind | undefined | null,
+  thread?: { readonly agentProfile?: unknown },
+): ThreadCapabilities {
+  const capabilities = projectCapabilities(kind);
+  return thread?.agentProfile == null ? capabilities : { ...capabilities, memory: true };
+}
+
+function projectCapabilities(kind: ProjectKind | undefined | null): ThreadCapabilities {
   switch (resolveProjectKind(kind)) {
     case "repository":
       return {

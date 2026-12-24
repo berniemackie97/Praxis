@@ -22,6 +22,7 @@ import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.t
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "../project/ThreadWorkspaceService.ts";
 import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
+import * as BotAskService from "./BotAskService.ts";
 import * as BotCallInService from "./BotCallInService.ts";
 import * as CheckpointCaptureService from "./CheckpointCaptureService.ts";
 import * as CheckpointService from "./CheckpointService.ts";
@@ -401,6 +402,10 @@ const layerBotCallInProvided = BotCallInService.layer.pipe(
     Layer.merge(layerThreadManagementProvided, Layer.merge(layerEventSink, IdAllocator.layer)),
   ),
 );
+const layerBotAskProvided = BotAskService.layer.pipe(
+  Layer.provide(Layer.merge(layerThreadManagementProvided, layerBotMind)),
+  Layer.provide(ProjectionStore.layer),
+);
 const layerEffectExecutorProvided = EffectWorker.layerExecutor.pipe(
   Layer.provide(
     Layer.mergeAll(
@@ -412,6 +417,7 @@ const layerEffectExecutorProvided = EffectWorker.layerExecutor.pipe(
       layerRuntimeRequestServiceProvided,
       layerThreadTitleRegenerationProvided,
       layerThreadManagementProvided,
+      layerBotAskProvided,
       layerBotCallInProvided,
       layerProjectionMaintenanceProvided,
     ),
@@ -466,6 +472,7 @@ export const layerCore = Layer.mergeAll(
   layerMcpAppRequestsProvided,
   layerMcpSignInProvided,
   layerThreadManagementProvided,
+  layerBotAskProvided,
   layerEffectWorkerProvided,
   layerProviderSessionManagerProvided,
   layerProviderAuthServiceProvided,

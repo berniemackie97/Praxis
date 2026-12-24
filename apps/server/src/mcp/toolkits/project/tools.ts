@@ -18,6 +18,7 @@ import {
   ProjectUpdatePayload,
   ProjectId,
   OrchestratorMcpClientRequestId,
+  OrchestratorMcpHandoverFields,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
   OrchestratorMcpModelSelection,
@@ -34,6 +35,7 @@ import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
 import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
+import * as BotAskService from "../../../orchestration-v2/BotAskService.ts";
 import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -209,6 +211,7 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
       description:
         "A bot from `bot_list` to run the new thread, within your mode, tools and spawn budget.",
     }),
+    ...OrchestratorMcpHandoverFields,
     notifyOnCompletion: Schema.optional(
       Schema.Boolean.annotate({
         description:
@@ -234,6 +237,7 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
   }),
   dependencies: [
     ...shared.dependencies,
+    BotAskService.BotAskService,
     ThreadLaunchService.ThreadLaunchService,
     ManagedProjectFolders.ManagedProjectFolders,
     GitVcsDriver.GitVcsDriver,

@@ -143,9 +143,11 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
 }): ThreadCapabilitiesService["Service"] {
   const { projects, getThreadShell, path } = deps;
 
-  const forProject: ThreadCapabilitiesService["Service"]["forProject"] = Effect.fn(
-    "ThreadCapabilitiesService.forProject",
-  )(function* (projectId, options) {
+  const resolveContext = Effect.fn("ThreadCapabilitiesService.resolveContext")(function* (
+    projectId: ProjectId,
+    options: ThreadCapabilityContextOptions | undefined,
+    thread?: OrchestrationV2ThreadShell,
+  ) {
     const project = yield* projects
       .get(projectId, { includeDeleted: true })
       .pipe(Effect.orElseSucceed(() => Option.none<ProjectStore.ProjectRow>()));
@@ -165,11 +167,14 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
     }
     const kind = resolveProjectKind(project.value.kind);
     const capabilities = narrowThreadCapabilities(
-      deriveThreadCapabilities(kind),
+      deriveThreadCapabilities(kind, thread),
       effectiveOptionsFor(project.value, options),
     );
     return { kind, capabilities };
   });
+
+  const forProject: ThreadCapabilitiesService["Service"]["forProject"] = (projectId, options) =>
+    resolveContext(projectId, options);
 
   const forThread: ThreadCapabilitiesService["Service"]["forThread"] = Effect.fn(
     "ThreadCapabilitiesService.forThread",
@@ -182,10 +187,11 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
         detail: `Workspace context for thread '${threadId}' could not be verified.`,
       });
     }
-    return yield* forProject(thread.projectId, {
-      ...options,
-      runtimeMode: options?.runtimeMode ?? thread.runtimeMode,
-    }).pipe(
+    return yield* resolveContext(
+      thread.projectId,
+      { ...options, runtimeMode: options?.runtimeMode ?? thread.runtimeMode },
+      thread,
+    ).pipe(
       Effect.mapError(
         (error) =>
           new ThreadCapabilityDeniedError({
@@ -366,7 +372,7 @@ export function makeThreadCapabilitiesService<E = never>(deps: {
                 readOnly: true,
               })
             : narrowThreadCapabilities(
-                deriveThreadCapabilities(resolveProjectKind(row.kind)),
+                deriveThreadCapabilities(resolveProjectKind(row.kind), shell),
                 effectiveOptionsFor(row, {
                   ...options,
                   runtimeMode: options?.runtimeMode ?? shell.runtimeMode,

@@ -49,6 +49,7 @@ import {
 } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 import { CloudManagedEndpointRuntime } from "../cloud/ManagedEndpointRuntime.ts";
+import { askInShort } from "../orchestration-v2/botQuestions.ts";
 import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
 import { GUEST_FAILURE } from "../orchestration-v2/GuestShareDecider.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
@@ -242,15 +243,30 @@ const threadOf = (event: OrchestrationV2DomainEvent): OrchestrationV2AppThread |
   }
 };
 
-/** A guest sees that a file changed, never the text of the change, whatever its status. */
-const withoutFileText = (item: OrchestrationV2TurnItem): OrchestrationV2TurnItem => {
+/**
+ * A guest sees that a file changed but never its text, and that a bot asked the owner something but
+ * never what, because the question can contain private limits.
+ */
+const itemForGuest = (item: OrchestrationV2TurnItem): OrchestrationV2TurnItem => {
+  if (item.type === "user_input_request" && item.ask !== undefined) {
+    const { ask, questionAnswer: _answer, ...shown } = item;
+    const [first] = item.questions;
+    return {
+      ...shown,
+      questions:
+        first === undefined
+          ? []
+          : [{ id: first.id, header: "", question: askInShort(ask), options: [] }],
+    };
+  }
   if (item.type !== "file_change") return item;
   const { diffStr: _diff, oldStr: _old, newStr: _new, ...shown } = item;
   return shown;
 };
-const rowWithoutFileText = <Row extends { readonly item: OrchestrationV2TurnItem }>(
-  row: Row,
-): Row => ({ ...row, item: withoutFileText(row.item) });
+const rowForGuest = <Row extends { readonly item: OrchestrationV2TurnItem }>(row: Row): Row => ({
+  ...row,
+  item: itemForGuest(row.item),
+});
 
 /** A guest talks to a bot without reading the owner's configuration of it. */
 const withoutAgentProfile = <Payload extends object>(payload: Payload): Payload => ({
@@ -259,7 +275,7 @@ const withoutAgentProfile = <Payload extends object>(payload: Payload): Payload 
 });
 const eventForGuest = (event: OrchestrationV2DomainEvent): OrchestrationV2DomainEvent => {
   if (event.type === "turn-item.updated") {
-    return { ...event, payload: withoutFileText(event.payload) };
+    return { ...event, payload: itemForGuest(event.payload) };
   }
   // Checked by key, so an event type added later cannot leak it. A spread loses the pairing of
   // type and payload, which the cast restores: only an optional key changed.
@@ -671,8 +687,8 @@ const make = Effect.gen(function* () {
       projection: projectThreadProjectionForWire({
         ...snapshot.projection,
         thread: withoutAgentProfile(snapshot.projection.thread),
-        turnItems: snapshot.projection.turnItems.map(withoutFileText),
-        visibleTurnItems: snapshot.projection.visibleTurnItems.map(rowWithoutFileText),
+        turnItems: snapshot.projection.turnItems.map(itemForGuest),
+        visibleTurnItems: snapshot.projection.visibleTurnItems.map(rowForGuest),
       }),
       pruneOffWindowMessages,
     });
@@ -803,7 +819,7 @@ const make = Effect.gen(function* () {
   const item = Effect.fn("GuestShareService.item")(function* (session: string, itemId: string) {
     const { item } = yield* threadItem(session, itemId);
     if (isToolOutputExpired(item)) return yield* unavailable;
-    const detail = projectTurnItemForDetail(withoutFileText(item));
+    const detail = projectTurnItemForDetail(itemForGuest(item));
     observe?.("guestDetail", [detail]);
     return { item: detail };
   });
@@ -822,7 +838,7 @@ const make = Effect.gen(function* () {
       page.items.map((row) => row.item),
     );
     observe?.("guestHistory", page.items);
-    const stripped = { ...page, items: page.items.map(rowWithoutFileText) };
+    const stripped = { ...page, items: page.items.map(rowForGuest) };
     return options?.compactItemBodies === true ? compactHistoryPageForWire(stripped) : stripped;
   });
 

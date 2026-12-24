@@ -1265,7 +1265,7 @@ it.effect("gives outside clients an upload URL on the origin their request reach
         McpHttpServer.layerAttachmentToolkit,
       ).pipe(
         Layer.provide(ServerSettings.layerTest()),
-        Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
+        Layer.provide(McpToolkitSupport.makeMcpTestBaseLayer({ name: "mcp-upload" })),
         Layer.provide(layerSessionRegistry),
         // Signs in the way an OAuth client such as a hosted ChatGPT app does.
         Layer.provide(

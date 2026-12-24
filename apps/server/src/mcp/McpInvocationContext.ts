@@ -253,10 +253,24 @@ export const hiddenWithoutMemory = (): boolean => {
   return scope === undefined || (scope.thread !== undefined && scope.memoryEnabled === true);
 };
 
-/** Mechanisms whose targets and results are filtered instead of the mechanism itself. */
-const PROFILE_EXEMPT_TOOLS: ReadonlySet<string> = new Set(["tool_search", "tool_call"]);
+export const hiddenFromNonBots = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope === undefined || (scope.thread !== undefined && scope.capabilities.has("bot"));
+};
 
-/** Whether the allow-list permits a tool; the proxy mechanisms themselves always pass. */
+/**
+ * An allow-list never hides these. The proxies filter their targets themselves, `remember_rule`
+ * only saves the person's own words for this bot, and `ask_setting` only asks the person.
+ */
+const PROFILE_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
+  "tool_search",
+  "tool_call",
+  "remember_rule",
+  "ask_setting",
+]);
+
+/** Whether the allow-list permits a tool; the exempt tools always pass. */
 export const profileAllowsTool = (
   access: AgentProfileToolAccess | undefined,
   tool: string,

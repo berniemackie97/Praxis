@@ -136,6 +136,9 @@ import {
   delegatedTaskRuns,
   runOutcome,
 } from "../orchestration-v2/RestartBackgroundNote.ts";
+import * as BotAskService from "../orchestration-v2/BotAskService.ts";
+import { hasAddedLimits } from "../logos/handover.ts";
+import { approvedRequestIn, askInShort } from "../orchestration-v2/botQuestions.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { placeholderThreadTitle } from "../orchestration-v2/placeholderThreadTitle.ts";
 import { firstLineTitle } from "./firstLineTitle.ts";
@@ -1323,6 +1326,7 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
         .filter((line): line is string => line !== undefined)
         .join("\n");
     case "user_input_request": {
+      if (item.ask !== undefined) return askInShort(item.ask);
       if (item.questionAnswer === undefined) return jsonText(item.questions);
       const attachmentsByQuestionId = Object.fromEntries(
         Object.entries(item.questionAnswer.attachmentsByQuestionId).flatMap(
@@ -1646,6 +1650,7 @@ const make = Effect.gen(function* () {
     return selection;
   });
   const secretRequests = yield* SecretRequests.SecretRequests;
+  const botAsks = yield* BotAskService.BotAskService;
 
   const requireCapability = (scope: McpInvocationScope) =>
     scope.capabilities.has("orchestration")
@@ -1823,6 +1828,11 @@ const make = Effect.gen(function* () {
       `Agent ${parent.thread.id} may not start another agent.`,
     );
   });
+
+  const handOver = (input: BotAskService.HandOverInput) =>
+    botAsks
+      .handOver(input)
+      .pipe(Effect.mapError((error) => failure("invalid_request", error.message)));
 
   /** A profile's model fills an omitted target; an explicit target wins over a preference. */
   const targetForProfile = (
@@ -3550,6 +3560,15 @@ const make = Effect.gen(function* () {
         operation: "delegate-task",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
+      const handover = isRetryOfAcceptedDelegation
+        ? undefined
+        : yield* handOver({
+            caller: parent.thread,
+            to: { profileId: childAgentProfile?.profileId },
+            task: input.task,
+            does: input.does,
+            who: input.who,
+          });
       const target = yield* resolveTargetRechecking({
         parent,
         target: targetForProfile(input.target, childAgentProfile),
@@ -3666,7 +3685,7 @@ const make = Effect.gen(function* () {
               parentThreadId: scope.thread.threadId,
               parentRunId: parentRun.id,
               parentNodeId,
-              task: taskPrompt(input),
+              task: taskPrompt({ ...input, task: handover?.task ?? input.task }),
               ...(title === undefined ? {} : { title }),
               modelSelection: target.modelSelection,
               runtimeMode,
@@ -3701,6 +3720,7 @@ const make = Effect.gen(function* () {
           }
           const taskId = taskEvent.event.payload.id;
           const childThreadId = taskEvent.event.payload.childThreadId;
+          if (childThreadId !== null) yield* handover?.sentTo(childThreadId) ?? Effect.void;
           const childRunEvent = result.storedEvents.find(
             (stored) =>
               stored.event.type === "run.created" && stored.event.threadId === childThreadId,
@@ -3994,6 +4014,16 @@ const make = Effect.gen(function* () {
                 committedThread === null
                   ? yield* childProfileForSpawn(parent, request.agentProfileId)
                   : (yield* loadThreadRecords(threadId, [])).thread.agentProfile;
+              const handover =
+                committedThread !== null || request.prompt === undefined
+                  ? undefined
+                  : yield* handOver({
+                      caller: parent.thread,
+                      to: { profileId: childAgentProfile?.profileId },
+                      task: request.prompt,
+                      does: request.does,
+                      who: request.who,
+                    });
               const target = yield* resolveTargetRechecking({
                 parent,
                 target:
@@ -4035,7 +4065,7 @@ const make = Effect.gen(function* () {
                         requestKey: key,
                         index,
                       }),
-                      text: request.prompt,
+                      text: handover?.task ?? request.prompt,
                       attachments: [],
                     };
               const created = yield* threadManagement
@@ -4071,6 +4101,7 @@ const make = Effect.gen(function* () {
                     ),
                   ),
                 );
+              yield* handover?.sentTo(threadId) ?? Effect.void;
               // A receipt can appear after target resolution; use the committed thread's selection.
               const resolvedModelSelection = (yield* threadManagement
                 .getThreadRecords(threadId, [])
@@ -4478,14 +4509,21 @@ const make = Effect.gen(function* () {
         requestKey: key,
         operation: "thread-send",
       });
+      const commandId = stableCommandId({ scope, requestKey: key, operation: "thread-send" });
+      const handover =
+        parent === undefined || (yield* threadManagement.hasReceipt(commandId))
+          ? undefined
+          : yield* handOver({
+              caller: parent.thread,
+              to: { profileId: target.thread.agentProfile?.profileId, threadId: input.threadId },
+              task: input.message,
+              does: input.does,
+              who: input.who,
+            });
       const result = yield* threadManagement
         .sendToThread({
           projectId: target.thread.projectId,
-          commandId: stableCommandId({
-            scope,
-            requestKey: key,
-            operation: "thread-send",
-          }),
+          commandId,
           threadId: input.threadId,
           ...(parent === undefined ? {} : { senderThreadId: parent.thread.id }),
           // A linked environment's agent has no thread here; the link names it.
@@ -4493,7 +4531,7 @@ const make = Effect.gen(function* () {
             ? { linkedSender: scope.client.senderThread }
             : {}),
           messageId,
-          text: input.message,
+          text: handover?.task ?? input.message,
           attachments: [],
           mode,
           ...(input.freshContext ? { freshContext: true } : {}),
@@ -4514,6 +4552,7 @@ const make = Effect.gen(function* () {
                   ),
           ),
         );
+      yield* handover?.sentTo(input.threadId) ?? Effect.void;
       // The key alone names the send, so a replay under it would drop a different message unseen.
       // Compare with what the first send stored, not the message a user may since have edited;
       // with its events pruned, the replay stands.
@@ -4523,7 +4562,14 @@ const make = Effect.gen(function* () {
       if (
         result.dispatch.replayed === true &&
         sent?.type === "message.updated" &&
-        sent.payload.text !== input.message
+        sent.payload.text !== input.message &&
+        // A bot handover can expand an approval token or append the person's limits.
+        !(
+          parent?.thread.agentProfile !== undefined &&
+          target.thread.agentProfile !== undefined &&
+          (approvedRequestIn(input.message) !== undefined ||
+            hasAddedLimits(input.message, sent.payload.text))
+        )
       ) {
         return yield* failure(
           "invalid_request",
@@ -4767,5 +4813,6 @@ export const layer: Layer.Layer<
   | SecretRequests.SecretRequests
   | ServerSettings.ServerSettingsService
   | AgentProfileService.AgentProfileService
+  | BotAskService.BotAskService
   | RemoteDelegation.RemoteDelegation
 > = Layer.effect(OrchestratorMcpService, make);

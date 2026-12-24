@@ -2771,6 +2771,14 @@ export function summarizeT3ToolCalls(
       label = done ? resolve(msg`Corrected a memory`) : resolve(msg`Correcting a memory`);
       break;
     }
+    case "remember-rule": {
+      label = done ? resolve(msg`Remembered a rule`) : resolve(msg`Remembering a rule`);
+      break;
+    }
+    case "ask-setting": {
+      label = done ? resolve(msg`Asked about a setting`) : resolve(msg`Asking about a setting`);
+      break;
+    }
   }
   return { label, failedCount };
 }

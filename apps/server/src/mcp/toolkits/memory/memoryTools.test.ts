@@ -11,6 +11,8 @@ import * as Schema from "effect/Schema";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
+import * as BotMind from "../../../logos/BotMind.ts";
+import * as BotMindStore from "../../../logos/BotMindStore.ts";
 import * as LogosMemoryService from "../../../logos/LogosMemoryService.ts";
 import * as MemoryStore from "../../../logos/MemoryStore.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -61,7 +63,11 @@ const layerThreadShells = Layer.effect(
 );
 
 // One memory stack for both the handlers and the seed, over the test database.
-const layerMemory = LogosMemoryService.layer.pipe(Layer.provide(MemoryStore.layer));
+const layerMemory = BotMind.layer.pipe(
+  Layer.provide(BotMindStore.layer),
+  Layer.provideMerge(LogosMemoryService.layer),
+  Layer.provide(MemoryStore.layer),
+);
 
 const layerRegistration = McpHttpServer.toolkitRegistration(
   MemoryToolkit,

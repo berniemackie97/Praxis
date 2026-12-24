@@ -17,6 +17,7 @@ import {
   BotTier,
   AgentProfileBrief,
 } from "./agentProfile.ts";
+import { BotTaskDoes } from "./botAsk.ts";
 import {
   BOT_PART_ART_MAX_CHARS,
   BotPart,
@@ -214,8 +215,24 @@ export const OrchestratorMcpTerminalDelegatedTaskStatus = Schema.Literals([
 export type OrchestratorMcpTerminalDelegatedTaskStatus =
   typeof OrchestratorMcpTerminalDelegatedTaskStatus.Type;
 
+const TaskDoes = Schema.Array(BotTaskDoes);
+const TaskWho = Schema.Array(Schema.String.check(Schema.isMaxLength(120)));
+
+export const OrchestratorMcpHandoverFields = {
+  does: Schema.optional(TaskDoes).annotate({ description: "Bots: as in `delegate_task`." }),
+  who: Schema.optional(TaskWho).annotate({ description: "Bots: as in `delegate_task`." }),
+};
+
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
+  does: Schema.optional(TaskDoes).annotate({
+    description:
+      "Bots: required. What the task itself does, every one that fits. food: choose, buy, cook or recommend it, or where people will eat. medicine: choose, buy or advise on medicine, supplements, treatment. body: exercise, travel, anything physical. data: delete, move or overwrite records. money: spend it. public: publish or send outside. Writing or designing about a subject is not doing it: a restaurant poster is `none`.",
+  }),
+  who: Schema.optional(TaskWho).annotate({
+    description:
+      "Bots: required. Every one it is for: `home` (your person, their family and guests), the name of someone you must respect a limit for, `other`, or `unsure`.",
+  }),
   // Some providers send the whole target object as JSON text.
   target: Schema.optional(
     Schema.Union([OrchestratorMcpTarget, Schema.fromJsonString(OrchestratorMcpTarget)]),
@@ -387,6 +404,7 @@ export const OrchestratorMcpCreateThreadRequest = Schema.Struct({
   runtimeMode: Schema.optional(OrchestratorMcpRuntimeMode),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
   agentProfileId: Schema.optional(AgentProfileId),
+  ...OrchestratorMcpHandoverFields,
 });
 export type OrchestratorMcpCreateThreadRequest = typeof OrchestratorMcpCreateThreadRequest.Type;
 
@@ -875,6 +893,7 @@ export const OrchestratorMcpThreadSendInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,
   threadId: ThreadId,
   message: OrchestratorMcpPrompt,
+  ...OrchestratorMcpHandoverFields,
   mode: Schema.optional(Schema.Literals(["auto", "queue", "steer", "restart"])),
   freshContext: Schema.optional(
     Schema.Boolean.annotate({

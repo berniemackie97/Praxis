@@ -139,6 +139,8 @@ import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import { MemoryToolkit } from "./toolkits/memory/tools.ts";
 import * as MemoryHandlers from "./toolkits/memory/handlers.ts";
+import * as BotMind from "../logos/BotMind.ts";
+import * as BotMindStore from "../logos/BotMindStore.ts";
 import * as LogosMemoryService from "../logos/LogosMemoryService.ts";
 import * as MemoryStore from "../logos/MemoryStore.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
@@ -1755,7 +1757,14 @@ export const layerOrchestratorToolkit = servedToolkitRegistration(
 
 export const layerThreadToolkit = servedToolkitRegistration(ThreadToolkit, ThreadHandlers.layer);
 const layerMemoryToolkit = servedToolkitRegistration(MemoryToolkit, MemoryHandlers.layer).pipe(
-  Layer.provide(LogosMemoryService.layer.pipe(Layer.provide(MemoryStore.layer))),
+  Layer.provide(
+    BotMind.layer.pipe(
+      Layer.provide(ProjectionStore.layer),
+      Layer.provide(BotMindStore.layer),
+      Layer.provideMerge(LogosMemoryService.layer),
+      Layer.provide(MemoryStore.layer),
+    ),
+  ),
 );
 const layerWorkflowToolkit = servedToolkitRegistration(WorkflowToolkit, WorkflowHandlers.layer);
 

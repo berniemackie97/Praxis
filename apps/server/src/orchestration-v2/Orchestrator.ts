@@ -39,7 +39,7 @@ import {
   isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
   MessageId,
-  type NodeId,
+  NodeId,
   type ModelSelection,
   OrchestrationV2Command,
   type OrchestrationV2InternalCommand,
@@ -87,6 +87,7 @@ import {
   narrowRuntimeMode,
   resolveProviderInstanceEnabled,
   resolveProjectProviderInstanceEnabled,
+  type BotHandoverAsk,
   type ProviderSessionId,
   type ProviderThreadId,
   type ProviderDriverKind,
@@ -279,11 +280,30 @@ import { canShareGroup, newGroupFor } from "./threadGroups.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
+import { handoverReply } from "./botQuestions.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 
 const isMessageQuestionAnswer = Schema.is(
   Schema.Union([TrimmedNonEmptyString, Schema.NonEmptyArray(TrimmedNonEmptyString)]),
 );
+
+/** The bot gets the decision as a server notice, not as the person's words. */
+function wordFromServer(
+  ask: BotHandoverAsk,
+  command: Extract<OrchestrationV2Command, { readonly type: "runtime-request.respond" }>,
+) {
+  const { text, summary } = handoverReply(ask, command.requestId, command.answers ?? {});
+  return {
+    text,
+    createdBy: "agent" as const,
+    creationSource: "server" as const,
+    notification: {
+      source: { kind: "system" as const },
+      outcome: "updated" as const,
+      summary,
+    },
+  };
+}
 
 function formatQuestionReplyText(
   question: {
@@ -870,6 +890,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "delegated_task.completion-delivery.dispose":
     case "thread.created.record":
       return command.parentThreadId;
+    case "bot_question.ask":
     case "secret_request.record":
     case "link_request.record":
     case "feedback_request.record":
@@ -13195,6 +13216,100 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  /** The turn goes on while the question is open. */
+  const dispatchBotQuestionAsk = Effect.fn("orchestrationV2.dispatch.botQuestionAsk")(function* (
+    command: Extract<OrchestrationV2InternalCommand, { readonly type: "bot_question.ask" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const { threadId, requestId } = command;
+    const projection = yield* projectionStore
+      .getThreadRecords(threadId, ["runs", "attempts", "providerTurns"], {
+        runIds: [command.runId],
+      })
+      .pipe(mapDispatchError(command));
+    const run = projection.runs.find((candidate) => candidate.id === command.runId);
+    if (run === undefined) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Run ${command.runId} was not found.`,
+      });
+    }
+    const now = yield* DateTime.now;
+    const nodeId = NodeId.make(`node:${requestId}`);
+    const providerTurnId = providerTurnForRun(projection, run)?.id ?? null;
+    const about = {
+      threadId,
+      runId: run.id,
+      nodeId,
+      providerInstanceId: run.providerInstanceId,
+      occurredAt: now,
+    };
+    const emitEvent = emit(events, command);
+    yield* emitEvent({
+      ...about,
+      type: "node.updated",
+      payload: {
+        id: nodeId,
+        threadId,
+        runId: run.id,
+        parentNodeId: command.nodeId,
+        rootNodeId: command.nodeId,
+        kind: "user_input_request",
+        status: "waiting",
+        countsForRun: false,
+        providerThreadId: run.providerThreadId,
+        providerTurnId,
+        nativeItemRef: null,
+        runtimeRequestId: requestId,
+        checkpointScopeId: null,
+        startedAt: now,
+        completedAt: null,
+      },
+    });
+    yield* emitEvent({
+      ...about,
+      type: "runtime-request.updated",
+      payload: {
+        id: requestId,
+        nodeId,
+        providerTurnId,
+        nativeRequestRef: null,
+        kind: "user_input",
+        status: "pending",
+        responseCapability: { type: "message" },
+        createdAt: now,
+        resolvedAt: null,
+        userOnly: true,
+      },
+    });
+    yield* emitEvent({
+      ...about,
+      type: "turn-item.updated",
+      payload: {
+        id: TurnItemId.make(`turn-item:${requestId}`),
+        threadId,
+        runId: run.id,
+        nodeId,
+        providerThreadId: run.providerThreadId,
+        providerTurnId,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: yield* nextTurnItemOrdinal(projection),
+        status: "waiting",
+        title: null,
+        startedAt: now,
+        completedAt: null,
+        updatedAt: now,
+        type: "user_input_request",
+        requestId,
+        questions: command.questions,
+        responseMode: "message",
+        ask: command.ask,
+      },
+    });
+  });
+
   const dispatchSecretRequestRecord = Effect.fn("orchestrationV2.dispatch.secretRequestRecord")(
     function* (
       command: Extract<OrchestrationV2InternalCommand, { readonly type: "secret_request.record" }>,
@@ -13790,6 +13905,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: "Feedback requires a live approval that supports it and a decline decision.",
         });
       }
+      const botAsk = context.item?.type === "user_input_request" ? context.item.ask : undefined;
+      if (
+        botAsk !== undefined &&
+        command.answers !== undefined &&
+        (command.createdBy !== "user" || command.answeredBy !== undefined)
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Only the person can answer this. Tell them it waits for them in this thread.",
+        });
+      }
       const providerSessionId =
         runtimeRequest.responseCapability.type === "live"
           ? runtimeRequest.responseCapability.providerSessionId
@@ -14130,6 +14257,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       if (runtimeRequest.responseCapability.type === "message") {
         if (resolvedNodeStatus === "cancelled") return;
+        if (botAsk !== undefined) {
+          yield* Ref.update(effects, (existing) => [
+            ...existing,
+            {
+              id: `effect:${command.commandId}:bot-question.settle`,
+              commandId: command.commandId,
+              threadId: command.threadId,
+              request: { type: "bot-question.settle", requestId: command.requestId },
+            } satisfies PendingOrchestrationEffectV2,
+          ]);
+          // Nothing waits for this answer. The bot reads it with its next message.
+          if (botAsk.type === "allow") return;
+        }
         let dispatchMode: Extract<
           OrchestrationV2Command,
           { type: "message.dispatch" }
@@ -14157,6 +14297,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               ),
             );
           if (
+            // A notice waits for the current turn to end.
+            botAsk === undefined &&
             Option.isSome(activeSession) &&
             activeSession.value.providerSession.capabilities.turns.supportsActiveSteering
           ) {
@@ -14174,6 +14316,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           // A person's answer keeps their client so it counts like a typed reply.
           creationSource:
             command.createdBy === "user" ? (command.creationSource ?? "server") : "server",
+          ...(botAsk === undefined ? {} : wordFromServer(botAsk, command)),
           ...(answerModel === undefined ? {} : { modelSelection: answerModel }),
           dispatchMode,
         };
@@ -19545,6 +19688,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "thread.created.record":
         yield* dispatchCreatedThreadRecord(command, events);
+        break;
+      case "bot_question.ask":
+        yield* dispatchBotQuestionAsk(command, events);
         break;
       case "secret_request.record":
         yield* dispatchSecretRequestRecord(command, events);

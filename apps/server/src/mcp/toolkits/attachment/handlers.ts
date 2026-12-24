@@ -9,6 +9,8 @@ import * as PendingUploadOwners from "../../../assets/PendingUploadOwners.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as Upload from "../../../assets/AttachmentUpload.ts";
 import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
+import * as BotAskService from "../../../orchestration-v2/BotAskService.ts";
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import {
@@ -140,6 +142,28 @@ export const layer = McpToolAccess.toLayer(
               projection.thread.id,
               input,
             );
+            const botAsks = yield* BotAskService.BotAskService;
+            const threads = yield* ThreadManagementService.ThreadManagementService;
+            const handover =
+              caller === undefined || (yield* threads.hasReceipt(commandId))
+                ? undefined
+                : yield* botAsks
+                    .handOver({
+                      caller,
+                      to: {
+                        profileId: projection.thread.agentProfile?.profileId,
+                        threadId: projection.thread.id,
+                      },
+                      task: input.message ?? "",
+                      does: input.does,
+                      who: input.who,
+                    })
+                    .pipe(
+                      Effect.mapError(
+                        ({ message }) =>
+                          new OrchestratorMcpFailure({ code: "invalid_request", message }),
+                      ),
+                    );
             const result = yield* sendToThread({
               retryable: input.clientRequestId !== undefined,
               projectId: projection.thread.projectId,
@@ -151,7 +175,7 @@ export const layer = McpToolAccess.toLayer(
               ...(caller === undefined && scope.client?.senderThread !== undefined
                 ? { linkedSender: scope.client.senderThread }
                 : {}),
-              text: input.message ?? "",
+              text: handover?.task ?? input.message ?? "",
               attachments,
               mode: "auto",
               createdBy: "agent",
@@ -176,6 +200,7 @@ export const layer = McpToolAccess.toLayer(
                 }
               }),
             );
+            yield* handover?.sentTo(projection.thread.id) ?? Effect.void;
             return {
               threadId: projection.thread.id,
               messageId,

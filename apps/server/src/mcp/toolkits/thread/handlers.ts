@@ -30,6 +30,7 @@ import {
 import { providerOptionDescriptors, refuseAgentModePick } from "../../delegatedTaskModes.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import { askInShort } from "../../../orchestration-v2/botQuestions.ts";
 import type * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
@@ -150,6 +151,11 @@ const readQuestion = Effect.fn("mcp.readQuestion")(function* (input: {
         request.status === "resolved"
           ? "The user-input request was already answered."
           : `The user-input request is no longer pending (${request.status}).`,
+    });
+  if (item.ask !== undefined)
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message: askInShort(item.ask),
     });
   return { ...context, request, item };
 });
