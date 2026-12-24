@@ -110,6 +110,7 @@ const fromStore = <A, R>(
 const readableRecord = (
   record: {
     readonly scope: MemoryScope;
+    readonly kind: MemoryRecord["kind"];
     readonly sensitivity?: MemorySensitivity | undefined;
     readonly mind?: MemoryMindTraits | undefined;
   },

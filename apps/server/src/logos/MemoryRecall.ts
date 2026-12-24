@@ -11,8 +11,8 @@ export interface MemoryRecallRequest {
   readonly projectId?: ProjectId | undefined;
   readonly profileId?: AgentProfileId | undefined;
   readonly threadId?: ThreadId | undefined;
-  readonly withPerson?: boolean | undefined;
   readonly turnId?: string | undefined;
+  readonly withPerson?: boolean | undefined;
 }
 
 const EMPTY_MEMORY_RECALL: MemoryRecallPack = {
