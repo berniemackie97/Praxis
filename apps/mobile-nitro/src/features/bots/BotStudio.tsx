@@ -494,9 +494,14 @@ export function BotCreateForm(props: {
   const theme = useTheme();
   const stage = useRef<BotStageHandle>(null);
   const briefInput = useRef<TextInputRef>(null);
-  const [openBrief] = useState(() => (input: TextInputRef | null) => {
-    briefInput.current = input;
-    focusInput(input);
+  const [openBrief] = useState(() => {
+    let focused = false;
+    return (input: TextInputRef | null) => {
+      briefInput.current = input;
+      // The field also comes back after a failed try, when the error needs the attention.
+      if (!focused) focusInput(input);
+      focused = true;
+    };
   });
   const allowed = useCanCreateBot(environmentId);
   const profiles = agentProfileSummariesOf(useAtomValue(agentProfileAtoms.profiles(environmentId)));
