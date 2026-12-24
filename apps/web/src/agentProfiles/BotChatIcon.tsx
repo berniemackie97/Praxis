@@ -1,7 +1,14 @@
+import { plainBotChatProfile } from "@t3tools/client-runtime/state/bot-chats";
 import type { AgentProfileId, AgentProfileSummary, EnvironmentId } from "@t3tools/contracts";
 
 import { BotAvatar } from "./BotAvatar";
+import { useBotsEnabled } from "./botPreferences";
 import { useAgentProfilesList } from "./useAgentProfilesList";
+
+export function usePlainBotChatProfile(...chat: Parameters<typeof plainBotChatProfile>) {
+  const [enabled] = useBotsEnabled();
+  return enabled ? plainBotChatProfile(...chat) : null;
+}
 
 export function useBotSummary(
   environmentId: EnvironmentId,

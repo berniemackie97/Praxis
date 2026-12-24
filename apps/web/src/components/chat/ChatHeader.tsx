@@ -129,9 +129,10 @@ export const ChatHeader = memo(function ChatHeader({
     !threadCapabilities.terminal;
   const iconFallbacks = useProjectIconFallbacks(activeProject, projectGroupingSettings);
   const [botsEnabled] = useBotsEnabled();
-  const directDraft = botsEnabled && !isServerThread && isBotChatThreadId(activeThreadId);
+  const canHaveBot = botsEnabled && !isServerThread;
+  const directDraft = canHaveBot && isBotChatThreadId(activeThreadId);
   const draftProfile = useComposerDraftStore((store) => {
-    if (!directDraft) return null;
+    if (!canHaveBot) return null;
     const id = store.getDraftIdByRef(scopeThreadRef(activeThreadEnvironmentId, activeThreadId));
     return id ? store.getComposerDraft(id)?.agentProfileId : null;
   });
@@ -140,7 +141,7 @@ export const ChatHeader = memo(function ChatHeader({
   const botProfiles = useAgentProfilesList(
     bot == null && !draftProfile ? null : activeThreadEnvironmentId,
   );
-  const draftBot = directDraft ? botProfiles.find((p) => p.id === draftProfile) : undefined;
+  const draftBot = botProfiles.find((p) => p.id === draftProfile);
   const activeThreadTitle = directDraft ? (draftBot?.name ?? gt`Direct chat`) : threadTitle;
   const botChildCount =
     bot == null
@@ -484,7 +485,7 @@ export const ChatHeader = memo(function ChatHeader({
                 className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100"
               />
             </SharedTooltipTrigger>
-          ) : draftBot !== undefined ? null : (
+          ) : directDraft && draftBot !== undefined ? null : (
             <SharedTooltipTrigger
               render={
                 <h2

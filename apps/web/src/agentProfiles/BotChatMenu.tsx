@@ -42,8 +42,9 @@ export interface BotChatControls {
     "environmentId"
   > | null;
   readonly workspace: {
-    readonly toggleFiles: () => void;
-    readonly toggleTerminal: () => void;
+    /** Null when this chat has no such tool. */
+    readonly toggleFiles: (() => void) | null;
+    readonly toggleTerminal: (() => void) | null;
     readonly toggleDetails: () => void;
     readonly openKnowledge: () => void;
   } | null;
@@ -150,16 +151,18 @@ export function BotChatMenu(props: {
                           Icon: BookOpenTextIcon,
                           open: controls.workspace.openKnowledge,
                         },
-                      ].map(({ label, Icon, open }) => (
-                        <PopoverClose
-                          key={label}
-                          render={<Button size="sm" variant="outline" />}
-                          onClick={open}
-                        >
-                          <Icon />
-                          {label}
-                        </PopoverClose>
-                      ))}
+                      ].map(({ label, Icon, open }) =>
+                        open === null ? null : (
+                          <PopoverClose
+                            key={label}
+                            render={<Button size="sm" variant="outline" />}
+                            onClick={open}
+                          >
+                            <Icon />
+                            {label}
+                          </PopoverClose>
+                        ),
+                      )}
                     </div>
                   )}
                   {profile && <BotChatModels threadRef={props.threadRef} profile={profile} />}

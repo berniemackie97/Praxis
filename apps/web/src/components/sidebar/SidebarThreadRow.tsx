@@ -1,7 +1,6 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { plainBotChatProfile } from "@t3tools/client-runtime/state/bot-chats";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
@@ -146,7 +145,7 @@ import {
   type SnoozePreset,
 } from "../Sidebar.snooze";
 import { useQuietThreadShell } from "../../state/entities";
-import { BotChatIcon } from "../../agentProfiles/BotChatIcon";
+import { BotChatIcon, usePlainBotChatProfile } from "../../agentProfiles/BotChatIcon";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
@@ -324,19 +323,20 @@ export function SidebarProviderStack(props: {
 }
 
 function ThreadPlaceIcon({
-  thread,
+  environmentId,
+  bot,
   project,
   projectIconFallbacks,
   className,
 }: {
-  thread: SidebarThreadSummary;
-  project: EnvironmentProject | null;
+  environmentId: EnvironmentId;
+  bot: ReturnType<typeof usePlainBotChatProfile>;
+  project: ProjectFaviconProject | null;
   projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   className: string;
 }) {
-  const bot = plainBotChatProfile(thread, project);
   if (bot !== null)
-    return <BotChatIcon environmentId={thread.environmentId} bot={bot} className={className} />;
+    return <BotChatIcon environmentId={environmentId} bot={bot} className={className} />;
   return project ? (
     <ProjectFavicon
       project={project}
@@ -348,6 +348,7 @@ function ThreadPlaceIcon({
 
 function SidebarThreadTooltip({
   thread,
+  bot,
   project,
   projectIconFallbacks,
   projectDisplayName,
@@ -363,7 +364,8 @@ function SidebarThreadTooltip({
   terminalProcessCount,
 }: {
   thread: SidebarThreadSummary;
-  project: EnvironmentProject | null;
+  bot: ReturnType<typeof usePlainBotChatProfile>;
+  project: ProjectFaviconProject | null;
   projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   projectDisplayName: string | null;
   environmentLabel: string | null;
@@ -408,7 +410,8 @@ function SidebarThreadTooltip({
         {projectDisplayName ? (
           <div className="flex min-w-0 items-center gap-2">
             <ThreadPlaceIcon
-              thread={thread}
+              environmentId={thread.environmentId}
+              bot={bot}
               project={project}
               projectIconFallbacks={projectIconFallbacks}
               className="size-3 shrink-0"
@@ -1094,8 +1097,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       releaseLease?.();
     };
   };
-  const projectDisplayName =
-    plainBotChatProfile(thread, props.project)?.name ?? props.projectDisplayName;
+  const bot = usePlainBotChatProfile(thread, props.project);
+  const projectDisplayName = bot?.name ?? props.projectDisplayName;
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
   const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
@@ -1187,6 +1190,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const detailsTooltip = (
     <SidebarThreadTooltip
       thread={checkoutThread}
+      bot={bot}
       project={props.project}
       projectIconFallbacks={projectIconFallbacks}
       projectDisplayName={projectDisplayName}
@@ -1586,7 +1590,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // a fresh element would re-render each one whenever the row does.
   const projectFavicon = props.project ? (
     <ThreadPlaceIcon
-      thread={thread}
+      environmentId={thread.environmentId}
+      bot={bot}
       project={props.project}
       projectIconFallbacks={projectIconFallbacks}
       className={cn(
@@ -2017,7 +2022,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 )}
               >
                 <ThreadPlaceIcon
-                  thread={thread}
+                  environmentId={thread.environmentId}
+                  bot={bot}
                   project={props.project}
                   projectIconFallbacks={projectIconFallbacks}
                   className="size-4"
@@ -2418,8 +2424,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
   const thread =
     useQuietThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ??
     props.thread;
-  const projectDisplayName =
-    plainBotChatProfile(thread, props.project)?.name ?? props.projectDisplayName;
+  const bot = usePlainBotChatProfile(thread, props.project);
+  const projectDisplayName = bot?.name ?? props.projectDisplayName;
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
     statusLabel: null,
@@ -2501,6 +2507,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
         card={
           <SidebarThreadTooltip
             thread={checkoutThread}
+            bot={bot}
             project={props.project}
             projectIconFallbacks={projectIconFallbacks}
             projectDisplayName={projectDisplayName}
@@ -2561,7 +2568,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
         }
       >
         <ThreadPlaceIcon
-          thread={thread}
+          environmentId={thread.environmentId}
+          bot={bot}
           project={props.project}
           projectIconFallbacks={projectIconFallbacks}
           className={cn(

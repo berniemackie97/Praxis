@@ -4188,8 +4188,10 @@ export default function ChatView(props: ChatViewProps) {
       : null,
     workspace: plainBotChat
       ? {
-          toggleFiles: toggleRightPanelStable,
-          toggleTerminal: toggleTerminalVisibilityStable,
+          toggleFiles: panelToggleControlProps.rightPanelAvailable ? toggleRightPanelStable : null,
+          toggleTerminal: panelToggleControlProps.terminalAvailable
+            ? toggleTerminalVisibilityStable
+            : null,
           toggleDetails: toggleThreadPanelStable,
           openKnowledge: () => setKnowledgeDialogOpen(true),
         }

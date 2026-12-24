@@ -18,6 +18,7 @@ import type { AgentProfileId, EnvironmentId, ThreadId } from "@t3tools/contracts
 import { isPlainBotChat } from "@t3tools/client-runtime/state/bot-chats";
 import { BotAvatar } from "../../agentProfiles/BotAvatar";
 import { useBotSummary } from "../../agentProfiles/BotChatIcon";
+import { useBotsEnabled } from "../../agentProfiles/botPreferences";
 import { useShallow } from "zustand/react/shallow";
 import { terminalContextDisplayLabels } from "~/lib/terminalContext";
 import { cn } from "~/lib/utils";
@@ -382,6 +383,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   onFileDropDraft: (draftId: DraftId, files: File[]) => void;
 }) {
   const pendingOwners = usePendingKeyOwners();
+  const [botsEnabled] = useBotsEnabled();
   const gt = useGT();
   const draftThreadsByThreadKey = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
   const draftsByThreadKey = useComposerDraftStore(
@@ -419,7 +421,9 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
             draftId={draftId}
             environmentId={session.environmentId}
             botProfileId={
-              isPlainBotChat(session.threadId, project) ? (composer?.agentProfileId ?? null) : null
+              botsEnabled && isPlainBotChat(session.threadId, project)
+                ? (composer?.agentProfileId ?? null)
+                : null
             }
             composer={composer}
             fallbackLabel={

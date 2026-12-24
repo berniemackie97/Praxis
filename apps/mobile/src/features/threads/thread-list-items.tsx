@@ -92,6 +92,7 @@ import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet";
 import { BotChatIcon } from "../../components/BotChatIcon";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { useBotProfile } from "../../state/agentProfiles";
+import { useBotsEnabled } from "../../state/botPreferences";
 import { isBotChatThreadId, plainBotChatProfile } from "@t3tools/client-runtime/state/bot-chats";
 import { groupIconFallbacks, sameProjects } from "@t3tools/client-runtime/state/project-grouping";
 import type {
@@ -1267,17 +1268,13 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
     [deleteLabel, gt, handleDelete, isDraft, pendingTask.title],
   );
   const projectCwd = props.project?.workspaceRoot || null;
+  const isBotChat = isDraft
+    ? pendingTask.draft.botChat
+    : isBotChatThreadId(pendingTask.message.threadId);
+  const { agentProfileId } = isDraft ? pendingTask.draft : pendingTask.creation;
   const draftBot = useBotProfile(
     pendingTask.environmentId,
-    props.project?.isScratch !== true
-      ? undefined
-      : isDraft
-        ? pendingTask.draft.botChat
-          ? pendingTask.draft.agentProfileId
-          : undefined
-        : isBotChatThreadId(pendingTask.message.threadId)
-          ? pendingTask.creation.agentProfileId
-          : undefined,
+    useBotsEnabled() && isBotChat && props.project?.isScratch ? agentProfileId : undefined,
   );
   // Drafts only; the reads are shared per-project atoms, and queued rows skip them.
   const projectDefaults = useNewTaskProjectDefaults(isDraft ? props.project : null);
@@ -2347,7 +2344,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         : gt`Opens the thread. Swipe left for ${{ actions: [primaryAction.label, secondaryAction?.label].filter(Boolean).join(", ") }}.`;
 
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
-  const bot = plainBotChatProfile(thread, props.project);
+  const bot = useBotsEnabled() ? plainBotChatProfile(thread, props.project) : null;
   const muteTitle =
     status === "ready" &&
     recede &&

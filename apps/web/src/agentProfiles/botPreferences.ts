@@ -1,11 +1,14 @@
 import * as Schema from "effect/Schema";
 import { BotFixDrafts } from "@t3tools/client-runtime/state/bot-fix-draft";
 import type { CompanionPosition } from "@t3tools/client-runtime/state/bot-reviews";
-import { useLocalStorage } from "../hooks/useLocalStorage";
+import { readLocalStorageValue, useLocalStorage } from "../hooks/useLocalStorage";
+
+const BOTS_ENABLED = ["praxis.bots.enabled", true, Schema.Boolean] as const;
+export const readBotsEnabled = () => readLocalStorageValue(...BOTS_ENABLED);
 
 /** The one switch over every bot entry point; conversations, drafts and profiles stay as they are. */
 export function useBotsEnabled() {
-  return useLocalStorage("praxis.bots.enabled", true, Schema.Boolean);
+  return useLocalStorage(...BOTS_ENABLED);
 }
 export function useBotRoster() {
   return useLocalStorage("praxis.bots.sidebar", false, Schema.Boolean);

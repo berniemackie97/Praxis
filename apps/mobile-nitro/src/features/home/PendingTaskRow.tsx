@@ -11,6 +11,7 @@ import { openNewChatWithDraft } from "../../navigation/rootNavigation.ts";
 import { clearDraftAttachments } from "../../state/composerAttachments.ts";
 import { clearComposerDraft, forgetNewChatTarget } from "../../state/composerDrafts.ts";
 import { newChatDraftAtom, type PendingTask } from "../../state/newChat.ts";
+import { preferencesAtom } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { clearReviewComments } from "../../state/reviewComments.ts";
 import { holdQueuedChat, removeQueuedChat, retryQueuedChat } from "../../state/threadOutbox.ts";
@@ -167,16 +168,10 @@ export function PendingTaskRow(props: {
     }),
   );
   const isDraft = "draft" in task;
-  const botId =
-    project?.isScratch !== true
-      ? undefined
-      : isDraft
-        ? task.draft.botChat
-          ? task.draft.agentProfileId
-          : undefined
-        : isBotChatThreadId(task.threadId)
-          ? task.agentProfileId
-          : undefined;
+  const isBotChat = isDraft ? task.draft.botChat : isBotChatThreadId(task.threadId);
+  const { agentProfileId } = isDraft ? task.draft : task;
+  const botsEnabled = useAtomValue(preferencesAtom, (preferences) => preferences.botsEnabled);
+  const botId = botsEnabled && isBotChat && project?.isScratch ? agentProfileId : undefined;
   const failed = !isDraft && task.failure !== undefined;
   const deleteLabel = isDraft
     ? m(msg({ context: "verb, thread action" })`Discard`)

@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
 import { plainBotChatProfile } from "@t3tools/client-runtime/state/bot-chats";
 import { toServerClock } from "@t3tools/client-runtime/clock";
@@ -75,6 +76,7 @@ import type { DetailRoutes } from "../../routes.ts";
 import { beginNewChat, updateNewChat } from "../../state/newChat.ts";
 import { threadHandoffEnvironment } from "../../state/peerLinks.ts";
 import { projectEnvironment } from "../../state/projects.ts";
+import { preferencesAtom } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { environmentServerConfigsAtom, useNowAfter } from "../../state/threadList.ts";
@@ -740,6 +742,7 @@ interface ThreadCardLive {
 
 interface ThreadCardProps {
   readonly thread: EnvironmentThreadShell;
+  readonly bot?: ReturnType<typeof plainBotChatProfile>;
   readonly wokeAt: string | null;
   readonly pinned: boolean;
   readonly hasQueuedMessages: boolean;
@@ -803,10 +806,10 @@ function slimIssuesContent(
 
 function threadBotIcon(
   thread: EnvironmentThreadShell,
-  bot: ReturnType<typeof plainBotChatProfile>,
+  bot: ReturnType<typeof plainBotChatProfile> | undefined,
   opacity: number,
 ) {
-  return bot === null ? undefined : (
+  return bot == null ? undefined : (
     <BotChatIcon
       environmentId={thread.environmentId}
       profileId={bot.profileId}
@@ -852,7 +855,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
   const fadeStyle = card.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE;
   const hostPressure = live?.hostPressure ?? null;
   const project = context.project;
-  const bot = plainBotChatProfile(thread, project);
+  const bot = props.bot;
   const tone = props.tone ?? themeRowStyles(theme).screenTone;
   const statusColor =
     tone.status ?? (card.showsWoke ? theme.working : (card.entry?.color(theme) ?? tone.time));
@@ -1056,21 +1059,20 @@ function defaultThreadCard(
       <View layout={TOP_ROW_LAYOUT}>
         {project === null ? null : (
           <View layout={PROJECT_ICON_WRAP_LAYOUT}>
-            {props.projectIconReplacement ??
-              threadBotIcon(thread, plainBotChatProfile(thread, project), fadeOpacity) ?? (
-                <ProjectFavicon
-                  environmentId={thread.environmentId}
-                  projectTitle={project.title}
-                  workspaceRoot={project.workspaceRoot}
-                  faviconPath={project.faviconPath}
-                  projectIcon={project.projectIcon}
-                  size={PROJECT_ICON_SIZE}
-                  opacity={fadeOpacity}
-                  {...(context.projectIconFallbacks === undefined
-                    ? {}
-                    : { fallbackProjects: context.projectIconFallbacks })}
-                />
-              )}
+            {props.projectIconReplacement ?? threadBotIcon(thread, props.bot, fadeOpacity) ?? (
+              <ProjectFavicon
+                environmentId={thread.environmentId}
+                projectTitle={project.title}
+                workspaceRoot={project.workspaceRoot}
+                faviconPath={project.faviconPath}
+                projectIcon={project.projectIcon}
+                size={PROJECT_ICON_SIZE}
+                opacity={fadeOpacity}
+                {...(context.projectIconFallbacks === undefined
+                  ? {}
+                  : { fallbackProjects: context.projectIconFallbacks })}
+              />
+            )}
           </View>
         )}
         {cardTitleParts === null ? (
@@ -1599,7 +1601,8 @@ function ThreadListRowView(props: ThreadRowData) {
     ) : null;
 
   const hostPressure = useThreadHostPressureNote(thread.environmentId, thread.id);
-  const bot = plainBotChatProfile(thread, project);
+  const botsEnabled = useAtomValue(preferencesAtom, (preferences) => preferences.botsEnabled);
+  const bot = botsEnabled ? plainBotChatProfile(thread, project) : null;
   const projectTitle = bot?.name ?? project?.title ?? "";
   const openThread = () => {
     rememberActiveThreadSearch();
@@ -1717,6 +1720,7 @@ function ThreadListRowView(props: ThreadRowData) {
           {threadCardLines(
             {
               thread,
+              bot,
               wokeAt: item.item.wokeAt,
               pinned: item.item.pinned,
               hasQueuedMessages: item.hasQueuedMessages,
@@ -1739,6 +1743,7 @@ function ThreadListRowView(props: ThreadRowData) {
         (usesCustomLayout ? threadCardLines : defaultThreadCard)(
           {
             thread,
+            bot,
             wokeAt: item.item.wokeAt,
             pinned: item.item.pinned,
             hasQueuedMessages: item.hasQueuedMessages,
