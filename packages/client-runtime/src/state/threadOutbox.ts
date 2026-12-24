@@ -1,8 +1,10 @@
 import {
+  type AgentProfileId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
   type EnvironmentId,
   type ModelSelection,
+  NEW_BOT_SPAWN_POLICY,
   type ProjectId,
   type ProviderInteractionMode,
   type RuntimeMode,
@@ -95,6 +97,8 @@ export interface PendingThreadCreationInput {
     readonly branch: string | null;
     readonly workspaceMode: "local" | "worktree";
     readonly worktreePath: string | null;
+    readonly agentProfileId?: AgentProfileId | undefined;
+    readonly agentName?: string | undefined;
   };
 }
 
@@ -104,6 +108,7 @@ export function pendingThreadCreationShell(
   title: string,
 ): EnvironmentThreadShell {
   const { creation } = input;
+  const runtimeMode = input.runtimeMode ?? DEFAULT_RUNTIME_MODE;
   const timestamp = DateTime.makeUnsafe(input.createdAt);
   return presentThreadShell(input.environmentId, {
     id: input.threadId,
@@ -111,9 +116,21 @@ export function pendingThreadCreationShell(
     title,
     providerInstanceId: input.modelSelection.instanceId,
     modelSelection: input.modelSelection,
-    runtimeMode: input.runtimeMode ?? DEFAULT_RUNTIME_MODE,
+    runtimeMode,
     interactionMode: input.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
     branch: creation.branch,
+    // A placeholder until the server binds the bot's real limits.
+    ...(creation.agentProfileId === undefined || creation.agentName === undefined
+      ? {}
+      : {
+          agentProfile: {
+            profileId: creation.agentProfileId,
+            name: creation.agentName,
+            spawnPolicy: NEW_BOT_SPAWN_POLICY,
+            depth: 0,
+            runtimeModeCeiling: runtimeMode,
+          },
+        }),
     pullRequests: [],
     worktreePath: creation.workspaceMode === "worktree" ? null : creation.worktreePath,
     linkedPullRequest: null,

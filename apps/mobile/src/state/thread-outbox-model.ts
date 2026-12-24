@@ -59,6 +59,8 @@ const QueuedThreadCreationSchema = Schema.Struct({
   repositories: Schema.optional(Schema.Array(Schema.String)),
   startsFromRepositoryDefaults: Schema.optional(Schema.Boolean),
   agentProfileId: Schema.optional(AgentProfileId),
+  agentName: Schema.optional(Schema.String),
+  agentHello: Schema.optional(Schema.String),
 });
 
 export const QueuedThreadMessageSchema = Schema.Struct({
@@ -99,6 +101,8 @@ export interface QueuedThreadCreation {
   readonly startsFromRepositoryDefaults?: boolean;
   /** An Argos agent profile the new thread launches as. */
   readonly agentProfileId?: AgentProfileIdType;
+  readonly agentName?: string;
+  readonly agentHello?: string;
 }
 
 export interface QueuedThreadMessage {

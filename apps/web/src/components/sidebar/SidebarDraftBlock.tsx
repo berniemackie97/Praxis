@@ -14,7 +14,11 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { AgentProfileId, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { isPlainBotChat } from "@t3tools/client-runtime/state/bot-chats";
+import { BotAvatar } from "../../agentProfiles/BotAvatar";
+import { useBotSummary } from "../../agentProfiles/BotChatIcon";
+import { useBotsEnabled } from "../../agentProfiles/botPreferences";
 import { useShallow } from "zustand/react/shallow";
 import { terminalContextDisplayLabels } from "~/lib/terminalContext";
 import { cn } from "~/lib/utils";
@@ -128,6 +132,8 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   draftId: DraftId;
   composer: ComposerThreadDraftState | null;
   fallbackLabel: string | null;
+  environmentId: EnvironmentId;
+  botProfileId: AgentProfileId | null;
   project: ProjectFaviconProject | null;
   projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   projectDisplayName: string | null;
@@ -145,6 +151,8 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
 }) {
   const { draftId, onContextMenu, onDiscard, onFileDrop, onNavigate } = props;
   const composer = props.composer ?? EMPTY_COMPOSER_PARTS;
+  const bot = useBotSummary(props.environmentId, props.botProfileId);
+  const projectDisplayName = bot?.name ?? props.projectDisplayName;
   const gt = useGT();
   const resolve = useMessages();
   const terminalLabels = terminalContextDisplayLabels(composer.terminalContexts, resolve);
@@ -185,7 +193,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   const accessibility = resolveSidebarRowAccessibility({
     title: preview,
     statusLabel: gt`Unsent draft`,
-    projectDisplayName: props.projectDisplayName,
+    projectDisplayName,
     isActive: props.isActive,
   });
   const handleActivate = () => onNavigate(draftId);
@@ -245,7 +253,9 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         >
           <div className="flex h-5 min-w-0 items-center gap-1.5">
             <SquarePenIcon aria-hidden className={draftPenClassName} />
-            {props.project ? (
+            {bot !== null ? (
+              <BotAvatar profile={bot} size="xs" />
+            ) : props.project ? (
               <ProjectFavicon
                 project={props.project}
                 fallbackProjects={props.projectIconFallbacks}
@@ -254,9 +264,9 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
             ) : null}
             <span
               className="min-w-0 flex-1 truncate text-xs font-medium text-secondary-label"
-              dir={props.projectDisplayName ? textDirection(props.projectDisplayName) : undefined}
+              dir={projectDisplayName ? textDirection(projectDisplayName) : undefined}
             >
-              {props.projectDisplayName}
+              {projectDisplayName}
             </span>
             <span
               className={cn(
@@ -373,6 +383,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   onFileDropDraft: (draftId: DraftId, files: File[]) => void;
 }) {
   const pendingOwners = usePendingKeyOwners();
+  const [botsEnabled] = useBotsEnabled();
   const gt = useGT();
   const draftThreadsByThreadKey = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
   const draftsByThreadKey = useComposerDraftStore(
@@ -403,16 +414,23 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
     <>
       {drafts.map(({ composer, draftId, session }) => {
         const projectKey = `${session.environmentId}:${session.projectId}`;
+        const project = props.projectByKey.get(projectKey) ?? null;
         return (
           <SidebarDraftRow
             key={draftId}
             draftId={draftId}
+            environmentId={session.environmentId}
+            botProfileId={
+              botsEnabled && isPlainBotChat(session.threadId, project)
+                ? (composer?.agentProfileId ?? null)
+                : null
+            }
             composer={composer}
             fallbackLabel={
               draftTerminalLabel(session, props.terminalLabels) ??
               (pendingOwners.has(draftId) ? gt`API key` : null)
             }
-            project={props.projectByKey.get(projectKey) ?? null}
+            project={project}
             projectIconFallbacks={
               props.projectIconFallbacksByKey?.get(projectKey) ?? EMPTY_PROJECTS
             }

@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentMachineKind } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
@@ -10,6 +11,7 @@ import { openNewChatWithDraft } from "../../navigation/rootNavigation.ts";
 import { clearDraftAttachments } from "../../state/composerAttachments.ts";
 import { clearComposerDraft, forgetNewChatTarget } from "../../state/composerDrafts.ts";
 import { newChatDraftAtom, type PendingTask } from "../../state/newChat.ts";
+import { preferencesAtom } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { clearReviewComments } from "../../state/reviewComments.ts";
 import { holdQueuedChat, removeQueuedChat, retryQueuedChat } from "../../state/threadOutbox.ts";
@@ -20,6 +22,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { SwipeActions } from "../../ui/SwipeActions.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, confirmAlert, showAlert } from "../../ui/uikit.ts";
+import { BotChatIcon } from "../../ui/BotChatIcon.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge.tsx";
 import { ENVIRONMENT_MACHINE_SYMBOLS, themeRowStyles } from "./ThreadListRow.tsx";
@@ -165,6 +168,10 @@ export function PendingTaskRow(props: {
     }),
   );
   const isDraft = "draft" in task;
+  const isBotChat = isDraft ? task.draft.botChat : isBotChatThreadId(task.threadId);
+  const { agentProfileId } = isDraft ? task.draft : task;
+  const botsEnabled = useAtomValue(preferencesAtom, (preferences) => preferences.botsEnabled);
+  const botId = botsEnabled && isBotChat && project?.isScratch ? agentProfileId : undefined;
   const failed = !isDraft && task.failure !== undefined;
   const deleteLabel = isDraft
     ? m(msg({ context: "verb, thread action" })`Discard`)
@@ -198,17 +205,25 @@ export function PendingTaskRow(props: {
         <View layout={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
           {project === null ? null : (
             <View layout={{ height: TITLE_LINE_HEIGHT, justifyContent: "center" }}>
-              <ProjectFavicon
-                environmentId={task.environmentId}
-                projectTitle={project.title}
-                workspaceRoot={project.workspaceRoot}
-                faviconPath={project.faviconPath}
-                projectIcon={project.projectIcon}
-                size={PROJECT_ICON_SIZE}
-                {...(props.projectIconFallbacks === undefined
-                  ? {}
-                  : { fallbackProjects: props.projectIconFallbacks })}
-              />
+              {botId === undefined ? (
+                <ProjectFavicon
+                  environmentId={task.environmentId}
+                  projectTitle={project.title}
+                  workspaceRoot={project.workspaceRoot}
+                  faviconPath={project.faviconPath}
+                  projectIcon={project.projectIcon}
+                  size={PROJECT_ICON_SIZE}
+                  {...(props.projectIconFallbacks === undefined
+                    ? {}
+                    : { fallbackProjects: props.projectIconFallbacks })}
+                />
+              ) : (
+                <BotChatIcon
+                  environmentId={task.environmentId}
+                  profileId={botId}
+                  size={PROJECT_ICON_SIZE}
+                />
+              )}
             </View>
           )}
           <Text

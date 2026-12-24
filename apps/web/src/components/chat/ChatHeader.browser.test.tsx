@@ -33,6 +33,7 @@ function header(title: string) {
         activeThreadTitle={title}
         isServerThread
         activeProject={null}
+        botChatControls={{ permissions: null, workspace: null }}
         originTitle={null}
         originDescription={null}
         onOpenOrigin={() => {}}

@@ -1,5 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -66,6 +68,8 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { useIOSChromePosture } from "../../ui/chromePosture.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, dismissKeyboard } from "../../ui/uikit.ts";
+import { BotStage } from "../bots/BotStage.tsx";
+import { openBotsSheet } from "../bots/BotsSheet.tsx";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../home/ThreadListRow.tsx";
 import { changeRequestTermKind } from "../pull-requests/pullRequestPresentation.ts";
 import { Composer } from "../thread/Composer.tsx";
@@ -335,6 +339,8 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     navigation.push("ThreadFiles", { environmentId, threadId: draft.threadId });
   };
 
+  const scratchSubtitle =
+    draft.botChat === true && draftBot !== null ? draftBot.name : mNow(msg("No project"));
   // Offline, the thread waits in the outbox (listed as Unsent) and its refs stay unread.
   const send = async (
     text: string,
@@ -378,7 +384,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
                 appAtomRegistry.get(
                   environmentThreadShells.threadShellAtom({ environmentId, threadId }),
                 )?.title ?? "",
-              subtitle: isScratchDraft ? mNow(msg("No project")) : (project.title ?? ""),
+              subtitle: isScratchDraft ? scratchSubtitle : (project.title ?? ""),
             });
             resetNewChat(effective);
             return null;
@@ -413,7 +419,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
           environmentId,
           threadId: result.threadId,
           title: truncate(text.split("\n")[0]!, 60) || mNow(msg("New thread")),
-          subtitle: isScratchDraft ? mNow(msg("No project")) : (project?.title ?? ""),
+          subtitle: isScratchDraft ? scratchSubtitle : (project?.title ?? ""),
         });
       }
       resetNewChat(effective);
@@ -498,23 +504,20 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     </Pressable>
   );
 
+  const chatBot = draft.botChat === true ? draftBot : null;
+  const plainBot = isScratchDraft ? chatBot : null;
+  const hello = draftBot?.hello === undefined ? null : <BotHello text={draftBot.hello} />;
   const botModelNote =
-    draftBot === null
+    draftBot?.modelPreference === undefined
       ? null
-      : draftBot.modelPreference !== undefined
-        ? m(msg`Uses ${{ name: draftBot.name }}’s model`)
-        : draft.botChat === true
-          ? m(msg("Automatic"))
-          : null;
+      : m(msg`Uses ${{ name: draftBot.name }}’s model`);
   const botBadge =
     draftBot !== null ? (
       <View layout={{ alignItems: "center", gap: 2 }}>
         <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <BotPortrait id={draftBot.id} appearance={draftBot.appearance} size={24} />
           <Text fontSize={14} fontWeight="medium" color={theme.muted} numberOfLines={1}>
-            {draft.botChat === true
-              ? m(msg`${{ name: draftBot.name }} · Direct chat`)
-              : draftBot.name}
+            {draftBot.name}
           </Text>
         </View>
         {botModelNote === null ? null : (
@@ -522,6 +525,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
             {botModelNote}
           </Text>
         )}
+        {hello}
       </View>
     ) : botUnavailable ? (
       <Text fontSize={14} fontWeight="medium" color={theme.muted} numberOfLines={1}>
@@ -589,10 +593,59 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     project === null ? null : (
       // The composer stacks this 6pt above the bar; apps/mobile leaves 4.
       <View layout={{ paddingLeft: 7, paddingRight: 7, marginBottom: -2 }}>
-        {editing ? contextControls : null}
+        {editing && chatBot === null ? contextControls : null}
         {isScratchDraft ? null : workspaceControls}
       </View>
     );
+  const filesAction =
+    project !== null && canReadFiles && project.workspaceRoot !== ""
+      ? { id: "files", title: m(msg("Open files")), systemImage: "folder" }
+      : null;
+  const openBot = () => {
+    if (draftBot === null || threadRef === null) return;
+    dismissKeyboard();
+    openBotsSheet({
+      view: {
+        name: "chat",
+        threadRef,
+        bot: {
+          profileId: draftBot.id,
+          name: draftBot.name,
+          tools:
+            plainBot === null
+              ? null
+              : {
+                  actions:
+                    filesAction === null
+                      ? []
+                      : [
+                          {
+                            id: filesAction.id,
+                            title: filesAction.title,
+                            icon: filesAction.systemImage,
+                            onPress: openFiles,
+                          },
+                        ],
+                  menus: [],
+                },
+        },
+      },
+      environmentId: threadRef.environmentId,
+      projectId: project?.id ?? null,
+    });
+  };
+  const headerActions = [
+    ...(filesAction === null || plainBot !== null ? [] : [filesAction]),
+    ...(draftBot === null
+      ? []
+      : [
+          {
+            id: "bot",
+            title: m(msg`About ${{ name: draftBot.name }}`),
+            systemImage: "person.crop.circle",
+          },
+        ]),
+  ];
   const headingText = { fontSize: 24, fontWeight: "medium", color: theme.foreground } as const;
   return (
     <KeyboardInset
@@ -601,14 +654,15 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
       style={{ background: theme.screen }}
     >
       <NavigationBar
-        {...(project !== null && canReadFiles && project.workspaceRoot !== ""
-          ? {
+        {...(plainBot === null ? {} : { title: { text: plainBot.name } })}
+        {...(headerActions.length === 0
+          ? {}
+          : {
               actions: {
-                items: [{ id: "files", title: m(msg("Open files")), systemImage: "folder" }],
-                onSelect: openFiles,
+                items: headerActions,
+                onSelect: (id) => (id === "bot" ? openBot() : openFiles()),
               },
-            }
-          : {})}
+            })}
         {...(gitMenu === null ? {} : { menus: [gitMenu] })}
         androidMenuButtons
         // Android lists Open files first; so does the menu the Duo's rail folds both into.
@@ -678,7 +732,28 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
               </View>
             </View>
           )
-        ) : editing ? null : isScratchDraft ? (
+        ) : editing ? null : chatBot !== null ? (
+          <View layout={{ width: "100%", gap: 8 }}>
+            <BotStage look={botAppearance(chatBot)} />
+            <Text {...headingText} textAlign="center" numberOfLines={1}>
+              {chatBot.name}
+            </Text>
+            <Text fontSize={14} color={theme.muted} textAlign="center" numberOfLines={1}>
+              {[
+                botRole(chatBot.description).role ?? m(msg("Direct chat")),
+                isScratchDraft ? null : (projectLabel ?? project.title),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+            {hello ??
+              (botRole(chatBot.description).about === "" ? null : (
+                <Text fontSize={14} color={theme.foreground} textAlign="center" numberOfLines={3}>
+                  {botRole(chatBot.description).about}
+                </Text>
+              ))}
+          </View>
+        ) : isScratchDraft ? (
           <View layout={{ alignItems: "center", gap: 8 }}>
             {botBadge}
             <Text {...headingText}>{m(msg("What should we work on?"))}</Text>
@@ -735,6 +810,28 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
         />
       )}
     </KeyboardInset>
+  );
+}
+
+function BotHello({ text }: { readonly text: string }) {
+  const theme = useTheme();
+  return (
+    <View
+      layout={{
+        alignSelf: "center",
+        maxWidth: 340,
+        marginTop: 4,
+        paddingLeft: 16,
+        paddingRight: 16,
+        paddingTop: 10,
+        paddingBottom: 10,
+      }}
+      style={{ background: theme.subtle, cornerRadius: 16 }}
+    >
+      <Text fontSize={16} color={theme.foreground} numberOfLines={0}>
+        {text}
+      </Text>
+    </View>
   );
 }
 

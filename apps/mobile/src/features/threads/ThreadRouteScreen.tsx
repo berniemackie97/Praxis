@@ -44,6 +44,7 @@ import {
   isProviderNativeSubagentThread,
   MessageId,
   type RunId,
+  type RuntimeMode,
   ThreadId,
   type ProjectScript,
 } from "@t3tools/contracts";
@@ -76,6 +77,9 @@ import { useDelayedStatus } from "../../lib/useDelayedStatus";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { connectionRetryLabel } from "./floating-working-status";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { isPlainBotChat } from "@t3tools/client-runtime/state/bot-chats";
+import { useBotsEnabled } from "../../state/botPreferences";
+import { updateComposerDraftSettings } from "../../state/use-composer-drafts";
 import { useQuietThreadShell } from "../../state/entities";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { connectionTone } from "../connection/connectionTone";
@@ -718,12 +722,16 @@ function ThreadRouteHeader(
   const projectGroupingSettings = useMobileProjectGroupingSettings();
   const { project, statusLabel, statusAccent, environmentLabel, originLabel, ...headerProps } =
     props;
+  const { bot } = props;
   const projectTitle = project
     ? (scratchProjectDefaultLabel(project, m) ??
       resolveProjectDisplayTitle(project, projects, projectGroupingSettings))
     : null;
   const subtitle =
-    statusLabel ?? [projectTitle, environmentLabel, originLabel].filter(Boolean).join(" · ");
+    statusLabel ??
+    [bot?.plain ? bot.name : projectTitle, environmentLabel, originLabel]
+      .filter(Boolean)
+      .join(" · ");
   return (
     <ThreadHeader
       {...headerProps}
@@ -742,6 +750,7 @@ function ThreadRouteContent(
   const gt = useGT();
   const m = useMessages();
   const { layout, showInspector, toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
+  const botsEnabled = useBotsEnabled();
   const onReconnectEnvironment = useRetryEnvironment();
   const {
     selectedThread,
@@ -1621,6 +1630,20 @@ function ThreadRouteContent(
     selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
       ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
+  const agentProfile = botsEnabled ? selectedThread.source.agentProfile : undefined;
+  const chatBot = agentProfile && {
+    profileId: agentProfile.profileId,
+    name: agentProfile.name,
+    plain: isPlainBotChat(selectedThread.id, selectedThreadProject),
+    projectId: selectedThread.projectId,
+    modelSelection: composer.modelSelection ?? selectedThread.modelSelection,
+    runtimeMode: composer.runtimeMode ?? selectedThread.runtimeMode,
+    onUpdateRuntimeMode: (runtimeMode: RuntimeMode) =>
+      updateComposerDraftSettings(
+        scopedThreadKey(selectedThread.environmentId, selectedThread.id),
+        { runtimeMode },
+      ),
+  };
   return (
     <>
       {inspectorHeader}
@@ -1658,6 +1681,7 @@ function ThreadRouteContent(
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
               onReturnToThread={props.onReturnToThread}
+              bot={chatBot}
             />
           )
         }

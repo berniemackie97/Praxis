@@ -43,6 +43,7 @@ import { environmentCatalog } from "./connection/catalog";
 import { startDefaultThemeAdoption } from "./hooks/useDefaultTheme";
 import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
+import { readBotsEnabled } from "./agentProfiles/botPreferences";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
 import {
@@ -189,7 +190,7 @@ function startDocumentTitle(router: AppRouter): void {
           appAtomRegistry.get(primaryServerConfigAtom)?.environment.serverVersion ?? null,
       }),
       projectTitle:
-        (thread && plainBotChatProfile(thread, project)?.name) ??
+        (thread && readBotsEnabled() && plainBotChatProfile(thread, project)?.name) ||
         (project ? (scratchProjectDefaultLabel(project, m) ?? project.title) : null),
       threadTitle: thread?.title ?? null,
       ...(getClientSettings().screenReaderWindowTitle && {

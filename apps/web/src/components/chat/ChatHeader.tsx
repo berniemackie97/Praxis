@@ -1,11 +1,9 @@
 import {
   AuthOrchestrationOperateScope,
   type AgentProfileIdentity,
-  sameModelSelection,
   type EnvironmentId,
   resolveProjectKind,
   type ScopedThreadRef,
-  type AgentProfileSummary,
   type ThreadCapabilities,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -21,7 +19,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { part, plural, T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
 import { BookOpenTextIcon, ChevronDownIcon } from "lucide-react";
 import {
@@ -39,7 +37,7 @@ import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { readLocalApi } from "~/localApi";
-import { useProjects, useQuietThreadShellSelector } from "../../state/entities";
+import { useProjects } from "../../state/entities";
 import { useProjectIconFallbacks } from "../../state/projects";
 import { threadEnvironment } from "../../state/threads";
 import { canShareWithGuestAtom } from "./guestShareAvailability";
@@ -61,13 +59,8 @@ import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useBotsEnabled } from "../../agentProfiles/botPreferences";
 import { useAgentProfilesList } from "../../agentProfiles/useAgentProfilesList";
-import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
-import { Popover, PopoverPopup, PopoverTrigger, PopoverTitle } from "../ui/popover";
-import { BotStage } from "../../agentProfiles/BotStage";
-import { BotCharacter } from "../../agentProfiles/BotCharacter";
-import { useBotModelName } from "../../agentProfiles/BotModelField";
-import { BotStudio } from "../../agentProfiles/BotStudio";
+import { type BotChatControls, BotChatMenu } from "../../agentProfiles/BotChatMenu";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -82,6 +75,7 @@ interface ChatHeaderProps {
   threadCapabilities?: ThreadCapabilities | undefined;
   /** The Argos profile this thread runs as, fixed at launch. */
   bot?: AgentProfileIdentity | null | undefined;
+  botChatControls: BotChatControls;
   /** Where the thread came from: its parent, the thread it was forked from or that launched it. */
   originTitle: string | null;
   /** How it came from there, for the link's tooltip and accessible name. */
@@ -114,6 +108,7 @@ export const ChatHeader = memo(function ChatHeader({
   activeProject,
   threadCapabilities,
   bot: threadBot,
+  botChatControls,
   originTitle,
   originDescription,
   onOpenOrigin,
@@ -134,19 +129,20 @@ export const ChatHeader = memo(function ChatHeader({
     !threadCapabilities.terminal;
   const iconFallbacks = useProjectIconFallbacks(activeProject, projectGroupingSettings);
   const [botsEnabled] = useBotsEnabled();
-  const directDraft = botsEnabled && !isServerThread && isBotChatThreadId(activeThreadId);
+  const canHaveBot = botsEnabled && !isServerThread;
+  const directDraft = canHaveBot && isBotChatThreadId(activeThreadId);
   const draftProfile = useComposerDraftStore((store) => {
-    if (!directDraft) return null;
+    if (!canHaveBot) return null;
     const id = store.getDraftIdByRef(scopeThreadRef(activeThreadEnvironmentId, activeThreadId));
     return id ? store.getComposerDraft(id)?.agentProfileId : null;
   });
   const bot = botsEnabled ? threadBot : null;
+  const plainBotChat = botChatControls.workspace !== null;
   const botProfiles = useAgentProfilesList(
     bot == null && !draftProfile ? null : activeThreadEnvironmentId,
   );
-  const activeThreadTitle = directDraft
-    ? (botProfiles.find((p) => p.id === draftProfile)?.name ?? gt`Direct chat`)
-    : threadTitle;
+  const draftBot = botProfiles.find((p) => p.id === draftProfile);
+  const activeThreadTitle = directDraft ? (draftBot?.name ?? gt`Direct chat`) : threadTitle;
   const botChildCount =
     bot == null
       ? 0
@@ -227,7 +223,7 @@ export const ChatHeader = memo(function ChatHeader({
       stopObserving();
     };
   }, [
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Title, font and rename changes resize the breadcrumb text without resizing the observed list.
+    // Title, font and rename changes resize the breadcrumb text without resizing the observed list.
     activeProjectName,
     activeThreadTitle,
     originTitle,
@@ -360,7 +356,7 @@ export const ChatHeader = memo(function ChatHeader({
         ariaLabel={gt`Thread breadcrumb`}
         className="flex-1 overflow-clip [overflow-clip-margin:2px]"
       >
-        {activeProject ? (
+        {activeProject && !plainBotChat ? (
           <>
             <WorkspaceBreadcrumbItem className="shrink">
               {onNewThreadInProject === undefined ? (
@@ -433,91 +429,17 @@ export const ChatHeader = memo(function ChatHeader({
           </>
         ) : null}
         <WorkspaceBreadcrumbItem current className="min-w-10 flex-1">
-          {bot == null ? null : (
-            <span
-              data-bot-identity
-              className="me-2 flex min-w-0 shrink items-center gap-1.5 text-foreground"
-            >
-              <BotCharacter
-                size="sm"
-                inline
-                key={bot.profileId}
-                name={bot.name}
-                look={botAppearance(activeBot ?? { id: bot.profileId })}
-              />
-              <Popover>
-                <PopoverTrigger className="min-w-0 cursor-pointer">
-                  <span className="flex min-w-0 items-center gap-1 font-medium">
-                    <span className="truncate">{bot.name}</span>
-                    {isBotChatThreadId(activeThreadId) ? (
-                      <Badge variant="secondary" size="sm">{gt`Direct chat`}</Badge>
-                    ) : null}
-                    <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" />
-                  </span>
-                </PopoverTrigger>
-                <PopoverPopup align="start" width="md">
-                  <div className="grid min-w-0 gap-2">
-                    <BotStage
-                      look={botAppearance(activeBot ?? { id: bot.profileId })}
-                      name={bot.name}
-                    />
-                    <div className="flex min-w-0 items-center justify-between gap-2">
-                      <PopoverTitle>
-                        <span className="block truncate">{bot.name}</span>
-                      </PopoverTitle>
-                      {activeBot && (
-                        <BotStudio
-                          environmentId={activeThreadEnvironmentId}
-                          profile={activeBot}
-                          projectId={activeProject?.id ?? null}
-                          trigger="edit"
-                        />
-                      )}
-                    </div>
-                    {activeBot?.description ? (
-                      <p className="text-sm break-words text-muted-foreground">
-                        {activeBot.description}
-                      </p>
-                    ) : null}
-                    {activeBot && <BotChatModels threadRef={activeThreadRef} profile={activeBot} />}
-                    <div className="flex flex-wrap gap-1.5">
-                      {bot.depth > 0 && (
-                        <Badge variant="outline" size="sm">
-                          {gt`Depth ${{ number: bot.depth }}`}
-                        </Badge>
-                      )}
-                      <span className="inline-flex">
-                        <Badge variant="outline" size="sm">
-                          {bot.toolAccess === undefined
-                            ? gt`All tools`
-                            : gt`${plural(
-                                { count: bot.toolAccess.tools.length },
-                                {
-                                  one: part`${{ count: bot.toolAccess.tools.length }} tool`,
-                                  other: part`${{ count: bot.toolAccess.tools.length }} tools`,
-                                },
-                              )}`}
-                        </Badge>
-                      </span>
-                      {botChildCount > 0 && (
-                        <span className="inline-flex">
-                          <Badge variant="outline" size="sm">
-                            {gt`${plural(
-                              { count: botChildCount },
-                              {
-                                one: part`${{ count: botChildCount }} child`,
-                                other: part`${{ count: botChildCount }} children`,
-                              },
-                            )}`}
-                          </Badge>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </PopoverPopup>
-              </Popover>
-            </span>
-          )}
+          {bot != null || draftBot !== undefined ? (
+            <BotChatMenu
+              threadRef={activeThreadRef}
+              projectId={activeProject?.id ?? null}
+              binding={bot ?? null}
+              profile={activeBot ?? draftBot}
+              childCount={botChildCount}
+              directChat={isBotChatThreadId(activeThreadId)}
+              controls={botChatControls}
+            />
+          ) : null}
           {renamingTitle !== null ? (
             <input
               autoFocus
@@ -563,7 +485,7 @@ export const ChatHeader = memo(function ChatHeader({
                 className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100"
               />
             </SharedTooltipTrigger>
-          ) : (
+          ) : directDraft && draftBot !== undefined ? null : (
             <SharedTooltipTrigger
               render={
                 <h2
@@ -574,14 +496,7 @@ export const ChatHeader = memo(function ChatHeader({
               }
               label={<div dir={textDirection(activeThreadTitle)}>{activeThreadTitle}</div>}
             >
-              {directDraft && draftProfile ? (
-                <span className="flex min-w-0 items-center gap-2">
-                  <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
-                  <Badge variant="secondary" size="sm">{gt`Direct chat`}</Badge>
-                </span>
-              ) : (
-                <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
-              )}
+              <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
             </SharedTooltipTrigger>
           )}
           {renamingTitle === null && isRestrictedWorkspace && activeProjectKind !== "personal" ? (
@@ -636,34 +551,3 @@ export const ChatHeader = memo(function ChatHeader({
     </div>
   );
 });
-
-function BotChatModels({
-  threadRef,
-  profile,
-}: {
-  threadRef: ScopedThreadRef;
-  profile: AgentProfileSummary;
-}) {
-  const current = useQuietThreadShellSelector(threadRef, (shell) => shell?.modelSelection);
-  const display = useBotModelName(threadRef.environmentId);
-  const preference = profile.modelPreference;
-  if (!current) return null;
-  return (
-    <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 border-y py-2 text-xs">
-      {(!preference || !sameModelSelection(current, preference)) && (
-        <>
-          <dt className="text-muted-foreground">
-            <T>This chat</T>
-          </dt>
-          <dd className="text-end wrap-anywhere">{display(current, true)}</dd>
-        </>
-      )}
-      <dt className="text-muted-foreground">
-        <T>Bot model</T>
-      </dt>
-      <dd className="text-end wrap-anywhere">
-        {preference ? display(preference, true) : <T>Automatic</T>}
-      </dd>
-    </dl>
-  );
-}

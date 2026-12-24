@@ -8,7 +8,11 @@ import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { resolveThreadOrigin } from "@t3tools/client-runtime/thread-origin";
 import { useThreadTitle } from "../state/threadTitles";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import type { BotChatControls } from "../agentProfiles/BotChatMenu";
+import { useBotsEnabled } from "../agentProfiles/botPreferences";
 import { ThreadBotCompanion, ThreadBotDraft, ThreadBotTimeline } from "../agentProfiles/ThreadBots";
+import { useBotHello } from "../agentProfiles/useBotHello";
+import { isPlainBotChat } from "@t3tools/client-runtime/state/bot-chats";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -1494,6 +1498,8 @@ export default function ChatView(props: ChatViewProps) {
       activeProject,
       environmentById.get(activeProject.environmentId)?.serverConfig?.scratchWorkspaceRoot ?? null,
     );
+  const [botsEnabled] = useBotsEnabled();
+  const plainBotChat = botsEnabled && isPlainBotChat(threadId, activeProject);
   const effectiveCapabilities = resolveEffectiveThreadCapabilities(
     activeThreadShell,
     activeProject,
@@ -1913,8 +1919,16 @@ export default function ChatView(props: ChatViewProps) {
           { ...codexFeedbackMessage(submission, "assistant", messages), runId: null },
         ],
   );
+  const withBotHello = useBotHello({
+    environmentId,
+    threadId,
+    profileId: useComposerDraftStore((store) =>
+      draftId ? store.getComposerDraft(draftId)?.agentProfileId : undefined,
+    ),
+  });
+  const pendingMessages = withBotHello(optimisticUserMessages);
   const timelineEntriesInput = {
-    optimisticMessages: optimisticUserMessages,
+    optimisticMessages: pendingMessages,
     anchoredMessages: anchoredTimelineMessages,
     attachmentUrlById: timelineAttachmentUrlById,
     ...(serverProjection === null
@@ -1940,7 +1954,7 @@ export default function ChatView(props: ChatViewProps) {
     ...timelineEntriesInput,
     visibleTurnItems: serverTimelineRows,
   });
-  const draftTimelineEntries = optimisticUserMessages.map(
+  const draftTimelineEntries = pendingMessages.map(
     (message) =>
       ({
         id: message.id,
@@ -2181,6 +2195,7 @@ export default function ChatView(props: ChatViewProps) {
         );
   const showComposerContextStrip =
     !embedded &&
+    !plainBotChat &&
     shouldShowComposerContextStrip({
       isDraftHeroState,
       persistInActiveThreads: settings.persistComposerContextStrip,
@@ -2371,9 +2386,11 @@ export default function ChatView(props: ChatViewProps) {
       ? activePreviewMiniPlayer
       : null;
   const canvasPreview = useThreadPreviewCanvasSource(activeThreadRef, shownPreviewMiniPlayer);
-  const detailsCardThread = embedded ? null : activeThreadRef;
+  const detailsCardThread = embedded || plainBotChat ? null : activeThreadRef;
   const threadPanelInlineOpen = useRightPanelStore((state) =>
-    selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, detailsCardThread, "inline"),
+    detailsCardThread === null
+      ? false
+      : selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, detailsCardThread, "inline"),
   );
   // Selects only the mode, so canvas resizes rerender the chat view only when the
   // card switches presentation.
@@ -4134,7 +4151,9 @@ export default function ChatView(props: ChatViewProps) {
   const panelToggleControls = (
     <PanelLayoutControls
       {...panelToggleControlProps}
-      showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
+      showThreadPanelControl={!inlineRightPanelOwnsTitleBar && (!plainBotChat || threadPanelOpen)}
+      showTerminalControl={!plainBotChat || terminalUiState.terminalOpen}
+      showRightPanelControl={!plainBotChat || rightPanelOpen}
     />
   );
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
@@ -4150,6 +4169,34 @@ export default function ChatView(props: ChatViewProps) {
       {panelToggleControls}
     </WorkspaceTitlebarControls>
   );
+  const botChatControls: BotChatControls = {
+    permissions: canOperateThread
+      ? {
+          runtimeMode,
+          supportedRuntimeModes: draftSupportedRuntimeModes(
+            activeProviderStatus?.supportedRuntimeModes,
+            multipleModelSelections,
+            providerStatuses,
+          ),
+          instanceId: draftRuntimeModeLimitsInstance(
+            activeProviderStatus?.instanceId,
+            multipleModelSelections,
+          ),
+          cwd: gitCwd,
+          onRuntimeModeChange: handleRuntimeModeChangeStable,
+        }
+      : null,
+    workspace: plainBotChat
+      ? {
+          toggleFiles: panelToggleControlProps.rightPanelAvailable ? toggleRightPanelStable : null,
+          toggleTerminal: panelToggleControlProps.terminalAvailable
+            ? toggleTerminalVisibilityStable
+            : null,
+          toggleDetails: toggleThreadPanelStable,
+          openKnowledge: () => setKnowledgeDialogOpen(true),
+        }
+      : null,
+  };
   const workspaceFileDropHandlers = makeWorkspaceFileDropHandlers({
     setDragActive: setIsWorkspaceFileDragActive,
     addFiles: addDroppedFilesToComposer,
@@ -4214,7 +4261,7 @@ export default function ChatView(props: ChatViewProps) {
               />
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-            {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
+            {inlineRightPanelOwnsTitleBar && !plainBotChat ? threadPanelHeaderControl : null}
             <ChatHeader
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
@@ -4228,6 +4275,7 @@ export default function ChatView(props: ChatViewProps) {
               activeProject={activeProject ?? null}
               threadCapabilities={effectiveCapabilities}
               bot={activeThreadShell?.source.agentProfile ?? null}
+              botChatControls={botChatControls}
               originTitle={originLink?.title ?? null}
               originDescription={originLink?.description ?? null}
               onOpenOrigin={openOriginStable}
@@ -4238,7 +4286,7 @@ export default function ChatView(props: ChatViewProps) {
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
-              onOpenKnowledge={() => setKnowledgeDialogOpen(true)}
+              onOpenKnowledge={plainBotChat ? undefined : () => setKnowledgeDialogOpen(true)}
             />
           </header>
         )}
@@ -4685,8 +4733,8 @@ export default function ChatView(props: ChatViewProps) {
                                   (activeThreadShell ?? activeThread)?.pullRequests
                                 }
                                 onComposerOverlayHeightChange={publishComposerOverlayHeightStable}
-                                permissionsShownInStrip={
-                                  showComposerContextStrip && !isServerThread
+                                permissionsShownElsewhere={
+                                  plainBotChat || (showComposerContextStrip && !isServerThread)
                                 }
                                 promptRef={promptRef}
                                 composerImagesRef={composerImagesRef}

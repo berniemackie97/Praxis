@@ -5,6 +5,7 @@ import type { AppSymbolName } from "./AppSymbol";
 export interface AppBarAction {
   readonly accessibilityLabel: string;
   readonly icon: AppSymbolName;
+  readonly face?: ReactNode;
   readonly onPress: () => void;
   readonly disabled?: boolean;
   readonly loading?: boolean;

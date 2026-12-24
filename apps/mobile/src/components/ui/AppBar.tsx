@@ -10,7 +10,7 @@ import type {
 } from "react-native-screens";
 import { NavigationContext, NavigationRouteContext } from "@react-navigation/native";
 import { use, useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { createNativeHeaderMenu } from "./nativeHeaderMenu.ios";
 import { ScreenHeaderButton } from "./ScreenHeaderButton";
 import { NativeStackScreenOptions, useScreenOptionsWriter } from "../../native/StackHeader";
@@ -290,8 +290,20 @@ export function AppBar(props: AppBarProps) {
       props.confirm ||
       closeInspector ? (
         <Toolbar placement="right">
-          {actions.map(({ loading, ...action }) =>
-            loading ? (
+          {actions.map(({ loading, face, ...action }) =>
+            face ? (
+              <Toolbar.Custom key={action.accessibilityLabel}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={action.accessibilityLabel}
+                  className="size-9 items-center justify-center active:opacity-60"
+                  hitSlop={4}
+                  onPress={action.onPress}
+                >
+                  {face}
+                </Pressable>
+              </Toolbar.Custom>
+            ) : loading ? (
               <Toolbar.Custom key={action.accessibilityLabel}>
                 <View
                   accessibilityLabel={action.accessibilityLabel}

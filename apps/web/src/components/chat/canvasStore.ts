@@ -155,7 +155,7 @@ export function resolveChatCanvasModel({
 }: {
   measurements: ChatCanvasMeasurements;
   detailsCardMeasurement: DetailsCardMeasurement | null;
-  /** The thread whose details card sits on the canvas; other threads' measurements are stale. */
+  /** The thread whose details card sits on the canvas; `null` keeps the card off it. */
   threadRef: ScopedThreadRef | null;
   preview: ChatCanvasPreview | null;
   detailsCardInlineOpen: boolean;
@@ -230,15 +230,18 @@ export function resolveChatCanvasModel({
       : null);
   const openLayout =
     detailsCardInlineOpen || !openCard || !preview ? layout : resolveLayout(openCard);
-  const detailsCardPlacement = resolveThreadDetailsCardLayout({
-    container,
-    narrowestWidth: measurements.narrowestWidth ?? measurements.width,
-    width: measurements.detailsCardWidth,
-    lane,
-    frame: openLayout.frame,
-    overlapsDetailsCard: openLayout.overlapsDetailsCard,
-    topInset: detailsCardTopInset,
-  });
+  const detailsCardPlacement =
+    threadRef === null
+      ? null
+      : resolveThreadDetailsCardLayout({
+          container,
+          narrowestWidth: measurements.narrowestWidth ?? measurements.width,
+          width: measurements.detailsCardWidth,
+          lane,
+          frame: openLayout.frame,
+          overlapsDetailsCard: openLayout.overlapsDetailsCard,
+          topInset: detailsCardTopInset,
+        });
   const detailsCardMode: ThreadPanelPresentation = detailsCardPlacement ? "inline" : "popover";
   return {
     container,

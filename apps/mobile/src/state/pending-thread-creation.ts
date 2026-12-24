@@ -6,6 +6,7 @@ import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "
 import type { ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
+import { botHelloMessage } from "@t3tools/client-runtime/state/bot-chats";
 import { mSource } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
 import { deriveUnsentThreadTitle } from "../lib/projectThreadStartTurn";
@@ -134,17 +135,23 @@ function isPendingThreadCreationVisible(input: {
   return !input.loadedMessageIds?.includes(input.creationMessageId);
 }
 
-export function pendingThreadCreationMessage(message: QueuedThreadMessage): LocalThreadMessage {
-  return {
-    id: message.messageId,
-    role: "user",
-    text: message.text,
-    context: message.context,
-    // Local draft ids cannot resolve server-side and would spin forever on rejected creation.
-    streaming: false,
-    createdAt: message.createdAt,
-    updatedAt: message.createdAt,
-  };
+export function pendingThreadCreationMessages(
+  message: QueuedThreadMessage,
+): ReadonlyArray<LocalThreadMessage> {
+  const hello = message.creation?.agentHello;
+  return [
+    ...(hello === undefined ? [] : [botHelloMessage(message.threadId, hello, message.createdAt)]),
+    {
+      id: message.messageId,
+      role: "user",
+      text: message.text,
+      context: message.context,
+      // Local draft ids cannot resolve server-side and would spin forever on rejected creation.
+      streaming: false,
+      createdAt: message.createdAt,
+      updatedAt: message.createdAt,
+    },
+  ];
 }
 
 /** Launches show as preparing from Send, before the server's shell exists, until their first run. */

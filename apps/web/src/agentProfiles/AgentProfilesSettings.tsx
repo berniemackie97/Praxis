@@ -50,6 +50,7 @@ import {
 import { agentProfileLineage } from "./agentProfileLineage";
 import { openTeams } from "./BotDirectory";
 import { BotAvatar } from "./BotAvatar";
+import { BotMindButton } from "./BotMind";
 import { BotStudio } from "./BotStudio";
 import {
   useBotCompanionEnabled,
@@ -383,6 +384,13 @@ export function AgentProfilesSettings() {
                 value={draft.modelPreference}
                 onChange={(modelPreference) => updateDraft({ modelPreference })}
                 disabled={saving}
+              />
+            )}
+            {environmentId && (
+              <BotMindButton
+                environmentId={environmentId}
+                profileId={draft.profileId}
+                name={draft.name}
               />
             )}
             <div className="flex flex-col gap-1.5">

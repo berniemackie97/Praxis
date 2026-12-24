@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 import { FormSheet } from "react-native-screens";
 import { useResolveClassNames } from "uniwind";
@@ -7,7 +7,7 @@ import { AppBar } from "./AppBar";
 import { BottomSheetContext } from "./BottomSheetContext";
 import { RoutedFormSheetContext } from "./RoutedFormSheetContext";
 import { ScreenContent } from "./ScreenContent";
-import { SheetOpenContext } from "./SheetOpenContext";
+import { SheetCloseContext, SheetOpenContext } from "./SheetOpenContext";
 import type { SheetProps } from "./Sheet.types";
 export type { SheetProps } from "./Sheet.types";
 
@@ -15,6 +15,11 @@ export function Sheet(props: SheetProps) {
   const containerStyle = useResolveClassNames("bg-header");
   const gt = useGT();
   const [isOpen, setIsOpen] = useState(true);
+  const afterClose = useRef<(() => void) | undefined>(undefined);
+  const closeThen = (then?: () => void) => {
+    afterClose.current = then;
+    setIsOpen(false);
+  };
   const { confirm, page } = props;
   const close = props.dismissDisabled ? undefined : () => setIsOpen(false);
   return (
@@ -26,7 +31,10 @@ export function Sheet(props: SheetProps) {
       preventNativeDismiss={props.dismissDisabled || page !== undefined}
       onNativeDismissPrevented={page?.onBack}
       nativeContainerStyle={containerStyle}
-      onDismiss={props.onClose}
+      onDismiss={() => {
+        props.onClose();
+        afterClose.current?.();
+      }}
       onNativeDismiss={props.onClose}
     >
       <BottomSheetContext value>
@@ -49,7 +57,7 @@ export function Sheet(props: SheetProps) {
               <SheetOpenContext value={isOpen}>
                 {/* Stays mounted under a page, so the form keeps its scroll position. */}
                 <View collapsable={false} className={page ? "hidden" : "flex-1"}>
-                  {props.children}
+                  <SheetCloseContext value={closeThen}>{props.children}</SheetCloseContext>
                 </View>
                 {page?.children}
               </SheetOpenContext>

@@ -12,6 +12,7 @@ import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
+import { BotChatIcon } from "../../components/BotChatIcon";
 import * as Dialog from "../../components/ui/Dialog";
 import { serverEnvironment } from "../../state/server";
 import { shellEnvironment } from "../../state/shell";
@@ -21,6 +22,7 @@ import {
   useEnvironmentScopeDenied,
 } from "../../state/session";
 import { useNowAfter } from "../../lib/clock";
+import { BotChatSheet, type ChatBot } from "../bots/BotChatSheet";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { useThreadListNow } from "./use-thread-list-now";
@@ -53,6 +55,7 @@ export function ThreadHeader(props: {
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  readonly bot?: ChatBot | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -67,6 +70,8 @@ export function ThreadHeader(props: {
   const thread = !denied && serverConfig ? props.thread : undefined;
   const triage = useThreadListActions();
   const [customFor, setCustomFor] = useState<string | null>(null);
+  const [showsBot, setShowsBot] = useState(false);
+  const { bot } = props;
   const listNow = useThreadListNow(thread ? [thread] : []);
   const gateNow = useNowAfter(threadTitleDeadline(thread ?? null));
   const now = new Date(Math.max(Date.parse(listNow), gateNow)).toISOString();
@@ -74,6 +79,14 @@ export function ThreadHeader(props: {
   const snoozeKey = thread && menu?.snooze ? `${environmentId}:${thread.id}` : null;
   if (customFor !== null && customFor !== snoozeKey) setCustomFor(null);
   const titleMenu: AppBarMenuItem[] = [];
+  if (bot && !bot.plain) {
+    titleMenu.push({
+      id: "bot",
+      title: bot.name,
+      icon: "person.crop.circle",
+      onPress: () => setShowsBot(true),
+    });
+  }
   if (thread && menu && serverConfig) {
     const pin = menu.pin;
     titleMenu.push({
@@ -163,6 +176,7 @@ export function ThreadHeader(props: {
       : (gitMenu ?? props.activityMenu);
   const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
 
+  const plainBot = bot?.plain ? bot : undefined;
   const bar = (
     <AppBar
       title={props.title}
@@ -179,20 +193,50 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
-      actions={actions}
-      menus={menus}
+      actions={
+        plainBot
+          ? [
+              {
+                accessibilityLabel: gt`About ${{ name: plainBot.name }}`,
+                icon: "person.crop.circle",
+                face: (
+                  <BotChatIcon
+                    environmentId={environmentId}
+                    profileId={plainBot.profileId}
+                    size={30}
+                  />
+                ),
+                onPress: () => setShowsBot(true),
+              },
+            ]
+          : actions
+      }
+      menus={plainBot ? [] : menus}
       hideBottomBorder
     />
   );
-  if (!thread || !customFor || customFor !== snoozeKey) return bar;
+  const snoozing = thread && customFor && customFor === snoozeKey ? thread : null;
+  if (snoozing === null && !(bot && showsBot)) return bar;
   return (
     <>
       {bar}
       <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1 }}>
-        <CustomSnoozeSheet
-          onClose={() => setCustomFor(null)}
-          onSnooze={(until) => void triage.snoozeThread(thread, until)}
-        />
+        {snoozing === null ? null : (
+          <CustomSnoozeSheet
+            onClose={() => setCustomFor(null)}
+            onSnooze={(until) => void triage.snoozeThread(snoozing, until)}
+          />
+        )}
+        {bot && showsBot ? (
+          <BotChatSheet
+            environmentId={environmentId}
+            bot={bot}
+            cwd={props.cwd}
+            canOperate={canOperate}
+            tools={bot.plain ? { actions, menus } : null}
+            onClose={() => setShowsBot(false)}
+          />
+        ) : null}
       </View>
     </>
   );

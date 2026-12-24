@@ -15,12 +15,14 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsActionManager, vcsEnvironment } from "../../state/vcs";
 import { useVcsActionState } from "../../state/use-vcs-action-state";
+import type { ChatBot } from "../bots/BotChatSheet";
 import { ThreadHeader } from "./ThreadHeader";
 
 export function DraftThreadHeader(props: {
   readonly thread: EnvironmentThreadShell;
   readonly project: EnvironmentProject;
   readonly cwd: string | null;
+  readonly bot: ChatBot | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -50,8 +52,9 @@ export function DraftThreadHeader(props: {
   return (
     <ThreadHeader
       draft
-      title={gt`New thread`}
+      title={props.bot?.plain ? props.bot.name : gt`New thread`}
       subtitle=""
+      bot={props.bot}
       hasThreadCwd={props.cwd !== null}
       cwd={props.cwd}
       inspectorMode={null}

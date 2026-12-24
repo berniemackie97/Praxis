@@ -35,6 +35,7 @@ import {
   workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
 import {
+  type AgentProfileId,
   type EnvironmentId,
   type EnvironmentMachineKind,
   type ThreadGroup,
@@ -88,7 +89,11 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet";
+import { BotChatIcon } from "../../components/BotChatIcon";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
+import { useBotProfile } from "../../state/agentProfiles";
+import { useBotsEnabled } from "../../state/botPreferences";
+import { isBotChatThreadId, plainBotChatProfile } from "@t3tools/client-runtime/state/bot-chats";
 import { groupIconFallbacks, sameProjects } from "@t3tools/client-runtime/state/project-grouping";
 import type {
   ProjectFolderDot,
@@ -1263,6 +1268,14 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
     [deleteLabel, gt, handleDelete, isDraft, pendingTask.title],
   );
   const projectCwd = props.project?.workspaceRoot || null;
+  const isBotChat = isDraft
+    ? pendingTask.draft.botChat
+    : isBotChatThreadId(pendingTask.message.threadId);
+  const { agentProfileId } = isDraft ? pendingTask.draft : pendingTask.creation;
+  const draftBot = useBotProfile(
+    pendingTask.environmentId,
+    useBotsEnabled() && isBotChat && props.project?.isScratch ? agentProfileId : undefined,
+  );
   // Drafts only; the reads are shared per-project atoms, and queued rows skip them.
   const projectDefaults = useNewTaskProjectDefaults(isDraft ? props.project : null);
   const draftDefaults = {
@@ -1301,6 +1314,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
     ),
     project: props.project,
     projectIconFallbacks: props.projectIconFallbacks,
+    bot: draftBot && { profileId: draftBot.id, name: draftBot.name },
     branch: branch ?? null,
     isWorktree: false,
     issues: undefined,
@@ -2330,6 +2344,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         : gt`Opens the thread. Swipe left for ${{ actions: [primaryAction.label, secondaryAction?.label].filter(Boolean).join(", ") }}.`;
 
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
+  const bot = useBotsEnabled() ? plainBotChatProfile(thread, props.project) : null;
   const muteTitle =
     status === "ready" &&
     recede &&
@@ -2353,6 +2368,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     ),
     project: props.project,
     projectIconFallbacks,
+    bot,
     branch: thread.branch,
     isWorktree: Boolean(thread.worktreePath?.trim()),
     issues: thread.issues,
@@ -2712,15 +2728,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               props.project &&
               !rowLayout.hidden.some((token) => token.id === "projectIcon") ? (
                 <View className={selected && snoozedRow ? undefined : "opacity-40"}>
-                  <ProjectFavicon
-                    environmentId={thread.environmentId}
-                    faviconPath={props.project.faviconPath}
-                    projectIcon={props.project.projectIcon}
-                    size={metrics.projectIconSize}
-                    projectTitle={props.project.title}
-                    workspaceRoot={props.project.workspaceRoot}
-                    fallbackProjects={projectIconFallbacks}
-                  />
+                  {threadRowItemNode(
+                    { id: "projectIcon", form: null, key: "projectIcon" },
+                    rowItemContent,
+                    m,
+                  )}
                 </View>
               ) : null}
             </>
@@ -2926,6 +2938,7 @@ export interface ThreadRowItemContent {
       })
     | null;
   readonly projectIconFallbacks?: ComponentProps<typeof ProjectFavicon>["fallbackProjects"];
+  readonly bot?: { readonly profileId: AgentProfileId; readonly name: string } | null;
   readonly branch: string | null;
   readonly isWorktree?: boolean;
   readonly issues: ReadonlyArray<{ readonly displayKey: string }> | undefined;
@@ -3003,7 +3016,13 @@ export function threadRowItemNode(
         </Text>
       );
     case "projectIcon":
-      return project ? (
+      return content.bot ? (
+        <BotChatIcon
+          environmentId={content.environmentId}
+          profileId={content.bot.profileId}
+          size={metrics.projectIconSize}
+        />
+      ) : project ? (
         <ProjectFavicon
           environmentId={content.environmentId}
           faviconPath={project.faviconPath}
@@ -3017,7 +3036,7 @@ export function threadRowItemNode(
     case "projectName":
       return project ? (
         <Text className={cn("text-xs", tone.text)} numberOfLines={1}>
-          {project.title}
+          {content.bot?.name ?? project.title}
         </Text>
       ) : null;
     case "environment":

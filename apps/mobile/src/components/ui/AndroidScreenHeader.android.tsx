@@ -2,7 +2,7 @@ import { AppActivityIndicator } from "./AppActivityIndicator";
 import { Column, Text as NativeText, RNHostView } from "@expo/ui/jetpack-compose";
 import { useGT } from "gt-react-native";
 import { use, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import type { AppSymbolName } from "./AppSymbol";
 import { NativeAppBar } from "./NativeAppBar.android";
@@ -17,6 +17,7 @@ import { RoutedFormSheetContext } from "./RoutedFormSheetContext";
 export interface AndroidHeaderAction {
   readonly accessibilityLabel: string;
   readonly icon: AppSymbolName;
+  readonly face?: ReactNode;
   readonly onPress: () => void;
   readonly disabled?: boolean;
   readonly loading?: boolean;
@@ -140,7 +141,17 @@ export function AndroidScreenHeader(props: {
           visibleActions.length > 0 || overflowActions.length > 0 || props.trailing ? (
             <View collapsable={false} className="flex-row items-center">
               {visibleActions.map((action) =>
-                action.loading ? (
+                action.face ? (
+                  <Pressable
+                    key={action.accessibilityLabel}
+                    accessibilityRole="button"
+                    accessibilityLabel={action.accessibilityLabel}
+                    className="size-12 items-center justify-center active:opacity-60"
+                    onPress={action.onPress}
+                  >
+                    {action.face}
+                  </Pressable>
+                ) : action.loading ? (
                   <View
                     key={action.accessibilityLabel}
                     accessibilityLabel={action.accessibilityLabel}
