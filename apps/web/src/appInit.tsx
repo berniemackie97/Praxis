@@ -7,6 +7,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
+import { plainBotChatProfile } from "@t3tools/client-runtime/state/bot-chats";
 import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
 import { getMessages, onLocaleChange } from "gt-react";
 
@@ -187,7 +188,9 @@ function startDocumentTitle(router: AppRouter): void {
         primaryServerVersion:
           appAtomRegistry.get(primaryServerConfigAtom)?.environment.serverVersion ?? null,
       }),
-      projectTitle: project ? (scratchProjectDefaultLabel(project, m) ?? project.title) : null,
+      projectTitle:
+        (thread && plainBotChatProfile(thread, project)?.name) ??
+        (project ? (scratchProjectDefaultLabel(project, m) ?? project.title) : null),
       threadTitle: thread?.title ?? null,
       ...(getClientSettings().screenReaderWindowTitle && {
         screenReader: {

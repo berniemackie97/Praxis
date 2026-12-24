@@ -24,7 +24,6 @@ type ProfilesSnapshot = { readonly profiles: ReadonlyArray<AgentProfileSummary> 
 const state = vi.hoisted(() => ({
   profilesAtom: undefined as Atom.Writable<AsyncResult.AsyncResult<ProfilesSnapshot>> | undefined,
   get: vi.fn(),
-  create: vi.fn(),
   update: vi.fn(),
   archive: vi.fn(),
   unarchive: vi.fn(),
@@ -54,7 +53,6 @@ function setup(initial: ReadonlyArray<AgentProfileSummary> = []) {
   );
   state.profilesAtom = profilesAtom;
   state.get.mockReset();
-  state.create.mockReset();
   state.update.mockReset();
   state.archive.mockReset();
   state.unarchive.mockReset();
@@ -84,10 +82,6 @@ vi.mock(import("../state/agentProfiles"), async (original) => {
     agentProfilesGetCommand: {
       ...actual.agentProfilesGetCommand,
       run: (_registry, input) => state.get(input),
-    },
-    agentProfilesCreateCommand: {
-      ...actual.agentProfilesCreateCommand,
-      run: (_registry, input) => state.create(input),
     },
     agentProfilesUpdateCommand: {
       ...actual.agentProfilesUpdateCommand,
@@ -145,7 +139,7 @@ it("updates rows live from the summary stream and loads full instructions on Edi
   await userEvent.click(screen.getByRole("button", { name: "Edit" }).first());
   expect(state.get).toHaveBeenCalledWith({ environmentId, input: { profileId: iris } });
   await expect
-    .element(screen.getByLabelText("Instructions"))
+    .element(screen.getByLabelText("Longer instructions"))
     .toHaveValue("Review pull requests carefully and cite every finding.");
 
   // Assigning a project saves the whole set; an empty set would unassign it again.

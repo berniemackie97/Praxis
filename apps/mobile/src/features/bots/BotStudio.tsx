@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   botAppearance,
   BOT_STARTERS,
@@ -12,24 +12,29 @@ import {
   botPicture,
   botTint,
   botWears,
-  isBotFormChanged,
-  newBotForm,
   parseBotLook,
   sameBotLook,
-  switchBotStarter,
   toggleBotLookGesture,
 } from "@t3tools/client-runtime/state/bot-appearance";
 import {
   BOT_ROLE_MAX_CHARS,
-  botCreation,
-  BOT_RESPONSIBILITY_MAX_CHARS,
-  botLaunchProjectId,
   botRoleDraftOf,
   botRoleInput,
   sameBotModel,
   sameBotRoleDraft,
   type BotRoleDraft,
 } from "@t3tools/client-runtime/state/bot-conversations";
+import { botLearningPromise } from "@t3tools/client-runtime/state/bot-mind";
+import {
+  BOT_BRIEF_EXAMPLES,
+  BOT_MEETING_SLOW_MS,
+  botMeeting,
+  type BotMeetingDraft,
+  type BotMeetingProblem,
+  isBotMeetingChanged,
+  meetBot,
+  newBotMeeting,
+} from "@t3tools/client-runtime/state/bot-meeting";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -37,6 +42,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import {
+  AGENT_PROFILE_BRIEF_MAX_LENGTH,
   AGENT_PROFILE_DESCRIPTION_MAX_LENGTH,
   AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH,
   AGENT_PROFILE_NAME_MAX_LENGTH,
@@ -51,8 +57,8 @@ import {
   type ProjectId,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react-native";
-import { useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { type ReactNode, useContext, useRef, useState } from "react";
+import { Pressable, type TextInputInstance, View } from "react-native";
 
 import { BotLookPortrait } from "../../components/BotPicture";
 import { ProviderIcon } from "../../components/ProviderIcon";
@@ -68,20 +74,17 @@ import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
 import {
   agentProfileAtoms,
-  agentProfilesCreateCommand,
   agentProfilesGetCommand,
   agentProfilesUpdateCommand,
 } from "../../state/agentProfiles";
-import {
-  useEnvironmentServerConfig,
-  useProjects,
-  useServerConfigs,
-  useThreadShells,
-} from "../../state/entities";
+import { useEnvironmentServerConfig, useProjects } from "../../state/entities";
+import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { BotMindButton, BotMindView, LearningSwitch, useBotProviderName } from "./BotMind";
 import { BotSheetBody } from "./BotSheetBody";
 import { BotStage, type BotStageHandle } from "./BotStage";
 import { CustomLooks, DesignRequest } from "./CustomLooks";
+import { MoreRow } from "./MoreRow";
 
 type Tab = "customize" | "design" | "role";
 
@@ -112,6 +115,7 @@ export function BotStudio(props: {
   const [saved, setSaved] = useState<BotRoleDraft | null>(null);
   const [draft, setDraft] = useState<BotRoleDraft | null>(null);
   const [pickingModel, setPickingModel] = useState(false);
+  const [showingMind, setShowingMind] = useState(false);
   const [previous, setPrevious] = useState<BotLook | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -178,7 +182,9 @@ export function BotStudio(props: {
     );
   };
   const changed = lookChanged || roleChanged;
+  const bot = { environmentId, profileId: profile.id, name: profile.name };
 
+  if (showingMind) return <BotMindView bot={bot} onDone={() => setShowingMind(false)} />;
   return (
     <BotSheetBody
       footer={
@@ -313,13 +319,16 @@ export function BotStudio(props: {
               </Text>
             ) : null
           ) : (
-            <BotRoleFields
-              environmentId={environmentId}
-              projectId={profile.projectIds[0] ?? null}
-              draft={draft}
-              change={(patch) => setDraft({ ...draft, ...patch })}
-              onPickModel={() => setPickingModel(true)}
-            />
+            <>
+              <BotRoleFields
+                environmentId={environmentId}
+                projectId={profile.projectIds[0] ?? null}
+                draft={draft}
+                change={(patch) => setDraft({ ...draft, ...patch })}
+                onPickModel={() => setPickingModel(true)}
+              />
+              <BotMindButton {...bot} onPress={() => setShowingMind(true)} />
+            </>
           )}
         </>
       )}
@@ -328,9 +337,8 @@ export function BotStudio(props: {
   );
 }
 
-/** Creating a bot needs both permissions, because a second write saves its look. */
 export function useCanCreateBot(environmentId: EnvironmentId): boolean {
-  const canCreate = useAtomValue(agentProfilesCreateCommand.permissionAtom(environmentId));
+  const canCreate = useAtomValue(agentProfileAtoms.meet.permissionAtom(environmentId));
   const canUpdate = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
   return canCreate && canUpdate;
 }
@@ -426,81 +434,50 @@ export function StarterBots(props: {
 
 export function BotCreateForm(props: {
   readonly environmentId: EnvironmentId;
-  readonly projectId?: ProjectId | null;
   readonly initialStarter?: BotStarter;
   readonly onCancel?: () => void;
-  readonly onCreated: (profile: AgentProfileSummary, projectId: ProjectId | null) => void;
-  readonly onCreatedAndChat?: (profile: AgentProfileSummary, projectId: ProjectId) => void;
+  readonly onCreated: (bot: Pick<AgentProfileSummary, "id">, chatProjectId: ProjectId) => void;
 }) {
   const { environmentId } = props;
   const gt = useGT();
   const m = useMessages();
+  const registry = useContext(RegistryContext);
   const stage = useRef<BotStageHandle>(null);
+  const briefInput = useRef<TextInputInstance>(null);
   const allowed = useCanCreateBot(environmentId);
-  const liveProfiles = useAtomValue(agentProfileAtoms.profiles(environmentId));
-  const profiles = agentProfileSummariesOf(liveProfiles);
-  const allProjects = useProjects();
-  const projects = allProjects
+  const profiles = agentProfileSummariesOf(useAtomValue(agentProfileAtoms.profiles(environmentId)));
+  const projects = useProjects()
     .filter(
       (project) =>
         project.environmentId === environmentId &&
         project.archivedAt == null &&
-        project.kind !== "personal",
+        project.kind !== "personal" &&
+        !project.isScratch,
     )
     .sort((left, right) => left.title.localeCompare(right.title));
-  const threads = useThreadShells();
-  const serverConfigs = useServerConfigs();
-  const create = useAtomCommand(agentProfilesCreateCommand, { reportFailure: false });
-  const update = useAtomCommand(agentProfilesUpdateCommand, { reportFailure: false });
 
-  const [form, setForm] = useState(() => newBotForm(props.initialStarter ?? null, m));
-  const { starter, draft, look } = form;
-  const edit = (patch: Partial<BotRoleDraft>) =>
-    setForm((latest) => ({ ...latest, draft: { ...latest.draft, ...patch } }));
-  const [projectId, setProjectId] = useState<ProjectId | null>(props.projectId ?? null);
-  const [customizing, setCustomizing] = useState(false);
-  const [pickingModel, setPickingModel] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState<AgentProfileSummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const creation = botCreation({
-    draft,
-    projectId,
-    projects,
-    profiles,
-    created,
-    fromStarter: starter !== null,
-  });
-  const { name, role, duplicate } = creation;
-  const valid = allowed && creation.valid;
-  const [chatId, setChatId] = useState<ProjectId | null>(props.projectId ?? null);
-  const chatProjectId =
-    projectId ??
-    projects.find((p) => p.id === chatId)?.id ??
-    botLaunchProjectId({
-      environmentId,
-      projects,
-      threads,
-      eligibleProjectIds: [],
-      scratchWorkspaceRoot: serverConfigs.get(environmentId)?.scratchWorkspaceRoot,
-    });
-  const chooseLook = (next: BotLook) => {
-    if (busy) return;
-    setForm((latest) => ({ ...latest, look: next }));
-    stage.current?.play();
+  const [initial] = useState(() => newBotMeeting(props.initialStarter ?? null, m));
+  const [draft, setDraft] = useState(initial);
+  const [more, setMore] = useState(false);
+  const [picking, setPicking] = useState<"look" | "model" | null>(null);
+  const [progress, setProgress] = useState<"idle" | "busy" | "slow">("idle");
+  const busy = progress !== "idle";
+  const [problem, setProblem] = useState<BotMeetingProblem | null>(null);
+  const edit = (patch: Partial<BotMeetingDraft>) => {
+    setDraft((latest) => ({ ...latest, ...patch }));
+    setProblem(null);
   };
-
-  const selectPreset = (next: BotStarter | null) => {
-    if (busy || created !== null) return;
-    setError(null);
-    setForm((latest) => switchBotStarter(latest, next, m));
+  const meeting = botMeeting({ draft, profiles, projects, resolve: m });
+  const ready = allowed && meeting.valid;
+  const provider = useBotProviderName(environmentId, draft.projectId, draft.modelPreference);
+  const chooseLook = (look: BotLook) => {
+    edit({ look });
+    requestAnimationFrame(() => stage.current?.play());
   };
 
   const goBack = () => {
     if (busy || !props.onCancel) return;
-    const changed = projectId !== (props.projectId ?? null) || isBotFormChanged(form, m);
-    if (created !== null || !changed) {
+    if (!isBotMeetingChanged(draft, initial)) {
       props.onCancel();
       return;
     }
@@ -511,268 +488,219 @@ export function BotCreateForm(props: {
       onConfirm: props.onCancel,
     });
   };
-
-  const [chatAfterSave, setChatAfterSave] = useState(false);
-  const save = async (chat: boolean) => {
-    if (!valid || busy) return;
-    setBusy(true);
-    setError(null);
-    let bot = created;
-    if (bot === null) {
-      const result = await create({
-        environmentId,
-        input: creation.profile,
-      });
-      if (result._tag === "Failure") {
-        setBusy(false);
-        setError(failureOf(result, gt`Couldn’t create the bot.`));
-        return;
-      }
-      bot = result.value;
-      // The bot exists even if saving its look fails, so a retry must not create it again.
-      setCreated(bot);
-      setChatAfterSave(chat);
-    }
-    const styled = await update({
-      environmentId,
-      input: { profileId: bot.id, appearance: look },
-    });
-    setBusy(false);
-    if (styled._tag === "Failure") {
-      setError(failureOf(styled, gt`Couldn’t save the look. Retry or edit the bot to try again.`));
+  const meet = async () => {
+    if (!ready || busy) return;
+    setProblem(null);
+    setProgress("busy");
+    const slow = setTimeout(() => setProgress("slow"), BOT_MEETING_SLOW_MS);
+    const result = await meetBot(
+      registry,
+      { meet: agentProfileAtoms.meet, openScratch: projectEnvironment.openScratch },
+      { environmentId, meeting, opensChat: true, resolve: m },
+    );
+    clearTimeout(slow);
+    if (!("problem" in result)) {
+      if (result.chatProjectId !== null) props.onCreated(result.bot, result.chatProjectId);
       return;
     }
-    if (chat && chatProjectId !== null && props.onCreatedAndChat !== undefined) {
-      props.onCreatedAndChat(styled.value, chatProjectId);
-    } else {
-      props.onCreated(styled.value, projectId);
-    }
+    setProgress("idle");
+    setProblem(result.problem);
+    if (result.problem === "name") setMore(true);
   };
 
-  const canChat =
-    created === null && chatProjectId !== null && props.onCreatedAndChat !== undefined;
+  if (picking === "look") {
+    const look = draft.look ?? BOT_STARTERS[0].look;
+    return (
+      <BotSheetBody
+        footer={
+          <View className="flex-row items-center gap-2">
+            <Button
+              tone="text"
+              label={gt`Pick for me`}
+              onPress={() => {
+                edit({ look: null });
+                setPicking(null);
+              }}
+            />
+            <View className="min-w-0 flex-1">
+              <Button tone="primary" fullWidth label={gt`Done`} onPress={() => setPicking(null)} />
+            </View>
+          </View>
+        }
+      >
+        <BotStage
+          ref={stage}
+          look={look}
+          name={draft.name.trim() || look.character}
+          identity="create-bot"
+        />
+        <CharacterGrid look={look} choose={chooseLook} />
+        <Customize look={look} choose={chooseLook} />
+      </BotSheetBody>
+    );
+  }
+  if (picking === "model") {
+    return (
+      <BotSheetBody
+        footer={
+          <Button tone="primary" fullWidth label={gt`Done`} onPress={() => setPicking(null)} />
+        }
+      >
+        <BotModelPickerView
+          environmentId={environmentId}
+          projectId={draft.projectId}
+          value={draft.modelPreference}
+          onSelect={(modelPreference) => {
+            edit({ modelPreference });
+            setPicking(null);
+          }}
+        />
+      </BotSheetBody>
+    );
+  }
   return (
     <BotSheetBody
       footer={
-        customizing || pickingModel ? (
+        <>
           <Button
             tone="primary"
             fullWidth
-            label={gt`Done`}
-            onPress={() => {
-              setCustomizing(false);
-              setPickingModel(false);
-            }}
+            icon="bubble.left"
+            loading={busy}
+            disabled={!ready}
+            label={progress === "slow" ? gt`Meeting your bot…` : gt`Start chatting`}
+            onPress={() => void meet()}
           />
-        ) : canChat ? (
-          <>
-            <Button
-              tone="primary"
-              fullWidth
-              icon="bubble.left"
-              loading={busy}
-              disabled={!valid}
-              label={gt`Create and chat`}
-              onPress={() => void save(true)}
-            />
+          {props.onCancel !== undefined ? (
             <View className="flex-row justify-center">
-              {props.onCancel !== undefined ? (
-                <Button
-                  size="compact"
-                  tone="text"
-                  disabled={busy}
-                  label={gt`Back`}
-                  onPress={goBack}
-                />
-              ) : null}
               <Button
                 size="compact"
                 tone="text"
-                disabled={!valid || busy}
-                label={gt`Create bot`}
-                onPress={() => void save(false)}
+                disabled={busy}
+                label={gt`Back`}
+                onPress={goBack}
               />
             </View>
-          </>
-        ) : (
-          <>
-            <Button
-              tone="primary"
-              fullWidth
-              loading={busy}
-              disabled={!valid}
-              label={created !== null ? gt`Retry` : gt`Create bot`}
-              onPress={() => void save(chatAfterSave)}
-            />
-            {props.onCancel !== undefined ? (
-              <View className="flex-row justify-center">
-                <Button
-                  size="compact"
-                  tone="text"
-                  disabled={busy}
-                  label={gt`Back`}
-                  onPress={goBack}
-                />
-              </View>
-            ) : null}
-          </>
-        )
+          ) : null}
+        </>
       }
     >
-      {pickingModel ? (
-        <BotModelPickerView
-          environmentId={environmentId}
-          projectId={projectId}
-          value={draft.modelPreference ?? null}
-          onSelect={(modelPreference) => {
-            edit({ modelPreference });
-            setPickingModel(false);
-          }}
-        />
-      ) : (
-        <>
-          {created === null ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerClassName="gap-1.5"
+      <Text accessibilityRole="header" className="font-t3-bold text-lg text-foreground">
+        <T>Who would you like to talk to?</T>
+      </Text>
+      <AppTextInput
+        ref={briefInput}
+        autoFocus
+        multiline
+        className="min-h-24"
+        textAlignVertical="top"
+        accessibilityLabel={gt`Who would you like to talk to?`}
+        editable={!busy}
+        placeholder={gt`Describe them in a sentence`}
+        value={draft.brief}
+        maxLength={AGENT_PROFILE_BRIEF_MAX_LENGTH}
+        returnKeyType="go"
+        submitBehavior="submit"
+        onSubmitEditing={() => void meet()}
+        onChangeText={(brief) => edit({ brief })}
+      />
+      {draft.brief === "" ? (
+        <View className="gap-2">
+          {BOT_BRIEF_EXAMPLES.map((example) => (
+            <Pressable
+              key={m(example)}
+              accessibilityRole="button"
+              className="min-h-11 justify-center rounded-2xl bg-subtle px-3.5 py-2 active:opacity-70"
+              onPress={() => {
+                edit({ brief: m(example) });
+                briefInput.current?.focus();
+              }}
             >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: starter === null }}
-                className={cn(
-                  "w-20 items-center justify-center gap-1 rounded-2xl px-1 py-2 active:opacity-60",
-                  starter === null && "bg-subtle",
-                )}
-                onPress={() => selectPreset(null)}
-              >
-                <View className="size-10 items-center justify-center rounded-full border border-dashed border-border">
-                  <SymbolView
-                    name="plus"
-                    size={18}
-                    tintColorClassName="accent-foreground-muted"
-                    type="monochrome"
-                  />
-                </View>
-                <Text className="text-xs text-foreground" numberOfLines={1}>
-                  <T>Custom</T>
-                </Text>
-              </Pressable>
-              {BOT_STARTERS.map((item) => (
-                <Pressable
-                  key={item.name}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: starter === item }}
-                  className={cn(
-                    "w-20 items-center gap-1 rounded-2xl px-1 py-2 active:opacity-60",
-                    starter === item && "bg-subtle",
-                  )}
-                  onPress={() => selectPreset(item)}
-                >
-                  <BotLookPortrait look={item.look} size={40} />
-                  <Text className="text-xs text-foreground" numberOfLines={1}>
-                    {item.name}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          ) : null}
-          <BotStage ref={stage} look={look} name={name || look.character} identity="create-bot" />
-          {name ? (
-            <Text numberOfLines={1} className="text-center font-semibold text-foreground">
-              {[name, role].filter(Boolean).join(" · ")}
-            </Text>
-          ) : null}
-          <View className="flex-row items-center justify-between gap-2">
-            <Button
-              size="compact"
-              tone="text"
-              icon={customizing ? "arrow.left" : "paintbrush"}
-              label={customizing ? gt`Back to details` : gt`Customize look`}
-              onPress={() => setCustomizing(!customizing)}
+              <Text className="text-sm text-foreground">{m(example)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <LearningSwitch
+        checked={draft.learnsFromChats}
+        disabled={busy}
+        onChange={(learnsFromChats) => edit({ learnsFromChats })}
+        promise={botLearningPromise({ name: draft.name.trim(), provider }, m)}
+      />
+      <MoreRow open={more} onToggle={() => setMore(!more)} label={gt`More`} />
+      {more ? (
+        <>
+          <Field label={gt`Name`}>
+            <AppTextInput
+              accessibilityLabel={gt`Name`}
+              editable={!busy}
+              placeholder={gt`Picked for you`}
+              value={draft.name}
+              maxLength={AGENT_PROFILE_NAME_MAX_LENGTH}
+              onChangeText={(name) => edit({ name })}
             />
-            <Button
-              size="compact"
-              tone="text"
-              icon="play"
-              label={gt({ context: "play an animation" })`Play`}
-              onPress={() => stage.current?.play()}
+            {meeting.nameTaken || problem === "name" ? (
+              <Failure message={gt`You already have a bot with this name.`} />
+            ) : null}
+          </Field>
+          <Field label={gt({ context: "what the bot looks like" })`Look`}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Choose a look`}
+              disabled={busy}
+              className="min-h-11 flex-row items-center gap-2 rounded-2xl border border-input-border bg-input-background px-3.5 active:opacity-70"
+              onPress={() => setPicking("look")}
+            >
+              {draft.look === null ? null : <BotLookPortrait look={draft.look} size={24} />}
+              <Text className="min-w-0 flex-1 text-sm text-foreground" numberOfLines={1}>
+                {draft.look?.character ?? gt`Picked for you`}
+              </Text>
+              <SymbolView
+                name="chevron.right"
+                size={12}
+                tintColorClassName="accent-foreground-muted"
+                type="monochrome"
+              />
+            </Pressable>
+          </Field>
+          <BotModelField
+            environmentId={environmentId}
+            projectId={draft.projectId}
+            value={draft.modelPreference}
+            mode="create"
+            disabled={busy}
+            onPress={() => setPicking("model")}
+          />
+          {projects.length > 0 ? (
+            <ProjectField
+              label={gt`Project`}
+              none={gt`All projects`}
+              projects={projects}
+              selected={draft.projectId}
+              disabled={busy}
+              onSelect={(projectId) => edit({ projectId })}
             />
-          </View>
-          <CharacterGrid look={look} choose={chooseLook} />
-          {customizing ? (
-            <Customize look={look} choose={chooseLook} />
-          ) : (
-            <>
-              <Field label={gt`Name`}>
-                <AppTextInput
-                  accessibilityLabel={gt`Name`}
-                  editable={created === null && !busy}
-                  placeholder={gt`Nova`}
-                  value={draft.name}
-                  maxLength={AGENT_PROFILE_NAME_MAX_LENGTH}
-                  onChangeText={(nextName) => edit({ name: nextName })}
-                />
-                {duplicate ? <Failure message={gt`Choose a different name.`} /> : null}
-              </Field>
-              <Field label={gt`Role`}>
-                <AppTextInput
-                  accessibilityLabel={gt`Role`}
-                  editable={created === null && !busy}
-                  value={draft.role}
-                  maxLength={BOT_ROLE_MAX_CHARS}
-                  placeholder={gt`Reviewer`}
-                  onChangeText={(nextRole) => edit({ role: nextRole })}
-                />
-              </Field>
-              <Field label={gt`Ongoing responsibility`}>
-                <AppTextInput
-                  multiline
-                  className="min-h-24"
-                  textAlignVertical="top"
-                  accessibilityLabel={gt`Ongoing responsibility`}
-                  editable={created === null && !busy}
-                  value={draft.instructions}
-                  maxLength={BOT_RESPONSIBILITY_MAX_CHARS}
-                  placeholder={gt`Looks for edge cases and missing tests.`}
-                  onChangeText={(instructions) => edit({ instructions })}
-                />
-                <Text className="text-xs text-foreground-muted">
-                  <T>This guides every new chat. Give it a task when you’re ready.</T>
-                </Text>
-              </Field>
-              <BotModelField
-                environmentId={environmentId}
-                projectId={projectId}
-                value={draft.modelPreference ?? null}
-                mode="create"
-                disabled={created !== null || busy}
-                onPress={() => setPickingModel(true)}
-              />
-              <ProjectField
-                label={gt`Project`}
-                projects={projects}
-                selected={projectId}
-                all
-                disabled={created !== null || busy}
-                onSelect={setProjectId}
-              />
-              {projectId === null && canChat ? (
-                <ProjectField
-                  label={gt`Chat in`}
-                  projects={projects}
-                  selected={chatProjectId}
-                  disabled={busy}
-                  onSelect={setChatId}
-                />
-              ) : null}
-            </>
-          )}
+          ) : null}
+          {projects.length > 0 && draft.projectId === null ? (
+            <ProjectField
+              label={gt`Chat in`}
+              none={gt`No project`}
+              projects={projects}
+              selected={meeting.chatProjectId}
+              disabled={busy}
+              onSelect={(chatProjectId) => edit({ chatProjectId })}
+            />
+          ) : null}
         </>
-      )}
+      ) : null}
       <Failure
-        message={error ?? (allowed ? null : gt`You don’t have permission to create bots.`)}
+        message={
+          !allowed
+            ? gt`You don’t have permission to create bots.`
+            : problem === null || problem === "name"
+              ? null
+              : problem.message
+        }
       />
     </BotSheetBody>
   );
@@ -782,21 +710,19 @@ function ProjectField(props: {
   readonly label: string;
   readonly projects: ReadonlyArray<{ readonly id: ProjectId; readonly title: string }>;
   readonly selected: ProjectId | null;
-  /** Offers "All projects", which selects null. */
-  readonly all?: boolean;
+  readonly none: string;
   readonly disabled: boolean;
   readonly onSelect: (projectId: ProjectId | null) => void;
 }) {
-  const gt = useGT();
   const { projects, selected } = props;
-  const title = projects.find((project) => project.id === selected)?.title ?? gt`All projects`;
+  const title = projects.find((project) => project.id === selected)?.title ?? props.none;
   const options = [
-    ...(props.all ? [{ id: null, title: gt`All projects` }] : []),
+    { id: null, title: props.none },
     ...projects.map(({ id, title }) => ({ id, title })),
   ];
   return (
     <Field label={props.label} value={title}>
-      {projects.length > 0 && !props.disabled ? (
+      {props.disabled ? null : (
         <Menu
           accessible
           accessibilityLabel={props.label}
@@ -826,7 +752,7 @@ function ProjectField(props: {
             />
           </Pressable>
         </Menu>
-      ) : null}
+      )}
     </Field>
   );
 }
@@ -1047,22 +973,11 @@ function Design(props: {
           );
         })}
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: advanced }}
-        className="min-h-11 flex-row items-center gap-1.5 active:opacity-60"
-        onPress={() => setAdvanced(!advanced)}
-      >
-        <SymbolView
-          name={advanced ? "chevron.down" : "chevron.right"}
-          size={12}
-          tintColorClassName="accent-foreground-muted"
-          type="monochrome"
-        />
-        <Text className="text-sm text-foreground-muted">
-          <T>Use a design from any model</T>
-        </Text>
-      </Pressable>
+      <MoreRow
+        open={advanced}
+        onToggle={() => setAdvanced(!advanced)}
+        label={gt`Use a design from any model`}
+      />
       {advanced ? (
         <View className="gap-3">
           <Text className="text-xs text-foreground-muted">
@@ -1292,6 +1207,8 @@ function BotRoleFields(props: {
 }) {
   const gt = useGT();
   const { draft, change } = props;
+  // Bots made before `brief` existed have only instructions, so those start open.
+  const [more, setMore] = useState(draft.brief === "" && draft.instructions !== "");
   return (
     <>
       <Field label={gt`Name`}>
@@ -1302,46 +1219,63 @@ function BotRoleFields(props: {
           onChangeText={(name) => change({ name })}
         />
       </Field>
-      <Field label={gt`Role`}>
+      <Field label={gt`Job title`}>
         <AppTextInput
-          accessibilityLabel={gt`Role`}
+          accessibilityLabel={gt`Job title`}
           value={draft.role}
           maxLength={BOT_ROLE_MAX_CHARS}
           placeholder={gt`Reviewer`}
           onChangeText={(role) => change({ role })}
         />
       </Field>
-      <BotModelField
-        environmentId={props.environmentId}
-        projectId={props.projectId}
-        value={draft.modelPreference ?? null}
-        mode="edit"
-        onPress={props.onPickModel}
-      />
-      <Field label={gt`About`}>
+      <Field label={gt`Who they are`}>
         <AppTextInput
           multiline
-          accessibilityLabel={gt`About`}
-          value={draft.about}
-          maxLength={AGENT_PROFILE_DESCRIPTION_MAX_LENGTH - 40}
-          placeholder={gt`Looks for edge cases and missing tests.`}
-          onChangeText={(about) => change({ about })}
-        />
-      </Field>
-      <Field label={gt`Instructions`}>
-        <AppTextInput
-          multiline
-          className="min-h-32"
+          className="min-h-24"
           textAlignVertical="top"
-          accessibilityLabel={gt`Instructions`}
-          value={draft.instructions}
-          maxLength={AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH}
-          onChangeText={(instructions) => change({ instructions })}
+          accessibilityLabel={gt`Who they are`}
+          value={draft.brief}
+          maxLength={AGENT_PROFILE_BRIEF_MAX_LENGTH}
+          placeholder={gt`Describe them in a sentence`}
+          onChangeText={(brief) => change({ brief })}
         />
         <Text className="text-xs text-foreground-muted">
-          <T>Threads that already started keep the instructions they began with.</T>
+          <T>Existing chats keep their model and instructions.</T>
         </Text>
       </Field>
+      <MoreRow open={more} onToggle={() => setMore(!more)} label={gt`More`} />
+      {more ? (
+        <>
+          <Field label={gt`Longer instructions`}>
+            <AppTextInput
+              multiline
+              className="min-h-32"
+              textAlignVertical="top"
+              accessibilityLabel={gt`Longer instructions`}
+              value={draft.instructions}
+              maxLength={AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH}
+              onChangeText={(instructions) => change({ instructions })}
+            />
+          </Field>
+          <Field label={gt`About, shown in lists`}>
+            <AppTextInput
+              multiline
+              accessibilityLabel={gt`About, shown in lists`}
+              value={draft.about}
+              maxLength={AGENT_PROFILE_DESCRIPTION_MAX_LENGTH - 40}
+              placeholder={gt`Looks for edge cases and missing tests.`}
+              onChangeText={(about) => change({ about })}
+            />
+          </Field>
+          <BotModelField
+            environmentId={props.environmentId}
+            projectId={props.projectId}
+            value={draft.modelPreference ?? null}
+            mode="edit"
+            onPress={props.onPickModel}
+          />
+        </>
+      ) : null}
     </>
   );
 }

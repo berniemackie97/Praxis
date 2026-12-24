@@ -30,11 +30,6 @@ export const agentProfilesGetCommand = createEnvironmentRpcCommand(connectionAto
   tag: WS_METHODS.agentProfilesGet,
 });
 
-export const agentProfilesCreateCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
-  label: "environment-data:agent-profiles:create",
-  tag: WS_METHODS.agentProfilesCreate,
-});
-
 /** The bots a person can ask in this project, or none while bots are off; archived ones are left out. */
 export function useProjectBots(
   environmentId: EnvironmentId | null,

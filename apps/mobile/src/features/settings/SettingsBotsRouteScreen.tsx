@@ -3,10 +3,9 @@ import {
   agentProfileSummariesOf,
   botOrganizationOf,
 } from "@t3tools/client-runtime/state/agent-profiles";
-import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
+import { botChatProjectId, botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import {
   botActivity,
-  botLaunchProjectId,
   botOrchestrationLabel,
   botProjectChoices,
   botRowMeta,
@@ -287,7 +286,7 @@ function BotRows(props: {
   readonly projects: ReadonlyArray<{ readonly id: ProjectId; readonly name: string }>;
   readonly chatProject: (bot: AgentProfileSummary, group: ProjectId | null) => ProjectId | null;
   readonly onPressBot: (bot: AgentProfileSummary, projectId: ProjectId | null) => void;
-  readonly onCreatedAndChat: (bot: AgentProfileSummary, projectId: ProjectId) => void;
+  readonly onCreated: (bot: Pick<AgentProfileSummary, "id">, chatProjectId: ProjectId) => void;
 }) {
   const gt = useGT();
   const live = useAtomValue(agentProfileAtoms.profiles(props.environmentId));
@@ -421,10 +420,9 @@ function BotRows(props: {
         <Sheet title={gt`Create bot`} onClose={() => setCreating(false)}>
           <BotCreateForm
             environmentId={props.environmentId}
-            onCreated={() => setCreating(false)}
-            onCreatedAndChat={(bot, projectId) => {
+            onCreated={(bot, chatProjectId) => {
               setCreating(false);
-              props.onCreatedAndChat(bot, projectId);
+              props.onCreated(bot, chatProjectId);
             }}
           />
         </Sheet>
@@ -819,8 +817,9 @@ export function SettingsBotsRouteScreen() {
     const preferredProjectId =
       groupProjectId ??
       (last?.environmentId === environmentId ? ProjectId.make(last.projectId) : null);
-    return botLaunchProjectId({
+    return botChatProjectId({
       environmentId,
+      profileId: bot.id,
       projects,
       threads,
       preferredProjectId,
@@ -896,7 +895,7 @@ export function SettingsBotsRouteScreen() {
                     onPressBot={(bot, groupProjectId) =>
                       openBot(target.environmentId, bot, groupProjectId)
                     }
-                    onCreatedAndChat={(bot, projectId) =>
+                    onCreated={(bot, projectId) =>
                       void openBotChat(bot, { environmentId: target.environmentId, projectId })
                     }
                   />

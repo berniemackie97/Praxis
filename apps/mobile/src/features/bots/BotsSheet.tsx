@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { botOrganizationOf } from "@t3tools/client-runtime/state/agent-profiles";
 import { botAppearance, type BotStarter } from "@t3tools/client-runtime/state/bot-appearance";
 import { botCallInProfileIds } from "@t3tools/client-runtime/state/bot-call-ins";
-import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { botChatProjectId, isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import {
   botLaunchProjectId,
   botRole,
@@ -107,7 +107,15 @@ export function BotsSheet(props: {
     startThread({ environmentId, projectId: targetProjectId }, bot, prompt);
   };
   const message = (bot: AgentProfileSummary) => {
-    const targetProjectId = targetProjectFor(bot);
+    const targetProjectId = botChatProjectId({
+      environmentId,
+      profileId: bot.id,
+      projects,
+      threads,
+      preferredProjectId: projectId,
+      eligibleProjectIds: bot.projectIds,
+      scratchWorkspaceRoot: serverConfigs.get(environmentId)?.scratchWorkspaceRoot,
+    });
     if (targetProjectId === null) return;
     onClose();
     void openBotChat(bot, { environmentId, projectId: targetProjectId });
@@ -124,21 +132,12 @@ export function BotsSheet(props: {
     <Sheet title={title} onClose={onClose}>
       {view.name === "create" ? (
         <BotCreateForm
-          projectId={projectId}
           environmentId={environmentId}
           {...(view.starter === undefined ? {} : { initialStarter: view.starter })}
           onCancel={() => setView({ name: "bots" })}
-          onCreated={(profile, createdProjectId) => {
-            if (createdProjectId === null || createdProjectId === projectId) {
-              setSelected(profile.id);
-              setView({ name: "bots" });
-            } else {
-              onClose();
-            }
-          }}
-          onCreatedAndChat={(profile, chatProjectId) => {
+          onCreated={(bot, chatProjectId) => {
             onClose();
-            void openBotChat(profile, { environmentId, projectId: chatProjectId });
+            void openBotChat(bot, { environmentId, projectId: chatProjectId });
           }}
         />
       ) : view.name === "review" ? (

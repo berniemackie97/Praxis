@@ -8,8 +8,6 @@ import {
   type BotTier,
   type AgentProfileId,
   type AgentProfileSummary,
-  type AgentProfilesCreateInput,
-  AGENT_PROFILE_DESCRIPTION_MAX_LENGTH,
   type EnvironmentId,
   type ModelSelection,
   sameModelSelection,
@@ -419,66 +417,23 @@ function botDescriptionOf(role: string, about: string): string {
   return title === "" ? rest : rest === "" ? title : `${title}. ${rest}`;
 }
 
-/** A bot's name, job and instructions while someone edits them. */
 export interface BotRoleDraft {
   readonly modelPreference?: ModelSelection | null;
   readonly name: string;
   readonly role: string;
   readonly about: string;
+  /** Empty for bots made before `brief` existed. */
+  readonly brief: string;
   readonly instructions: string;
 }
 
-export const EMPTY_BOT_ROLE_DRAFT: BotRoleDraft = {
-  name: "",
-  role: "",
-  about: "",
-  instructions: "",
-};
-
 export const BOT_ROLE_MAX_CHARS = ROLE_MAX_CHARS;
 
-export const BOT_RESPONSIBILITY_MAX_CHARS =
-  AGENT_PROFILE_DESCRIPTION_MAX_LENGTH - BOT_ROLE_MAX_CHARS - 2;
-
-export function botCreation(input: {
-  readonly fromStarter: boolean;
-  readonly draft: BotRoleDraft;
-  readonly projectId: ProjectId | null;
-  readonly projects: readonly { readonly id: ProjectId }[];
-  readonly profiles: readonly AgentProfileSummary[];
-  readonly created: AgentProfileSummary | null;
-}) {
-  const { draft, projectId, projects, profiles, created } = input;
-  const name = draft.name.trim();
-  const role = draft.role.trim();
-  const job = draft.instructions.trim();
-  const duplicate =
-    created === null &&
-    name !== "" &&
-    profiles.some(
-      (profile) => profile.archivedAt === null && profile.name.toLowerCase() === name.toLowerCase(),
-    );
-  const valid =
-    !!name &&
-    !!role &&
-    !!job &&
-    !duplicate &&
-    (projectId === null || projects.some((project) => project.id === projectId));
-  const profile: AgentProfilesCreateInput = {
-    name,
-    description: botDescriptionOf(role, job),
-    instructions: job,
-    ...(draft.modelPreference ? { modelPreference: draft.modelPreference } : {}),
-    projectIds: projectId === null ? [] : [projectId],
-    spawnPolicy: input.fromStarter
-      ? { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 }
-      : { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
-  };
-  return { name, role, duplicate, valid, profile };
-}
-
 export function botRoleDraftOf(
-  profile: Pick<AgentProfile, "name" | "description" | "instructions" | "modelPreference">,
+  profile: Pick<
+    AgentProfile,
+    "name" | "description" | "brief" | "instructions" | "modelPreference"
+  >,
 ): BotRoleDraft {
   const { role, about } = botRole(profile.description);
   return {
@@ -486,6 +441,7 @@ export function botRoleDraftOf(
     name: profile.name,
     role: role ?? "",
     about,
+    brief: profile.brief ?? "",
     instructions: profile.instructions,
   };
 }
@@ -503,6 +459,7 @@ export function sameBotRoleDraft(left: BotRoleDraft, right: BotRoleDraft): boole
     left.name === right.name &&
     left.role === right.role &&
     left.about === right.about &&
+    left.brief === right.brief &&
     left.instructions === right.instructions
   );
 }
@@ -518,6 +475,7 @@ export function botRoleInput(draft: BotRoleDraft, saved: BotRoleDraft) {
     ...(draft.role !== saved.role || draft.about !== saved.about
       ? { description: description || null }
       : {}),
+    ...(draft.brief !== saved.brief ? { brief: draft.brief.trim() || null } : {}),
     ...(draft.instructions !== saved.instructions ? { instructions: draft.instructions } : {}),
   };
 }

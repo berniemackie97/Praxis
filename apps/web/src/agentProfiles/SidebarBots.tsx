@@ -5,6 +5,7 @@ import {
   filterSidebarBotsForProjects,
   sidebarBots,
 } from "@t3tools/client-runtime/state/bot-conversations";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { AgentProfileSummary, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
@@ -14,7 +15,7 @@ import { PlusIcon, StarIcon, UsersIcon } from "lucide-react";
 import { SidebarMenuButton } from "../components/ui/sidebar";
 import { useProjects, useQuietThreadShells } from "../state/entities";
 import { BotAvatar } from "./BotAvatar";
-import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
+import { botChatThread, botHomeProjectId } from "@t3tools/client-runtime/state/bot-chats";
 import { Button } from "../components/ui/button";
 import { openTeams } from "./BotDirectory";
 
@@ -22,22 +23,36 @@ function BotRow(props: {
   readonly bot: AgentProfileSummary;
   readonly profiles: ReadonlyArray<AgentProfileSummary>;
   readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId | null;
-  readonly chatProject: string | undefined;
+  readonly listedProjectId: ProjectId | null;
+  readonly defaultProjectId: ProjectId | null;
+  readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly activeThreadKey: string | null;
   readonly onOpenBot: (bot: AgentProfileSummary, projectId: ProjectId) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const threads = useQuietThreadShells();
+  const projectId =
+    props.listedProjectId ??
+    botHomeProjectId({
+      environmentId: props.environmentId,
+      profileId: props.bot.id,
+      threads,
+      projects: props.projects,
+      currentProjectId: props.defaultProjectId,
+    });
+  const chatProject =
+    props.listedProjectId === null
+      ? props.projects.find((project) => project.id === projectId && !project.isScratch)?.title
+      : undefined;
   const thread =
-    props.projectId === null
+    projectId === null
       ? null
       : botChatThread({
           threads,
           environmentId: props.environmentId,
           profileId: props.bot.id,
-          projectId: props.projectId,
+          projectId,
         });
   const meta = botRowMeta({
     profile: props.bot,
@@ -62,9 +77,9 @@ function BotRow(props: {
         data-bot-activity={activity}
         data-bot-orchestration={props.bot.orchestration}
         title={gt`Message ${{ name: props.bot.name }}`}
-        disabled={props.projectId === null}
+        disabled={projectId === null}
         onClick={() => {
-          if (props.projectId !== null) props.onOpenBot(props.bot, props.projectId);
+          if (projectId !== null) props.onOpenBot(props.bot, projectId);
         }}
         className="h-auto min-w-0 flex-1 items-center"
       >
@@ -88,7 +103,7 @@ function BotRow(props: {
           </span>
           <span className="flex min-w-0 items-center gap-1.5 text-2xs text-sidebar-muted-foreground">
             <span className="min-w-0 truncate">
-              {props.chatProject ? <>{props.chatProject} · </> : null}
+              {chatProject ? <>{chatProject} · </> : null}
               {preview}
             </span>
             {meta.helperCount === 0 ? null : (
@@ -122,9 +137,8 @@ export function SidebarBots(props: {
   const allProjects = useProjects();
   const environmentId = props.environmentId;
   if (environmentId === null) return null;
-  const environmentProjects = allProjects
-    .filter((project) => project.environmentId === environmentId)
-    .map((project) => ({ id: project.id, name: project.title }));
+  const ownProjects = allProjects.filter((project) => project.environmentId === environmentId);
+  const environmentProjects = ownProjects.map(({ id, title }) => ({ id, name: title }));
   const projectNames = new Map(
     environmentProjects.map((project) => [project.id, project.name] as const),
   );
@@ -152,12 +166,9 @@ export function SidebarBots(props: {
                   bot={bot}
                   profiles={props.profiles}
                   environmentId={environmentId}
-                  projectId={group.projectId ?? props.defaultProjectId}
-                  chatProject={
-                    group.projectId === null && props.defaultProjectId
-                      ? projectNames.get(props.defaultProjectId)
-                      : undefined
-                  }
+                  listedProjectId={group.projectId}
+                  defaultProjectId={props.defaultProjectId}
+                  projects={ownProjects}
                   activeThreadKey={props.activeThreadKey}
                   onOpenBot={props.onOpenBot}
                 />

@@ -312,7 +312,7 @@ function BotDirectory(props: DirectoryProps) {
               onClick={() => {
                 closeTeams();
                 if (props.onNewBot) props.onNewBot();
-                else openCreateBot({ environmentId, projectId: props.defaultProjectId });
+                else openCreateBot({ environmentId });
               }}
             >
               <PlusIcon />

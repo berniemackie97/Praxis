@@ -16,7 +16,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   botActivity,
-  botCreation,
   moveBots,
   removeGroup,
   removeTier,
@@ -43,6 +42,7 @@ import {
   toggleBotProjectId,
 } from "./botConversations.ts";
 import { botChatIndex, botChatThread, createBotChatAtoms, newBotChatThreadId } from "./botChats.ts";
+import { botMeeting, type BotMeetingDraft, newBotMeeting } from "./botMeeting.ts";
 import { EMPTY_SHELL_STATE, type EnvironmentShellState } from "./environmentShells.ts";
 import { presentThreadShell } from "./models.ts";
 import type { OlderSettledPages } from "./olderSettledThreads.ts";
@@ -257,30 +257,27 @@ it("saves model and effort independently of the role and clears the preference e
   expect(botRoleInput({ ...draft, name: "Fern" }, draft)).toEqual({ name: "Fern" });
 });
 
-it("saves a bot without a first message and preserves starter and custom helper limits", () => {
-  const input = {
-    draft: { name: " Nova ", role: " Reviewer ", instructions: " Find missing tests. ", about: "" },
-    projectId: projectA,
-    projects: [{ id: projectA }],
-    profiles: [],
-    created: null,
-  };
-  const custom = botCreation({ ...input, fromStarter: false });
-  expect(custom.valid).toBe(true);
-  expect(custom.profile).toMatchObject({
-    name: "Nova",
-    description: "Reviewer. Find missing tests.",
-    instructions: "Find missing tests.",
-    projectIds: [projectA],
-    spawnPolicy: { canCreateAgents: true, maxChildDepth: 2, maxChildren: 4 },
+it("asks for one sentence, and sends only what the person chose beyond it", () => {
+  const meeting = (draft: Partial<BotMeetingDraft>, profiles = [profile(iris, "Iris")]) =>
+    botMeeting({
+      draft: { ...newBotMeeting(null, String), brief: " a happy friend ", ...draft },
+      profiles,
+      projects: [{ id: projectA }],
+      resolve: String,
+    });
+  expect(meeting({})).toEqual({
+    nameTaken: false,
+    valid: true,
+    chatProjectId: null,
+    profile: { brief: "a happy friend", learnsFromChats: true },
   });
-  const starter = botCreation({ ...input, fromStarter: true, projectId: null });
-  expect(starter.profile.projectIds).toEqual([]);
-  expect(starter.profile.spawnPolicy.canCreateAgents).toBe(false);
-  expect(
-    botCreation({ ...input, fromStarter: false, profiles: [profile(iris, "nova")] }).valid,
-  ).toBe(false);
-  expect(botCreation({ ...input, fromStarter: false, projectId: projectB }).valid).toBe(false);
+  expect(meeting({ brief: "  " }).valid).toBe(false);
+  expect(meeting({ name: "iris" })).toMatchObject({ nameTaken: true, valid: false });
+  expect(meeting({ projectId: projectA })).toMatchObject({
+    chatProjectId: projectA,
+    profile: { projectIds: [projectA] },
+  });
+  expect(meeting({ projectId: projectB }).valid).toBe(false);
 });
 
 describe("groupBotsByProject", () => {

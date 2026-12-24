@@ -1,10 +1,13 @@
 import {
   type AgentProfileId,
+  type AgentProfileIdentity,
+  botHelloMessageId,
   type EnvironmentId,
+  isBotChatThreadId,
   isListedThreadLineage,
   type OrchestrationV2ThreadShell,
   type ProjectId,
-  ThreadId,
+  type ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -12,11 +15,12 @@ import * as Stream from "effect/Stream";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
+import { botLaunchProjectId } from "./botConversations.ts";
 import type { EnvironmentShellState } from "./environmentShells.ts";
-import type { EnvironmentThreadShell } from "./models.ts";
+import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 import type { OlderSettledPages, OlderSettledScope } from "./olderSettledThreads.ts";
 
-const BOT_CHAT_THREAD_ID_PREFIX = "bot-chat-";
+export { isBotChatThreadId, newBotChatThreadId } from "@t3tools/contracts";
 
 /** One direct chat per bot, project and environment. */
 export interface BotChatIdentity {
@@ -25,17 +29,31 @@ export interface BotChatIdentity {
   readonly profileId: AgentProfileId;
 }
 
-/**
- * The id a direct chat's thread is created with. The mark, with the bot and project the thread
- * itself records, is what tells the chat from the bot's other threads. The rest is random because
- * a deleted thread keeps its id reserved, so an id derived from the bot could not be used again.
- */
-export function newBotChatThreadId(uniqueId: string): ThreadId {
-  return ThreadId.make(`${BOT_CHAT_THREAD_ID_PREFIX}${uniqueId}`);
+export function isPlainBotChat(
+  threadId: ThreadId,
+  project: Pick<EnvironmentProject, "isScratch"> | null,
+): boolean {
+  return project?.isScratch === true && isBotChatThreadId(threadId);
 }
 
-export function isBotChatThreadId(threadId: ThreadId): boolean {
-  return threadId.startsWith(BOT_CHAT_THREAD_ID_PREFIX);
+/** Stands in until the server lists its own copy under the same id. */
+export function botHelloMessage(threadId: ThreadId, text: string, createdAt: string) {
+  return {
+    id: botHelloMessageId(threadId),
+    role: "assistant" as const,
+    text,
+    runId: null,
+    streaming: false,
+    createdAt,
+    updatedAt: createdAt,
+  };
+}
+
+export function plainBotChatProfile(
+  thread: Pick<EnvironmentThreadShell, "id" | "source">,
+  project: Pick<EnvironmentProject, "isScratch"> | null,
+): AgentProfileIdentity | null {
+  return isPlainBotChat(thread.id, project) ? (thread.source.agentProfile ?? null) : null;
 }
 
 function isBotChat(
@@ -84,6 +102,47 @@ export function botChatThread(
     (thread) => thread.source,
     input,
   );
+}
+
+/**
+ * Where a click on a bot goes: its chat in the current project, else its chat outside a project,
+ * else a new chat in the current project.
+ */
+export function botHomeProjectId(input: {
+  readonly environmentId: EnvironmentId;
+  readonly profileId: AgentProfileId;
+  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  readonly projects: ReadonlyArray<
+    Pick<EnvironmentProject, "id" | "environmentId" | "isScratch" | "archivedAt">
+  >;
+  readonly currentProjectId: ProjectId | null;
+}): ProjectId | null {
+  const { currentProjectId, environmentId } = input;
+  const scratchProjectId =
+    input.projects.find(
+      (project) =>
+        project.environmentId === environmentId && project.isScratch && project.archivedAt == null,
+    )?.id ?? null;
+  const hasChat = (projectId: ProjectId) => botChatThread({ ...input, projectId }) !== null;
+  return scratchProjectId !== null &&
+    (currentProjectId === null || (!hasChat(currentProjectId) && hasChat(scratchProjectId)))
+    ? scratchProjectId
+    : currentProjectId;
+}
+
+/** Like `botLaunchProjectId`, but a bot with a chat outside a project continues there. */
+export function botChatProjectId(
+  input: Parameters<typeof botLaunchProjectId>[0] &
+    Omit<Parameters<typeof botHomeProjectId>[0], "currentProjectId">,
+): ProjectId | null {
+  const currentProjectId = input.preferredProjectId ?? null;
+  return botLaunchProjectId({
+    ...input,
+    preferredProjectId:
+      input.eligibleProjectIds?.length === 0
+        ? botHomeProjectId({ ...input, currentProjectId })
+        : currentProjectId,
+  });
 }
 
 /** Index once for a roster rather than scanning every loaded thread per portrait. */
