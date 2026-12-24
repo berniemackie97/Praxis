@@ -189,6 +189,26 @@ const OfferCheckInTool = Tool.make("offer_check_in", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots)
   .annotate(Tool.Meta, { "anthropic/alwaysLoad": true });
 
+const UseSkillTool = Tool.make("use_skill", {
+  description:
+    "Read the steps of one of your own skills, by its name from your list. Call it before you start such a job, then follow the steps.",
+  parameters: Schema.Struct({ name: TrimmedNonEmptyString }),
+  success: Schema.Struct({ steps: Schema.String }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    LogosMemoryService.LogosMemoryService,
+  ],
+})
+  .annotate(Tool.Title, "Use a skill")
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots)
+  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true });
+
 export const MemoryToolkit = Toolkit.make(
   MemorySearchTool,
   MemoryProposeTool,
@@ -196,4 +216,5 @@ export const MemoryToolkit = Toolkit.make(
   RememberRuleTool,
   AskSettingTool,
   OfferCheckInTool,
+  UseSkillTool,
 );

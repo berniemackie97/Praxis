@@ -6,6 +6,7 @@ import {
   botMindChangesBlock,
   botMindPromptBlock,
   botRulesPromptBlock,
+  botSkillsPromptBlock,
   isAgentProfileEligibleInProject,
   isDelegatedAppThread,
   type OrchestrationV2AppThread,
@@ -230,6 +231,7 @@ export const layer = Layer.effect(
             changes,
             team,
             checkInBlock(checkIns, DateTime.zoneMakeLocal()),
+            botSkillsPromptBlock(mind?.skills ?? []),
             botRulesPromptBlock(mind?.rules ?? []),
           ]
             .filter((part) => part !== "")

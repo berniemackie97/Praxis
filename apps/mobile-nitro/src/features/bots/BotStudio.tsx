@@ -91,6 +91,7 @@ import { BotBackRow, BotNote, BotPage, BotTextField, focusInput } from "./BotPag
 import { BotMindButton, BotMindView, LearningSwitch, useBotProviderName } from "./BotMind.tsx";
 import { BotStage, type BotStageHandle } from "./BotStage.tsx";
 import { CustomLooks, DesignRequest } from "./CustomLooks.tsx";
+import { Field } from "./Field.tsx";
 import { MoreRow } from "./MoreRow.tsx";
 
 type Tab = "customize" | "design" | "role";
@@ -862,29 +863,6 @@ function CompareButton(props: {
         {props.label}
       </Text>
     </Pressable>
-  );
-}
-
-function Field(props: {
-  readonly label: string;
-  readonly value?: string;
-  readonly children: ReactNode;
-}) {
-  const theme = useTheme();
-  return (
-    <View layout={{ gap: 8 }}>
-      <View layout={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-        <Text fontSize={14} fontWeight="medium" color={theme.foreground}>
-          {props.label}
-        </Text>
-        {props.value === undefined ? null : (
-          <Text fontSize={14} color={theme.muted} numberOfLines={1} layout={{ flexShrink: 1 }}>
-            {props.value}
-          </Text>
-        )}
-      </View>
-      {props.children}
-    </View>
   );
 }
 

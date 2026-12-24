@@ -13,6 +13,7 @@ const DIRECT_TOOLS: ReadonlySet<string> = new Set([
   "remember_rule",
   "ask_setting",
   "offer_check_in",
+  "use_skill",
   TOOL_SEARCH,
 ]);
 

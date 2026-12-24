@@ -1,4 +1,4 @@
-import { BotReplies, BotAuthor, RememberMessage } from "./ThreadBotReviews.tsx";
+import { BotOffer, BotReplies, BotAuthor, RememberMessage } from "./ThreadBotReviews.tsx";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -2033,6 +2033,7 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
           <>
             <BotAuthor messageId={entry.message.id} />
             <AssistantMessage entry={entry} showMeta={props.row.showAssistantMeta} />
+            <BotOffer messageId={entry.message.id} />
           </>
         );
       }

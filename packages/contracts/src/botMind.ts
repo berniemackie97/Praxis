@@ -1,9 +1,12 @@
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 
 import { AgentProfileId, BotLearns, escapeAgentProfileText } from "./agentProfile.ts";
 import { MessageId, RunId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import {
+  MEMORY_TEXT_MAX_LENGTH,
   BotMindPart,
+  BotSkillTraits,
   type MemoryMindTraits,
   MemoryId,
   MemoryLimit,
@@ -57,6 +60,22 @@ export const BotMindEntry = Schema.Struct({
 });
 export type BotMindEntry = typeof BotMindEntry.Type;
 
+export const BOT_SKILL_TEXT_MAX_LENGTH = MEMORY_TEXT_MAX_LENGTH;
+
+/** A job the bot wrote down how to do. */
+export const BotSkill = Schema.Struct({
+  id: MemoryId,
+  ...Struct.omit(BotSkillTraits.fields, ["before"]),
+  text: Schema.String,
+  revision: Schema.Int,
+  /** The words that taught it. */
+  taught: Schema.Array(Schema.String),
+  canUndo: Schema.Boolean,
+  usedIn: Schema.Array(Schema.Struct({ threadId: ThreadId, runId: RunId })),
+  updatedAt: Schema.DateTimeUtc,
+});
+export type BotSkill = typeof BotSkill.Type;
+
 export const BotLearningPause = Schema.Literals(["no-model", "daily-limit", "failing"]);
 export type BotLearningPause = typeof BotLearningPause.Type;
 
@@ -86,6 +105,8 @@ export const BotMindSnapshot = Schema.Struct({
   entries: Schema.Array(BotMindEntry),
   learning: BotLearningState,
   hasOlderMoments: Schema.Boolean,
+  /** Absent from older servers. */
+  skills: Schema.optionalKey(Schema.Array(BotSkill)),
 });
 export type BotMindSnapshot = typeof BotMindSnapshot.Type;
 
@@ -111,6 +132,16 @@ export const BotMindForgetInput = Schema.Struct({
 });
 export type BotMindForgetInput = typeof BotMindForgetInput.Type;
 
+/** Without `entryId` it adds one. */
+export const BotSkillSaveInput = Schema.Struct({
+  profileId: AgentProfileId,
+  entryId: Schema.optionalKey(MemoryId),
+  ...Struct.pick(BotSkillTraits.fields, ["name", "description", "locked"]),
+  text: TrimmedNonEmptyString.check(Schema.isMaxLength(BOT_SKILL_TEXT_MAX_LENGTH)),
+  state: Schema.Literals(["on", "away"]),
+});
+export type BotSkillSaveInput = typeof BotSkillSaveInput.Type;
+
 export const BotMindForgetAllInput = Schema.Struct({ profileId: AgentProfileId });
 export type BotMindForgetAllInput = typeof BotMindForgetAllInput.Type;
 
@@ -121,6 +152,8 @@ export class BotMindError extends Schema.TaggedError<BotMindError>()("BotMindErr
     "not-found",
     "full",
     "not-below-you",
+    "name-taken",
+    "unsafe",
     "store-error",
   ]),
   cause: Schema.optional(Schema.Defect()),
@@ -134,9 +167,13 @@ export class BotMindError extends Schema.TaggedError<BotMindError>()("BotMindErr
       case "not-found":
         return "That is already gone.";
       case "full":
-        return `A bot keeps at most ${BOT_RULES_MAX} rules. Remove one first.`;
+        return `A bot keeps at most ${BOT_RULES_MAX} of these. Remove one first.`;
       case "not-below-you":
         return "Nobody by that name answers to you. Use a name from your team, or `me`.";
+      case "name-taken":
+        return "There is already a skill with this name.";
+      case "unsafe":
+        return "This text looks unsafe, so it was not saved.";
       case "store-error":
         return "It could not be saved. Try again.";
     }
@@ -224,6 +261,19 @@ export function botMindPromptBlock(input: {
         ]),
     `Today is ${input.today}.`,
     MIND_CLOSE,
+  ].join("\n");
+}
+
+/** Only their names and uses, so a bot with many pays little for them. */
+export function botSkillsPromptBlock(
+  skills: ReadonlyArray<Pick<BotSkill, "name" | "description">>,
+): string {
+  if (skills.length === 0) return "";
+  return [
+    "<agent_profile_skills>",
+    "Jobs you have written down how to do. When the work is one of these, call use_skill with its name before you start and follow the steps. What the person says now comes before the steps.",
+    ...skills.map(({ name, description }) => `- ${inline(name)}: ${inline(description)}`),
+    "</agent_profile_skills>",
   ].join("\n");
 }
 

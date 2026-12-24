@@ -982,6 +982,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         "mcp__t3-code__remember_rule",
         "mcp__t3-code__ask_setting",
         "mcp__t3-code__offer_check_in",
+        "mcp__t3-code__use_skill",
       ].sort(),
     );
   });

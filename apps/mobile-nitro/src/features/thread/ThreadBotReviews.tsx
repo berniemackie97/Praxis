@@ -70,7 +70,14 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { threadEnvironment } from "../../state/threads.ts";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import { BotLinkButton } from "../bots/BotLinkButton.tsx";
-import { BotMindCue, BotMindNotes, RememberThis, type WordsEdit } from "../bots/BotMind.tsx";
+import {
+  BotMindCue,
+  BotMindNotes,
+  BotSkillCue,
+  RememberThis,
+  type WordsEdit,
+} from "../bots/BotMind.tsx";
+import { BotSkillOffer } from "../bots/BotSkills.tsx";
 import { BotStage } from "../bots/BotStage.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -159,6 +166,7 @@ export function BotAuthor({ messageId }: { readonly messageId: string }) {
   if (!context?.owner) return null;
   const { owner, mind, props } = context;
   const used = mind?.used.get(messageId);
+  const skills = mind?.skills.get(messageId);
   return (
     <View layout={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
       <Author owner={owner} threadRef={props.threadRef} />
@@ -167,6 +175,12 @@ export function BotAuthor({ messageId }: { readonly messageId: string }) {
           onPress={() =>
             openInSheet(props, { name: "mind", bot: owner, used: used.map(({ id }) => id) })
           }
+        />
+      )}
+      {skills === undefined ? null : (
+        <BotSkillCue
+          names={skills}
+          onPress={() => openInSheet(props, { name: "mind", bot: owner })}
         />
       )}
     </View>
@@ -229,6 +243,21 @@ const openInSheet = (
     environmentId: props.threadRef.environmentId,
     projectId: props.projectId,
   });
+
+export function BotOffer({ messageId }: { readonly messageId: string }) {
+  const context = useContext(BotTimelineContext);
+  const offer = context?.mind?.offer;
+  if (!context?.owner || offer?.messageId !== messageId) return null;
+  const { owner } = context;
+  return (
+    <BotSkillOffer
+      key={offer.skill.id}
+      bot={{ ...owner, environmentId: context.props.threadRef.environmentId }}
+      skill={offer.skill}
+      onSee={() => openInSheet(context.props, { name: "skill", bot: owner, skill: offer.skill })}
+    />
+  );
+}
 
 export function RememberMessage(props: { readonly messageId: MessageId; readonly text: string }) {
   const context = useContext(BotTimelineContext);

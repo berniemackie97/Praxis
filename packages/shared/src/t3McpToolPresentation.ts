@@ -109,6 +109,7 @@ export type T3McpToolSummaryAction =
   | "remember-rule"
   | "ask-setting"
   | "offer-check-in"
+  | "use-skill"
   | "task-review"
   | "tool-search";
 
@@ -212,6 +213,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   remember_rule: tool(["Remember", "Remembering", "Remembered", "a rule"], "remember-rule"),
   ask_setting: tool(["Ask about", "Asking about", "Asked about", "a setting"], "ask-setting"),
   offer_check_in: tool(["Offer", "Offering", "Offered", "to check in"], "offer-check-in"),
+  use_skill: tool(["Use", "Using", "Used", "a skill"], "use-skill"),
   pull_request_read: tool(["Read", "Reading", "Read", "a pull request"], "read-pr", "pull-request"),
   pull_request_list: tool(
     ["List", "Listing", "Listed", "pull requests"],

@@ -49,6 +49,7 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
 import * as BotMind from "./BotMind.ts";
+import { readSkill } from "./botSkills.ts";
 import * as LogosMemoryService from "./LogosMemoryService.ts";
 import { searchPastChats } from "./pastChats.ts";
 
@@ -418,6 +419,40 @@ describe("BotMind", () => {
         expect(yield* prompt.holdsForgotten(thread, next)).toBe(false);
         yield* mind.forget({ profileId, entryId: moment.id });
         expect(yield* prompt.holdsForgotten(thread, next)).toBe(true);
+      }),
+    ),
+  );
+
+  it.effect("only its own bot reads a skill, while it is on, and no memory search finds it", () =>
+    withTeam(({ bots, mind }) =>
+      Effect.gen(function* () {
+        const memory = yield* LogosMemoryService.LogosMemoryService;
+        const profileId = bots.Rex.id;
+        const skill = { profileId, name: "Payments review", description: "When they ask" };
+        yield* mind.saveSkill({ ...skill, text: "1. Late ones first.", state: "on" });
+        const use = { profileId, threadId: chatOf("Rex"), runId: RunId.make("one") };
+        const held = mind
+          .read({ profileId })
+          .pipe(Effect.map(({ entries, skills = [] }) => ({ entries, skill: skills[0]! })));
+
+        expect(yield* readSkill({ ...use, name: "payments review" })).toBe("1. Late ones first.");
+        expect(yield* readSkill({ ...use, name: "Other" })).toBeUndefined();
+        expect(
+          yield* readSkill({ ...use, profileId: bots.Vera.id, name: "Payments review" }),
+        ).toBeUndefined();
+        const { entries, skill: read } = yield* held;
+        expect(entries).toEqual([]);
+        expect(read.usedIn).toEqual([{ threadId: use.threadId, runId: use.runId }]);
+
+        const reader = { owner: false, profileId, withPerson: true, threadId: use.threadId };
+        const query = "payments late ones first";
+        expect(
+          (yield* memory.search({ query, limit: 5 }, { ...reader, turnId: "one" })).hits,
+        ).toEqual([]);
+        expect((yield* memory.recall({ query, profileId, withPerson: true })).text).toBe("");
+
+        yield* mind.saveSkill({ ...skill, entryId: read.id, text: read.text, state: "away" });
+        expect(yield* readSkill({ ...use, name: "Payments review" })).toBeUndefined();
       }),
     ),
   );

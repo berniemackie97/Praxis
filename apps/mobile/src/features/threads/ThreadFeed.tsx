@@ -1,4 +1,4 @@
-import { BotReplies, BotAuthor, RememberMessage } from "./ThreadBotReviews";
+import { BotOffer, BotReplies, BotAuthor, RememberMessage } from "./ThreadBotReviews";
 import { useAtomValue } from "@effect/atom-react";
 import {
   linkPastedSecretReferences,
@@ -2297,6 +2297,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
           </Text>
         </View>
       ) : null}
+      <BotOffer messageId={message.id} />
     </Animated.View>
   );
 

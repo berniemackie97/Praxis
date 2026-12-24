@@ -56,6 +56,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { textDirection } from "../textDirection";
 import { BotCheckInList, useBotCheckIns } from "./BotCheckIns";
 import { useBotProviderName } from "./BotModelField";
+import { BotSkillList } from "./BotSkills";
 import { MoreTrigger } from "./MoreTrigger";
 import { useAgentProfiles } from "./useAgentProfiles";
 
@@ -287,6 +288,17 @@ export function BotMindCue(props: {
   );
 }
 
+/** Names the skills a reply followed. */
+export function BotSkillCue(props: { readonly names: string; readonly openMind: () => void }) {
+  return (
+    <Button size="compact" variant="ghost-muted" onClick={props.openMind}>
+      <T>
+        Used: <Var>{props.names}</Var>
+      </T>
+    </Button>
+  );
+}
+
 export function RememberThis(
   props: Bot & {
     readonly threadId: ThreadId;
@@ -403,7 +415,8 @@ export function BotMindDialog({ bot, close }: { readonly bot: Bot; readonly clos
   const { forgetAll } = useMindCommands(bot);
   const sections = mind === null ? [] : botMindSections(mind, m);
   const checkIns = useBotCheckIns(bot);
-  const nothing = sections.length === 0 && checkIns.length === 0;
+  const nothing =
+    sections.length === 0 && checkIns.length === 0 && (mind?.skills ?? []).length === 0;
   return (
     <Dialog
       open
@@ -464,6 +477,7 @@ export function BotMindDialog({ bot, close }: { readonly bot: Bot; readonly clos
                     <T>Older moments</T>
                   </Button>
                 ) : null}
+                {mind.skills === undefined ? null : <BotSkillList bot={bot} skills={mind.skills} />}
                 {nothing ? null : (
                   <p className="text-xs text-muted-foreground">{botMindForgetNote(provider, m)}</p>
                 )}

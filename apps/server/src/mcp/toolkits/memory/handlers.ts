@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import { BotMindError, type MemoryCaller, OrchestratorMcpFailure } from "@t3tools/contracts";
 
 import * as BotMind from "../../../logos/BotMind.ts";
+import { readSkill } from "../../../logos/botSkills.ts";
 import type { MemoryWriteContext } from "../../../logos/LogosMemoryService.ts";
 import * as LogosMemoryService from "../../../logos/LogosMemoryService.ts";
 import { searchPastChats } from "../../../logos/pastChats.ts";
@@ -119,6 +120,26 @@ export const layer = McpToolAccess.toLayer(MemoryToolkit, {
           .offerCheckIn({ caller, what, when, asked, stop })
           .pipe(refusalToMcp);
         return { status, next: CHECK_IN_NEXT[status] };
+      }),
+    { requiredThreadCapability: "memory" },
+  ),
+  use_skill: McpToolAccess.actsAsCaller(
+    ({ name }, runId) =>
+      Effect.gen(function* () {
+        const { caller } = yield* loadCaller();
+        const profileId = caller?.agentProfile?.profileId;
+        if (caller === undefined || profileId === undefined || runId === null) {
+          return yield* onlyInBotChat;
+        }
+        const steps = yield* readSkill({ profileId, name, threadId: caller.id, runId }).pipe(
+          Effect.catchTags({ MemoryOperationError: () => Effect.fail(unavailable()) }),
+        );
+        return steps === undefined
+          ? yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "You have no skill with this name. Copy it exactly from your list.",
+            })
+          : { steps };
       }),
     { requiredThreadCapability: "memory" },
   ),

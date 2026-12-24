@@ -14,12 +14,15 @@ import {
   type BotMindSubscribeInput,
   BOT_RULES_MAX,
   type BotRuleLine,
+  type BotSkill,
+  type BotSkillSaveInput,
   isAgentProfileEligibleInProject,
   isDelegatedAppThread,
   isWorkMind,
   type MemoryId,
   type MemoryLimit,
   type MemoryMindTraits,
+  type MemoryOperationError,
   type MemoryRecord,
   messageAuthor,
   MessageId,
@@ -44,6 +47,7 @@ import { teamStanding } from "@t3tools/shared/botTeams";
 import * as BotMindStore from "./BotMindStore.ts";
 import * as LogosMemoryService from "./LogosMemoryService.ts";
 import { mindOf, type MindWrite } from "./LogosMemoryService.ts";
+import { saveSkill, skillsOf, undoSkill } from "./botSkills.ts";
 import type { ForgettableMessage } from "./MemoryStore.ts";
 
 /**
@@ -166,6 +170,7 @@ export interface CarriedMind {
   readonly active: ReadonlyArray<CarriedEntry>;
   readonly more: boolean;
   readonly over: ReadonlyArray<{ readonly id: string; readonly text: string }>;
+  readonly skills: ReadonlyArray<BotSkill>;
 }
 
 export interface HeldLimit extends MemoryLimit {
@@ -417,6 +422,8 @@ export class BotMind extends Context.Service<
     ) => Effect.Effect<BotMindEntry, BotMindError>;
     readonly forget: (input: BotMindForgetInput) => Effect.Effect<void, BotMindError>;
     readonly forgetAll: (input: BotMindForgetAllInput) => Effect.Effect<void, BotMindError>;
+    readonly saveSkill: (input: BotSkillSaveInput) => Effect.Effect<void, BotMindError>;
+    readonly undoSkill: (input: BotMindForgetInput) => Effect.Effect<void, BotMindError>;
   }
 >()("t3/logos/BotMind") {}
 
@@ -465,6 +472,13 @@ const make = Effect.gen(function* () {
   const circle: BotMind["Service"]["circle"] = Effect.fn("BotMind.circle")(function* (profileId) {
     return circleIn(profileId, yield* roster());
   });
+
+  const inMemory = Effect.provideService(LogosMemoryService.LogosMemoryService, memory);
+  const orStoreError = Effect.mapError((cause: BotMindError | MemoryOperationError) =>
+    cause._tag === "BotMindError" ? cause : storeError(cause),
+  );
+  const skills = (profileId: AgentProfileId) =>
+    skillsOf(profileId).pipe(inMemory, Effect.mapError(storeError));
 
   type MindOptions = Parameters<typeof memory.minds>[1];
   const minds = (profileIds: ReadonlyArray<AgentProfileId>, options?: MindOptions) =>
@@ -572,6 +586,7 @@ const make = Effect.gen(function* () {
       entries: records.map((record) => entryOf(record, around, shown.get(record.id))),
       learning,
       hasOlderMoments: extra !== undefined,
+      skills: yield* skills(profileId),
     };
   });
 
@@ -816,6 +831,7 @@ const make = Effect.gen(function* () {
       );
       return {
         rules: [...limits, ...rules],
+        skills: (yield* skills(thread.profileId)).filter(({ state }) => state === "on"),
         ...activeMind(own, thread, today),
         over: retired
           .filter((record) => thread.withPerson || isWorkMind(record, thread.projectId))
@@ -928,11 +944,11 @@ const make = Effect.gen(function* () {
     }),
 
     forget: Effect.fn("BotMind.forget")(function* (input) {
-      const { record, owner } = yield* mustHold(input);
-      yield* store
-        .forgetting({ profileId: owner, entryId: record.id })
-        .pipe(Effect.mapError(storeError));
-      yield* memory.erase(owner, record.id).pipe(Effect.mapError(storeError));
+      const { profileId, entryId } = input;
+      const isSkill = (yield* skills(profileId)).some(({ id }) => id === entryId);
+      const owner = isSkill ? profileId : (yield* mustHold(input)).owner;
+      yield* store.forgetting({ profileId: owner, entryId }).pipe(Effect.mapError(storeError));
+      yield* memory.erase(owner, entryId).pipe(Effect.mapError(storeError));
     }, saving.withPermits(1)),
 
     forgetAll: Effect.fn("BotMind.forgetAll")(
@@ -941,6 +957,16 @@ const make = Effect.gen(function* () {
         yield* memory.erase(profileId);
       },
       Effect.mapError(storeError),
+      saving.withPermits(1),
+    ),
+
+    saveSkill: Effect.fn("BotMind.saveSkill")(
+      (input) => saveSkill(input).pipe(inMemory, orStoreError),
+      saving.withPermits(1),
+    ),
+
+    undoSkill: Effect.fn("BotMind.undoSkill")(
+      ({ profileId, entryId }) => undoSkill(profileId, entryId).pipe(inMemory, orStoreError),
       saving.withPermits(1),
     ),
   });

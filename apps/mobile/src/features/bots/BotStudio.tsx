@@ -84,6 +84,7 @@ import { BotMindButton, BotMindView, LearningSwitch, useBotProviderName } from "
 import { BotSheetBody } from "./BotSheetBody";
 import { BotStage, type BotStageHandle } from "./BotStage";
 import { CustomLooks, DesignRequest } from "./CustomLooks";
+import { Field } from "./Field";
 import { MoreRow } from "./MoreRow";
 
 type Tab = "customize" | "design" | "role";
@@ -791,26 +792,6 @@ function CompareButton(props: {
         {props.children}
       </Text>
     </Pressable>
-  );
-}
-
-function Field(props: {
-  readonly label: string;
-  readonly value?: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <View className="gap-2">
-      <View className="flex-row justify-between gap-3">
-        <Text className="font-t3-medium text-sm text-foreground">{props.label}</Text>
-        {props.value === undefined ? null : (
-          <Text className="shrink text-sm text-foreground-muted" numberOfLines={1}>
-            {props.value}
-          </Text>
-        )}
-      </View>
-      {props.children}
-    </View>
   );
 }
 
