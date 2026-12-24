@@ -654,7 +654,6 @@ const make = Effect.gen(function* () {
           {
             owner: false,
             projectId: input.projectId,
-            profileId: input.profileId,
             threadId: input.threadId,
             turnId: input.turnId,
           },

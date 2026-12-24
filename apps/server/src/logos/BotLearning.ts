@@ -70,8 +70,6 @@ const teachingMessages = (messages: ReadonlyArray<OrchestrationV2ConversationMes
     return author === "owner" || author === "agent";
   }).length;
 
-const isAnswer = ({ id }: OrchestrationV2ConversationMessage) => id.startsWith("async-answer:");
-
 /** An answer on a question card repeats the question, which the person did not write. */
 const answered = (
   said: Pick<HeardMessage, "ref" | "text" | "createdAt">,
@@ -227,7 +225,7 @@ export const make = Effect.gen(function* () {
           ),
       ),
     );
-    const questions = messages.some(isAnswer)
+    const questions = messages.some(BotMind.isAnswer)
       ? (yield* projections.getThreadRecords(thread.id, ["turnItems"], {
           turnItemTypes: ["user_input_request"],
         })).turnItems.flatMap((item) =>
@@ -245,7 +243,7 @@ export const make = Effect.gen(function* () {
         text: message.text,
         createdAt: message.createdAt,
       };
-      if (author === "owner" && isAnswer(message)) return answered(said, questions);
+      if (author === "owner" && BotMind.isAnswer(message)) return answered(said, questions);
       if (author === "owner") return [{ ...said, speaker: "PERSON" }];
       if (author === "self") return [{ ...said, speaker: "BOT" }];
       if (author !== "agent") return [];
@@ -320,16 +318,18 @@ export const make = Effect.gen(function* () {
       now: DateTime.toEpochMillis(now),
     });
     const spend = { profileId: profile.id, day: today.day };
+    // Waiting for a model or for tomorrow is not a failed try.
+    const untried = { ...job, attempts: 0 };
     if (modelSelection === undefined) {
       yield* store.record({ ...spend, paused: "no-model" });
-      return yield* store.postpone(job, DateTime.addDuration(now, NO_MODEL_RETRY));
+      return yield* store.postpone(untried, DateTime.addDuration(now, NO_MODEL_RETRY));
     }
     // Counted before the call, so a crash cannot leave a call uncounted.
     if (!(yield* store.reserve(profile.id, today.day, BotMind.LEARNING_CALLS_PER_DAY))) {
       yield* store.record({ ...spend, paused: "daily-limit" });
       const local = DateTime.setZone(now, DateTime.zoneMakeLocal());
       const tomorrow = DateTime.startOf(DateTime.add(local, { days: 1 }), "day");
-      return yield* store.postpone(job, DateTime.toUtc(tomorrow));
+      return yield* store.postpone(untried, DateTime.toUtc(tomorrow));
     }
 
     const { own, fromLeads } = yield* botMind.heldBy(circle);

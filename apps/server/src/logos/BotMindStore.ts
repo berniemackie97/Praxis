@@ -126,7 +126,7 @@ export class BotMindStore extends Context.Service<
       },
     ) => Effect.Effect<void, BotMindStoreError>;
     readonly postpone: (
-      job: Pick<LearningJob, "threadId">,
+      job: Pick<LearningJob, "threadId" | "attempts">,
       dueAt: DateTime.Utc,
     ) => Effect.Effect<void, BotMindStoreError>;
     readonly drop: (threadId: ThreadId) => Effect.Effect<void, BotMindStoreError>;
@@ -283,9 +283,10 @@ const make = Effect.gen(function* () {
       yield* due.invalidate;
     }),
 
-    postpone: Effect.fn("BotMindStore.postpone")(function* ({ threadId }, dueAt) {
+    postpone: Effect.fn("BotMindStore.postpone")(function* ({ threadId, attempts }, dueAt) {
       yield* sql`
-        UPDATE bot_learning_jobs SET lease_until = NULL, due_at = ${iso(dueAt)}
+        UPDATE bot_learning_jobs
+        SET lease_until = NULL, due_at = ${iso(dueAt)}, attempts = ${attempts}
         WHERE thread_id = ${threadId}
       `.pipe(at("postpone"));
       yield* due.invalidate;
