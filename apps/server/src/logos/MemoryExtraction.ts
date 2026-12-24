@@ -1,5 +1,4 @@
 import type {
-  AgentProfileId,
   MemoryEvidence,
   MemoryKind,
   MemoryScope,
@@ -18,7 +17,6 @@ export interface MemoryExtractionInput {
   readonly threadId: ThreadId;
   readonly turnId: string;
   readonly projectId?: ProjectId | undefined;
-  readonly profileId?: AgentProfileId | undefined;
   readonly messages: ReadonlyArray<MemoryExtractionMessage>;
 }
 
@@ -41,7 +39,6 @@ const RULES: ReadonlyArray<{
   readonly confidence: number;
   readonly importance: number;
   readonly projectScoped?: boolean;
-  readonly botScoped?: boolean;
   readonly render?: (match: RegExpMatchArray) => string;
 }> = [
   {
@@ -84,13 +81,6 @@ const RULES: ReadonlyArray<{
     importance: 0.6,
     projectScoped: true,
   },
-  {
-    pattern: /^for\s+(?:this\s+bot|yourself)\s*[:,]?\s+(.+)$/i,
-    kind: "procedural.rule",
-    confidence: 0.55,
-    importance: 0.55,
-    botScoped: true,
-  },
 ];
 
 const stripEnd = (text: string): string => text.replace(/[.!]+$/, "");
@@ -117,15 +107,10 @@ const candidateFor = (
   if (isRejectedFact(text)) return null;
   const projectScoped = rule.projectScoped === true;
   if (projectScoped && input.projectId === undefined) return null;
-  if (rule.botScoped === true && input.profileId === undefined) return null;
   return {
     kind: rule.kind,
     text,
-    scope: projectScoped
-      ? { kind: "project", projectId: input.projectId! }
-      : input.profileId !== undefined
-        ? { kind: "bot", profileId: input.profileId }
-        : { kind: "personal" },
+    scope: projectScoped ? { kind: "project", projectId: input.projectId! } : { kind: "personal" },
     evidence: [
       {
         kind: "message",

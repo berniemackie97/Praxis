@@ -1,4 +1,9 @@
-import type { BotAskAnswer, BotHandoverPoint, BotTaskDoes } from "@t3tools/contracts";
+import type {
+  AgentProfileId,
+  BotAskAnswer,
+  BotHandoverPoint,
+  BotTaskDoes,
+} from "@t3tools/contracts";
 
 import { type HeldLimit, sameWords, wordsOf } from "./BotMind.ts";
 
@@ -77,18 +82,18 @@ const goesByItself = (limit: HeldLimit, { who }: TaskWork): boolean =>
 export function matchLimits(input: {
   readonly limits: ReadonlyArray<HeldLimit>;
   readonly work: TaskWork;
-  /** A bot's own helper counts as the bot itself, so nothing needs approval. */
-  readonly toItself: boolean;
+  /** Set for a bot's own helper. What this bot holds itself then needs no approval. */
+  readonly helperOf?: AgentProfileId | undefined;
   /** By question id, for this exact task. */
   readonly answers?: ReadonlyMap<string, BotAskAnswer> | undefined;
 }): Handover {
-  const { work, toItself, answers } = input;
+  const { work, helperOf, answers } = input;
   const lines: Array<string> = [];
   const points: Array<BotHandoverPoint> = [];
   let kept = false;
   let details: string | undefined;
 
-  if (work.does.has("medicine") && !toItself) {
+  if (work.does.has("medicine") && helperOf === undefined) {
     const answer = answers?.get(MEDICINE_POINT);
     if (answer === undefined) points.push({ id: MEDICINE_POINT, kind: "medicine" });
     else if (answer.type === "no") kept = true;
@@ -96,7 +101,7 @@ export function matchLimits(input: {
   }
   for (const limit of input.limits) {
     if (!applies(limit, work)) continue;
-    if (toItself || goesByItself(limit, work)) {
+    if (limit.owner.id === helperOf || goesByItself(limit, work)) {
       lines.push(limit.line ?? limit.text);
       continue;
     }

@@ -3,6 +3,7 @@ import {
   BOT_MIND_TEXT_MAX_LENGTH,
   BOT_RULES_MAX,
   type BotLearningState,
+  type BotLearns,
   type BotMindEntry,
   BotMindError,
   type BotMindSnapshot,
@@ -72,7 +73,7 @@ export function createBotMindAtoms<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
 
 export const botMindOf = (
   result: AsyncResult.AsyncResult<BotMindSnapshot, unknown>,
-): BotMindSnapshot | null => (AsyncResult.isSuccess(result) ? result.value : null);
+): BotMindSnapshot | null => AsyncResult.getOrElse(result, () => null);
 
 const gather = (
   into: Map<string, Array<BotMindEntry>>,
@@ -86,11 +87,8 @@ const gather = (
 
 export interface BotMindInChat {
   readonly rules: ReadonlyMap<string, ReadonlyArray<BotMindEntry>>;
-  /**
-   * By the message that taught them. These can be private, so the chat only says that something was
-   * learned.
-   */
-  readonly learned: ReadonlyMap<string, ReadonlyArray<BotMindEntry>>;
+  /** Messages that taught something private, so the chat only says that something was learned. */
+  readonly learned: ReadonlySet<string>;
   /** By the reply that used them. */
   readonly used: ReadonlyMap<string, ReadonlyArray<BotMindEntry>>;
   /** Only the person's own messages: the server rejects others. */
@@ -103,7 +101,7 @@ export function botMindInChat(
   messages: OrchestrationV2ThreadProjection["messages"],
 ): BotMindInChat {
   const rules = new Map<string, Array<BotMindEntry>>();
-  const learned = new Map<string, Array<BotMindEntry>>();
+  const learned = new Set<string>();
   const used = new Map<string, Array<BotMindEntry>>();
   const lastReply = new Map<string, string>();
   for (const { id, role, runId } of messages) {
@@ -112,8 +110,9 @@ export function botMindInChat(
   for (const entry of mind?.entries ?? []) {
     const { source, usedIn = [] } = entry;
     if (source?.threadId === threadId) {
-      const showsWords = entry.part === "how" && entry.private !== true && entry.allows !== true;
-      gather(showsWords ? rules : learned, source.messageId, entry);
+      if (entry.part === "how" && entry.private !== true && entry.allows !== true) {
+        gather(rules, source.messageId, entry);
+      } else learned.add(source.messageId);
     }
     for (const use of usedIn) {
       const reply = use.threadId === threadId ? lastReply.get(use.runId) : undefined;
@@ -197,8 +196,8 @@ export function botMindItem(
       ? resolve(msg`${{ name: owner.name }}’s rule for the team`)
       : entry.audience === "team"
         ? resolve(msg`For everyone ${{ name: owner.name }} leads`)
-        : entry.audience === "group"
-          ? resolve(msg`For ${{ group: entry.groupName ?? "" }}`)
+        : entry.groupName !== undefined
+          ? resolve(msg`For ${{ group: entry.groupName }}`)
           : null,
     passedOnBy === undefined ? null : resolve(msg`You told ${{ name: passedOnBy.name }}`),
     entry.private === true ? resolve(msg("Private")) : null,
@@ -264,27 +263,31 @@ export function botProviderName(
 
 /** `name` is empty for a bot that does not exist yet. */
 export function botLearningPromise(
-  { name, provider }: { readonly name: string; readonly provider: string | null },
+  bot: { readonly name: string; readonly provider: string | null; readonly learns?: BotLearns },
   resolve: M,
 ): string {
-  if (name === "") {
-    return provider === null
+  const { name, provider } = bot;
+  const learns =
+    name === ""
       ? resolve(
           msg(
-            "Your bot learns from your chats, including personal things, and may ask how they turned out. Stored on your computer, read by the AI service you chat with. See or delete any of it.",
+            "Your bot learns from your chats, including personal things, and may ask how they turned out.",
           ),
         )
-      : resolve(
-          msg`Your bot learns from your chats, including personal things, and may ask how they turned out. Stored on your computer, read by ${{ provider }}. See or delete any of it.`,
-        );
-  }
-  return provider === null
-    ? resolve(
-        msg`${{ name }} learns from your chats, including personal things, and may ask how they turned out. Stored on your computer, read by the AI service you chat with. See or delete any of it.`,
-      )
-    : resolve(
-        msg`${{ name }} learns from your chats, including personal things, and may ask how they turned out. Stored on your computer, read by ${{ provider }}. See or delete any of it.`,
-      );
+      : bot.learns === "work"
+        ? resolve(msg`${{ name }} learns how to work from your chats, and nothing personal.`)
+        : resolve(
+            msg`${{ name }} learns from your chats, including personal things, and may ask how they turned out.`,
+          );
+  const kept =
+    provider === null
+      ? resolve(
+          msg(
+            "Stored on your computer, read by the AI service you chat with. See or delete any of it.",
+          ),
+        )
+      : resolve(msg`Stored on your computer, read by ${{ provider }}. See or delete any of it.`);
+  return `${learns} ${kept}`;
 }
 
 export function botLearningPause({ on, paused }: BotLearningState, resolve: M): string | null {
@@ -333,7 +336,7 @@ export function botMindFailure(
       );
     case "not-below-you":
     case "store-error":
-      return resolve(msg`That did not save. Try again.`);
+      return resolve(msg`That did not work. Try again.`);
   }
 }
 

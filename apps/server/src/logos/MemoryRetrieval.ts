@@ -1,6 +1,7 @@
 import {
   MEMORY_RECALL_MAX_BYTES,
   MEMORY_RECALL_MAX_ITEMS,
+  type MemoryKind,
   type MemoryMindTraits,
   type MemoryScope,
   type MemorySensitivity,
@@ -18,7 +19,7 @@ import { memoryTerms, memoryWords } from "./memoryTerms.ts";
 export interface MemoryRetrievalCandidate {
   readonly id: string;
   readonly text: string;
-  readonly kind: string;
+  readonly kind: MemoryKind;
   readonly scope: MemoryScope;
   readonly importance: number;
   /** ISO timestamp of the record's last change. */

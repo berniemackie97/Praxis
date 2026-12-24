@@ -62,8 +62,16 @@ const SAID_YES = new Set(
   ),
 );
 const SAID_NO = new Set(
-  "no|nope|nein|non|não|nao|nie|nej|いいえ|だめ|아니요|아니|нет|不|不要|不行".split("|"),
+  "no|nope|no thanks|no thank you|don't|do not|nein|nein danke|non|non merci|no gracias|não|não obrigado|nao|nie|nie dziękuję|nej|いいえ|だめ|아니요|아니|нет|不|不要|不行".split(
+    "|",
+  ),
 );
+
+/** "No, don't" and the button's own words are a no. "No peanuts" is something to pass on. */
+const isNo = (said: string): boolean => {
+  const [start = ""] = said.split(/[,;:.!，、。！]|\s[-–—]\s/u);
+  return SAID_NO.has(start) || said.startsWith("keep with ");
+};
 
 export type BotAskAnswer =
   | { readonly type: "yes" }
@@ -76,10 +84,10 @@ export const readBotAskAnswer = (answer: unknown): BotAskAnswer | undefined => {
   if (typeof value !== "string") return undefined;
   const text = value.replaceAll(/\s+/gu, " ").trim();
   if (text === "") return undefined;
-  const word = text
+  const said = text
     .toLowerCase()
     .replaceAll("’", "'")
     .replace(/[.!。！]+$/u, "");
-  if (SAID_YES.has(word)) return { type: "yes" };
-  return SAID_NO.has(word) ? { type: "no" } : { type: "text", text };
+  if (SAID_YES.has(said)) return { type: "yes" };
+  return isNo(said) ? { type: "no" } : { type: "text", text };
 };

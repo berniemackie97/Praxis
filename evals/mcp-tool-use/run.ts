@@ -51,7 +51,6 @@ import {
   ThreadId,
   AgentProfileId,
   agentProfilePromptBlock,
-  botRulesPromptBlock,
 } from "@t3tools/contracts";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import {
@@ -398,7 +397,6 @@ export const McpToolUseCase = Schema.Struct({
       Schema.Struct({
         name: Schema.String,
         instructions: Schema.String,
-        rules: Schema.optional(Schema.Array(Schema.String)),
         leads: Schema.optional(Schema.Array(Schema.String)),
       }),
     ),
@@ -1386,11 +1384,8 @@ export const buildMessages = (sample: Sample) => {
       ? testCase.prompt
       : projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext });
   const scheduled = testCase.setup.precedingScheduledResponse;
-  const rules = botRulesPromptBlock((bot?.rules ?? []).map((rule) => ({ text: rule })));
   const prompt = withInlineContext(
-    [sideChatContext ?? (scheduled === undefined ? "" : scheduledResponseContext(scheduled)), rules]
-      .filter((part) => part !== "")
-      .join("\n\n"),
+    sideChatContext ?? (scheduled === undefined ? "" : scheduledResponseContext(scheduled)),
     userText,
   );
   const childPrompt = () => taskPrompt({ task: prompt, role: delegateRole });
