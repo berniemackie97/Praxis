@@ -100,17 +100,19 @@ export function matchLimits(input: {
       lines.push(limit.line ?? limit.text);
       continue;
     }
-    const { entryId, owner, line } = limit;
+    const { entryId, revision, owner, line } = limit;
     const answer = answers?.get(entryId);
     if (answer?.type === "no") kept = true;
-    else if (answer?.type === "text") lines.push(answer.text);
-    else if (answer?.type === "yes" && line !== undefined) lines.push(line);
-    else {
+    // What they agreed to is saved in the limit. They may have changed it since.
+    else if (answer !== undefined && limit.approved === true && line !== undefined) {
+      lines.push(line);
+    } else {
       points.push({
         id: entryId,
         kind: "limit",
         owner,
         entryId,
+        revision,
         ...(line === undefined ? {} : { line }),
       });
     }

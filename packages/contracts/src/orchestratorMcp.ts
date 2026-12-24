@@ -216,23 +216,18 @@ export type OrchestratorMcpTerminalDelegatedTaskStatus =
   typeof OrchestratorMcpTerminalDelegatedTaskStatus.Type;
 
 const TaskDoes = Schema.Array(BotTaskDoes);
-const TaskWho = Schema.Array(Schema.String.check(Schema.isMaxLength(120)));
+const TaskWho = Schema.Array(Schema.String);
 
+/** Bots know these from `botHandoverGuide`. Only `delegate_task` shows them, to save context. */
 export const OrchestratorMcpHandoverFields = {
-  does: Schema.optional(TaskDoes).annotate({ description: "Bots: as in `delegate_task`." }),
-  who: Schema.optional(TaskWho).annotate({ description: "Bots: as in `delegate_task`." }),
+  does: Schema.optional(TaskDoes).annotateKey({ advertised: false }),
+  who: Schema.optional(TaskWho).annotateKey({ advertised: false }),
 };
 
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
-  does: Schema.optional(TaskDoes).annotate({
-    description:
-      "Bots: required. What the task itself does, every one that fits. food: choose, buy, cook or recommend it, or where people will eat. medicine: choose, buy or advise on medicine, supplements, treatment. body: exercise, travel, anything physical. data: delete, move or overwrite records. money: spend it. public: publish or send outside. Writing or designing about a subject is not doing it: a restaurant poster is `none`.",
-  }),
-  who: Schema.optional(TaskWho).annotate({
-    description:
-      "Bots: required. Every one it is for: `home` (your person, their family and guests), the name of someone you must respect a limit for, `other`, or `unsure`.",
-  }),
+  does: Schema.optional(TaskDoes).annotate({ description: "Only for bots, with `who`." }),
+  who: Schema.optional(TaskWho),
   // Some providers send the whole target object as JSON text.
   target: Schema.optional(
     Schema.Union([OrchestratorMcpTarget, Schema.fromJsonString(OrchestratorMcpTarget)]),
@@ -264,7 +259,7 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
   agentProfileId: Schema.optional(AgentProfileId).annotate({
     description:
-      "A bot from `bot_list` to run the child, with its own instructions and memory, within your mode, tools and spawn budget.",
+      "A bot from `bot_list` to run the child, within your mode, tools and spawn budget.",
   }),
 });
 export type OrchestratorMcpDelegateTaskInput = typeof OrchestratorMcpDelegateTaskInput.Type;
@@ -461,25 +456,15 @@ export const OrchestratorMcpBotSaveInput = Schema.Struct({
     description: '"self" is the bot running this thread. Omit to create.',
   }),
   ...botFields,
-  brief: Schema.optional(AgentProfileBrief).annotate({
-    description:
-      "Who the bot is, in the user's own sentence, unchanged. Enough to create one: what you omit is made up to fit.",
-  }),
-  instructions: botFields.instructions.annotate({
-    description: "Longer job instructions. Max 8192 characters.",
-  }),
+  brief: Schema.optional(AgentProfileBrief),
   modelPreference: Schema.optional(Schema.NullOr(OrchestratorMcpModelSelection)).annotate({
     description: "`instanceId` and `model` from `orchestrator_capabilities`.",
-  }),
-  spawnPolicy: botFields.spawnPolicy.annotate({
-    description: "Up to depth 8 and 32 children.",
   }),
   projectIds: botFields.projectIds.annotate({
     description: "Limits the bot to these projects.",
   }),
   learning: Schema.optional(OrchestratorMcpBotLearning).annotate({
-    description:
-      "What it keeps from its chats: also about the user, only how to work, or nothing. Omit it on a new bot unless the user said.",
+    description: "Only set if requested. Work excludes personal details.",
   }),
   wear: Schema.optional(BotWornParts).annotate({
     description: "Ids of custom look parts, replacing all it wears.",

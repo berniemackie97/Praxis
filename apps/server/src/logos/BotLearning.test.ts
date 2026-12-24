@@ -186,6 +186,29 @@ describe("BotLearning", () => {
     ),
   );
 
+  it.effect("does not show the model what was said while learning was off", () =>
+    withLearner(({ say, settle, after, asked, bots }) =>
+      Effect.gen(function* () {
+        const service = yield* AgentProfileService.AgentProfileService;
+        const turn = Effect.fn("turn")(function* (run: string, text: string, learns = true) {
+          yield* service.update({ profileId: bots.Rex.id, learnsFromChats: learns });
+          yield* say("Rex", run, text);
+          yield* settle("Rex", run);
+          yield* after("2 minutes");
+        });
+        yield* turn("before", "I owe Sam money.", false);
+        yield* turn("first", "I like tea.");
+        yield* turn("paused", "I hate my job.", false);
+        yield* turn("resumed", "I like toast.");
+        yield* turn("last", "I like jam.");
+        const prompts = (yield* asked).map(({ prompt }) => prompt);
+        expect(prompts).toHaveLength(3);
+        expect(prompts.join()).not.toMatch(/Sam|hate/u);
+        expect(prompts[2]).toContain("already taken in:\nPERSON: I like toast.");
+      }),
+    ),
+  );
+
   it.effect("tries again later, stops at the day's limit, and drops an answer once paused", () =>
     withLearner(({ say, settle, after, asked, answer, known, mind, bots }) =>
       Effect.gen(function* () {
