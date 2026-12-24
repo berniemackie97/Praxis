@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import {
   botLearningPause,
@@ -67,14 +67,6 @@ export interface WordsEdit {
   readonly text: string;
   readonly hint?: string;
   readonly save: (text: string) => Promise<string | null>;
-}
-
-export function useBotMind(
-  environmentId: EnvironmentId | null,
-  profileId: AgentProfileId | null,
-  momentPage?: number,
-) {
-  return botMindOf(useAtomValue(botMindAtoms.mind({ environmentId, profileId, momentPage })));
 }
 
 export function useBotProviderName(
@@ -423,7 +415,10 @@ export function BotMindView(props: {
     profile?.modelPreference,
   );
   const [page, setPage] = useState(0);
-  const mind = useBotMind(bot.environmentId, bot.profileId, everything ? page : undefined);
+  const known = botMindAtoms.mind({ ...bot, momentPage: everything ? page : undefined });
+  const result = useAtomValue(known);
+  const refresh = useAtomRefresh(known);
+  const mind = botMindOf(result);
   const { forgetAll } = useMindCommands(bot);
   if (mind !== null && !everything && used !== undefined) {
     const shown = mind.entries.filter(({ id }) => used.includes(id));
@@ -469,15 +464,24 @@ export function BotMindView(props: {
           color={theme.foreground}
           numberOfLines={0}
         >
-          {m(msg`What ${{ name: bot.name }} knows`)}
+          {m(
+            everything
+              ? msg`What ${{ name: bot.name }} knows`
+              : msg`What ${{ name: bot.name }} remembered here`,
+          )}
         </Text>
       )}
-      {mind === null ? (
+      {mind === null && result._tag === "Failure" ? (
+        <View key="failed" layout={{ gap: 8 }}>
+          <BotNote tone="danger">{m(msg("Could not load this."))}</BotNote>
+          <Button fullWidth label={m(msg("Try again"))} onPress={refresh} />
+        </View>
+      ) : mind === null ? (
         <BotNote key="loading">{m(msg("Loading…"))}</BotNote>
       ) : (
         <Learning key="learning" bot={bot} learning={mind.learning} provider={provider} />
       )}
-      {mind !== null && sections.length === 0 ? (
+      {mind !== null && sections.length === 0 && page === 0 ? (
         <Text key="empty" fontSize={14} color={theme.muted} numberOfLines={0}>
           {m(msg("Nothing yet. Say it in the chat, like “keep replies short”."))}
         </Text>
@@ -502,12 +506,17 @@ export function BotMindView(props: {
         <Button
           key="previous"
           tone="text"
-          label={m(msg("Previous"))}
+          label={m(msg("Newer moments"))}
           onPress={() => setPage(page - 1)}
         />
       ) : null}
       {mind?.hasOlderMoments ? (
-        <Button key="next" tone="text" label={m(msg("Next"))} onPress={() => setPage(page + 1)} />
+        <Button
+          key="next"
+          tone="text"
+          label={m(msg("Older moments"))}
+          onPress={() => setPage(page + 1)}
+        />
       ) : null}
       {sections.length === 0 ? null : (
         <View key="forget" layout={{ gap: 8 }}>
@@ -559,7 +568,7 @@ function Learning({
         checked={learning.on}
         disabled={busy || !allowed}
         onChange={(learnsFromChats) => void save({ learnsFromChats })}
-        promise={botLearningPromise({ name: bot.name, provider }, m)}
+        promise={botLearningPromise({ name: bot.name, provider, learns: learning.learns }, m)}
       />
       {paused === null ? null : (
         <Text fontSize={12} color={theme.warningForeground} numberOfLines={0}>

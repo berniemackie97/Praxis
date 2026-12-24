@@ -32,7 +32,11 @@ import {
   type BotReviewAction,
   type BotReviewState,
 } from "@t3tools/client-runtime/state/bot-reviews";
-import { type BotMindInChat, botMindInChat } from "@t3tools/client-runtime/state/bot-mind";
+import {
+  type BotMindInChat,
+  botMindInChat,
+  botMindOf,
+} from "@t3tools/client-runtime/state/bot-mind";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import {
   isAtomCommandInterrupted,
@@ -56,6 +60,7 @@ import { useState, createContext, useContext, type ReactNode } from "react";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { agentProfileAtoms } from "../../state/agentProfiles.ts";
+import { botMindAtoms } from "../../state/botMind.ts";
 import { readDraftAttachments } from "../../state/composerAttachments.ts";
 import { readComposerDraft } from "../../state/composerDrafts.ts";
 import { memoryForgetCommand, memoryRememberCommand } from "../../state/logosMemory.ts";
@@ -65,13 +70,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { threadEnvironment } from "../../state/threads.ts";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import { BotLinkButton } from "../bots/BotLinkButton.tsx";
-import {
-  BotMindCue,
-  BotMindNotes,
-  RememberThis,
-  useBotMind,
-  type WordsEdit,
-} from "../bots/BotMind.tsx";
+import { BotMindCue, BotMindNotes, RememberThis, type WordsEdit } from "../bots/BotMind.tsx";
 import { BotStage } from "../bots/BotStage.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -132,7 +131,14 @@ export function BotTimeline({
   const resolve = useMessages();
   const reviews = enabled && input ? botReviews(input.projection, resolve) : [];
   const learner = enabled && input?.canOperate ? owner : null;
-  const known = useBotMind(input?.threadRef.environmentId ?? null, learner?.profileId ?? null);
+  const known = botMindOf(
+    useAtomValue(
+      botMindAtoms.mind({
+        environmentId: input?.threadRef.environmentId ?? null,
+        profileId: learner?.profileId ?? null,
+      }),
+    ),
+  );
   const value =
     enabled && input && (reviews.length || owner)
       ? {
@@ -193,16 +199,18 @@ function Author({
 export function BotReplies({ messageId }: { readonly messageId: string }) {
   const context = useContext(BotTimelineContext);
   if (context === null) return null;
-  const { owner, props, mind } = context;
+  const { owner, props } = context;
   const group = context.groups.get(messageId);
+  const rules = context.mind?.rules.get(messageId);
+  const learned = context.mind?.learned.has(messageId) === true;
   return (
     <>
-      {mind === null || owner === null ? null : (
+      {owner === null || (rules === undefined && !learned) ? null : (
         <BotMindNotes
           key={`mind:${messageId}`}
           bot={{ ...owner, environmentId: props.threadRef.environmentId }}
-          rules={mind.rules.get(messageId) ?? []}
-          learned={mind.learned.has(messageId)}
+          rules={rules ?? []}
+          learned={learned}
           openEdit={(edit) => openInSheet(props, { name: "words", edit })}
           openMind={() => openInSheet(props, { name: "mind", bot: owner })}
         />
