@@ -21,6 +21,7 @@ import * as Layer from "effect/Layer";
 
 import * as BotMind from "../../logos/BotMind.ts";
 import * as BotMindStore from "../../logos/BotMindStore.ts";
+import * as BotTeamWork from "../../orchestration-v2/BotTeamWork.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as AgentProfileService from "./AgentProfileService.ts";
 import { botPlace } from "./botManagement.ts";
@@ -93,6 +94,7 @@ export const layer = Layer.effect(
     const botMind = yield* BotMind.BotMind;
     const store = yield* BotMindStore.BotMindStore;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const teamWork = yield* BotTeamWork.BotTeamWork;
 
     const helloIn = Effect.fn("BotPrompt.helloIn")(
       function* (threadId: ThreadId) {
@@ -176,6 +178,15 @@ export const layer = Layer.effect(
         const binding = thread.agentProfile;
         if (binding === undefined) return NOTHING;
         const mind = yield* mindFor(binding.profileId, thread, input.message);
+        const team = yield* teamWork.status(binding.profileId, thread.id).pipe(
+          Effect.tapCause((cause) =>
+            Effect.logWarning("A bot's team could not be read; the message goes without it", {
+              profileId: binding.profileId,
+              cause,
+            }),
+          ),
+          Effect.orElseSucceed(() => ""),
+        );
         const today = BotMind.localDay(yield* DateTime.now);
         const given = yield* givenTo(session, introduce);
         const active = mind?.active ?? [];
@@ -203,7 +214,7 @@ export const layer = Layer.effect(
           : "";
         return {
           identity,
-          beside: [changes, botRulesPromptBlock(mind?.rules ?? [])]
+          beside: [changes, team, botRulesPromptBlock(mind?.rules ?? [])]
             .filter((part) => part !== "")
             .join("\n\n"),
           delivered:

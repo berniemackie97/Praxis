@@ -23,6 +23,8 @@ export interface BotAttentionItem {
   readonly thread: EnvironmentThreadShell;
   /** The bot was asked into `thread` by a mention, so a retry has to mention it again. */
   readonly calledIn: boolean;
+  /** The bot that gave it the work. */
+  readonly leadName: string | null;
   readonly at: string;
 }
 
@@ -48,10 +50,15 @@ function kindOf(thread: EnvironmentThreadShell): BotAttentionKind | null {
 const inactive = (thread: EnvironmentThreadShell) =>
   thread.archivedAt !== null || thread.deletedAt !== null;
 
+const asksItself = (thread: EnvironmentThreadShell) =>
+  thread.hasPendingApprovals ||
+  thread.hasPendingUserInput ||
+  (thread.pendingGuestMessageCount ?? 0) > 0;
+
 /**
  * Work bots did for the person that waits on them, across projects: their own conversations and
- * the threads they were asked into. Threads without a bot never count, and work an agent handed
- * to a bot is that agent's to follow up.
+ * the threads they were asked into. Threads without a bot never count. Work a bot handed on is that
+ * bot's to follow up, except a question only the person can answer: that shows the bot that asks.
  */
 export function botAttention(input: {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
@@ -64,8 +71,39 @@ export function botAttention(input: {
     ]),
   );
   const cleared = new Set(input.cleared);
+  const keyOf = (thread: EnvironmentThreadShell, kind: BotAttentionKind) =>
+    `${scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))}:${kind}:${thread.latestRun?.runId ?? ""}`;
+  const askersUnder = (lead: EnvironmentThreadShell): ReadonlyArray<BotAttentionItem> =>
+    lead.pendingSubagentRequest == null
+      ? []
+      : input.threads.flatMap((thread): ReadonlyArray<BotAttentionItem> => {
+          const { parentThreadId, relationshipToParent } = thread.lineage;
+          if (
+            relationshipToParent !== "subagent" ||
+            parentThreadId !== lead.id ||
+            thread.environmentId !== lead.environmentId ||
+            inactive(thread)
+          ) {
+            return [];
+          }
+          const bot = thread.source.agentProfile;
+          if (bot == null || !asksItself(thread)) return askersUnder(thread);
+          return [
+            {
+              key: keyOf(thread, "needs"),
+              kind: "needs",
+              status: resolveThreadListRowStatus(thread),
+              profileId: bot.profileId,
+              botName: bot.name,
+              thread,
+              calledIn: false,
+              leadName: lead.source.agentProfile?.name ?? null,
+              at: thread.updatedAt,
+            },
+          ];
+        });
   return input.threads
-    .flatMap((thread): BotAttentionItem[] => {
+    .flatMap((thread): ReadonlyArray<BotAttentionItem> => {
       const bot = thread.source.agentProfile;
       if (bot == null || thread.source.createdBy !== "user" || inactive(thread)) return [];
       const { parentThreadId, relationshipToParent } = thread.lineage;
@@ -80,21 +118,24 @@ export function botAttention(input: {
       const seen = { ...thread, lastVisitedAt: shown.lastVisitedAt ?? null };
       const kind = kindOf(seen);
       if (kind === null) return [];
-      const key = `${scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))}:${kind}:${thread.latestRun?.runId ?? ""}`;
-      if (cleared.has(key)) return [];
+      const askers = askersUnder(thread);
+      if (askers.length > 0 && !asksItself(thread)) return askers;
       return [
+        ...askers,
         {
-          key,
+          key: keyOf(thread, kind),
           kind,
           status: resolveThreadListRowStatus(seen),
           profileId: bot.profileId,
           botName: bot.name,
           thread: shown,
           calledIn,
+          leadName: null,
           at: thread.latestRun?.completedAt ?? thread.updatedAt,
         },
       ];
     })
+    .filter(({ key }) => !cleared.has(key))
     .sort((left, right) => ORDER[left.kind] - ORDER[right.kind] || (left.at < right.at ? 1 : -1));
 }
 
@@ -128,6 +169,9 @@ export const BOT_ATTENTION_LABEL = {
   failed: msg({ context: "a bot stopped before it was done" })`Didn’t finish`,
   done: msg({ context: "a bot finished work not yet looked at" })`Finished`,
 } as const;
+
+export const botForLead = (bot: string, lead: string) =>
+  msg({ context: "a bot, and the bot it works for" })`${{ bot }}, for ${{ lead }}`;
 
 const CLEARED_MAX = 200;
 

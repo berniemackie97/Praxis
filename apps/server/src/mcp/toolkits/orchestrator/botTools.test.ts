@@ -1,6 +1,8 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
   AgentProfileId,
+  CommandId,
   EnvironmentId,
   EventId,
   BOT_CHARACTERS,
@@ -15,6 +17,7 @@ import {
   ThreadId,
   type AgentProfile,
   type AgentProfileBinding,
+  type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
   type OrchestrationV2StoredEvent,
   type OrchestrationV2Subagent,
@@ -22,19 +25,27 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 import { McpSchema } from "effect/ai";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
 import { seedProject } from "../../../../testkit/seedProject.ts";
 import * as AgentProfileService from "../../../argos/agentProfiles/AgentProfileService.ts";
+import { ClaudeProviderCapabilities } from "../../../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import { CodexProviderCapabilities } from "../../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as BotAskService from "../../../orchestration-v2/BotAskService.ts";
+import * as EffectWorker from "../../../orchestration-v2/EffectWorker.ts";
+import * as EventSink from "../../../orchestration-v2/EventSink.ts";
+import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistryMock from "../../../provider/testUtils/providerRegistryMock.ts";
@@ -1007,4 +1018,186 @@ describe("bot tools", () => {
       ),
     );
   });
+
+  it.live("a lead sends finished work back and can only review the newest try", () =>
+    Effect.gen(function* () {
+      const driver = ProviderDriverKind.make("claudeAgent");
+      const instanceId = ProviderInstanceId.make("claudeAgent");
+      const modelSelection = { instanceId, model: "claude-test" };
+      const projectId = ProjectId.make("project:bot-review");
+      const cwd = yield* checkpointWorkspace("bot-review");
+      const turns: Array<McpToolkitSupport.ScriptedStartedTurn> = [];
+      const layerTest = Mcp.layer.pipe(
+        Layer.provideMerge(
+          McpToolkitSupport.makeMcpTestBaseLayer({
+            prefix: "t3-bot-review-",
+            name: "bot-review",
+            adapterRegistry: ProviderAdapterRegistry.layerSingle(
+              McpToolkitSupport.makeScriptedProviderAdapter({
+                instanceId,
+                driver,
+                model: modelSelection.model,
+                cwd,
+                capabilities: ClaudeProviderCapabilities,
+                turns,
+              }),
+            ),
+            providerRegistry: ProviderRegistryMock.layer([
+              {
+                instanceId,
+                driver,
+                enabled: true,
+                installed: true,
+                version: "test",
+                status: "ready",
+                auth: { status: "authenticated" },
+                checkedAt: "2026-01-01T00:00:00.000Z",
+                models: [
+                  { slug: "claude-test", name: "Test", isCustom: false, capabilities: null },
+                ],
+                slashCommands: [],
+                skills: [],
+              },
+            ]),
+          }),
+        ),
+      );
+      yield* Effect.gen(function* () {
+        const service = yield* Mcp.OrchestratorMcpService;
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const eventSink = yield* EventSink.EventSinkV2;
+        const profiles = yield* AgentProfileService.AgentProfileService;
+        const make = (name: string) =>
+          profiles.create({
+            name,
+            instructions: `${name} job.`,
+            spawnPolicy: OWNER_AGENT_SPAWN_POLICY,
+            createdBy: { kind: "owner" },
+          });
+        const nova = yield* make("Nova");
+        const vera = yield* make("Vera");
+        const seen = <A, E, R>(
+          act: Effect.Effect<A, E, R>,
+          done: (event: OrchestrationV2DomainEvent) => boolean,
+        ) =>
+          Effect.gen(function* () {
+            const afterSequence = yield* eventSink.latestSequence();
+            const result = yield* act;
+            yield* worker.drain();
+            yield* eventSink.stream({ afterSequence }).pipe(
+              Stream.filter(({ event }) => done(event)),
+              Stream.take(1),
+              Stream.runDrain,
+            );
+            yield* worker.drain();
+            return result;
+          });
+        const running = (event: OrchestrationV2DomainEvent) =>
+          event.type === "provider-turn.updated" && event.payload.status === "running";
+        const finishTurn = Effect.fn("finishTurn")(function* () {
+          const { turn, events } = turns.at(-1)!;
+          const { providerTurns } = yield* orchestrator.getThreadProjection(turn.threadId);
+          const providerTurn = providerTurns.at(-1)!;
+          const finished = { status: "completed", completedAt: yield* DateTime.now } as const;
+          yield* seen(
+            Queue.offerAll(events, [
+              {
+                type: "provider_turn.updated",
+                driver,
+                providerTurn: { ...providerTurn, ...finished },
+              },
+              {
+                type: "turn.terminal",
+                driver,
+                providerThreadId: providerTurn.providerThreadId,
+                providerTurnId: providerTurn.id,
+                runOrdinal: turn.runOrdinal,
+                status: "completed",
+                failure: null,
+                threadDisposition: "reusable",
+              },
+            ]),
+            (event) =>
+              event.type === "run.updated" &&
+              event.payload.id === turn.runId &&
+              event.payload.status === "completed",
+          );
+        });
+
+        yield* seedProject(projectId, cwd);
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("create-lead"),
+          threadId: callerThreadId,
+          projectId,
+          title: "Nova",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: cwd,
+          agentProfile: bindingOf(nova),
+          createdBy: "user",
+          creationSource: "web",
+        });
+        yield* seen(
+          orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make("start-lead"),
+            threadId: callerThreadId,
+            messageId: MessageId.make("message:start-lead"),
+            text: "Get me a landing page",
+            attachments: [],
+            dispatchMode: { type: "start_immediately" },
+            createdBy: "user",
+            creationSource: "web",
+          }),
+          running,
+        );
+        const scope: McpInvocationScope = {
+          ...callerScope,
+          thread: { ...callerScope.thread!, providerInstanceId: instanceId },
+        };
+        const handed = { does: ["none"], who: ["other"] } as const;
+        const review = (taskId: NodeId, accept: boolean) =>
+          service.reviewTask(scope, {
+            taskId,
+            accept,
+            note: "The price of rye is 7.00.",
+            ...handed,
+          });
+
+        const first = yield* seen(
+          service.delegateTask(scope, {
+            task: "Make the landing page",
+            agentProfileId: vera.id,
+            mode: "async",
+            ...handed,
+          }),
+          running,
+        );
+        expect(yield* refusalCode(review(first.taskId, true))).toBe("invalid_request");
+        yield* finishTurn();
+
+        const sent = yield* seen(review(first.taskId, false), running);
+        expect(sent.status).toBe("sent_back");
+        expect(sent.taskId).not.toBe(first.taskId);
+        for (const taskId of [first.taskId, sent.taskId]) {
+          expect(yield* refusalCode(review(taskId, true))).toBe("invalid_request");
+        }
+        yield* finishTurn();
+
+        expect(yield* refusalCode(review(first.taskId, false))).toBe("invalid_request");
+        expect((yield* review(sent.taskId, true)).status).toBe("accepted");
+        const sql = yield* SqlClient.SqlClient;
+        expect(
+          yield* sql`SELECT worker, accepted FROM bot_task_reviews ORDER BY reviewed_at`,
+        ).toEqual([
+          { worker: vera.id, accepted: 0 },
+          { worker: vera.id, accepted: 1 },
+        ]);
+      }).pipe(Effect.provide(layerTest));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
 });

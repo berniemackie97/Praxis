@@ -391,6 +391,25 @@ export const OrchestratorMcpTaskCancelResult = Schema.Struct({
 });
 export type OrchestratorMcpTaskCancelResult = typeof OrchestratorMcpTaskCancelResult.Type;
 
+export const OrchestratorMcpTaskReviewInput = Schema.Struct({
+  taskId: NodeId,
+  accept: Schema.Boolean,
+  note: OrchestratorMcpPrompt.annotate({
+    description:
+      "Accepting: what you checked and how. Sending back: what is wrong and what to fix.",
+  }),
+  ...OrchestratorMcpHandoverFields,
+});
+export type OrchestratorMcpTaskReviewInput = typeof OrchestratorMcpTaskReviewInput.Type;
+
+export const OrchestratorMcpTaskReviewResult = Schema.Struct({
+  status: Schema.Literals(["accepted", "sent_back"]),
+  /** The fix runs as a new task. */
+  taskId: NodeId,
+  next: Schema.String,
+});
+export type OrchestratorMcpTaskReviewResult = typeof OrchestratorMcpTaskReviewResult.Type;
+
 export const OrchestratorMcpCreateThreadRequest = Schema.Struct({
   prompt: Schema.optional(OrchestratorMcpPrompt),
   title: Schema.optional(OrchestratorMcpTitle),

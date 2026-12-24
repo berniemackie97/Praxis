@@ -38,6 +38,8 @@ import {
   type OrchestratorMcpTarget,
   type OrchestratorMcpTaskCancelInput,
   type OrchestratorMcpTaskCancelResult,
+  type OrchestratorMcpTaskReviewInput,
+  type OrchestratorMcpTaskReviewResult,
   type OrchestratorMcpUpdateScheduledTaskInput,
   type OrchestratorMcpListScheduledTasksInput,
   type ProjectId,
@@ -137,6 +139,7 @@ import {
   runOutcome,
 } from "../orchestration-v2/RestartBackgroundNote.ts";
 import * as BotAskService from "../orchestration-v2/BotAskService.ts";
+import * as BotTeamWork from "../orchestration-v2/BotTeamWork.ts";
 import { hasAddedLimits } from "../logos/handover.ts";
 import { approvedRequestIn, askInShort } from "../orchestration-v2/botQuestions.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -245,6 +248,11 @@ export interface OrchestratorMcpServiceShape extends BotTools.BotTools {
     scope: McpInvocationScope,
     input: OrchestratorMcpTaskCancelInput,
   ) => Effect.Effect<OrchestratorMcpTaskCancelResult, OrchestratorMcpFailure>;
+  /** Accepts a bot's finished work, or sends it back to be fixed. */
+  readonly reviewTask: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpTaskReviewInput,
+  ) => Effect.Effect<OrchestratorMcpTaskReviewResult, OrchestratorMcpFailure>;
   readonly createThreads: (
     scope: McpInvocationScope,
     input: OrchestratorMcpCreateThreadsInput,
@@ -1651,6 +1659,7 @@ const make = Effect.gen(function* () {
   });
   const secretRequests = yield* SecretRequests.SecretRequests;
   const botAsks = yield* BotAskService.BotAskService;
+  const teamWork = yield* BotTeamWork.BotTeamWork;
 
   const requireCapability = (scope: McpInvocationScope) =>
     scope.capabilities.has("orchestration")
@@ -1828,6 +1837,9 @@ const make = Effect.gen(function* () {
       `Agent ${parent.thread.id} may not start another agent.`,
     );
   });
+
+  const teamFailure = (error: BotTeamWork.BotTeamWorkError) =>
+    failure("orchestration_error", error.message);
 
   const handOver = (input: BotAskService.HandOverInput) =>
     botAsks
@@ -2926,7 +2938,7 @@ const make = Effect.gen(function* () {
     return task;
   });
 
-  return OrchestratorMcpService.of({
+  const service = OrchestratorMcpService.of({
     scheduleTask: Effect.fn("OrchestratorMcpService.scheduleTask")(function* (scope, input) {
       const { parent, limits } = yield* loadCaller(scope, ["runs"]);
       const projectId = yield* resolveProjectTarget(parent, input.projectId);
@@ -3746,6 +3758,64 @@ const make = Effect.gen(function* () {
       const scope = yield* requireThreadScope(callerScope, "task_status");
       return yield* readTask(scope, taskId, false, true);
     }),
+    reviewTask: Effect.fn("OrchestratorMcpService.reviewTask")(function* (callerScope, input) {
+      const { scope, parent } = yield* loadThreadCaller(callerScope, "task_review");
+      const { childThreadId: threadId, workState } = yield* readTask(
+        scope,
+        input.taskId,
+        false,
+        true,
+      );
+      const child =
+        threadId === null
+          ? null
+          : yield* threadManagement
+              .getThreadShell(threadId)
+              .pipe(Effect.mapError(threadManagementFailure));
+      const worker = child?.agentProfile?.profileId;
+      if (child === null || worker === undefined || parent.thread.agentProfile === undefined) {
+        return yield* failure("invalid_request", "Only work one bot gave another can be reviewed.");
+      }
+      const current = yield* teamWork.taskOf(child.id).pipe(Effect.mapError(teamFailure));
+      if (current !== null && current !== input.taskId) {
+        return yield* failure(
+          "invalid_request",
+          `This work went back and is now task ${current}. Review that one once it is done.`,
+        );
+      }
+      if (
+        child.latestRunId === null ||
+        child.activeRunId !== null ||
+        workState !== "result_available"
+      ) {
+        return yield* failure(
+          "invalid_request",
+          "It is still being worked on. Praxis tells you when it is done.",
+        );
+      }
+      const review = { threadId: child.id, runId: child.latestRunId, worker };
+      if (input.accept) {
+        yield* teamWork.record({ ...review, accepted: true }).pipe(Effect.mapError(teamFailure));
+        return {
+          status: "accepted",
+          taskId: input.taskId,
+          next: "Say that it is checked when you report it.",
+        };
+      }
+      const sent = yield* service.sendToThread(scope, {
+        threadId: child.id,
+        message: input.note,
+        does: input.does,
+        who: input.who,
+        clientRequestId: `review:${child.latestRunId}`,
+      });
+      yield* teamWork.record({ ...review, accepted: false }).pipe(Effect.mapError(teamFailure));
+      return {
+        status: "sent_back",
+        taskId: sent.taskId ?? input.taskId,
+        next: "Praxis tells you when the fix is done. Check it again then.",
+      };
+    }),
     cancelTask: Effect.fn("OrchestratorMcpService.cancelTask")(function* (callerScope, input) {
       const scope = yield* requireThreadScope(callerScope, "task_cancel");
       const current = yield* readTask(scope, input.taskId);
@@ -4501,6 +4571,17 @@ const make = Effect.gen(function* () {
       yield* assertLiveCallerForOtherThread(scope, parent, target);
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
       yield* assertSendableThread(target.thread, parent?.thread.id);
+      if (parent?.thread.agentProfile !== undefined) {
+        const returns = yield* teamWork
+          .returnsOf(input.threadId)
+          .pipe(Effect.mapError(teamFailure));
+        if (returns >= BotTeamWork.MAX_RETURNS) {
+          return yield* failure(
+            "invalid_request",
+            `Nothing was sent. This work has already been sent back ${returns} times. Tell the bot above you what is still wrong and let it decide. If no bot is above you, ask the person what to do.`,
+          );
+        }
+      }
 
       const mode = input.mode ?? "auto";
       const key = yield* requestKey(input.clientRequestId);
@@ -4795,6 +4876,7 @@ const make = Effect.gen(function* () {
         );
     }),
   });
+  return service;
 });
 
 export const layer: Layer.Layer<
@@ -4814,5 +4896,6 @@ export const layer: Layer.Layer<
   | ServerSettings.ServerSettingsService
   | AgentProfileService.AgentProfileService
   | BotAskService.BotAskService
+  | BotTeamWork.BotTeamWork
   | RemoteDelegation.RemoteDelegation
 > = Layer.effect(OrchestratorMcpService, make);
