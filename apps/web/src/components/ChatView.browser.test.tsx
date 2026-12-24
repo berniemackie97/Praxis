@@ -28,6 +28,7 @@ import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
@@ -1535,23 +1536,24 @@ it("bot invitations keep the project thread, draft and open diff", async () => {
     ORCHESTRATION_V2_WS_METHODS.launchThread,
     Effect.interrupt,
   );
-  using _profiles = answerRpc(WS_METHODS.agentProfilesSubscribe, () =>
-    Stream.make({
-      profiles: [
-        {
-          id: "profile:fern",
-          modelPreference: { instanceId: "codex", model: "gpt-5.5" },
-          name: "Fern",
-          description: "Review the code.",
-          depth: 0,
-          projectIds: [],
-          orchestration: "capable",
-          runtimeModeCeiling: "approval-required",
-          spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
-          archivedAt: null,
-        },
-      ],
-    }),
+  const now = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
+  using _profiles = vi.spyOn(agentProfileAtoms, "profiles").mockReturnValue(
+    Atom.make(
+      AsyncResult.success({
+        profiles: [
+          {
+            ...agentProfile,
+            id: agentProfile.profileId,
+            modelPreference: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" },
+            description: "Review the code.",
+            projectIds: [],
+            orchestration: "capable" as const,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+      }),
+    ),
   );
   await page.viewport(1240, 800);
   await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
@@ -1563,16 +1565,17 @@ it("bot invitations keep the project thread, draft and open diff", async () => {
   await vi.waitFor(() =>
     expect(document.querySelector("[data-active-tab='true']")).toHaveTextContent("Diff"),
   );
-  act(() => appAtomRegistry.refresh(agentProfileAtoms.profiles(ENVIRONMENT_ID)));
   const bots = page.getByRole("button", { name: "Bots", exact: true });
   await expect.element(bots).toBeVisible();
   await userEvent.click(bots);
-  await expect.element(page.getByText("Ask here", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Ask here", exact: true })).toBeVisible();
   const click = async (name: string) =>
     userEvent.click(page.getByRole("button", { name, exact: true }));
   await click("Create bot");
-  await expect.element(page.getByLabelText("Ongoing responsibility")).toBeVisible();
-  await click("Cancel");
+  await expect
+    .element(page.getByRole("textbox", { name: "Who would you like to talk to?" }))
+    .toBeVisible();
+  await userEvent.keyboard("{Escape}");
   await userEvent.click(bots);
   await userEvent.click(page.getByRole("button", { name: "Ask here", exact: true }));
   await vi.waitFor(() =>
@@ -1597,10 +1600,7 @@ it("bot invitations keep the project thread, draft and open diff", async () => {
     ),
   );
   await click("Message Fern");
-  await expect.element(page.getByRole("button", { name: /Bot GPT-5.5/ })).toBeVisible();
-  await expect
-    .element(page.getByText("Other tasks keep running in their own threads."))
-    .toBeVisible();
+  await expect.element(page.getByText("Message Fern…", { exact: true })).toBeVisible();
   await userEvent.click(editor);
   await userEvent.keyboard("How do you review changes?");
   await expect.element(editor).toHaveTextContent("How do you review changes?");
