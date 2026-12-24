@@ -467,9 +467,10 @@ export async function startNewChat(input: {
   const config = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId));
   const settingsAtom = composerSettingsAtom({ environmentId, threadId: draft.threadId });
   const settings = appAtomRegistry.get(settingsAtom);
-  const botModel = readAgentProfiles(environmentId).find(
+  const bot = readAgentProfiles(environmentId).find(
     (profile) => profile.id === draft.agentProfileId,
-  )?.modelPreference;
+  );
+  const botModel = bot?.modelPreference;
   const modelSelection =
     botModel ?? settings.modelSelection ?? defaultNewThreadModel(config, project);
   if (modelSelection === null) {
@@ -514,6 +515,8 @@ export async function startNewChat(input: {
       ? { pullRequestReference: draft.pullRequestReference }
       : {}),
     ...(draft.agentProfileId === undefined ? {} : { agentProfileId: draft.agentProfileId }),
+    ...(bot === undefined ? {} : { agentName: bot.name }),
+    ...(bot?.hello === undefined ? {} : { agentHello: bot.hello }),
     attachments: input.attachments,
     title,
     modelSelection,

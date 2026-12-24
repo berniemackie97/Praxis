@@ -74,3 +74,8 @@ export function findAppBarMenuItem(
   }
   return undefined;
 }
+
+export function selectAppBarMenuItem(items: ReadonlyArray<AppBarMenuItem>, id: string) {
+  const action = findAppBarMenuItem(items, id);
+  if (action && !action.disabled) action.onPress();
+}

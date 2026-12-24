@@ -289,14 +289,20 @@ export function DraftHeroHeadline({
         </div>
         <p className="max-w-full truncate text-sm text-muted-foreground">
           {role || gt`Direct chat`}
-          {resolvedProjectTitle ? <> · {resolvedProjectTitle}</> : null}
+          {resolvedProjectTitle && !activeProject?.isScratch ? (
+            <> · {resolvedProjectTitle}</>
+          ) : null}
         </p>
-        {about ? (
+        {bot.hello ? (
+          <BotHello text={bot.hello} />
+        ) : about ? (
           <p className="line-clamp-3 text-sm break-words text-foreground/85">{about}</p>
         ) : null}
-        <p className="text-xs text-muted-foreground">
-          <T>Other tasks keep running in their own threads.</T>
-        </p>
+        {activeProject?.isScratch ? null : (
+          <p className="text-xs text-muted-foreground">
+            <T>Other tasks keep running in their own threads.</T>
+          </p>
+        )}
       </div>
     );
   }
@@ -313,9 +319,13 @@ export function DraftHeroHeadline({
             look={botAppearance(bot)}
           />
           <strong className="max-w-full truncate text-xl">{bot.name}</strong>
-          <p className="text-sm text-muted-foreground">
-            <T>New thread</T> · <T>No chat history</T>
-          </p>
+          {bot.hello ? (
+            <BotHello text={bot.hello} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              <T>New thread</T> · <T>No chat history</T>
+            </p>
+          )}
         </div>
       ) : null}
       {hasResolvedProject && !isScratchDraft ? (
@@ -356,7 +366,10 @@ export function DraftHeroHeadline({
           </Button>
           <Button
             onClick={() =>
-              openCreateBot({ ...activeProjectRef, legacy: { draftId, name: newBotName } })
+              openCreateBot({
+                environmentId: activeProjectRef.environmentId,
+                legacy: { draftId, name: newBotName },
+              })
             }
           >
             <T>Create bot</T>
@@ -364,6 +377,17 @@ export function DraftHeroHeadline({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function BotHello({ text }: { readonly text: string }) {
+  return (
+    <p
+      dir={textDirection(text)}
+      className="mt-1 max-w-md rounded-2xl bg-muted px-4 py-2.5 text-base text-pretty break-words"
+    >
+      {text}
+    </p>
   );
 }
 

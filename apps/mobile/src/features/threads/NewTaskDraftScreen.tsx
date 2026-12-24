@@ -12,7 +12,10 @@ import { useRememberThreadProject } from "./useRememberThreadProject";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
 import { BotPortrait } from "../../components/BotPortrait";
+import { BotStage } from "../bots/BotStage";
 import { AppBar } from "../../components/ui/AppBar";
 import { ThreadId } from "@t3tools/contracts";
 
@@ -852,14 +855,9 @@ export function NewTaskDraftScreen(props: {
   const headingBreak = headingBefore.trimEnd().lastIndexOf(" ");
   const headingFirstLine = headingBreak < 0 ? headingBefore : headingBefore.slice(0, headingBreak);
   const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
+  const hello = draftBot?.hello === undefined ? null : <BotHello text={draftBot.hello} />;
   const botModelNote =
-    draftBot === null
-      ? null
-      : draftBot.modelPreference !== undefined
-        ? gt`Uses ${{ name: draftBot.name }}’s model`
-        : flow.botChat
-          ? gt`Automatic`
-          : null;
+    draftBot?.modelPreference === undefined ? null : gt`Uses ${{ name: draftBot.name }}’s model`;
   const botBadge =
     draftBot !== null ? (
       <View className="items-center gap-0.5">
@@ -870,7 +868,7 @@ export function NewTaskDraftScreen(props: {
             className="font-t3-medium text-foreground-muted"
             numberOfLines={1}
           >
-            {flow.botChat ? gt`${{ name: draftBot.name }} · Direct chat` : draftBot.name}
+            {draftBot.name}
           </Text>
         </View>
         {botModelNote === null ? null : (
@@ -878,68 +876,92 @@ export function NewTaskDraftScreen(props: {
             {botModelNote}
           </Text>
         )}
+        {hello}
       </View>
     ) : flow.botUnavailable ? (
       <Text textRole="footnote" className="font-t3-medium text-foreground-muted" numberOfLines={1}>
         {gt`Bot unavailable`}
       </Text>
     ) : null;
-  const hero = flow.isScratchDraft ? (
-    <View className="items-center gap-2 px-6" testID="new-task-hero">
-      {botBadge}
-      <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
-        <T>What should we work on?</T>
-      </Text>
-      <View className="flex-row flex-wrap items-center justify-center gap-x-1">
-        <ComposerInlineControl
-          accessibilityHint={gt`Opens the project picker`}
-          accessibilityLabel={gt`No project`}
-          chevronDirection="right"
-          disabled={isComposerInteractionLocked}
-          icon="folder"
-          label={gt`No project`}
-          onPress={chooseProject}
-        />
-        {environmentControl}
+  const hero =
+    flow.botChat && draftBot !== null ? (
+      <View className="w-full items-center gap-2 px-6" testID="new-task-hero">
+        <BotStage name={draftBot.name} look={botAppearance(draftBot)} identity={draftBot.id} />
+        <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
+          {draftBot.name}
+        </Text>
+        <Text className="text-center text-sm text-foreground-muted" numberOfLines={1}>
+          {[
+            botRole(draftBot.description).role ?? gt`Direct chat`,
+            flow.isScratchDraft ? null : (selectedProjectLabel ?? selectedProject.title),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
+        {hello ??
+          (botRole(draftBot.description).about === "" ? null : (
+            <Text className="text-center text-sm text-foreground" numberOfLines={3}>
+              {botRole(draftBot.description).about}
+            </Text>
+          ))}
+        {shareUnavailableNotice}
       </View>
-      {shareUnavailableNotice}
-    </View>
-  ) : (
-    <View className="items-center gap-6 px-6" testID="new-task-hero">
-      <View className="w-full items-center gap-1.5">
+    ) : flow.isScratchDraft ? (
+      <View className="items-center gap-2 px-6" testID="new-task-hero">
         {botBadge}
         <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
-          {headingFirstLine}
+          <T>What should we work on?</T>
         </Text>
-        <View className="max-w-full flex-row items-center justify-center">
-          <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
-            {headingLead}
-          </Text>
-          <Pressable
+        <View className="flex-row flex-wrap items-center justify-center gap-x-1">
+          <ComposerInlineControl
             accessibilityHint={gt`Opens the project picker`}
-            accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
-            accessibilityRole="button"
+            accessibilityLabel={gt`No project`}
+            chevronDirection="right"
             disabled={isComposerInteractionLocked}
+            icon="folder"
+            label={gt`No project`}
             onPress={chooseProject}
-            className="min-w-0 max-w-[250px] border-b border-foreground-muted active:opacity-65"
-          >
-            <Text
-              className="text-2xl font-t3-medium tracking-tight text-foreground"
-              numberOfLines={1}
-            >
-              {selectedProjectLabel ?? selectedProject.title}
-            </Text>
-          </Pressable>
-          <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
-            {headingAfter}
-          </Text>
+          />
+          {environmentControl}
         </View>
+        {shareUnavailableNotice}
       </View>
+    ) : (
+      <View className="items-center gap-6 px-6" testID="new-task-hero">
+        <View className="w-full items-center gap-1.5">
+          {botBadge}
+          <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
+            {headingFirstLine}
+          </Text>
+          <View className="max-w-full flex-row items-center justify-center">
+            <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
+              {headingLead}
+            </Text>
+            <Pressable
+              accessibilityHint={gt`Opens the project picker`}
+              accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
+              accessibilityRole="button"
+              disabled={isComposerInteractionLocked}
+              onPress={chooseProject}
+              className="min-w-0 max-w-[250px] border-b border-foreground-muted active:opacity-65"
+            >
+              <Text
+                className="text-2xl font-t3-medium tracking-tight text-foreground"
+                numberOfLines={1}
+              >
+                {selectedProjectLabel ?? selectedProject.title}
+              </Text>
+            </Pressable>
+            <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
+              {headingAfter}
+            </Text>
+          </View>
+        </View>
 
-      {environmentControl}
-      {shareUnavailableNotice}
-    </View>
-  );
+        {environmentControl}
+        {shareUnavailableNotice}
+      </View>
+    );
   // The nested hero scroll view does not receive UIKit's automatic navigation inset in split columns.
   const heroViewport = (headerInset: number, bottomInset: number, viewportHeight: number) =>
     viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? null : (
@@ -1093,6 +1115,7 @@ export function NewTaskDraftScreen(props: {
     </View>
   );
 
+  const draftsWithBot = flow.botChat && draftBot !== null;
   const draftControls = (viewportHeight: number) => (
     <View className="pb-1">
       {projectClone && projectClone.phase !== "done" && selectedProject ? (
@@ -1119,7 +1142,7 @@ export function NewTaskDraftScreen(props: {
           />
         </View>
       ) : null}
-      {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : null}
+      {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT && !draftsWithBot ? contextControls : null}
       {flow.canChooseWorkspace ? workspaceControls : null}
     </View>
   );
@@ -1175,7 +1198,24 @@ export function NewTaskDraftScreen(props: {
       <ThreadScreenBinding
         environmentId={selectedProject.environmentId}
         header={
-          <DraftThreadHeader thread={thread} project={selectedProject} cwd={flow.workspaceCwd} />
+          <DraftThreadHeader
+            thread={thread}
+            project={selectedProject}
+            cwd={flow.workspaceCwd}
+            bot={
+              draftBot === null
+                ? undefined
+                : {
+                    profileId: draftBot.id,
+                    name: draftBot.name,
+                    plain: flow.botChat && flow.isScratchDraft,
+                    projectId: selectedProject.id,
+                    modelSelection: flow.selectedModel,
+                    runtimeMode: flow.runtimeMode,
+                    onUpdateRuntimeMode: flow.setRuntimeMode,
+                  }
+            }
+          />
         }
         draftMode={{
           content: heroViewport,
@@ -1251,5 +1291,13 @@ export function NewTaskDraftScreen(props: {
         onDismissUserInput={async () => {}}
       />
     </>
+  );
+}
+
+function BotHello({ text }: { readonly text: string }) {
+  return (
+    <View className="mt-1 max-w-[340px] rounded-2xl bg-card px-4 py-2.5">
+      <Text className="text-base text-foreground">{text}</Text>
+    </View>
   );
 }

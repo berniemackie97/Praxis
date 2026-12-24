@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { FormSheet, ScreenStack, ScreenStackHeaderRightView } from "react-native-screens";
 import { useResolveClassNames } from "uniwind";
@@ -8,7 +8,7 @@ import { nativeHeaderScrollEdgeEffects } from "../../native/StackHeader";
 import { formSheetDetents } from "../../native/sheet-surface";
 import { NativeHeader, NativeScreen } from "../../native/ThemedScreenStack";
 import { AppActivityIndicator } from "./AppActivityIndicator";
-import { SheetOpenContext } from "./SheetOpenContext";
+import { SheetCloseContext, SheetOpenContext } from "./SheetOpenContext";
 
 const HEADER_SCROLL_EDGE_EFFECTS = nativeHeaderScrollEdgeEffects(Platform.OS, Platform.Version);
 
@@ -33,6 +33,11 @@ export function Sheet(props: SheetProps) {
   const { colors } = useControlTheme();
   const screenId = useId();
   const [isOpen, setIsOpen] = useState(true);
+  const afterClose = useRef<(() => void) | undefined>(undefined);
+  const closeThen = (then?: () => void) => {
+    afterClose.current = then;
+    setIsOpen(false);
+  };
   const close = () => {
     if (!props.dismissDisabled) setIsOpen(false);
   };
@@ -56,7 +61,10 @@ export function Sheet(props: SheetProps) {
       // The header holds the close button, so the Duo needs no rail inside this sheet.
       prefersHorizontalBars
       nativeContainerStyle={containerStyle}
-      onDismiss={props.onClose}
+      onDismiss={() => {
+        props.onClose();
+        afterClose.current?.();
+      }}
       onNativeDismiss={props.onClose}
     >
       {/* Flex children are not bounded by the FormSheet host, so pin to its edges. */}
@@ -70,7 +78,9 @@ export function Sheet(props: SheetProps) {
             scrollEdgeEffects={HEADER_SCROLL_EDGE_EFFECTS}
             className="flex-1 bg-sheet"
           >
-            <SheetOpenContext value={isOpen}>{props.children}</SheetOpenContext>
+            <SheetCloseContext value={closeThen}>
+              <SheetOpenContext value={isOpen}>{props.children}</SheetOpenContext>
+            </SheetCloseContext>
             <NativeHeader
               {...HEADER_PROPS}
               hideBackButton

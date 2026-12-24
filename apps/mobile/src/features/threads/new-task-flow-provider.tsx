@@ -933,6 +933,8 @@ export function NewTaskFlowProvider(
           : {}),
         ...(mode === "worktree" ? worktreeCreation(workspaceSelection.repositories) : {}),
         ...(draft.agentProfileId === undefined ? {} : { agentProfileId: draft.agentProfileId }),
+        ...(draftBot === null ? {} : { agentName: draftBot.name }),
+        ...(draftBot?.hello === undefined ? {} : { agentHello: draftBot.hello }),
       },
       createdAt: metadata.createdAt,
     };

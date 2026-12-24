@@ -1,6 +1,7 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { plainBotChatProfile } from "@t3tools/client-runtime/state/bot-chats";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
@@ -145,6 +146,7 @@ import {
   type SnoozePreset,
 } from "../Sidebar.snooze";
 import { useQuietThreadShell } from "../../state/entities";
+import { BotChatIcon } from "../../agentProfiles/BotChatIcon";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
@@ -321,6 +323,29 @@ export function SidebarProviderStack(props: {
   );
 }
 
+function ThreadPlaceIcon({
+  thread,
+  project,
+  projectIconFallbacks,
+  className,
+}: {
+  thread: SidebarThreadSummary;
+  project: EnvironmentProject | null;
+  projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
+  className: string;
+}) {
+  const bot = plainBotChatProfile(thread, project);
+  if (bot !== null)
+    return <BotChatIcon environmentId={thread.environmentId} bot={bot} className={className} />;
+  return project ? (
+    <ProjectFavicon
+      project={project}
+      fallbackProjects={projectIconFallbacks}
+      className={className}
+    />
+  ) : null;
+}
+
 function SidebarThreadTooltip({
   thread,
   project,
@@ -338,7 +363,7 @@ function SidebarThreadTooltip({
   terminalProcessCount,
 }: {
   thread: SidebarThreadSummary;
-  project: ProjectFaviconProject | null;
+  project: EnvironmentProject | null;
   projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   projectDisplayName: string | null;
   environmentLabel: string | null;
@@ -382,13 +407,12 @@ function SidebarThreadTooltip({
       >
         {projectDisplayName ? (
           <div className="flex min-w-0 items-center gap-2">
-            {project ? (
-              <ProjectFavicon
-                project={project}
-                fallbackProjects={projectIconFallbacks}
-                className="size-3 shrink-0"
-              />
-            ) : null}
+            <ThreadPlaceIcon
+              thread={thread}
+              project={project}
+              projectIconFallbacks={projectIconFallbacks}
+              className="size-3 shrink-0"
+            />
             <div
               className="min-w-0 truncate text-foreground/75"
               dir={textDirection(projectDisplayName)}
@@ -1070,6 +1094,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       releaseLease?.();
     };
   };
+  const projectDisplayName =
+    plainBotChatProfile(thread, props.project)?.name ?? props.projectDisplayName;
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
   const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
@@ -1163,7 +1189,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       thread={checkoutThread}
       project={props.project}
       projectIconFallbacks={projectIconFallbacks}
-      projectDisplayName={props.projectDisplayName}
+      projectDisplayName={projectDisplayName}
       environmentLabel={props.environmentLabel}
       environmentMachine={props.environmentMachine}
       providerEntry={providerEntry}
@@ -1362,7 +1388,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
     statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
-    projectDisplayName: props.projectDisplayName,
+    projectDisplayName,
     isActive: props.isActive,
   });
 
@@ -1559,9 +1585,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // Components are created here rather than in itemNode, where the compiler cannot cache them:
   // a fresh element would re-render each one whenever the row does.
   const projectFavicon = props.project ? (
-    <ProjectFavicon
+    <ThreadPlaceIcon
+      thread={thread}
       project={props.project}
-      fallbackProjects={projectIconFallbacks}
+      projectIconFallbacks={projectIconFallbacks}
       className={cn(
         "size-4 shrink-0",
         variant === "outline" &&
@@ -1651,15 +1678,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "projectIcon":
         return projectFavicon;
       case "projectName":
-        return props.projectDisplayName ? (
+        return projectDisplayName ? (
           <span
             className={cn(
               "truncate font-normal text-secondary-label text-xs",
               sidebarRowItemFlexClassName(token, titleStretches),
             )}
-            dir={textDirection(props.projectDisplayName)}
+            dir={textDirection(projectDisplayName)}
           >
-            {props.projectDisplayName}
+            {projectDisplayName}
           </span>
         ) : null;
       case "environment":
@@ -1989,13 +2016,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     DIMMED_PROJECT_ICON_CLASS_NAME,
                 )}
               >
-                {props.project ? (
-                  <ProjectFavicon
-                    project={props.project}
-                    fallbackProjects={projectIconFallbacks}
-                    className="size-4"
-                  />
-                ) : null}
+                <ThreadPlaceIcon
+                  thread={thread}
+                  project={props.project}
+                  projectIconFallbacks={projectIconFallbacks}
+                  className="size-4"
+                />
               </span>
             )}
             {outline && shows("projectIcon") ? projectFavicon : null}
@@ -2392,10 +2418,12 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
   const thread =
     useQuietThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ??
     props.thread;
+  const projectDisplayName =
+    plainBotChatProfile(thread, props.project)?.name ?? props.projectDisplayName;
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
     statusLabel: null,
-    projectDisplayName: props.projectDisplayName,
+    projectDisplayName,
     isActive: props.isRouteActive,
   });
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
@@ -2475,7 +2503,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             thread={checkoutThread}
             project={props.project}
             projectIconFallbacks={projectIconFallbacks}
-            projectDisplayName={props.projectDisplayName}
+            projectDisplayName={projectDisplayName}
             environmentLabel={props.environmentLabel}
             environmentMachine={props.environmentMachine}
             providerEntry={providerEntry}
@@ -2532,19 +2560,18 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
           />
         }
       >
-        {props.project ? (
-          <ProjectFavicon
-            project={props.project}
-            fallbackProjects={projectIconFallbacks}
-            className={cn(
-              "size-4 shrink-0 transition-opacity",
-              props.isSettled &&
-                !props.isRouteActive &&
-                !props.isHighlighted &&
-                "opacity-40 grayscale group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
-            )}
-          />
-        ) : null}
+        <ThreadPlaceIcon
+          thread={thread}
+          project={props.project}
+          projectIconFallbacks={projectIconFallbacks}
+          className={cn(
+            "size-4 shrink-0 transition-opacity",
+            props.isSettled &&
+              !props.isRouteActive &&
+              !props.isHighlighted &&
+              "opacity-40 grayscale group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
+          )}
+        />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-2.5">
             <span

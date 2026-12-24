@@ -15,17 +15,68 @@ turn it on. The setting applies to the browser, app or phone you change it on.
 
 ## Create a bot
 
-Choose **New bot** in the sidebar or **Create bot** in the bots picker. Start with a character
-like Fern or make your own. Give the bot a name, a role and an ongoing responsibility. For
-example, a reviewer might "Look for missing error handling and suggest a test for each gap."
-Choose where the bot can work and customize its look.
+Choose **New bot** in the sidebar or **Create bot** in the bots picker. Say who you'd like to talk
+to in one sentence, such as "a happy friend who listens to me" or "a snarky nerd who fixes my
+computer", and choose **Start chatting**. Praxis picks a name, a job title and a look, and your bot
+says hello first. Nothing runs until you answer.
 
-**Create bot** saves the bot for later. **Create and chat** opens a blank direct chat.
-Neither sends a message or starts a task.
+Your sentence is what the bot goes by. Change it any time under **Who they are** in the bot's
+**Role**.
+
+Open **More** before you start to choose the name or look yourself, or to set a model or project.
+Longer instructions go in the bot's **Role**.
+
+The chat isn't part of any project, so there are no branches, diffs or files in the way. Select the
+bot's name at the top to see who it is and to set its **Permissions** for that chat. The terminal,
+files and other tools are there too, under **More**.
+
+## Correct a bot
+
+Tell the bot in the chat, the way you'd tell a person: "keep replies short", or "stop calling me
+boss". It holds from the next reply on, in every chat with that bot. A line under the reply shows
+the rule it saved, with **Fix** to reword it and **Undo** to take it back.
+
+If a bot didn't pick up on something, choose **Remember this** under your own message.
+
+A bot that leads others can pass a rule on. Say "tell Vera to keep reviews short", or "nobody on the
+team should use emojis", and it holds for them too. A rule from you always beats one from another bot.
+
+Agreeing to something once isn't a rule. If you tell a bot it may do something without asking you, a
+**Yes** or **No** question appears first, and only **Yes** allows it.
+
+## What a bot learns from your chats
+
+A bot also learns as you talk: what matters to you, what you're working on, what's coming up. It
+picks up where you left off in your next chat, and may ask how something turned out. You don't have
+to do anything.
+
+When you create a bot, one switch says what it learns, where that is kept, and which AI service reads
+it. Turn it off and the bot learns nothing by itself. Rules you give it still hold.
+
+**From memory** beside the bot's name on a reply means it used something it remembered. Select it to
+see what, and to fix or forget it.
+
+### See, fix or forget it
+
+Select the bot's name at the top of the chat, or open its **Role**, and choose **What … knows**.
+Everything is there in plain sentences, with the words of yours it came from.
+
+- **Fix** changes the wording. **Forget** deletes it for good, and the bot won't pick it up again from
+  the same message. A rule for a whole team goes for everyone in it. **Forget everything** clears the
+  bot's memory. The chat itself keeps your words until you delete the chat, and what the AI service
+  has already read can't be called back.
+- **Always careful about** holds what must never be missed, such as an allergy.
+- Under **More**, set a bot to learn **Only how to work** when it has no need to know about you.
+
+Each bot keeps its own memory. Other bots don't see it, with one exception. When a bot hands work to
+another bot, the limits that matter for that work go along, such as "no peanuts". The other bot hears
+only what to do or avoid, not whose limit it is or why. Select **Change** beside a limit to reword
+what other bots hear, or leave it empty to tell them nothing. The first time something private would
+be passed on, the bot asks you.
 
 ## Choose a bot model
 
-Open **Create bot** or edit a bot's **Role**. Under **Bot model**, choose a provider and model
+Open **More** when you create a bot, or edit a bot's **Role**. Under **Bot model**, choose a provider and model
 for new direct chats, tasks, mentions and reviews. With **Automatic**, a mention or review
 uses the current thread's model. New chats and tasks use your usual new-thread defaults.
 

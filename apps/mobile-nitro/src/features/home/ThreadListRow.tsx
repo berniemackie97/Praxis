@@ -1,4 +1,5 @@
 import { ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
+import { plainBotChatProfile } from "@t3tools/client-runtime/state/bot-chats";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { issueChoiceLabels } from "@t3tools/client-runtime/issue-presentation";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
@@ -83,6 +84,7 @@ import { Icon, preloadIcons } from "../../ui/Icon.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { type SwipeActionSpec, SwipeActions } from "../../ui/SwipeActions.tsx";
+import { BotChatIcon } from "../../ui/BotChatIcon.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import { alert, chooseOption, copyText } from "../../ui/uikit.ts";
@@ -799,6 +801,21 @@ function slimIssuesContent(
   };
 }
 
+function threadBotIcon(
+  thread: EnvironmentThreadShell,
+  bot: ReturnType<typeof plainBotChatProfile>,
+  opacity: number,
+) {
+  return bot === null ? undefined : (
+    <BotChatIcon
+      environmentId={thread.environmentId}
+      profileId={bot.profileId}
+      size={PROJECT_ICON_SIZE}
+      opacity={opacity}
+    />
+  );
+}
+
 function threadCardError(
   thread: EnvironmentThreadShell,
   status: ThreadListStatus,
@@ -835,13 +852,16 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
   const fadeStyle = card.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE;
   const hostPressure = live?.hostPressure ?? null;
   const project = context.project;
+  const bot = plainBotChatProfile(thread, project);
   const tone = props.tone ?? themeRowStyles(theme).screenTone;
   const statusColor =
     tone.status ?? (card.showsWoke ? theme.working : (card.entry?.color(theme) ?? tone.time));
   return (
     <ThreadRowLines
       layout={outline?.differences.layout ?? context.rowLayout}
-      projectIconReplacement={props.projectIconReplacement}
+      projectIconReplacement={
+        props.projectIconReplacement ?? threadBotIcon(thread, bot, fadeOpacity)
+      }
       content={{
         tone,
         environmentId: thread.environmentId,
@@ -855,7 +875,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
           project === null
             ? null
             : {
-                title: project.title,
+                title: bot?.name ?? project.title,
                 workspaceRoot: project.workspaceRoot,
                 faviconPath: project.faviconPath,
                 projectIcon: project.projectIcon,
@@ -1036,20 +1056,21 @@ function defaultThreadCard(
       <View layout={TOP_ROW_LAYOUT}>
         {project === null ? null : (
           <View layout={PROJECT_ICON_WRAP_LAYOUT}>
-            {props.projectIconReplacement ?? (
-              <ProjectFavicon
-                environmentId={thread.environmentId}
-                projectTitle={project.title}
-                workspaceRoot={project.workspaceRoot}
-                faviconPath={project.faviconPath}
-                projectIcon={project.projectIcon}
-                size={PROJECT_ICON_SIZE}
-                opacity={fadeOpacity}
-                {...(context.projectIconFallbacks === undefined
-                  ? {}
-                  : { fallbackProjects: context.projectIconFallbacks })}
-              />
-            )}
+            {props.projectIconReplacement ??
+              threadBotIcon(thread, plainBotChatProfile(thread, project), fadeOpacity) ?? (
+                <ProjectFavicon
+                  environmentId={thread.environmentId}
+                  projectTitle={project.title}
+                  workspaceRoot={project.workspaceRoot}
+                  faviconPath={project.faviconPath}
+                  projectIcon={project.projectIcon}
+                  size={PROJECT_ICON_SIZE}
+                  opacity={fadeOpacity}
+                  {...(context.projectIconFallbacks === undefined
+                    ? {}
+                    : { fallbackProjects: context.projectIconFallbacks })}
+                />
+              )}
           </View>
         )}
         {cardTitleParts === null ? (
@@ -1578,7 +1599,8 @@ function ThreadListRowView(props: ThreadRowData) {
     ) : null;
 
   const hostPressure = useThreadHostPressureNote(thread.environmentId, thread.id);
-  const projectTitle = project?.title ?? "";
+  const bot = plainBotChatProfile(thread, project);
+  const projectTitle = bot?.name ?? project?.title ?? "";
   const openThread = () => {
     rememberActiveThreadSearch();
     const release = warmThread({ environmentId: thread.environmentId, threadId: thread.id });
@@ -1666,6 +1688,7 @@ function ThreadListRowView(props: ThreadRowData) {
   const showsSlimProjectIcon = !context.rowLayout.hidden.some(
     (token) => token.id === "projectIcon",
   );
+  const slimIconOpacity = context.selected && snoozedRow ? 1 : SLIM_ICON_OPACITY;
   const grouped = outline !== undefined;
   const replacesProjectIcon =
     selectionMode &&
@@ -1747,20 +1770,22 @@ function ThreadListRowView(props: ThreadRowData) {
         ) : (
           <>
             {selectionCheckbox}
-            {inFolder || project === null || !showsSlimProjectIcon ? null : (
-              <ProjectFavicon
-                environmentId={thread.environmentId}
-                projectTitle={projectTitle}
-                workspaceRoot={project.workspaceRoot}
-                faviconPath={project.faviconPath}
-                projectIcon={project.projectIcon}
-                size={PROJECT_ICON_SIZE}
-                opacity={context.selected && snoozedRow ? 1 : SLIM_ICON_OPACITY}
-                {...(context.projectIconFallbacks === undefined
-                  ? {}
-                  : { fallbackProjects: context.projectIconFallbacks })}
-              />
-            )}
+            {inFolder || project === null || !showsSlimProjectIcon
+              ? null
+              : (threadBotIcon(thread, bot, slimIconOpacity) ?? (
+                  <ProjectFavicon
+                    environmentId={thread.environmentId}
+                    projectTitle={projectTitle}
+                    workspaceRoot={project.workspaceRoot}
+                    faviconPath={project.faviconPath}
+                    projectIcon={project.projectIcon}
+                    size={PROJECT_ICON_SIZE}
+                    opacity={slimIconOpacity}
+                    {...(context.projectIconFallbacks === undefined
+                      ? {}
+                      : { fallbackProjects: context.projectIconFallbacks })}
+                  />
+                ))}
           </>
         )}
         <View layout={FLEX_ONE_LAYOUT}>

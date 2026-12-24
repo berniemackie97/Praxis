@@ -1,0 +1,42 @@
+import type { EnvironmentId, ManagedPolicySummary, RuntimeMode } from "@t3tools/contracts";
+import { useMessages } from "gt-react-native";
+
+import type { ModelOption } from "../../lib/modelOptions";
+import { useEnvironmentQuery } from "../../state/query";
+import { serverEnvironment } from "../../state/server";
+import {
+  compatibleRuntimeModeForChoices,
+  runtimeModeChoicesForSupportedModes,
+  type RuntimeModeChoice,
+  withManagedRuntimeModeLimits,
+  withProviderRuntimeModeLimits,
+} from "./thread-settings-options";
+
+export function useRuntimeModeChoices(input: {
+  readonly environmentId: EnvironmentId | null;
+  readonly cwd: string | null;
+  readonly model: Pick<ModelOption, "selection" | "supportedRuntimeModes"> | null;
+  readonly managedPolicy: ManagedPolicySummary | undefined;
+  readonly runtimeMode: RuntimeMode;
+}): { readonly choices: ReadonlyArray<RuntimeModeChoice>; readonly mode: RuntimeMode } {
+  const messages = useMessages();
+  const { environmentId, cwd, model } = input;
+  const limits = useEnvironmentQuery(
+    environmentId && cwd && model
+      ? serverEnvironment.providerRuntimeModeLimits({
+          environmentId,
+          input: { instanceId: model.selection.instanceId, cwd },
+        })
+      : null,
+  ).data?.limits;
+  const choices = withProviderRuntimeModeLimits(
+    withManagedRuntimeModeLimits(
+      runtimeModeChoicesForSupportedModes(model?.supportedRuntimeModes),
+      [input.managedPolicy],
+      messages,
+    ),
+    limits,
+    messages,
+  );
+  return { choices, mode: compatibleRuntimeModeForChoices(input.runtimeMode, choices) };
+}

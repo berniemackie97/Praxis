@@ -17,16 +17,11 @@ import { AppText } from "./AppText";
 import { ScreenHeaderButton } from "./ScreenHeaderButton.android";
 import { Button } from "./Button";
 import { SearchField } from "./SearchField";
-import { findAppBarMenuItem, menuActionsFromAppBarItems } from "./menuActionItems";
-import type { AppBarMenuItem, AppBarProps, AppBarSearch } from "./AppBar.types";
+import { menuActionsFromAppBarItems, selectAppBarMenuItem } from "./menuActionItems";
+import type { AppBarProps, AppBarSearch } from "./AppBar.types";
 import { useHasWorkspaceAppBar, WorkspaceAppBar } from "./WorkspaceAppBar.android";
 
 export const listSearchMode = "collapsible";
-
-function selectMenuItem(items: ReadonlyArray<AppBarMenuItem>, id: string) {
-  const action = findAppBarMenuItem(items, id);
-  if (action && !action.disabled) action.onPress();
-}
 
 interface SearchState {
   readonly searching: boolean;
@@ -147,7 +142,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
                 accessibilityLabel: menu.title,
                 customized: icon?.endsWith(".fill") === true,
                 actions: menuActionsFromAppBarItems(menu.items),
-                onSelect: (id) => selectMenuItem(menu.items, id),
+                onSelect: (id) => selectAppBarMenuItem(menu.items, id),
               }
             : undefined
         }
@@ -166,7 +161,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
         .join("/")}
       accessibilityLabel={[props.title, props.subtitle].filter(Boolean).join(", ")}
       actions={menuActionsFromAppBarItems(titleMenu)}
-      onPressAction={({ nativeEvent }) => selectMenuItem(titleMenu, nativeEvent.event)}
+      onPressAction={({ nativeEvent }) => selectAppBarMenuItem(titleMenu, nativeEvent.event)}
     >
       <View className="flex-row items-center gap-1.5">
         <AppText textRole="title" numberOfLines={1} className="shrink text-header-foreground">
@@ -192,7 +187,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       key={menu.title}
       actions={menuActionsFromAppBarItems(menu.items)}
       title={menu.status ?? menu.title}
-      onPressAction={({ nativeEvent }) => selectMenuItem(menu.items, nativeEvent.event)}
+      onPressAction={({ nativeEvent }) => selectAppBarMenuItem(menu.items, nativeEvent.event)}
     >
       {(open) => (
         <ScreenHeaderButton accessibilityLabel={menu.title} icon={menu.icon} onPress={open} />

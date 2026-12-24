@@ -2,7 +2,6 @@ import {
   getPromptControlledTraits,
   getTraitSelectChange,
 } from "@t3tools/client-runtime/model-traits";
-import { Menu } from "../../components/ui/Menu";
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { createV5StackNavigator as createNativeStackNavigator } from "../../native/createV5StackNavigator";
@@ -101,6 +100,7 @@ import { environmentServerConfigsAtom, serverEnvironment } from "../../state/ser
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useNewTaskFlow } from "./new-task-flow-provider";
+import { useRuntimeModeChoices } from "./useRuntimeModeChoices";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import {
   createProviderCatalogRefreshRunner,
@@ -108,12 +108,11 @@ import {
 } from "./provider-catalog-refresh";
 import { useBarOverlap, useSearchToolbarInset } from "../../components/ui/useBarInset";
 import type { AppBarSearch } from "../../components/ui/AppBar";
+import { OptionMenu } from "./OptionMenu";
 import { ModelRow } from "./ThreadSettingsRows";
 import {
   compatibleRuntimeModeForChoices,
   runtimeModeChoicesForSupportedModes,
-  withManagedRuntimeModeLimits,
-  withProviderRuntimeModeLimits,
   type RuntimeModeChoice,
   selectableChoices,
 } from "./thread-settings-options";
@@ -215,63 +214,6 @@ function ProviderHeader(props: {
   );
 }
 
-function OptionMenu(props: {
-  readonly label: string;
-  readonly value: string | undefined;
-  readonly choices: ReadonlyArray<{
-    id: string;
-    label: string;
-    description?: string | undefined;
-    disabled?: boolean;
-    selected: boolean;
-    onPress: () => void;
-  }>;
-  readonly isLast?: boolean;
-}) {
-  return (
-    <Menu
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={[props.label, props.value].filter(Boolean).join(", ")}
-      actions={props.choices.map((item) => ({
-        id: item.id,
-        title: item.label,
-        ...(item.description ? { subtitle: item.description } : {}),
-        state: item.selected ? "on" : "off",
-        attributes: { disabled: !!item.disabled },
-      }))}
-      onPressAction={({ nativeEvent }) => {
-        const choice = props.choices.find((item) => item.id === nativeEvent.event);
-        if (choice && !choice.disabled) {
-          void Haptics.selectionAsync();
-          choice.onPress();
-        }
-      }}
-    >
-      <View
-        className={cn(
-          "min-h-[48px] flex-row items-center gap-2 ml-[16px] pr-[14px] py-[10px]",
-          !props.isLast && "border-b border-border-subtle",
-        )}
-      >
-        <Text className="shrink text-base text-foreground" numberOfLines={1}>
-          {props.label}
-        </Text>
-        <View className="grow" />
-        <Text className="shrink text-[15px] text-foreground-muted" numberOfLines={1}>
-          {props.value}
-        </Text>
-        <SymbolView
-          name={{ ios: "chevron.up.chevron.down", android: "keyboard_arrow_down" }}
-          size={12}
-          tintColorClassName="accent-icon-subtle"
-          type="monochrome"
-        />
-      </View>
-    </Menu>
-  );
-}
-
 function SwitchRow(props: {
   readonly label: string;
   readonly value: boolean;
@@ -355,7 +297,6 @@ function ThreadSettingsSessionProvider(
   props: ThreadSettingsSessionProps & { readonly children: ReactNode },
 ) {
   const gt = useGT();
-  const messages = useMessages();
   const registry = use(RegistryContext);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const configs = useAtomValue(environmentServerConfigsAtom);
@@ -505,28 +446,13 @@ function ThreadSettingsSessionProvider(
       });
   const promptTraits = getPromptControlledTraits(displayedDescriptors, props.prompt);
   // The sheet mounts when it opens, which asks again once the last answer is a few seconds old.
-  const runtimeModeLimitsFor = (model: ModelOption | null) =>
-    props.environmentId && props.cwd && model
-      ? serverEnvironment.providerRuntimeModeLimits({
-          environmentId: props.environmentId,
-          input: { instanceId: model.selection.instanceId, cwd: props.cwd },
-        })
-      : null;
-  const appliedRuntimeModeLimits = useEnvironmentQuery(runtimeModeLimitsFor(appliedModel)).data
-    ?.limits;
-  const runtimeModeChoices = withProviderRuntimeModeLimits(
-    withManagedRuntimeModeLimits(
-      runtimeModeChoicesForSupportedModes(appliedModel?.supportedRuntimeModes),
-      [config?.managedPolicy],
-      messages,
-    ),
-    appliedRuntimeModeLimits,
-    messages,
-  );
-  const compatibleRuntimeMode = compatibleRuntimeModeForChoices(
-    props.runtimeMode,
-    runtimeModeChoices,
-  );
+  const { choices: runtimeModeChoices, mode: compatibleRuntimeMode } = useRuntimeModeChoices({
+    environmentId: props.environmentId,
+    cwd: props.cwd,
+    model: appliedModel,
+    managedPolicy: config?.managedPolicy,
+    runtimeMode: props.runtimeMode,
+  });
 
   const applyOptionChange = (id: string, value: string | boolean) => {
     const descriptor = displayedDescriptors.find((entry) => entry.id === id);

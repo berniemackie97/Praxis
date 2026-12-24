@@ -214,7 +214,7 @@ import {
   type ThreadFeedLatestRun,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import { acknowledgedThreadMessagesAtom } from "../../state/acknowledged-thread-messages";
-import { pendingThreadCreationMessage } from "../../state/pending-thread-creation";
+import { pendingThreadCreationMessages } from "../../state/pending-thread-creation";
 import {
   useQuietThreadStructure,
   useQuietVisibleTurnItems,
@@ -509,16 +509,14 @@ function ThreadTimelineFeed(
   const pendingCreation =
     pendingCreationMessage !== null &&
     !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
-      ? [
-          pendingThreadCreationMessage({
-            ...pendingCreationMessage,
-            text: prepareBotCallIns(
-              pendingCreationMessage.text,
-              readAgentProfiles(pendingCreationMessage.environmentId),
-              readBotsEnabled(),
-            ).text,
-          }),
-        ]
+      ? pendingThreadCreationMessages({
+          ...pendingCreationMessage,
+          text: prepareBotCallIns(
+            pendingCreationMessage.text,
+            readAgentProfiles(pendingCreationMessage.environmentId),
+            readBotsEnabled(),
+          ).text,
+        })
       : [];
   const baseFeed = buildThreadFeed(timelineVisibleTurnItems, {
     anchoredMessages: pendingCreation,

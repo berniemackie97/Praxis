@@ -93,6 +93,8 @@ const QueuedNewChat = Schema.Struct({
   pullRequestReference: Schema.optional(Schema.String),
   /** An Argos agent profile the thread launches as. */
   agentProfileId: Schema.optional(AgentProfileId),
+  agentName: Schema.optional(Schema.String),
+  agentHello: Schema.optional(Schema.String),
   /** Context chips the first message carries, such as the pull request it is about. */
   context: Schema.optional(OrchestrationMessageContext),
   createdAt: Schema.String,
@@ -199,6 +201,8 @@ export function withLaunchingThreads(
               branch: chat.branch,
               workspaceMode: chat.workspaceMode,
               worktreePath: null,
+              agentProfileId: chat.agentProfileId,
+              agentName: chat.agentName,
             },
           },
           chat.title,
@@ -287,6 +291,7 @@ type DeliveredChat = Pick<
   | "failure"
   | "projectId"
   | "agentProfileId"
+  | "agentHello"
 > & {
   readonly attachments: QueuedNewChat["attachments"] | ReadonlyArray<ChatAttachment>;
 };
@@ -353,7 +358,7 @@ function finish(
   deliveredThreadId: ThreadId = chat.threadId,
 ) {
   releaseSavedModelPick(chat, chat.modelSelection);
-  const { environmentId, messageId, text, createdAt, projectId, agentProfileId } = chat;
+  const { environmentId, messageId, text, createdAt, projectId, agentProfileId, agentHello } = chat;
   appAtomRegistry.set(deliveredChatsAtom, [
     ...appAtomRegistry.get(deliveredChatsAtom),
     {
@@ -364,6 +369,8 @@ function finish(
       createdAt,
       projectId,
       ...(agentProfileId === undefined ? {} : { agentProfileId }),
+      // An existing chat already has a first message.
+      ...(agentHello === undefined || deliveredThreadId !== chat.threadId ? {} : { agentHello }),
       attachments,
     },
   ]);

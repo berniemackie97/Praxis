@@ -97,6 +97,7 @@ import { usePromptSuggestion } from "./usePromptSuggestion.ts";
 import { useCanMoveThreads } from "../../state/peerLinks.ts";
 import { useServerBrowserEnabled, useThreadServerBrowserTabCount } from "../../state/preview.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { botHelloMessage, isPlainBotChat } from "@t3tools/client-runtime/state/bot-chats";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { preferencesAtom, readPreferences, savePreferences } from "../../state/preferences.ts";
 import {
@@ -153,6 +154,7 @@ import { settingsTargetsAtom } from "../settings/EnvironmentPicker.tsx";
 import { ThreadTerminalScreen } from "../terminal/ThreadTerminalScreen.tsx";
 import { useThreadTerminalMenu } from "../terminal/useThreadTerminalMenu.ts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals.tsx";
+import { openBotsSheet } from "../bots/BotsSheet.tsx";
 import { Composer, insertComposerCitation, useComposerQuoteLocked } from "./Composer.tsx";
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
@@ -337,8 +339,20 @@ const sameIds = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
 
 const NO_EXPANDED_ROWS: ReadonlyArray<string> = [];
 const NO_APPROVALS: ReadonlyArray<never> = [];
+const BOT_MENU_ITEM = "bot";
 
-/** A new thread's first message as its feed row, until the server lists the real one. */
+function pendingMessageEntries(pending: PendingThreadMessage): ReadonlyArray<TimelineRow["entry"]> {
+  const { agentHello, createdAt, threadId } = pending;
+  if (agentHello === undefined) return [pendingMessageEntry(pending)];
+  const message = {
+    ...botHelloMessage(threadId, agentHello, createdAt),
+    attachments: [],
+    visibility: "local" as const,
+    sourceThreadId: threadId,
+  };
+  return [{ type: "message", id: message.id, createdAt, message }, pendingMessageEntry(pending)];
+}
+
 function pendingMessageEntry(pending: PendingThreadMessage): TimelineRow["entry"] {
   const recordings = pending.attachments.filter((file) => voiceMessageDuration(file) !== null);
   const media: string[] = [];
@@ -1197,22 +1211,122 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         ) ?? null)
       : null;
 
+  const botsEnabled = useAtomValue(preferencesAtom, (preferences) => preferences.botsEnabled);
+  const chatBot =
+    botsEnabled && inspectorPreview === undefined ? shell?.source.agentProfile : undefined;
+  const plainBotChat = chatBot !== undefined && isPlainBotChat(threadId, project);
   const title = shell?.title ?? params.title;
+  const place = plainBotChat ? chatBot.name : projectTitle;
   // A running git action shows here, like apps/mobile's progress toast.
   const subtitle =
     gitMenu.busy ??
     (syncingMessages
       ? m(msg("Syncing messages…"))
       : environmentLabel !== undefined
-        ? `${projectTitle} · ${environmentLabel}`
-        : projectTitle);
+        ? `${place} · ${environmentLabel}`
+        : place);
+  const onHeaderAction = (id: string) => {
+    if (id === "back-to-agents") {
+      inspectorPreview?.onBackToAgents?.();
+    } else if (id === "maximize") {
+      inspectorPreview?.onMaximize();
+    } else if (id === "host-pressure" && hostPressure !== null) {
+      showThreadHostPressureNote(hostPressure);
+    } else if (id === "devices") {
+      openDevicePreview();
+    } else if (id === "browser") {
+      openBrowserPreview();
+    } else if (id === "git") {
+      if (canUseInspector) toggleInspectorMode("git");
+      else navigation.push("GitOverview", { environmentId, threadId });
+    } else if (id === "terminal") {
+      if (canUseInspectorColumn) toggleInspectorMode("terminal");
+      else navigation.push("ThreadTerminal", { environmentId, threadId });
+    } else if (id === "inspector") {
+      toggleInspectorMode(activeInspectorMode);
+    } else if (id === "files") {
+      if (canUseInspector) toggleInspectorMode("files");
+      else navigation.push("ThreadFiles", { environmentId, threadId });
+    }
+  };
+  const headerMenus = [
+    {
+      id: "git",
+      title: gitMenu.title,
+      icon: "point.topleft.down.curvedto.point.bottomright.up",
+      items: [...gitMenu.items, ...threadMenuItems],
+    },
+    ...(terminalMenuItems.length === 0
+      ? []
+      : [
+          {
+            id: "terminal",
+            title: m(msg("Terminal")),
+            icon: "terminal",
+            items: terminalMenuItems,
+          },
+        ]),
+  ];
+  const openBot = () => {
+    if (chatBot === undefined) return;
+    openBotsSheet({
+      view: {
+        name: "chat",
+        threadRef,
+        bot: {
+          ...chatBot,
+          tools: plainBotChat
+            ? {
+                actions: headerActions.map((action) => ({
+                  id: action.id,
+                  title: action.title,
+                  icon: action.systemImage,
+                  onPress: () => onHeaderAction(action.id),
+                })),
+                menus: headerMenus,
+              }
+            : null,
+        },
+      },
+      environmentId,
+      projectId,
+    });
+  };
+  const barMenu =
+    chatBot === undefined || plainBotChat
+      ? titleMenu
+      : {
+          items: [
+            {
+              id: BOT_MENU_ITEM,
+              title: chatBot.name,
+              systemImage: "person.crop.circle",
+              group: "bot",
+              on: false,
+            },
+            ...(titleMenu?.items ?? []),
+          ],
+          onSelect: (id: string) => {
+            if (id === BOT_MENU_ITEM) openBot();
+            else void titleMenu?.onSelect(id);
+          },
+        };
+  const barActions = plainBotChat
+    ? [
+        {
+          id: BOT_MENU_ITEM,
+          title: m(msg`About ${{ name: chatBot.name }}`),
+          systemImage: "person.crop.circle",
+        },
+      ]
+    : headerActions;
   const header =
-    titleMenu && Platform.OS === "ios" && !posture.startsWith("duo")
+    barMenu && Platform.OS === "ios" && !posture.startsWith("duo")
       ? iosThreadMenuTitle(
           title,
           subtitle,
           contentSides.contentWidth,
-          headerActions.length + 1 + Number(terminalMenuItems.length > 0),
+          plainBotChat ? 1 : headerActions.length + headerMenus.length,
         )
       : { title, subtitle };
 
@@ -1373,59 +1487,17 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           title={{
             text: header.title,
             subtitle: header.subtitle,
-            ...(titleMenu ? { menu: titleMenu } : {}),
+            ...(barMenu ? { menu: barMenu } : {}),
           }}
           {...(inspectorPreview !== undefined
             ? { menu: { title: m(msg("More actions")), items: activityMenuItems } }
-            : {
-                menus: [
-                  {
-                    id: "git",
-                    title: gitMenu.title,
-                    icon: "point.topleft.down.curvedto.point.bottomright.up",
-                    items: [...gitMenu.items, ...threadMenuItems],
-                  },
-                  ...(terminalMenuItems.length === 0
-                    ? []
-                    : [
-                        {
-                          id: "terminal",
-                          title: m(msg("Terminal")),
-                          icon: "terminal",
-                          items: terminalMenuItems,
-                        },
-                      ]),
-                ],
-              })}
-          {...(headerActions.length === 0
+            : { menus: plainBotChat ? [] : headerMenus })}
+          {...(barActions.length === 0
             ? {}
             : {
                 actions: {
-                  items: headerActions,
-                  onSelect: (id) => {
-                    if (id === "back-to-agents") {
-                      inspectorPreview?.onBackToAgents?.();
-                    } else if (id === "maximize") {
-                      inspectorPreview?.onMaximize();
-                    } else if (id === "host-pressure" && hostPressure !== null) {
-                      showThreadHostPressureNote(hostPressure);
-                    } else if (id === "devices") {
-                      openDevicePreview();
-                    } else if (id === "browser") {
-                      openBrowserPreview();
-                    } else if (id === "git") {
-                      if (canUseInspector) toggleInspectorMode("git");
-                      else navigation.push("GitOverview", { environmentId, threadId });
-                    } else if (id === "terminal") {
-                      if (canUseInspectorColumn) toggleInspectorMode("terminal");
-                      else navigation.push("ThreadTerminal", { environmentId, threadId });
-                    } else if (id === "inspector") {
-                      toggleInspectorMode(activeInspectorMode);
-                    } else if (id === "files") {
-                      if (canUseInspector) toggleInspectorMode("files");
-                      else navigation.push("ThreadFiles", { environmentId, threadId });
-                    }
-                  },
+                  items: barActions,
+                  onSelect: (id) => (id === BOT_MENU_ITEM ? openBot() : onHeaderAction(id)),
                 },
               })}
         />
@@ -1660,8 +1732,8 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   );
 
   const pendingMessage = useAtomValue(threadPendingMessageAtom(scopedThreadKey(threadRef)));
-  const outboxEntry = useMemo(
-    () => (pendingMessage === null ? null : pendingMessageEntry(pendingMessage)),
+  const outboxEntries = useMemo(
+    () => (pendingMessage === null ? null : pendingMessageEntries(pendingMessage)),
     [pendingMessage],
   );
   const userMessages = useMemo(
@@ -1681,11 +1753,13 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   // The outbox retires its stand-in once the thread list counts the message, which lands before
   // this thread's own detail does; keep showing it until the detail lists a message too.
   const listsMessage = userMessages.length > 0;
-  const [heldEntry, setHeldEntry] = useState(outboxEntry);
-  if (listsMessage ? heldEntry !== null : outboxEntry !== null && heldEntry !== outboxEntry) {
-    setHeldEntry(listsMessage ? null : outboxEntry);
+  const [heldEntries, setHeldEntries] = useState(outboxEntries);
+  if (
+    listsMessage ? heldEntries !== null : outboxEntries !== null && heldEntries !== outboxEntries
+  ) {
+    setHeldEntries(listsMessage ? null : outboxEntries);
   }
-  const pendingEntry = listsMessage ? null : (outboxEntry ?? heldEntry);
+  const pendingEntries = listsMessage ? null : (outboxEntries ?? heldEntries);
   const retryablePreparation = useMemo(
     () =>
       projection !== null &&
@@ -1841,17 +1915,25 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         data: { setup: worktreeSetupProps, chipCarried: setupFoldRowId !== undefined },
       });
     }
-    if (pendingEntry !== null && presented.length === 0) {
-      listed.unshift({
-        type: "user-message",
-        key: pendingEntry.id,
-        data: {
-          entry: pendingEntry,
-          expandedRowIds: NO_EXPANDED_ROWS,
-          showAssistantMeta: false,
-          compactionActive: false,
-        },
-      });
+    // The bot's hello can arrive before the person's message.
+    if (
+      pendingEntries !== null &&
+      presented.every(({ id }) => pendingEntries.some((entry) => entry.id === id))
+    ) {
+      listed.splice(
+        presented.length,
+        0,
+        ...pendingEntries.slice(presented.length).map((entry): ListItem<Rows> => ({
+          type: entryCellType(entry),
+          key: entry.id,
+          data: {
+            entry,
+            expandedRowIds: NO_EXPANDED_ROWS,
+            showAssistantMeta: false,
+            compactionActive: false,
+          },
+        })),
+      );
     }
     if (hasMoreHistory || historyError !== null) {
       listed.unshift({
@@ -2017,7 +2099,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     latestRun,
     locale,
     m,
-    pendingEntry,
+    pendingEntries,
     pendingGuestMessages,
     preparingWorktree,
     projection,
@@ -2117,7 +2199,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     worktreeSetupProps === null &&
     activeWorkStartedAt === null &&
     pendingGuestMessages.length === 0 &&
-    pendingEntry === null &&
+    pendingEntries === null &&
     !historyLoading &&
     !hasMoreHistory;
 
