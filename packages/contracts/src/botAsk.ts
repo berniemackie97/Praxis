@@ -67,10 +67,10 @@ const SAID_NO = new Set(
   ),
 );
 
-/** "No, don't" and the button's own words are a no. "No peanuts" is something to pass on. */
+/** "No peanuts" is something to pass on. "Don't ..." could be either, so nothing is sent. */
 const isNo = (said: string): boolean => {
   const [start = ""] = said.split(/[,;:.!，、。！]|\s[-–—]\s/u);
-  return SAID_NO.has(start) || said.startsWith("keep with ");
+  return SAID_NO.has(start) || /^(keep with|don't|do not) /u.test(said);
 };
 
 export type BotAskAnswer =
