@@ -106,6 +106,8 @@ export type T3McpToolSummaryAction =
   | "memory-search"
   | "memory-propose"
   | "memory-correct"
+  | "remember-rule"
+  | "ask-setting"
   | "tool-search";
 
 export interface T3McpToolDefinition {
@@ -205,6 +207,8 @@ const T3_MCP_TOOL_DEFINITIONS = {
   memory_search: tool(["Search", "Searching", "Searched", "memory"], "memory-search"),
   memory_propose: tool(["Propose", "Proposing", "Proposed", "a memory"], "memory-propose"),
   memory_correct: tool(["Correct", "Correcting", "Corrected", "a memory"], "memory-correct"),
+  remember_rule: tool(["Remember", "Remembering", "Remembered", "a rule"], "remember-rule"),
+  ask_setting: tool(["Ask about", "Asking about", "Asked about", "a setting"], "ask-setting"),
   pull_request_read: tool(["Read", "Reading", "Read", "a pull request"], "read-pr", "pull-request"),
   pull_request_list: tool(
     ["List", "Listing", "Listed", "pull requests"],

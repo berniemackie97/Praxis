@@ -54,6 +54,17 @@ describe("workspaceContext capabilities", () => {
     expect(personal.automations).toBe(true);
   });
 
+  it("gives a thread that runs as a bot its memory in every kind of project, and nothing else", () => {
+    const bot = { agentProfile: { profileId: "profile:iris" } };
+    for (const kind of ["repository", "personal", "workforce"] as const) {
+      expect(deriveThreadCapabilities(kind, bot)).toEqual({
+        ...deriveThreadCapabilities(kind),
+        memory: true,
+      });
+      expect(deriveThreadCapabilities(kind, {}).memory).toBe(false);
+    }
+  });
+
   it("intersects thread capabilities with caller scopes and runtime mode", () => {
     const repo = deriveThreadCapabilities("repository");
     const readOnlyCaller = narrowThreadCapabilities(repo, {

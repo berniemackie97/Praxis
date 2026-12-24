@@ -304,6 +304,14 @@ it("rebuilds the template from this checkout and sends a child T3's task prompt"
   const deferred = system[2]?.split("Load them first:\n")[1]?.split("\n\n")[0]?.split("\n") ?? [];
   assert.includeMembers(deferred, ["Monitor", "mcp__t3-code__delegate_task"]);
   assert.notInclude(deferred, "mcp__t3-code__retired_tool");
+  const toolNames = (bot: boolean) =>
+    buildBase(template, {
+      model: "claude-sonnet-5-5",
+      keepUserInstructions: false,
+      bot,
+    }).nativeTools.map((tool) => tool.name);
+  assert.include(toolNames(true), "mcp__t3-code__remember_rule");
+  assert.notInclude(toolNames(false), "mcp__t3-code__remember_rule");
   // A delegated child is never offered the tools T3 hides from subagents.
   assert.include(deferred, "mcp__t3-code__watch_pull_request");
   const child = buildBase(template, {

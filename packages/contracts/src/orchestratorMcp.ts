@@ -17,6 +17,7 @@ import {
   BotTier,
   AgentProfileBrief,
 } from "./agentProfile.ts";
+import { BotTaskDoes } from "./botAsk.ts";
 import {
   BOT_PART_ART_MAX_CHARS,
   BotPart,
@@ -214,8 +215,19 @@ export const OrchestratorMcpTerminalDelegatedTaskStatus = Schema.Literals([
 export type OrchestratorMcpTerminalDelegatedTaskStatus =
   typeof OrchestratorMcpTerminalDelegatedTaskStatus.Type;
 
+const TaskDoes = Schema.Array(BotTaskDoes);
+const TaskWho = Schema.Array(Schema.String);
+
+/** Bots know these from `botHandoverGuide`. Only `delegate_task` shows them, to save context. */
+export const OrchestratorMcpHandoverFields = {
+  does: Schema.optional(TaskDoes).annotateKey({ advertised: false }),
+  who: Schema.optional(TaskWho).annotateKey({ advertised: false }),
+};
+
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
+  does: Schema.optional(TaskDoes).annotate({ description: "Only for bots, with `who`." }),
+  who: Schema.optional(TaskWho),
   // Some providers send the whole target object as JSON text.
   target: Schema.optional(
     Schema.Union([OrchestratorMcpTarget, Schema.fromJsonString(OrchestratorMcpTarget)]),
@@ -246,8 +258,7 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   ),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
   agentProfileId: Schema.optional(AgentProfileId).annotate({
-    description:
-      "A bot from `bot_list` to run the child, with its own instructions and memory, within your mode, tools and spawn budget.",
+    description: "A bot from `bot_list` to run it.",
   }),
 });
 export type OrchestratorMcpDelegateTaskInput = typeof OrchestratorMcpDelegateTaskInput.Type;
@@ -387,6 +398,7 @@ export const OrchestratorMcpCreateThreadRequest = Schema.Struct({
   runtimeMode: Schema.optional(OrchestratorMcpRuntimeMode),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
   agentProfileId: Schema.optional(AgentProfileId),
+  ...OrchestratorMcpHandoverFields,
 });
 export type OrchestratorMcpCreateThreadRequest = typeof OrchestratorMcpCreateThreadRequest.Type;
 
@@ -865,6 +877,7 @@ export const OrchestratorMcpThreadSendInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,
   threadId: ThreadId,
   message: OrchestratorMcpPrompt,
+  ...OrchestratorMcpHandoverFields,
   mode: Schema.optional(Schema.Literals(["auto", "queue", "steer", "restart"])),
   freshContext: Schema.optional(
     Schema.Boolean.annotate({

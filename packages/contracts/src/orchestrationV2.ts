@@ -1,5 +1,6 @@
 import { OrchestrationMessageContext } from "./composerContext.ts";
 import { AgentProfileBinding, AgentProfileId, AgentProfileIdentity } from "./agentProfile.ts";
+import { BotAsk } from "./botAsk.ts";
 import { BotCallIns } from "./botMention.ts";
 import { ThreadCapabilities } from "./workspaceContext.ts";
 import { withRecordIdTable } from "./orchestrationV2IdTable.ts";
@@ -1683,6 +1684,8 @@ export const OrchestrationV2RuntimeRequest = Schema.Struct({
   ]),
   createdAt: Schema.DateTimeUtc,
   resolvedAt: Schema.NullOr(Schema.DateTimeUtc),
+  /** Only the person can answer. Agents cannot read or answer it. */
+  userOnly: Schema.optional(Schema.Boolean),
   decision: Schema.optional(ProviderApprovalDecision),
   feedback: Schema.optional(Schema.String),
   answers: Schema.optional(ProviderUserInputAnswers),
@@ -2357,6 +2360,7 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       /** The thread whose agent answered, when a person did not. */
       answeredBy: Schema.optional(OrchestrationV2ThreadReference),
       responseMode: Schema.optional(Schema.Literal("message")),
+      ask: Schema.optional(BotAsk),
     }),
     Schema.Struct({
       ...base,
@@ -2812,7 +2816,7 @@ export const OrchestrationV2PendingRuntimeRequestSummary = Schema.Struct({
   createdAt: Schema.DateTimeUtc,
   /** False for async questions the run keeps working past. Absent from older servers. */
   blocking: Schema.optional(Schema.Boolean),
-  /** Secret and link cards: only the user can answer them, never a coordinating agent. */
+  /** Secret, link and bot cards: only the user can answer them, never a coordinating agent. */
   userOnly: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2PendingRuntimeRequestSummary =
@@ -4499,6 +4503,17 @@ const OrchestrationV2InternalCommand = Schema.Union([
     delivery: Schema.optional(OrchestrationV2SecretRequestDelivery),
     fields: Schema.optional(Schema.Array(OrchestrationV2SecretRequestField)),
     secretStatus: OrchestrationV2SecretRequestStatus,
+  }),
+  /** Internal, so a client cannot ask in a bot's name. */
+  Schema.Struct({
+    type: Schema.Literal("bot_question.ask"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    runId: RunId,
+    nodeId: NodeId,
+    requestId: RuntimeRequestId,
+    ask: BotAsk,
+    questions: Schema.Array(OrchestrationV2UserInputQuestion),
   }),
   /** Internal so no client can mark a report sent without it being stored and sent. */
   Schema.Struct({

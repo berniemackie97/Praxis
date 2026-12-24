@@ -755,7 +755,7 @@ const make = Effect.gen(function* () {
         capabilities:
           kind === undefined
             ? EMPTY_THREAD_CAPABILITIES
-            : narrowThreadCapabilities(deriveThreadCapabilities(kind), {
+            : narrowThreadCapabilities(deriveThreadCapabilities(kind, shell), {
                 runtimeMode: shell.runtimeMode,
               }),
       };

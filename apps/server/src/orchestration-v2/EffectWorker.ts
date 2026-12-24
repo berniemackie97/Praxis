@@ -24,6 +24,7 @@ import {
 import * as RunFinalizationService from "./RunFinalizationService.ts";
 import * as ResourceCleanupService from "./ResourceCleanupService.ts";
 import { DelegateLaunches, type LaunchSlot } from "./DelegateLaunches.ts";
+import * as BotAskService from "./BotAskService.ts";
 import * as BotCallInService from "./BotCallInService.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as ProjectionMaintenance from "./ProjectionMaintenance.ts";
@@ -114,6 +115,7 @@ export const layerExecutor: Layer.Layer<
   | RuntimeRequestService.RuntimeRequestServiceV2
   | ThreadTitleRegenerationService.ThreadTitleRegenerationService
   | ThreadManagementService.ThreadManagementService
+  | BotAskService.BotAskService
   | BotCallInService.BotCallInService
   | ProjectionStore.ProjectionStoreV2
   | ProjectionMaintenance.ProjectionMaintenanceV2
@@ -131,6 +133,7 @@ export const layerExecutor: Layer.Layer<
     const threadTitleRegeneration =
       yield* ThreadTitleRegenerationService.ThreadTitleRegenerationService;
     const threads = yield* ThreadManagementService.ThreadManagementService;
+    const botAsks = yield* BotAskService.BotAskService;
     const botCallIn = yield* BotCallInService.BotCallInService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
     const projectionMaintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
@@ -763,6 +766,19 @@ export const layerExecutor: Layer.Layer<
                 commandId: effect.commandId,
                 reason: effect.request.reason,
               })
+              .pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new OrchestrationEffectExecutionError({
+                      effectId: effect.id,
+                      effectType: effect.request.type,
+                      cause,
+                    }),
+                ),
+              );
+          case "bot-question.settle":
+            return botAsks
+              .settle({ threadId: effect.threadId, requestId: effect.request.requestId })
               .pipe(
                 Effect.mapError(
                   (cause) =>

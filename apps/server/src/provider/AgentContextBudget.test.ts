@@ -340,7 +340,7 @@ const codexAdditionalContext = () =>
 it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
   // Claude Code loads these tools up front instead of behind ToolSearch, outside this budget.
   it.effect(
-    "only t3_background_wait, request_secret, and send_to_user ask Claude Code to load them up front",
+    "only t3_background_wait, request_secret, send_to_user, and a bot's remember_rule and ask_setting ask Claude Code to load them up front",
     () =>
       Effect.gen(function* () {
         const mcp = yield* McpServer.McpServer;
@@ -350,6 +350,8 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
         expect(alwaysLoad).toEqual([
           ["t3_background_wait", { "anthropic/alwaysLoad": true }],
           ["request_secret", { "anthropic/alwaysLoad": true }],
+          ["remember_rule", { "anthropic/alwaysLoad": true }],
+          ["ask_setting", { "anthropic/alwaysLoad": true }],
           ["send_to_user", { "anthropic/alwaysLoad": true }],
         ]);
       }),
@@ -383,6 +385,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           (enabledWhen) =>
             enabledWhen !== McpInvocationContext.hiddenFromThreads &&
             enabledWhen !== McpInvocationContext.hiddenWithoutMemory &&
+            enabledWhen !== McpInvocationContext.hiddenFromNonBots &&
             enabledWhen !== McpInvocationContext.hiddenDesktopTools &&
             enabledWhen !== McpInvocationContext.linkedCallersOnly,
         ),

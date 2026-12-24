@@ -30,6 +30,7 @@ import {
 import { providerOptionDescriptors, refuseAgentModePick } from "../../delegatedTaskModes.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import { askInShort } from "../../../orchestration-v2/botQuestions.ts";
 import type * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
@@ -150,6 +151,11 @@ const readQuestion = Effect.fn("mcp.readQuestion")(function* (input: {
         request.status === "resolved"
           ? "The user-input request was already answered."
           : `The user-input request is no longer pending (${request.status}).`,
+    });
+  if (item.ask !== undefined)
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message: askInShort(item.ask),
     });
   return { ...context, request, item };
 });
@@ -457,7 +463,18 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         switch (input.action) {
           case "edit": {
             const text = yield* required(input.text, "text");
-            const { threads, projection } = yield* readThread(input.threadId);
+            const { caller, threads, projection } = yield* readThread(input.threadId);
+            const { id, agentProfile } = projection.thread;
+            if (
+              caller?.agentProfile !== undefined &&
+              agentProfile !== undefined &&
+              caller.id !== id
+            )
+              return yield* new OrchestratorMcpFailure({
+                code: "invalid_request",
+                message:
+                  "A task for another bot is checked when it is sent. Cancel this message and send a new one.",
+              });
             // An agent must not turn a person's queued message into a provider sign-out.
             const command = yield* ThreadMessageIntake.withQueuedAttachmentsOnSignOutText({
               type: "queued-run.edit",

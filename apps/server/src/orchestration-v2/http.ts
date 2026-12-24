@@ -134,7 +134,7 @@ export const layer = HttpApiBuilder.group(
             capabilities:
               kind === undefined
                 ? EMPTY_THREAD_CAPABILITIES
-                : narrowThreadCapabilities(deriveThreadCapabilities(kind), {
+                : narrowThreadCapabilities(deriveThreadCapabilities(kind, thread), {
                     runtimeMode: thread.runtimeMode,
                   }),
           };
