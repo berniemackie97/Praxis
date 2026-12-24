@@ -105,17 +105,24 @@ export function CheckInRow(props: {
   const { data } = useEnvironmentQuery(
     serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} }),
   );
-  const goesOn = data?.tasks.some(({ id, nextRunAt }) => id === props.taskId && nextRunAt !== null);
+  const routine = data?.tasks.find(
+    ({ id, nextRunAt }) => id === props.taskId && nextRunAt !== null,
+  );
   return (
     <TimelineSystemDivider
       icon={MessageCircleIcon}
       label={gt`Checking in, as you agreed`}
       detail={
-        goesOn ? (
-          <InlineButton tone="muted" disabled={disabled} onClick={() => void stop(props.taskId)}>
-            <T context="end a bot's check-ins">Stop</T>
-          </InlineButton>
-        ) : null
+        routine === undefined ? null : (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate" dir={textDirection(routine.title)}>
+              {routine.title}
+            </span>
+            <InlineButton tone="muted" disabled={disabled} onClick={() => void stop(routine.id)}>
+              <T context="end a bot's check-ins">Stop</T>
+            </InlineButton>
+          </span>
+        )
       }
     />
   );

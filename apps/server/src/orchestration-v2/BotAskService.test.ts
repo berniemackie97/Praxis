@@ -8,6 +8,7 @@ import {
   ProviderThreadId,
   RunId,
   RuntimeRequestId,
+  ScheduledTaskId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -104,7 +105,10 @@ const withAsks = <A, E, R>(
         const [threadId, runId] = [chatOf(name), RunId.make(`run:${name}`)];
         const rootNodeId = NodeId.make(`root:${name}`);
         const providerThreadId = ProviderThreadId.make(`provider:${name}`);
-        yield* team.say(name, runId, "Go on", name === "Vera" ? { createdBy: "agent" } : {});
+        yield* team.say(name, runId, "Go on", {
+          ...(name === "Vera" ? { createdBy: "agent" } : {}),
+          ...(name === "Ivy" ? { scheduledTaskId: ScheduledTaskId.make("morning") } : {}),
+        });
         yield* eventSink.write({
           events: [
             providerThreadUpdatedEvent(
@@ -327,11 +331,13 @@ describe("check-ins", () => {
         expect(yield* offer("the gym", { when: { time: "09:00", date: "2026-02-30" } })).toContain(
           "a real `date`",
         );
-        expect(
-          yield* offer("the gym", {
-            caller: { id: chatOf("Vera"), agentProfile: bindingOf(bots.Vera.id, "Vera") },
-          }),
-        ).toContain("your own chat");
+        for (const [name, { id }] of [
+          ["Vera", bots.Vera],
+          ["Ivy", bots.Ivy],
+        ] as const) {
+          const elsewhere = { id: chatOf(name), agentProfile: bindingOf(id, name) };
+          expect(yield* offer("the gym", { caller: elsewhere })).toContain("answer to the person");
+        }
 
         expect(yield* offer("the gym")).toBe("asked");
         const first = yield* openQuestion;

@@ -1907,11 +1907,9 @@ export const layer = Layer.effect(
           Effect.gen(function* () {
             const { threadId } = yield* runTask(first, "scheduled", undefined, undefined, rest);
             if (threadId === null) return;
-            yield* Effect.forEach(
-              first.schedule.type === "once" ? [first, ...rest] : rest,
-              (task) => settle(task, "sent with another check-in"),
-              { discard: true },
-            );
+            yield* Effect.forEach(rest, (task) => settle(task, "sent with another check-in"), {
+              discard: true,
+            });
           }),
         () =>
           Ref.update(

@@ -97,14 +97,23 @@ export function CheckInDivider(props: {
   const { data } = useEnvironmentQuery(
     serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} }),
   );
-  const goesOn = data?.tasks.some(({ id, nextRunAt }) => id === props.taskId && nextRunAt !== null);
+  const routine = data?.tasks.find(
+    ({ id, nextRunAt }) => id === props.taskId && nextRunAt !== null,
+  );
   return (
     <ThreadContextDivider
       icon="bubble.left"
       iconColor={props.iconColor}
       label={gt`Checking in, as you agreed`}
     >
-      {goesOn ? <StopCheckIn environmentId={props.environmentId} taskId={props.taskId} /> : null}
+      {routine === undefined ? null : (
+        <View className="shrink flex-row items-center">
+          <Text numberOfLines={1} className="shrink text-xs text-foreground-muted">
+            {routine.title}
+          </Text>
+          <StopCheckIn environmentId={props.environmentId} taskId={routine.id} />
+        </View>
+      )}
     </ThreadContextDivider>
   );
 }

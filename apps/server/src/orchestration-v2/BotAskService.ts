@@ -502,8 +502,8 @@ const make = Effect.gen(function* () {
         }),
       );
       const run = ThreadManagementService.latestActiveRun({ runs });
-      if (run === undefined || !(yield* mind.answersPerson(caller.id, run.id))) {
-        return yield* refuse("Only in your own chat with the person.");
+      if (run === undefined || !(yield* mind.askedByPerson(caller.id, run.id))) {
+        return yield* refuse("Only in your own chat, in answer to the person.");
       }
       const offers = turnItems.filter(isCheckInOffer);
       if (offers.some(({ status }) => status === "waiting")) return "already";

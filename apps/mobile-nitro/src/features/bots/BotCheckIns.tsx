@@ -115,14 +115,20 @@ export function CheckInDivider(props: {
   readonly taskId: ScheduledTaskId;
 }) {
   const m = useMessages();
-  const goesOn = useTasks(props.environmentId)?.tasks.some(
+  const theme = useTheme();
+  const routine = useTasks(props.environmentId)?.tasks.find(
     ({ id, nextRunAt }) => id === props.taskId && nextRunAt !== null,
   );
   return (
     <ThreadContextDivider icon="bubble.left" label={m(msg("Checking in, as you agreed"))}>
-      {goesOn ? (
-        <StopCheckIn environmentId={props.environmentId} taskId={props.taskId} />
-      ) : undefined}
+      {routine === undefined ? undefined : (
+        <View layout={{ flexDirection: "row", alignItems: "center" }}>
+          <Text fontSize={12} color={theme.muted} numberOfLines={1} layout={{ flexShrink: 1 }}>
+            {routine.title}
+          </Text>
+          <StopCheckIn environmentId={props.environmentId} taskId={routine.id} />
+        </View>
+      )}
     </ThreadContextDivider>
   );
 }

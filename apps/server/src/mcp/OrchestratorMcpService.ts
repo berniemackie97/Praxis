@@ -1736,6 +1736,19 @@ const make = Effect.gen(function* () {
     return { scope: threadScope, parent } as const;
   });
 
+  /** In its own chat with the person, a bot changes what runs only when they asked. */
+  const assertAskedByPerson = Effect.fn("OrchestratorMcpService.assertAskedByPerson")(function* (
+    parent: Pick<OrchestrationV2ThreadProjection, "thread" | "runs"> | undefined,
+  ) {
+    if (parent?.thread.agentProfile === undefined || parent.thread.createdBy !== "user") return;
+    const run = ThreadManagementService.latestActiveRun(parent);
+    if (run === undefined || (yield* mind.askedByPerson(parent.thread.id, run.id))) return;
+    return yield* failure(
+      "invalid_request",
+      "Nobody asked for this in your chat with the person. To write to them first, use offer_check_in.",
+    );
+  });
+
   const botTools = yield* BotTools.make({
     agentProfiles,
     maxRuntimeMode: serverSettings.managedPolicy?.limits?.maxRuntimeMode,
@@ -2962,19 +2975,7 @@ const make = Effect.gen(function* () {
       if (!bindToCurrentThread && parent !== undefined) {
         yield* assertNotBot(parent.thread, "schedule a new thread; use bindToCurrentThread: true");
       }
-      const asking =
-        parent === undefined ? undefined : ThreadManagementService.latestActiveRun(parent);
-      if (
-        parent?.thread.agentProfile !== undefined &&
-        parent.thread.createdBy === "user" &&
-        asking !== undefined &&
-        !(yield* mind.askedByPerson(parent.thread.id, asking.id))
-      ) {
-        return yield* failure(
-          "invalid_request",
-          "Nobody asked for this in your chat with the person. To write to them first, use offer_check_in.",
-        );
-      }
+      yield* assertAskedByPerson(parent);
       const modelSelection =
         parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project));
       const derivedTitle = promptTitle(input.prompt);
@@ -3105,6 +3106,14 @@ const make = Effect.gen(function* () {
           (existing.threadId !== null || input.prompt !== undefined)
         ) {
           yield* assertNotBot(parent.thread, "give work to a scheduled new thread");
+        }
+        if (
+          input.prompt !== undefined ||
+          input.schedule !== undefined ||
+          input.bindToCurrentThread !== undefined ||
+          input.enabled === true
+        ) {
+          yield* assertAskedByPerson(parent);
         }
         // Reset the workspace only when the binding flips, so unbinding cannot leave runs in the shared checkout.
         const workspaceStrategy =
