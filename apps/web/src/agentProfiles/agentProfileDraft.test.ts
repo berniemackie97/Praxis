@@ -28,6 +28,7 @@ describe("bot settings draft", () => {
       profileId,
       name: "Reviewer",
       description: null,
+      brief: null,
       instructions: "x",
       spawnPolicy,
       runtimeModeCeiling,

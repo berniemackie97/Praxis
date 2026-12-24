@@ -2239,7 +2239,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       ) : null}
       {row.kind === "message" && row.message.role === "assistant" ? (
         <>
-          <BotAuthor working={Boolean(row.message.streaming)} />
+          <BotAuthor messageId={row.message.id} working={Boolean(row.message.streaming)} />
           <AssistantTimelineRow row={row} />
         </>
       ) : null}

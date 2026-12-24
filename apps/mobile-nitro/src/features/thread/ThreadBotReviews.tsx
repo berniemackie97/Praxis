@@ -32,6 +32,11 @@ import {
   type BotReviewAction,
   type BotReviewState,
 } from "@t3tools/client-runtime/state/bot-reviews";
+import {
+  type BotMindInChat,
+  botMindInChat,
+  botMindOf,
+} from "@t3tools/client-runtime/state/bot-mind";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import {
   isAtomCommandInterrupted,
@@ -42,6 +47,7 @@ import {
   isAgentProfileEligibleInProject,
   type AgentProfileSummary,
   type MemoryRecord,
+  type MessageId,
   type OrchestrationV2TurnItem,
   type ProjectId,
   type ScopedThreadRef,
@@ -54,6 +60,7 @@ import { useState, createContext, useContext, type ReactNode } from "react";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { agentProfileAtoms } from "../../state/agentProfiles.ts";
+import { botMindAtoms } from "../../state/botMind.ts";
 import { readDraftAttachments } from "../../state/composerAttachments.ts";
 import { readComposerDraft } from "../../state/composerDrafts.ts";
 import { memoryForgetCommand, memoryRememberCommand } from "../../state/logosMemory.ts";
@@ -62,6 +69,8 @@ import { preferencesAtom, readPreferences, savePreferences } from "../../state/p
 import { appAtomRegistry } from "../../state/registry.ts";
 import { threadEnvironment } from "../../state/threads.ts";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { BotLinkButton } from "../bots/BotLinkButton.tsx";
+import { BotMindCue, BotMindNotes, RememberThis, type WordsEdit } from "../bots/BotMind.tsx";
 import { BotStage } from "../bots/BotStage.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -105,6 +114,7 @@ const BotTimelineContext = createContext<{
   readonly props: ThreadBotReviewsProps;
   readonly groups: ReturnType<typeof botRepliesByMessage>;
   readonly owner: Owner | null;
+  readonly mind: BotMindInChat | null;
 } | null>(null);
 
 export function BotTimeline({
@@ -120,18 +130,47 @@ export function BotTimeline({
   const enabled = preferences.botsEnabled;
   const resolve = useMessages();
   const reviews = enabled && input ? botReviews(input.projection, resolve) : [];
+  const learner = enabled && input?.canOperate ? owner : null;
+  const known = botMindOf(
+    useAtomValue(
+      botMindAtoms.mind({
+        environmentId: input?.threadRef.environmentId ?? null,
+        profileId: learner?.profileId ?? null,
+      }),
+    ),
+  );
   const value =
     enabled && input && (reviews.length || owner)
-      ? { props: input, groups: botRepliesByMessage(reviews), owner }
+      ? {
+          props: input,
+          groups: botRepliesByMessage(reviews),
+          owner,
+          mind:
+            learner === null
+              ? null
+              : botMindInChat(known, input.threadRef.threadId, input.projection?.messages ?? []),
+        }
       : null;
   return <BotTimelineContext.Provider value={value}>{children}</BotTimelineContext.Provider>;
 }
 
-export function BotAuthor() {
+export function BotAuthor({ messageId }: { readonly messageId: string }) {
   const context = useContext(BotTimelineContext);
-  return context?.owner ? (
-    <Author owner={context.owner} threadRef={context.props.threadRef} />
-  ) : null;
+  if (!context?.owner) return null;
+  const { owner, mind, props } = context;
+  const used = mind?.used.get(messageId);
+  return (
+    <View layout={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+      <Author owner={owner} threadRef={props.threadRef} />
+      {used === undefined ? null : (
+        <BotMindCue
+          onPress={() =>
+            openInSheet(props, { name: "mind", bot: owner, used: used.map(({ id }) => id) })
+          }
+        />
+      )}
+    </View>
+  );
 }
 function Author({
   owner,
@@ -159,10 +198,51 @@ function Author({
 
 export function BotReplies({ messageId }: { readonly messageId: string }) {
   const context = useContext(BotTimelineContext);
-  const group = context?.groups.get(messageId);
-  return context && group ? (
-    <ThreadBotReviews key={messageId} {...context.props} group={group} />
-  ) : null;
+  if (context === null) return null;
+  const { owner, props } = context;
+  const group = context.groups.get(messageId);
+  const rules = context.mind?.rules.get(messageId);
+  const learned = context.mind?.learned.has(messageId) === true;
+  return (
+    <>
+      {owner === null || (rules === undefined && !learned) ? null : (
+        <BotMindNotes
+          key={`mind:${messageId}`}
+          bot={{ ...owner, environmentId: props.threadRef.environmentId }}
+          rules={rules ?? []}
+          learned={learned}
+          openEdit={(edit) => openInSheet(props, { name: "words", edit })}
+          openMind={() => openInSheet(props, { name: "mind", bot: owner })}
+        />
+      )}
+      {group === undefined ? null : <ThreadBotReviews key={messageId} {...props} group={group} />}
+    </>
+  );
+}
+
+const openInSheet = (
+  props: ThreadBotReviewsProps,
+  view: Parameters<typeof openBotsSheet>[0]["view"],
+) =>
+  openBotsSheet({
+    view,
+    environmentId: props.threadRef.environmentId,
+    projectId: props.projectId,
+  });
+
+export function RememberMessage(props: { readonly messageId: MessageId; readonly text: string }) {
+  const context = useContext(BotTimelineContext);
+  if (!context?.owner || context.mind?.teachable.has(props.messageId) !== true) return null;
+  return (
+    <RememberThis
+      key={props.messageId}
+      {...context.props.threadRef}
+      {...props}
+      profileId={context.owner.profileId}
+      name={context.owner.name}
+      openEdit={(edit: WordsEdit) => openInSheet(context.props, { name: "words", edit })}
+    />
+  );
 }
 
 export function ThreadBotReviews(
@@ -372,7 +452,7 @@ function Bar(props: {
       <Text fontSize={14} color={theme.foreground} numberOfLines={4} layout={{ flex: 1 }}>
         {props.text}
       </Text>
-      <Action label={props.action} onPress={props.onAction} />
+      <BotLinkButton label={props.action} onPress={props.onAction} />
       {props.onClose === undefined ? null : <CloseButton onPress={props.onClose} />}
     </View>
   );
@@ -550,7 +630,7 @@ function Finding(props: {
           known: profile !== undefined,
           canRemember: projectId !== null && canWriteMemory,
         }).map((action) => (
-          <Action
+          <BotLinkButton
             key={action}
             label={m(BOT_REVIEW_ACTION_LABEL[action])}
             disabled={
@@ -627,25 +707,6 @@ function Evidence(props: { readonly review: BotReview; readonly threadRef: Scope
         </Text>
       ) : null}
     </View>
-  );
-}
-
-function Action(props: {
-  readonly label: string;
-  readonly disabled?: boolean;
-  readonly onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={props.onPress}
-      {...(props.disabled === undefined ? {} : { disabled: props.disabled })}
-      layout={{ minHeight: 40, justifyContent: "center", paddingLeft: 8, paddingRight: 8 }}
-    >
-      <Text fontSize={13} fontWeight="medium" color={theme.primaryText}>
-        {props.label}
-      </Text>
-    </Pressable>
   );
 }
 

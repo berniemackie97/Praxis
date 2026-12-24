@@ -59,7 +59,7 @@ const readinessSnapshot = ({ installed, models, snapshot, status }: ProviderInst
 });
 
 /** Disabled instances may retain ready status until reconciliation. */
-function isProviderInstanceHealthy(entry: ProviderInstanceEntry): boolean {
+export function isProviderInstanceHealthy(entry: ProviderInstanceEntry): boolean {
   return entry.enabled && entry.isAvailable && isProviderSnapshotHealthy(readinessSnapshot(entry));
 }
 

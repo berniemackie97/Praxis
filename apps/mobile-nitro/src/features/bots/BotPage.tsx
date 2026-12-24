@@ -1,5 +1,5 @@
-import { Text, TextInput, View } from "nitro-ui-renderer";
-import type { ReactNode } from "react";
+import { Text, TextInput, type TextInputRef, View } from "nitro-ui-renderer";
+import type { ReactNode, Ref } from "react";
 
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { Icon } from "../../ui/Icon.tsx";
@@ -74,22 +74,40 @@ export function BotNote(props: { readonly children: string; readonly tone?: "dan
   );
 }
 
+/** Outside the component: a new ref function on every render would focus the input again. */
+export const focusInput = (input: TextInputRef | null) => {
+  input?.focus();
+};
+
+const lines = (text: string) => text.split("\n").length;
+
 export function BotTextField(props: {
   readonly defaultValue: string;
   readonly placeholder?: string;
   readonly maxLength: number;
   /** The least height of a field that holds several lines. */
   readonly minHeight?: number;
+  readonly inputRef?: Ref<TextInputRef>;
   readonly onChange: (text: string) => void;
+  /** Makes Return send instead of adding a new line. */
+  readonly onSubmit?: () => void;
 }) {
   const theme = useTheme();
+  const { maxLength, onSubmit } = props;
   const multiline = props.minHeight !== undefined;
   return (
     <TextInput
+      {...(props.inputRef === undefined ? {} : { ref: props.inputRef })}
       multiline={multiline}
       defaultValue={props.defaultValue}
       placeholder={props.placeholder ?? ""}
-      onBeforeTextChange={(edit) => edit.proposedText.slice(0, props.maxLength)}
+      onBeforeTextChange={({ text, proposedText }) => {
+        const pressedReturn =
+          proposedText.length === text.length + 1 && lines(proposedText) > lines(text);
+        if (onSubmit === undefined || !pressedReturn) return proposedText.slice(0, maxLength);
+        requestAnimationFrame(onSubmit);
+        return text;
+      }}
       onTextChanged={(change) => props.onChange(change.text)}
       layout={{
         ...(multiline ? { minHeight: props.minHeight } : { height: 48 }),

@@ -1,4 +1,4 @@
-import { BotReplies, BotAuthor } from "./ThreadBotReviews.tsx";
+import { BotReplies, BotAuthor, RememberMessage } from "./ThreadBotReviews.tsx";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -886,6 +886,7 @@ const UserMessage = memo(function UserMessage(props: {
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
             {formatMessageTime(message.createdAt)}
           </Text>
+          <RememberMessage messageId={message.id} text={copied} />
           {copied.trim().length > 0 ? <CopyButton text={copied} /> : null}
         </View>
       </View>
@@ -2022,7 +2023,7 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
       if (entry.message.role !== "user") {
         return (
           <>
-            <BotAuthor />
+            <BotAuthor messageId={entry.message.id} />
             <AssistantMessage entry={entry} showMeta={props.row.showAssistantMeta} />
           </>
         );

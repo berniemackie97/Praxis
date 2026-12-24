@@ -1,4 +1,4 @@
-import { BotReplies, BotAuthor } from "./ThreadBotReviews";
+import { BotReplies, BotAuthor, RememberMessage } from "./ThreadBotReviews";
 import { useAtomValue } from "@effect/atom-react";
 import {
   linkPastedSecretReferences,
@@ -2232,7 +2232,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       )}
       {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
     >
-      <BotAuthor />
+      <BotAuthor messageId={message.id} />
       {renderedText.trim().length > 0 ? (
         <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
           <AssistantMarkdownContent
@@ -3127,6 +3127,11 @@ function renderFeedEntry(
                   <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
                 </Pressable>
               ) : null}
+              <RememberMessage
+                messageId={message.id}
+                text={renderedText}
+                tintColor={iconSubtleColor}
+              />
               {renderedText.trim().length > 0 ? (
                 <UserMessageCopyButton
                   text={renderedText}

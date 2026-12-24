@@ -71,6 +71,7 @@ import {
   SnapShotAttachmentDetails,
 } from "./SnapShotAttachmentDetails";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
+import { RememberMessage } from "../../agentProfiles/BotReplies";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { promptLinkFor } from "../promptLinks/copyPromptLink";
 import { PierreEntryIcon } from "./PierreEntryIcon";
@@ -1128,6 +1129,7 @@ function UserTimelineRow({
             variant="ghost"
           />
         )}
+        <RememberMessage messageId={row.message.id} text={plainText} />
       </div>
     </div>
   );

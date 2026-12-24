@@ -11,6 +11,7 @@ import {
   type ProjectId,
   type ProviderOptionDescriptor,
   type RuntimeMode,
+  type ServerConfig,
   type ThreadId,
 } from "@t3tools/contracts";
 import {
@@ -109,6 +110,18 @@ export const RUNTIME_MODE_CHOICES: ReadonlyArray<{
   { mode: "auto", label: msg("Auto") },
   { mode: "full-access", label: msg("Full access") },
 ];
+
+/** The current mode stays listed even when the model does not support it. */
+export const runtimeModesFor = (
+  model: Pick<ModelOption, "supportedRuntimeModes"> | null,
+  policy: ServerConfig["managedPolicy"],
+  runtimeMode: RuntimeMode,
+) =>
+  RUNTIME_MODE_CHOICES.filter(
+    ({ mode }) =>
+      (model?.supportedRuntimeModes === undefined || model.supportedRuntimeModes.includes(mode)) &&
+      (managedRuntimeModeDenial(policy, mode) === undefined || mode === runtimeMode),
+  );
 
 // The picker is one native sheet, reused: these say which thread or draft it edits and what it shows.
 const targetAtom = Atom.make<PickerTarget | null>(null).pipe(Atom.keepAlive);
@@ -739,13 +752,7 @@ function ModelPickerContent() {
     : filtered;
 
   const descriptors = modelLocked ? [] : optionDescriptors(current, selection);
-  const runtimeModes = RUNTIME_MODE_CHOICES.filter(
-    (choice) =>
-      (current?.supportedRuntimeModes === undefined ||
-        current.supportedRuntimeModes.includes(choice.mode)) &&
-      (managedRuntimeModeDenial(config?.managedPolicy, choice.mode) === undefined ||
-        choice.mode === runtimeMode),
-  );
+  const runtimeModes = runtimeModesFor(current, config?.managedPolicy, runtimeMode);
 
   const actionsRef = useRef<PickerActions>({
     selectRail: () => {},

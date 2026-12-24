@@ -18,6 +18,7 @@ import {
   type AgentProfileId,
   type AgentProfileSummary,
   type EnvironmentId,
+  type MemoryId,
   type ProjectId,
   type RuntimeMode,
   type ScopedThreadRef,
@@ -44,6 +45,7 @@ import { useTheme } from "../../ui/theme.ts";
 import { useThreadPicks } from "../modelPicker/ModelPicker.tsx";
 import { BotBackRow, BotNote, BotPage, BotTextField } from "./BotPage.tsx";
 import { BotReviewForm, useBotDetail } from "./BotReviewForm.tsx";
+import { BotMindView, BotWordsForm, type WordsEdit } from "./BotMind.tsx";
 import { BotStage } from "./BotStage.tsx";
 import { BotCreateForm, BotStudio, StarterBots, useCanCreateBot } from "./BotStudio.tsx";
 import { openBotChat } from "./openBotChat.ts";
@@ -52,7 +54,13 @@ type BotsView =
   | { readonly name: "bots" }
   | { readonly name: "create"; readonly starter?: BotStarter }
   | { readonly name: "review"; readonly reviewer?: AgentProfileId }
-  | { readonly name: "edit"; readonly profileId: AgentProfileId };
+  | { readonly name: "edit"; readonly profileId: AgentProfileId }
+  | { readonly name: "words"; readonly edit: WordsEdit }
+  | {
+      readonly name: "mind";
+      readonly bot: { readonly profileId: AgentProfileId; readonly name: string };
+      readonly used?: ReadonlyArray<MemoryId>;
+    };
 
 interface SheetInput {
   readonly view: BotsView;
@@ -84,6 +92,8 @@ const VIEW_TITLE: Record<BotsView["name"], string> = {
   create: msg("Create bot"),
   review: msg("Review changes"),
   edit: msg("Edit bot"),
+  words: msg("Remember this"),
+  mind: msg("Memory"),
 };
 
 /** apps/mobile's BotsSheet: picks a bot for a thread, changes it, or asks for a review. */
@@ -216,6 +226,17 @@ function SheetContent(props: { readonly target: SheetTarget }) {
         runtimeMode={runtimeMode}
         back={backRow(m(msg("Review changes")))}
         insert={insert}
+      />
+    );
+  }
+  if (view.name === "words") return <BotWordsForm {...view.edit} onClose={closeSheet} />;
+  if (view.name === "mind") {
+    return (
+      <BotMindView
+        bot={{ ...view.bot, environmentId }}
+        back={backRow(m(msg`What ${{ name: view.bot.name }} knows`))}
+        used={view.used}
+        onDone={nested ? toPicker : closeSheet}
       />
     );
   }
