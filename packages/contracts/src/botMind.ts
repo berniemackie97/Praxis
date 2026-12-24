@@ -123,6 +123,7 @@ export class BotMindError extends Schema.TaggedError<BotMindError>()("BotMindErr
     "not-below-you",
     "store-error",
   ]),
+  cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
     switch (this.reason) {
@@ -202,7 +203,7 @@ const mindLines = (entries: ReadonlyArray<BotMindPromptEntry>): ReadonlyArray<st
   ];
 };
 
-/** The wording is tuned on real models, so rerun those cases before changing it. */
+/** The wording is tuned on real models. */
 export function botMindPromptBlock(input: {
   readonly entries: ReadonlyArray<BotMindPromptEntry>;
   /** More entries exist than fit. */

@@ -32,7 +32,12 @@ import {
   type CapturedTurn,
   makeCapturingCodexAdapter,
 } from "../../testkit/CapturingCodexAdapter.ts";
-import { makeThread, threadCreatedEvent } from "../../testkit/PersistenceFixtures.ts";
+import {
+  makeProviderThread,
+  makeThread,
+  providerThreadUpdatedEvent,
+  threadCreatedEvent,
+} from "../../testkit/PersistenceFixtures.ts";
 import { makeScheduledTaskServiceLayer } from "../../testkit/ScheduledTaskHarness.ts";
 import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
 import * as BotPrompt from "../argos/agentProfiles/BotPrompt.ts";
@@ -241,7 +246,7 @@ describe("BotMind", () => {
         };
         const keep = (
           text: string,
-          part: "about" | "notes",
+          part: "about" | "notes" | "moment",
           isPrivate = false,
           limit?: MemoryLimit,
         ) =>
@@ -302,6 +307,8 @@ describe("BotMind", () => {
         expect(first.beside).toContain("Is on a diet");
         expect(first.beside).not.toContain("Banner");
         expect((yield* send("again", false)).beside).toBe("");
+        yield* send("Nova after a compaction", true, fromBot("Nova"));
+        expect((yield* send("the person after it", false)).beside).toContain("Is on a diet");
 
         expect(yield* prompt.holdsForgotten(thread, session)).toBe(false);
         yield* mind.forget({ profileId, entryId: secret.id });
@@ -311,6 +318,23 @@ describe("BotMind", () => {
         expect(fresh.identity).toContain("Ana");
         expect(fresh.identity).not.toContain("diet");
         expect(yield* prompt.holdsForgotten(thread, next)).toBe(false);
+
+        const moment = yield* keep("The day the bakery opened", "moment");
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            providerThreadUpdatedEvent(
+              "provider:Rex",
+              makeProviderThread(thread.id, session.providerThreadId, at),
+            ),
+          ],
+        });
+        yield* memory.search(
+          { query: "bakery", limit: 5 },
+          { owner: false, profileId, withPerson: true, threadId: thread.id, turnId: "run:1" },
+        );
+        expect(yield* prompt.holdsForgotten(thread, next)).toBe(false);
+        yield* mind.forget({ profileId, entryId: moment.id });
+        expect(yield* prompt.holdsForgotten(thread, next)).toBe(true);
       }),
     ),
   );

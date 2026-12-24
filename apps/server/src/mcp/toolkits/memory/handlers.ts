@@ -45,7 +45,7 @@ export const layer = McpToolAccess.toLayer(MemoryToolkit, {
       Effect.gen(function* () {
         const memory = yield* LogosMemoryService.LogosMemoryService;
         const { caller } = yield* loadCaller();
-        return yield* memory.search(input, memoryCaller(caller));
+        return yield* memory.search(input, writeContext(caller, caller?.activeRunId ?? null));
       }),
     { requiredThreadCapability: "memory" },
   ),
