@@ -169,6 +169,32 @@ describe("botAttention", () => {
     expect(list([child])).toEqual([]);
   });
 
+  it("shows the bot that asks once, for the bot that gave it the work", () => {
+    const under = (parent: string, name: string, patch: Record<string, unknown>) =>
+      thread(name, {
+        lineage: { parentThreadId: ThreadId.make(parent), relationshipToParent: "subagent" },
+        ...patch,
+        source: {
+          createdBy: "agent",
+          agentProfile: { profileId: AgentProfileId.make(name), name },
+        },
+      });
+    const waiting = { pendingSubagentRequest: "user_input" };
+    const items = botAttention({
+      threads: [
+        thread("chat", waiting),
+        under("chat", "Nova", waiting),
+        under("Nova", "Vera", { hasPendingUserInput: true }),
+        under("Nova", "Ivy", ran("failed", later)),
+      ],
+      cleared: [],
+    });
+    expect(items.map((item) => [item.botName, item.leadName, item.thread.id])).toEqual([
+      ["Vera", "Nova", "Vera"],
+    ]);
+    expect(list([thread("chat", waiting)])).toEqual([["needs", "chat", false]]);
+  });
+
   it("clears one moment of the work and shows the next", () => {
     const failed = thread("a", ran("failed", later));
     const [item] = botAttention({ threads: [failed], cleared: [] });

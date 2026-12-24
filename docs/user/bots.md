@@ -129,6 +129,17 @@ When a bot you asked needs an answer, didn't finish, or finished while you were 
 your thread list says so. Select it to go to the next one, or expand it to see each bot, try a failed
 one again, or clear it. Clearing the last one removes the line.
 
+If Vera is working for Nova and needs you, you see "Vera, for Nova".
+
+## Ask a bot about its team
+
+A bot that leads others can tell you how their work is going: what is done and checked, what is
+stuck, and what needs you. It looks at finished pages, files and code and sends them back when
+something is wrong. After it has sent the same work back three times, it stops and asks you.
+
+You can open any bot's chat and tell it something yourself. What you say there counts more than what
+the other bot asked for, and that bot is told to read it.
+
 ## Bot companion
 
 A bot can sit over the open conversation and show whether the thread is working, done or needs you.

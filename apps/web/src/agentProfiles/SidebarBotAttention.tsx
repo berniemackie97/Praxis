@@ -3,6 +3,7 @@ import {
   BOT_ATTENTION_LABEL,
   botAttention,
   botAttentionLabel,
+  botForLead,
   clearBotAttention,
   nextBotAttention,
   type BotAttentionItem,
@@ -129,7 +130,9 @@ export function SidebarBotAttention(props: {
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate font-medium">{name}</span>
+                      <span className="truncate font-medium">
+                        {item.leadName === null ? name : m(botForLead(name, item.leadName))}
+                      </span>
                       <span className={cn("shrink-0 text-2xs", KIND_CLASS_NAME[item.kind])}>
                         {m(BOT_ATTENTION_LABEL[item.kind])}
                       </span>

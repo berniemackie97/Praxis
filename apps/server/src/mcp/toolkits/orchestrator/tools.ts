@@ -33,6 +33,8 @@ import {
   OrchestratorMcpScheduleTaskResult,
   OrchestratorMcpTaskCancelInput,
   OrchestratorMcpTaskCancelResult,
+  OrchestratorMcpTaskReviewInput,
+  OrchestratorMcpTaskReviewResult,
   OrchestratorMcpTaskStatusInput,
   OrchestrationV2ForceStopThreadResult,
   OrchestratorMcpThreadForceStopInput,
@@ -140,6 +142,18 @@ const TaskCancelTool = Tool.make("task_cancel", {
   .annotate(Tool.Title, "Cancel delegated task")
   .annotate(Tool.Destructive, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const TaskReviewTool = Tool.make("task_review", {
+  description: "Accept a bot's finished work, or send it back with what to fix.",
+  parameters: OrchestratorMcpTaskReviewInput,
+  success: OrchestratorMcpTaskReviewResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Check a bot's work")
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromNonBots);
 
 const WorkflowStopTool = Tool.make("t3_workflow_stop", {
   description:
@@ -471,6 +485,7 @@ export const OrchestratorToolkit = Toolkit.make(
   DelegateTaskTool,
   TaskStatusTool,
   TaskCancelTool,
+  TaskReviewTool,
   WorkflowStopTool,
   BackgroundWaitTool,
   ScheduleTaskTool,

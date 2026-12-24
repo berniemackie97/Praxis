@@ -2779,6 +2779,10 @@ export function summarizeT3ToolCalls(
       label = done ? resolve(msg`Asked about a setting`) : resolve(msg`Asking about a setting`);
       break;
     }
+    case "task-review": {
+      label = done ? resolve(msg`Checked a bot’s work`) : resolve(msg`Checking a bot’s work`);
+      break;
+    }
   }
   return { label, failedCount };
 }

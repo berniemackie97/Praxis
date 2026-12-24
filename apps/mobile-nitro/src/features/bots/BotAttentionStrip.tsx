@@ -9,6 +9,7 @@ import {
   BOT_ATTENTION_LABEL,
   botAttention,
   botAttentionLabel,
+  botForLead,
   clearBotAttention,
   nextBotAttention,
   type BotAttentionItem,
@@ -152,7 +153,7 @@ function Row(props: {
   readonly onRetry: () => void;
   readonly onClear: () => void;
 }) {
-  const { kind, profileId, thread, botName } = props.item;
+  const { kind, profileId, thread, botName, leadName } = props.item;
   const theme = useTheme();
   const m = useMessages();
   const project = useAtomValue(
@@ -160,6 +161,7 @@ function Row(props: {
   );
   const live = useAtomValue(agentProfileAtoms.profiles(thread.environmentId));
   const profile = agentProfileSummariesOf(live).find((candidate) => candidate.id === profileId);
+  const name = profile?.name ?? botName;
   return (
     <View layout={{ flexDirection: "row", alignItems: "center" }}>
       <Pressable
@@ -185,7 +187,7 @@ function Row(props: {
               numberOfLines={1}
               layout={{ flexShrink: 1 }}
             >
-              {profile?.name ?? botName}
+              {leadName === null ? name : m(botForLead(name, leadName))}
             </Text>
             <Text
               fontSize={12}

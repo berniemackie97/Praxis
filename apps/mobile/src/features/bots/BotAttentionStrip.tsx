@@ -9,6 +9,7 @@ import {
   BOT_ATTENTION_LABEL,
   botAttention,
   botAttentionLabel,
+  botForLead,
   clearBotAttention,
   nextBotAttention,
   type BotAttentionItem,
@@ -138,7 +139,7 @@ function Row(props: {
   readonly onRetry: () => void;
   readonly onClear: () => void;
 }) {
-  const { kind, profileId, thread, botName } = props.item;
+  const { kind, profileId, thread, botName, leadName } = props.item;
   const gt = useGT();
   const m = useMessages();
   const project = useProject(scopeProjectRef(thread.environmentId, thread.projectId));
@@ -156,7 +157,7 @@ function Row(props: {
         <View className="min-w-0 flex-1">
           <View className="flex-row items-center gap-1.5">
             <Text className="shrink font-t3-medium text-sm text-foreground" numberOfLines={1}>
-              {name}
+              {leadName === null ? name : m(botForLead(name, leadName))}
             </Text>
             <Text className={cn("shrink-0 text-xs", KIND_CLASS_NAME[kind])}>
               {m(BOT_ATTENTION_LABEL[kind])}

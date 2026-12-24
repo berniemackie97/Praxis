@@ -22,6 +22,7 @@ import * as BotMind from "../src/logos/BotMind.ts";
 import * as BotMindStore from "../src/logos/BotMindStore.ts";
 import * as LogosMemoryService from "../src/logos/LogosMemoryService.ts";
 import * as MemoryStore from "../src/logos/MemoryStore.ts";
+import * as BotTeamWork from "../src/orchestration-v2/BotTeamWork.ts";
 import * as EventSink from "../src/orchestration-v2/EventSink.ts";
 import {
   makeMessage,
@@ -46,6 +47,7 @@ export const bindingOf = (profileId: AgentProfileId, name: string): AgentProfile
 });
 
 export const layerBotTeam = BotPrompt.layer.pipe(
+  Layer.provideMerge(BotTeamWork.layer),
   Layer.provideMerge(BotMind.layer),
   Layer.provideMerge(BotMindStore.layer),
   Layer.provideMerge(AgentProfileService.layer.pipe(Layer.provide(AgentProfileStore.layer))),

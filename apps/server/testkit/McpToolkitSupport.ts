@@ -54,6 +54,7 @@ import * as ProjectEnrichmentService from "../src/project/ProjectEnrichmentServi
 import * as ProjectFaviconResolver from "../src/project/ProjectFaviconResolver.ts";
 import * as ProjectService from "../src/project/ProjectService.ts";
 import * as BotAskService from "../src/orchestration-v2/BotAskService.ts";
+import * as BotTeamWork from "../src/orchestration-v2/BotTeamWork.ts";
 import * as BotMind from "../src/logos/BotMind.ts";
 import * as BotMindStore from "../src/logos/BotMindStore.ts";
 import * as LogosMemoryService from "../src/logos/LogosMemoryService.ts";
@@ -176,7 +177,7 @@ const layerLaunch = ThreadLaunch.layer.pipe(Layer.provideMerge(layerProjectOrche
  */
 export const layerMcpToolkitSupport = Layer.merge(
   ScheduledTaskService.layer,
-  BotAskService.layer.pipe(
+  Layer.merge(BotAskService.layer, BotTeamWork.layer).pipe(
     Layer.provide(BotMind.layer),
     Layer.provide(BotMindStore.layer),
     Layer.provide(LogosMemoryService.layer),

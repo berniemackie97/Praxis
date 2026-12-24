@@ -23,6 +23,7 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "../project/ThreadWorkspaceService.ts";
 import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
 import * as BotAskService from "./BotAskService.ts";
+import * as BotTeamWork from "./BotTeamWork.ts";
 import * as BotCallInService from "./BotCallInService.ts";
 import * as CheckpointCaptureService from "./CheckpointCaptureService.ts";
 import * as CheckpointService from "./CheckpointService.ts";
@@ -106,12 +107,22 @@ const layerBotMind = BotMind.layer.pipe(
     ),
   ),
 );
+const layerBotTeamWork = BotTeamWork.layer.pipe(
+  Layer.provide(Layer.merge(layerBotMind, ProjectionStore.layer)),
+);
 const layerMemoryProvided = Layer.mergeAll(
   layerMemoryService,
   layerBotMind,
+  layerBotTeamWork,
   BotPrompt.layer.pipe(
     Layer.provide(
-      Layer.mergeAll(layerBotMind, BotMindStore.layer, layerAgentProfiles, ProjectionStore.layer),
+      Layer.mergeAll(
+        layerBotMind,
+        layerBotTeamWork,
+        BotMindStore.layer,
+        layerAgentProfiles,
+        ProjectionStore.layer,
+      ),
     ),
   ),
   MemoryRecall.layer.pipe(Layer.provide(Layer.merge(layerMemoryService, layerBotMind))),
@@ -480,6 +491,7 @@ export const layerCore = Layer.mergeAll(
   layerMcpSignInProvided,
   layerThreadManagementProvided,
   layerBotAskProvided,
+  layerBotTeamWork,
   layerEffectWorkerProvided,
   layerProviderSessionManagerProvided,
   layerProviderAuthServiceProvided,
