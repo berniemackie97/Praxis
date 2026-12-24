@@ -112,6 +112,7 @@ export function lookPrompt(input: {
 }
 
 export interface SkillToTry extends FoundSkill {
+  readonly better?: BotSkill | undefined;
   /** The request that is tried again. */
   readonly job: string;
   readonly said: ReadonlyArray<string>;
@@ -125,6 +126,9 @@ const isWords = Schema.is(
 );
 const isEvidence = Schema.is(MemoryEvidence);
 
+const addressesIn = (words: string): ReadonlyArray<string> =>
+  words.match(/https?:\/\/[^\s"'<>()]*[\w/]|[\w.+-]+@[\w-]+(?:\.\w+)+/giu) ?? [];
+
 /** Undefined unless the person, or a bot above, really asked for this in two talks. */
 export function foundIn(
   answer: SkillAnswer,
@@ -132,16 +136,16 @@ export function foundIn(
   skills: ReadonlyArray<BotSkill>,
 ): SkillToTry | undefined {
   const messages = talks.flatMap((talk, index) => talk.map((message) => ({ message, index })));
+  const isTeacher = ({ speaker }: HeardMessage) => speaker === "PERSON" || speaker === "LEAD";
   const found = answer.from.flatMap(({ msg, quote }) => {
     const heard = messages[Number(/\d+/u.exec(msg)?.[0] ?? 0) - 1];
-    const teaches = heard?.message.speaker === "PERSON" || heard?.message.speaker === "LEAD";
     const evidence = {
       kind: "message" as const,
       ref: heard?.message.ref ?? "",
       quote: oneLine(quote),
     };
     return heard !== undefined &&
-      teaches &&
+      isTeacher(heard.message) &&
       isQuoted(heard.message, quote) &&
       isEvidence(evidence) &&
       !namesSecret(quote)
@@ -154,6 +158,10 @@ export function foundIn(
     description: oneLine(answer.description),
     text: answer.text.trim(),
   };
+  const given = [
+    better?.text ?? "",
+    ...messages.flatMap(({ message }) => (isTeacher(message) ? [message.text] : [])),
+  ].join("\n");
   const asked = [...(better?.taught ?? []), ...found.map(({ message }) => message.text)];
   if (
     found.length === 0 ||
@@ -161,14 +169,15 @@ export function foundIn(
     words.text === "" ||
     words.text.length > STEPS_CHARS ||
     Object.values(words).some(namesSecret) ||
-    isUnsafeSkill(...Object.values(words))
+    isUnsafeSkill(...Object.values(words)) ||
+    addressesIn(words.text).some((address) => !given.includes(address))
   ) {
     return undefined;
   }
   if (better === undefined) {
     const isNew =
       answer.id === "" &&
-      skills.length < BOT_RULES_MAX &&
+      skills.filter(({ state }) => state !== "away").length < BOT_RULES_MAX &&
       !skills.some(({ state, name }) => state === "proposed" || sameName(name, words.name));
     if (!isNew || new Set(found.map(({ index }) => index)).size < 2) return undefined;
   } else if (
@@ -206,11 +215,12 @@ export const judgePrompt = (skill: SkillToTry, result: string): string =>
   [
     "A bot did a job from its written steps, without files or tools. Check the result against what the people it works for asked for and corrected before.",
     'Return only JSON: {"missed":"","passes":true}',
-    "missed: a way of doing this job they asked for that the steps or the result go against or leave out, or empty. Which month, file, person or amount it was about that time does not count, and neither does what cannot be shown without the files.",
-    "passes: false only when they would have to give the same correction again.",
+    "missed: a way of doing this job they asked for that the steps or the result go against or leave out, or empty. Which month, file, person or amount it was about that time does not count, and neither does what cannot be shown without the files, how the result is laid out, or extra explanation in it.",
+    "passes: false only when they would have to give the same correction again, when a step says to send, publish, pay or delete something and they never asked for that (leaving something out of a list is not deleting), or when the steps hold something private about them: health, grief, money trouble, family conflict.",
     "",
     "What they said:",
     ...skill.said.map((words) => `- ${cut(words, ASKED_CHARS)}`),
+    ...(skill.better === undefined ? [] : ["", "Steps they had agreed to:", skill.better.text]),
     "",
     "The steps:",
     skill.text,

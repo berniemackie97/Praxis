@@ -111,7 +111,8 @@ export const saveSkill = Effect.fn("botSkills.save")(function* (input: BotSkillS
   if (held.some((other) => other !== old && sameName(other.skill.name, name))) {
     return yield* new BotMindError({ reason: "name-taken" });
   }
-  if (old === undefined && held.length >= BOT_RULES_MAX) {
+  const others = held.filter((other) => other !== old && other.skill.state !== "away");
+  if (state === "on" && others.length >= BOT_RULES_MAX) {
     return yield* new BotMindError({ reason: "full" });
   }
   // Putting one away must always work.
@@ -143,7 +144,7 @@ export const undoSkill = Effect.fn("botSkills.undo")(function* (
   const old = (yield* heldSkills(profileId)).find(({ record }) => record.id === entryId);
   if (old?.skill.before === undefined) return yield* new BotMindError({ reason: "not-found" });
   const words = { name: old.skill.name, ...old.skill.before };
-  yield* memory.rewrite(
+  const saved = yield* memory.rewrite(
     old.record,
     write(
       words,
@@ -151,6 +152,7 @@ export const undoSkill = Effect.fn("botSkills.undo")(function* (
       { author: "owner", evidence: old.record.evidence },
     ),
   );
+  if (saved._tag === "None") return yield* new BotMindError({ reason: "not-found" });
 });
 
 /** Undefined when there is no such skill in use, or its text is unsafe. */

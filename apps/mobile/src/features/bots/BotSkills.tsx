@@ -68,9 +68,9 @@ export function BotSkillOffer({ bot, skill }: { readonly bot: Bot; readonly skil
   const { save } = useSkillCommands(bot);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const answer = async (state: BotSkillSaveInput["state"]) => {
+  const decline = async () => {
     setBusy(true);
-    const failure = await save(skill, botSkillDraft(skill), state);
+    const failure = await save(skill, botSkillDraft(skill), "away");
     setBusy(false);
     if (failure !== null) Dialog.alert(failure);
   };
@@ -84,14 +84,9 @@ export function BotSkillOffer({ bot, skill }: { readonly bot: Bot; readonly skil
         onPress={() => setOpen(true)}
       />
       <BotLinkButton
-        label={gt({ context: "keep the steps a bot wrote down" })`Keep`}
-        disabled={busy}
-        onPress={() => void answer("on")}
-      />
-      <BotLinkButton
         label={gt({ context: "do not keep the steps a bot wrote down" })`No`}
         disabled={busy}
-        onPress={() => void answer("away")}
+        onPress={() => void decline()}
       />
       {open ? (
         <Sheet title={gt`How ${{ name: bot.name }} does this`} onClose={() => setOpen(false)}>

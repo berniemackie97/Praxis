@@ -156,6 +156,7 @@ export class BotMindStore extends Context.Service<
     readonly looked: (
       profileId: AgentProfileId,
       day: string,
+      at: DateTime.Utc,
     ) => Effect.Effect<void, BotMindStoreError>;
     /** Includes the last time it learned on any day. */
     readonly day: (
@@ -351,13 +352,9 @@ const make = Effect.gen(function* () {
     chatsToLookAt: Effect.fn("BotMindStore.chatsToLookAt")(function* (profileId, since) {
       const rows = yield* sql<Pick<JobRow, "thread_id" | "learned_to" | "context_from">>`
         SELECT thread_id, learned_to, context_from FROM bot_learning_jobs
-        WHERE profile_id = ${profileId} AND learned_to > ${iso(since)} AND EXISTS (
-          SELECT 1 FROM bot_learning_days AS learned
-          WHERE learned.profile_id = ${profileId} AND learned.learned_at IS NOT NULL
-            AND learned.day >= COALESCE((
-              SELECT MAX(day) FROM bot_learning_days
-              WHERE profile_id = ${profileId} AND looked = 1
-            ), '')
+        WHERE profile_id = ${profileId} AND learned_to > ${iso(since)} AND (
+          SELECT MAX(learned_at) > COALESCE(MAX(looked_at), '')
+          FROM bot_learning_days WHERE profile_id = ${profileId}
         )
         ORDER BY learned_to DESC LIMIT ${LOOK_AT_CHATS}
       `.pipe(at("chats-to-look-at"));
@@ -368,10 +365,11 @@ const make = Effect.gen(function* () {
       }));
     }),
 
-    looked: Effect.fn("BotMindStore.looked")(function* (profileId, day) {
+    looked: Effect.fn("BotMindStore.looked")(function* (profileId, day, lookedAt) {
       yield* sql`
-        INSERT INTO bot_learning_days (profile_id, day, looked) VALUES (${profileId}, ${day}, 1)
-        ON CONFLICT DO UPDATE SET looked = 1
+        INSERT INTO bot_learning_days (profile_id, day, looked_at)
+        VALUES (${profileId}, ${day}, ${iso(lookedAt)})
+        ON CONFLICT DO UPDATE SET looked_at = excluded.looked_at
       `.pipe(at("looked"));
     }),
 

@@ -74,9 +74,9 @@ export function BotSkillOffer({ bot, skill }: { readonly bot: Bot; readonly skil
   const { save } = useSkillCommands(bot);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const answer = async (state: BotSkillSaveInput["state"]) => {
+  const decline = async () => {
     setBusy(true);
-    const failure = await save(skill, botSkillDraft(skill), state);
+    const failure = await save(skill, botSkillDraft(skill), "away");
     setBusy(false);
     if (failure !== null) toastManager.add({ type: "error", title: failure });
   };
@@ -93,20 +93,7 @@ export function BotSkillOffer({ bot, skill }: { readonly bot: Bot; readonly skil
       <Button size="compact" variant="ghost-muted" onClick={() => setOpen(true)}>
         <T context="look at the steps a bot wrote down">See</T>
       </Button>
-      <Button
-        size="compact"
-        variant="ghost-muted"
-        disabled={busy}
-        onClick={() => void answer("on")}
-      >
-        <T context="keep the steps a bot wrote down">Keep</T>
-      </Button>
-      <Button
-        size="compact"
-        variant="ghost-muted"
-        disabled={busy}
-        onClick={() => void answer("away")}
-      >
+      <Button size="compact" variant="ghost-muted" disabled={busy} onClick={() => void decline()}>
         <T context="do not keep the steps a bot wrote down">No</T>
       </Button>
       {open ? <BotSkillDialog bot={bot} skill={skill} close={() => setOpen(false)} /> : null}

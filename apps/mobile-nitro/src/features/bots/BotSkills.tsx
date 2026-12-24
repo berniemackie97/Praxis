@@ -77,9 +77,9 @@ export function BotSkillOffer(props: {
   const theme = useTheme();
   const { save } = useSkillCommands(bot);
   const [busy, setBusy] = useState(false);
-  const answer = async (state: BotSkillSaveInput["state"]) => {
+  const decline = async () => {
     setBusy(true);
-    const failure = await save(skill, botSkillDraft(skill), state);
+    const failure = await save(skill, botSkillDraft(skill), "away");
     setBusy(false);
     if (failure !== null) alert(failure, "");
   };
@@ -104,14 +104,9 @@ export function BotSkillOffer(props: {
         onPress={props.onSee}
       />
       <BotLinkButton
-        label={m(msg({ context: "keep the steps a bot wrote down" })`Keep`)}
-        disabled={busy}
-        onPress={() => void answer("on")}
-      />
-      <BotLinkButton
         label={m(msg({ context: "do not keep the steps a bot wrote down" })`No`)}
         disabled={busy}
-        onPress={() => void answer("away")}
+        onPress={() => void decline()}
       />
     </View>
   );

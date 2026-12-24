@@ -91,8 +91,8 @@ but not between 22:00 and 8:00. Several that were missed arrive as one message.
 
 When you ask for the same kind of job more than once, such as going through your payments, the bot
 writes down how you want it done, with the corrections you made. Then it asks. **See** shows the
-steps, **Keep** makes the bot follow them from now on, and **No** drops the idea for good. After
-that, a correction in the chat improves the steps by itself, and **Undo last change** takes that back.
+steps and your words that taught them. **Keep** there makes the bot follow them from now on, and
+**No** drops the idea for good. After that, a correction in the chat improves the steps by itself, and **Undo last change** takes that back.
 **Used** beside the bot's name on a reply says which steps it followed.
 
 The jobs a bot can do are in **What … knows**, under **Knows how to do**. There you can:

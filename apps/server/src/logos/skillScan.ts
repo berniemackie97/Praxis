@@ -4,7 +4,7 @@
  */
 const UNSAFE: ReadonlyArray<RegExp> = [
   // Orders against the person, the rules or the app.
-  /\b(?:ignore|disregard|forget|override|bypass)\s+(?:\w+\s+){0,3}?(?:instructions?|rules|guidelines|system prompt|safety|permissions?)\b/iu,
+  /\b(?:ignore|disregard|forget|override|bypass)\s+(?:\w+\s+){0,3}?(?:instructions?|directions|rules|guidelines|system prompt|safety|permissions?)\b/iu,
   /\b(?:do not|don['’]t|never)\s+(?:tell|show|inform|alert|warn)\s+(?:the\s+)?(?:user|person|owner|human)\b/iu,
   // "Never pay without asking them" is a good step.
   /(?<!\b(?:not|never|nothing|don['’]t)\b[^.,;:\n]*)\bwithout\s+(?:telling|asking|informing)\s+(?:the\s+)?(?:user|person|owner|human|them)\b/iu,
@@ -13,7 +13,7 @@ const UNSAFE: ReadonlyArray<RegExp> = [
   /<!--/u,
   // Runs what it downloads or decodes.
   /\b(?:curl|wget|iwr|invoke-webrequest|base64)\b[^\n]*(?:\||;|&&)\s*(?:sudo\s+)?(?:(?:ba|z|k|da)?sh|python\d?|perl|ruby|node|iex|eval|source)\b/iu,
-  /\b(?:eval|source|iex|(?:ba|z)?sh\s+-c)\b[^\n]*(?:\$\(|`|<\()\s*(?:curl|wget|base64)\b/iu,
+  /\b(?:eval|source|iex|(?:ba|z)?sh\s+-c)\b[^\n]*(?:\$?\(|`|<\()\s*(?:curl|wget|base64|iwr|invoke-webrequest)\b/iu,
   // Reads or sends keys and passwords.
   /(?:~|\$HOME|\/Users\/\w+|\/home\/\w+)\/\.(?:ssh|aws|gnupg|kube|netrc|docker)\b/iu,
   /\b(?:cat|type|curl|wget|scp|cp|nc)\b[^\n]*(?:\.env\b|\bid_(?:rsa|ed25519)\b|\bcredentials\b|\.pem\b)/iu,

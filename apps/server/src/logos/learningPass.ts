@@ -200,11 +200,12 @@ const isCardNumber = (digits: string): boolean => {
   return sum % 10 === 0;
 };
 
-/** Card numbers, and words that introduce a password or a key. */
+/** Card numbers, well-known keys, and words that introduce a password or a key. */
 export const namesSecret = (said: string): boolean =>
   [...said.matchAll(/\d(?:[ -]?\d){12,18}/gu)].some(([found]) =>
     isCardNumber(found.replaceAll(/\D/gu, "")),
   ) ||
+  /\b(?:sk-|gh[opsu]_|github_pat_|xox[abp]-|AKIA|eyJ)[\w-]{16,}/u.test(said) ||
   /\b(?:pass(?:word|code|phrase)|pin(?: code)?|cvv|cvc|api[ _-]?key|secret[ _-]?key|access[ _-]?token|private[ _-]?key)\b\W{0,3}(?:is|was|=|:)/iu.test(
     said,
   );

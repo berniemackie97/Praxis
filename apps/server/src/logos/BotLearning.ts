@@ -463,6 +463,7 @@ export const make = Effect.gen(function* () {
     now: DateTime.Utc,
   ) {
     const { day } = BotMind.localDay(now);
+    const lookedAt = yield* DateTime.now;
     const jobs = yield* store.chatsToLookAt(profile.id, DateTime.subtractDuration(now, LOOK_BACK));
     if (jobs.length === 0) return;
     const skills = yield* skillsOf(profile.id);
@@ -516,14 +517,15 @@ export const make = Effect.gen(function* () {
     const bot = describeBot(profile, circle);
     const answer = yield* ask(lookPrompt({ bot, talks, skills }), SkillAnswer);
     if (answer === undefined) return;
-    yield* store.looked(profile.id, day);
     const found = foundIn(answer, talks, skills);
-    if (found === undefined) return;
-    const tried = yield* ask(tryPrompt(bot, found), TryAnswer);
-    if (tried === undefined) return;
-    const verdict = yield* ask(judgePrompt(found, tried.result), JudgeAnswer);
-    if (verdict?.passes !== true || (yield* learnerOf(profile.id)) === undefined) return;
-    yield* keepFoundSkill(profile.id, found);
+    if (found !== undefined) {
+      const tried = yield* ask(tryPrompt(bot, found), TryAnswer);
+      if (tried === undefined) return;
+      const verdict = yield* ask(judgePrompt(found, tried.result), JudgeAnswer);
+      if (verdict === undefined || (yield* learnerOf(profile.id)) === undefined) return;
+      if (verdict.passes) yield* keepFoundSkill(profile.id, found);
+    }
+    yield* store.looked(profile.id, day, lookedAt);
   });
 
   /** Retires what is over and deletes what was retired a month ago. */
@@ -542,13 +544,14 @@ export const make = Effect.gen(function* () {
 
   const tendSkills = Effect.fn("BotLearning.tendSkills")(function* (now: DateTime.Utc) {
     for (const profile of yield* agentProfiles.list({ includeArchived: false })) {
-      yield* putAwayUnused(profile.id, now);
-      if (profile.learnsFromChats !== true) continue;
-      yield* lookForSkill(profile, now).pipe(
+      yield* Effect.gen(function* () {
+        yield* putAwayUnused(profile.id, now);
+        if (profile.learnsFromChats === true) yield* lookForSkill(profile, now);
+      }).pipe(
         Effect.catchCauseIf(
           (cause) => !Cause.hasInterruptsOnly(cause),
           (cause) =>
-            Effect.logWarning("A bot could not look for repeated work", {
+            Effect.logWarning("A bot could not tend its skills", {
               profileId: profile.id,
               cause,
             }),
