@@ -38,6 +38,7 @@ import {
   botMindInChat,
   botMindOf,
 } from "@t3tools/client-runtime/state/bot-mind";
+import { botSpendAnswer, botSpendNotice } from "@t3tools/client-runtime/state/bot-spending";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -68,7 +69,7 @@ import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { cn } from "../../lib/cn";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
-import { agentProfileAtoms } from "../../state/agentProfiles";
+import { agentProfileAtoms, agentProfilesUpdateCommand } from "../../state/agentProfiles";
 import { botMindAtoms } from "../../state/botMind";
 import { useBotPreferences } from "../../state/botPreferences";
 import { memoryForgetCommand, memoryRememberCommand } from "../../state/logosMemory";
@@ -230,15 +231,57 @@ export function BotReplies({ messageId }: { readonly messageId: string }) {
 
 export function BotOffer({ messageId }: { readonly messageId: string }) {
   const context = useContext(BotTimelineContext);
-  const offer = context?.mind?.offer;
-  if (!context?.owner || offer?.messageId !== messageId) return null;
-  const { owner } = context;
+  if (!context?.owner || context.mind?.lastReply !== messageId) return null;
+  const { mind, owner } = context;
+  const { environmentId } = context.props.threadRef;
   return (
-    <BotSkillOffer
-      key={offer.skill.id}
-      bot={{ ...owner, environmentId: context.props.threadRef.environmentId }}
-      skill={offer.skill}
-    />
+    <>
+      <SpendNotice owner={owner} environmentId={environmentId} />
+      {mind.offer === null ? null : (
+        <BotSkillOffer key={mind.offer.id} bot={{ ...owner, environmentId }} skill={mind.offer} />
+      )}
+    </>
+  );
+}
+
+function SpendNotice({
+  owner,
+  environmentId,
+}: {
+  readonly owner: Owner;
+  readonly environmentId: EnvironmentId;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const live = useAtomValue(agentProfileAtoms.profiles(environmentId));
+  const allowed = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
+  const update = useAtomCommand(agentProfilesUpdateCommand, { reportFailure: false });
+  const [busy, setBusy] = useState(false);
+  const { profileId } = owner;
+  const dailySpend = agentProfileSummariesOf(live).find(({ id }) => id === profileId)?.dailySpend;
+  const notice = botSpendNotice(owner.name, dailySpend, m);
+  if (notice === null || dailySpend === undefined) return null;
+  const answer = async (given: "more" | "no") => {
+    setBusy(true);
+    const result = await update({
+      environmentId,
+      input: { profileId, dailySpend: botSpendAnswer(dailySpend, given) },
+    });
+    setBusy(false);
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      Dialog.alert(gt`Couldn’t save this bot.`);
+    }
+  };
+  return (
+    <View accessibilityLiveRegion="polite" className="mt-1 flex-row flex-wrap items-center">
+      <Text className="shrink py-1 text-xs text-foreground-muted">{notice.text}</Text>
+      {allowed ? (
+        <>
+          <BotLinkButton label={notice.more} disabled={busy} onPress={() => void answer("more")} />
+          <BotLinkButton label={gt`Not today`} disabled={busy} onPress={() => void answer("no")} />
+        </>
+      ) : null}
+    </View>
   );
 }
 

@@ -58,6 +58,7 @@ import * as BotCheckIns from "../src/orchestration-v2/BotCheckIns.ts";
 import * as BotTeamWork from "../src/orchestration-v2/BotTeamWork.ts";
 import * as BotMind from "../src/logos/BotMind.ts";
 import * as BotMindStore from "../src/logos/BotMindStore.ts";
+import * as BotSpending from "../src/logos/BotSpending.ts";
 import * as LogosMemoryService from "../src/logos/LogosMemoryService.ts";
 import * as MemoryStore from "../src/logos/MemoryStore.ts";
 import * as AgentProfileService from "../src/argos/agentProfiles/AgentProfileService.ts";
@@ -186,7 +187,7 @@ export const layerMcpToolkitSupport = Layer.merge(
     Layer.provide(LogosMemoryService.layer),
     Layer.provide(MemoryStore.layer),
   ),
-).pipe(Layer.provideMerge(layerLaunch));
+).pipe(Layer.provide(BotSpending.layer), Layer.provideMerge(layerLaunch));
 
 const defaultEnvironmentDescriptor: ExecutionEnvironmentDescriptor = {
   environmentId: EnvironmentId.make("env-local"),

@@ -1,0 +1,57 @@
+import type { BotDailySpend } from "@t3tools/contracts";
+import { formatUsd } from "@t3tools/shared/usageFormat";
+import * as DateTime from "effect/DateTime";
+import { type M, msg } from "gt-i18n";
+
+/** A new limit starts the day over, so an old notice goes away with it. */
+export function readBotLimit(text: string): BotDailySpend | null | "invalid" {
+  const typed = text.trim().replace(",", ".");
+  if (typed === "") return null;
+  const limitUsd = Number(typed);
+  return Number.isFinite(limitUsd) && limitUsd > 0 ? { limitUsd } : "invalid";
+}
+
+/** Asks once the limit stopped the bot, until they answer or the day ends. */
+export function botSpendNotice(
+  name: string,
+  dailySpend: BotDailySpend | undefined,
+  resolve: M,
+): { readonly text: string; readonly more: string } | null {
+  const stopped = dailySpend?.stopped;
+  if (dailySpend === undefined || stopped === undefined || stopped.answer !== undefined)
+    return null;
+  // oxlint-disable-next-line effecttsgo/global-date -- The clients call this while they draw.
+  if (DateTime.toEpochMillis(stopped.until) <= Date.now()) return null;
+  const [used, limit] = [formatUsd(stopped.usedUsd), formatUsd(stopped.limitUsd)];
+  return {
+    text: stopped.guessed
+      ? resolve(
+          msg`${{ name }} starts nothing more by itself today. By a rough guess ${{ used }} of ${{ limit }} is used or under way, and the next job would go over.`,
+        )
+      : resolve(
+          msg`${{ name }} starts nothing more by itself today. About ${{ used }} of ${{ limit }} is used or under way, and the next job would go over.`,
+        ),
+    more: resolve(msg`Allow ${{ amount: formatUsd(dailySpend.limitUsd) }} more today`),
+  };
+}
+
+export const botSpendAnswer = (
+  { limitUsd, stopped }: BotDailySpend,
+  answer: "more" | "no",
+): BotDailySpend => ({
+  limitUsd,
+  ...(stopped === undefined
+    ? {}
+    : {
+        stopped: {
+          ...stopped,
+          limitUsd: stopped.limitUsd + (answer === "more" ? limitUsd : 0),
+          answer,
+        },
+      }),
+});
+
+export const botLimitNote = (resolve: M): string =>
+  resolve(
+    msg`Counted at list prices, even if you pay a flat fee. At the limit it starts nothing by itself until tomorrow. You can always chat, and check-ins you said yes to still come.`,
+  );

@@ -21,9 +21,11 @@ import {
   BOT_ROLE_MAX_CHARS,
   botRoleDraftOf,
   botRoleInput,
+  isBotRoleReady,
   sameBotRoleDraft,
   type BotRoleDraft,
 } from "@t3tools/client-runtime/state/bot-conversations";
+import { botLimitNote, readBotLimit } from "@t3tools/client-runtime/state/bot-spending";
 import {
   AGENT_PROFILE_BRIEF_MAX_LENGTH,
   AGENT_PROFILE_DESCRIPTION_MAX_LENGTH,
@@ -333,7 +335,7 @@ export function BotStudioEditor({
           </Button>
           <Button
             disabled={
-              busy || (!lookChanged && !roleChanged) || (roleChanged && draft.name.trim() === "")
+              busy || (!lookChanged && !roleChanged) || (roleChanged && !isBotRoleReady(draft))
             }
             onClick={() => void save()}
           >
@@ -610,6 +612,7 @@ function Role(props: {
   readonly children: ReactNode;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { draft, change } = props;
   // Bots made before `brief` existed have only instructions, so those start open.
   const [more, setMore] = useState(draft.brief === "" && draft.instructions !== "");
@@ -686,6 +689,24 @@ function Role(props: {
               />
             </div>
             {props.children}
+            <div className="grid gap-1.5">
+              <Label htmlFor="bot-limit">
+                <T>Most it may spend a day, in dollars</T>
+              </Label>
+              <Input
+                id="bot-limit"
+                inputMode="decimal"
+                className="max-w-40"
+                value={draft.dailyLimit}
+                placeholder={gt`No limit`}
+                aria-describedby="bot-limit-note"
+                aria-invalid={readBotLimit(draft.dailyLimit) === "invalid"}
+                onChange={(event) => change({ dailyLimit: event.target.value })}
+              />
+              <p id="bot-limit-note" className="text-xs text-muted-foreground">
+                {botLimitNote(m)}
+              </p>
+            </div>
           </div>
         </CollapsiblePanel>
       </Collapsible>

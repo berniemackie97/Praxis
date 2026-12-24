@@ -187,6 +187,25 @@ export type BotAppearance = typeof BotAppearance.Type;
 export const BotLearns = Schema.Literals(["everything", "work"]);
 export type BotLearns = typeof BotLearns.Type;
 
+/** Dollars at list price, whatever the person really pays. */
+export const BotDailySpend = Schema.Struct({
+  limitUsd: Schema.Finite.check(Schema.isGreaterThan(0)),
+  /** The day the limit stopped the bot. Counts until `until`, when the server's day ends. */
+  stopped: Schema.optional(
+    Schema.Struct({
+      until: Schema.DateTimeUtc,
+      usedUsd: Schema.Finite,
+      /** Today's limit, which grows when the person allows more. */
+      limitUsd: Schema.Finite,
+      /** Some of the work has no list price or reported no use. */
+      guessed: Schema.Boolean,
+      /** Absent while the person has not answered. */
+      answer: Schema.optional(Schema.Literals(["more", "no"])),
+    }),
+  ),
+});
+export type BotDailySpend = typeof BotDailySpend.Type;
+
 export const AgentProfile = Schema.Struct({
   /** Built-in names only, so an app that does not know custom looks still draws the bot. */
   appearance: Schema.optional(BotAppearance),
@@ -203,6 +222,8 @@ export const AgentProfile = Schema.Struct({
   learns: Schema.optional(BotLearns),
   /** Absent on bots made before learning existed, which means off. */
   learnsFromChats: Schema.optional(Schema.Boolean),
+  /** Absent means no limit. */
+  dailySpend: Schema.optional(BotDailySpend),
   modelPreference: Schema.optional(ModelSelection),
   spawnPolicy: AgentSpawnPolicy,
   /**
@@ -706,6 +727,7 @@ export const AgentProfileSummary = Schema.Struct({
   /** The bot's tool and skill allow-list; absent means unconstrained. */
   toolAccess: Schema.optional(AgentProfileToolAccess),
   projectIds: Schema.Array(ProjectId).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  dailySpend: AgentProfile.fields.dailySpend,
   orchestration: AgentOrchestrationHint.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_AGENT_ORCHESTRATION_HINT)),
   ),
@@ -744,6 +766,7 @@ export const agentProfileSummaryOf = (
   projectIds: profile.projectIds,
   orchestration: profile.orchestration,
   ...(profile.archivedAt === undefined ? {} : { archivedAt: profile.archivedAt }),
+  ...(profile.dailySpend === undefined ? {} : { dailySpend: profile.dailySpend }),
   createdAt: profile.createdAt,
   updatedAt: profile.updatedAt,
 });
@@ -888,6 +911,8 @@ export const AgentProfilesUpdateInput = Schema.Struct({
   learns: AgentProfile.fields.learns,
   /** Switching it on again does not learn from messages sent while it was off. */
   learnsFromChats: AgentProfile.fields.learnsFromChats,
+  /** `null` clears it. */
+  dailySpend: Schema.optional(Schema.NullOr(BotDailySpend)),
 });
 export type AgentProfilesUpdateInput = typeof AgentProfilesUpdateInput.Type;
 

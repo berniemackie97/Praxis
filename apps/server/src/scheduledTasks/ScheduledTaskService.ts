@@ -58,6 +58,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as BotSpending from "../logos/BotSpending.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Metrics from "../observability/Metrics.ts";
@@ -570,6 +571,7 @@ export const layer = Layer.effect(
     const mac = yield* Mac.Mac;
     const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+    const spending = yield* BotSpending.BotSpending;
     const serviceScope = yield* Effect.scope;
     // Every outcome write names its own run, so a newer run's watch replaces the task's last one.
     // A steering task would otherwise leave one watch per occurrence on a turn that never ends.
@@ -1550,6 +1552,19 @@ export const layer = Layer.effect(
           if (reason !== null) return yield* new WebhookDeliverySkipped({ reason });
         }
 
+        // The person watches what they start, and a check-in they said yes to always comes.
+        const isWatched =
+          trigger === "manual" || active.threadId === null || checkInBot(active.id) !== undefined;
+        const money = isWatched
+          ? Result.succeed(Effect.void)
+          : yield* Effect.result(spending.holdFor(ThreadId.make(active.threadId)));
+        if (Result.isFailure(money)) {
+          const reason = money.failure.message;
+          if (webhook !== undefined) return yield* new WebhookDeliverySkipped({ reason });
+          yield* rescheduleMissedRun(active, startedAt, "no money left today", reason);
+          return { task: active, threadId: null, dispatchFailed: false };
+        }
+
         if (webhook === undefined) yield* markRunning(active.id, startedAtIso);
         else
           yield* sql
@@ -1667,6 +1682,8 @@ export const layer = Layer.effect(
                   })),
                 ),
               );
+
+        yield* money.success;
 
         // A lost reply can hide a committed command. Check on the writer so a reader
         // failure cannot strand an immediate delivery's replay key without a retry window.

@@ -20,10 +20,12 @@ import {
   BOT_ROLE_MAX_CHARS,
   botRoleDraftOf,
   botRoleInput,
+  isBotRoleReady,
   sameBotModel,
   sameBotRoleDraft,
   type BotRoleDraft,
 } from "@t3tools/client-runtime/state/bot-conversations";
+import { botLimitNote } from "@t3tools/client-runtime/state/bot-spending";
 import { botLearningPromise } from "@t3tools/client-runtime/state/bot-mind";
 import {
   BOT_BRIEF_EXAMPLES,
@@ -237,7 +239,7 @@ export function BotStudio(props: {
               <Button
                 tone="primary"
                 fullWidth
-                disabled={busy || (roleChanged && draft.name.trim() === "")}
+                disabled={busy || (roleChanged && !isBotRoleReady(draft))}
                 label={roleChanged ? m(msg("Save changes")) : m(msg("Apply look"))}
                 onPress={() => void save()}
               />
@@ -1151,6 +1153,15 @@ function BotRoleFields(props: {
             mode="edit"
             onPress={props.onPickModel}
           />
+          <Field label={m(msg("Most it may spend a day, in dollars"))}>
+            <BotTextField
+              defaultValue={draft.dailyLimit}
+              maxLength={12}
+              placeholder={m(msg("No limit"))}
+              onChange={(dailyLimit) => change({ dailyLimit })}
+            />
+            <BotNote>{botLimitNote(m)}</BotNote>
+          </Field>
         </>
       ) : null}
     </View>

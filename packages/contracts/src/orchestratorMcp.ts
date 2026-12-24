@@ -463,6 +463,7 @@ const {
   customLook: _customLook,
   learns: _learns,
   learnsFromChats: _learnsFromChats,
+  dailySpend: _dailySpend,
   ...botFields
 } = AgentProfilesUpdateInput.fields;
 

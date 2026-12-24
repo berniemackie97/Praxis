@@ -27,6 +27,7 @@ import {
   TEST_PROVIDER_DRIVER,
   TEST_PROVIDER_INSTANCE_ID,
 } from "../../testkit/PersistenceFixtures.ts";
+import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
 import * as BotMind from "../logos/BotMind.ts";
 import * as BotMindStore from "../logos/BotMindStore.ts";
 import { matchLimits, whomItIsFor } from "../logos/handover.ts";
@@ -203,6 +204,18 @@ const withAsks = <A, E, R>(
   ).pipe(Effect.provide(layerTest));
 
 describe("BotAskService", () => {
+  it.effect("hands nothing on once a bot above has no money left today", () =>
+    withAsks(({ bots, give }) =>
+      Effect.gen(function* () {
+        const profiles = yield* AgentProfileService.AgentProfileService;
+        expect(yield* give("Nova", "Vera", "Write a headline", HEADLINE)).toBe("Write a headline");
+        yield* profiles.update({ profileId: bots.Nova.id, dailySpend: { limitUsd: 0.01 } });
+        expect(yield* give("Vera", "Pixel", "Draw it", HEADLINE)).toContain("Nova has no money");
+        expect(yield* give("Vera", "Vera", "Check it", HEADLINE)).toContain("Nova has no money");
+      }),
+    ),
+  );
+
   it.effect("asks the person once about a private limit, then sends it wherever it matters", () =>
     withAsks(({ give, keep, openQuestion, answer }) =>
       Effect.gen(function* () {

@@ -18,6 +18,7 @@ import { moveBots, removeGroup, saveGroup, teamChildren, teamTree } from "@t3too
 import { msg } from "gt-i18n";
 
 import { rankBots } from "./botCallIns.ts";
+import { readBotLimit } from "./botSpending.ts";
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 import { isScratchProject } from "./projects.ts";
 import { resolveThreadListStatus } from "./threadStatus.ts";
@@ -425,6 +426,8 @@ export interface BotRoleDraft {
   /** Empty for bots made before `brief` existed. */
   readonly brief: string;
   readonly instructions: string;
+  /** In dollars, as typed. Empty means no limit. */
+  readonly dailyLimit: string;
 }
 
 export const BOT_ROLE_MAX_CHARS = ROLE_MAX_CHARS;
@@ -432,7 +435,7 @@ export const BOT_ROLE_MAX_CHARS = ROLE_MAX_CHARS;
 export function botRoleDraftOf(
   profile: Pick<
     AgentProfile,
-    "name" | "description" | "brief" | "instructions" | "modelPreference"
+    "name" | "description" | "brief" | "instructions" | "modelPreference" | "dailySpend"
   >,
 ): BotRoleDraft {
   const { role, about } = botRole(profile.description);
@@ -443,8 +446,12 @@ export function botRoleDraftOf(
     about,
     brief: profile.brief ?? "",
     instructions: profile.instructions,
+    dailyLimit: profile.dailySpend === undefined ? "" : String(profile.dailySpend.limitUsd),
   };
 }
+
+export const isBotRoleReady = ({ name, dailyLimit }: BotRoleDraft): boolean =>
+  name.trim() !== "" && readBotLimit(dailyLimit) !== "invalid";
 
 export function sameBotModel(
   left: ModelSelection | null | undefined,
@@ -460,13 +467,15 @@ export function sameBotRoleDraft(left: BotRoleDraft, right: BotRoleDraft): boole
     left.role === right.role &&
     left.about === right.about &&
     left.brief === right.brief &&
-    left.instructions === right.instructions
+    left.instructions === right.instructions &&
+    left.dailyLimit === right.dailyLimit
   );
 }
 
 /** The part of a profile update that saves a role draft. */
 export function botRoleInput(draft: BotRoleDraft, saved: BotRoleDraft) {
   const description = botDescriptionOf(draft.role, draft.about);
+  const dailySpend = readBotLimit(draft.dailyLimit);
   return {
     ...(sameBotModel(draft.modelPreference, saved.modelPreference)
       ? {}
@@ -477,6 +486,7 @@ export function botRoleInput(draft: BotRoleDraft, saved: BotRoleDraft) {
       : {}),
     ...(draft.brief !== saved.brief ? { brief: draft.brief.trim() || null } : {}),
     ...(draft.instructions !== saved.instructions ? { instructions: draft.instructions } : {}),
+    ...(draft.dailyLimit !== saved.dailyLimit && dailySpend !== "invalid" ? { dailySpend } : {}),
   };
 }
 
