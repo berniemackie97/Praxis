@@ -95,7 +95,6 @@ export const BotLimitKind = Schema.Literals([
 ]);
 export type BotLimitKind = typeof BotLimitKind.Type;
 
-/** In the server's time zone. */
 export const MindDate = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u));
 
 export const MemoryLimit = Schema.Struct({
@@ -105,21 +104,18 @@ export const MemoryLimit = Schema.Struct({
   who: Schema.String.check(Schema.isMaxLength(120)),
   /** What to do or avoid, without the name or the reason. The only part other bots are told. */
   line: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(400))),
-  /** The person agreed that `line` is sent along without asking. */
   approved: Schema.optionalKey(Schema.Boolean),
 });
 export type MemoryLimit = typeof MemoryLimit.Type;
 
 export const MemoryMindTraits = Schema.Struct({
   part: BotMindPart,
-  /** Set when a rule covers more than its owner. */
   audience: Schema.optionalKey(
     Schema.Union([
       Schema.Struct({ kind: Schema.Literal("team") }),
       Schema.Struct({ kind: Schema.Literal("group"), groupId: TrimmedNonEmptyString }),
     ]),
   ),
-  /** Absent when the person taught it. */
   taughtBy: Schema.optionalKey(AgentProfileId),
   /** The bot the person told, when the rule is for another bot. */
   passedOnBy: Schema.optionalKey(AgentProfileId),
@@ -127,7 +123,6 @@ export const MemoryMindTraits = Schema.Struct({
    * The text is something the bot may do without asking first. Only the person's button sets it.
    */
   allows: Schema.optionalKey(Schema.Boolean),
-  /** Set for anything that could hurt someone if forgotten. */
   limit: Schema.optionalKey(MemoryLimit),
   until: Schema.optionalKey(MindDate),
   /** Absent for a chat outside every project. */
@@ -156,7 +151,6 @@ export const MemoryRecord = Schema.Struct({
   author: Schema.optionalKey(MemoryAuthor),
   /** Who or what produced the record, such as `extraction:heuristic-v1` or an actor id. */
   extractor: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
-  /** Set on a memory that belongs to a bot's mind. */
   mind: Schema.optionalKey(MemoryMindTraits),
   evidence: Schema.Array(MemoryEvidence).check(
     Schema.isMinLength(1),
@@ -363,6 +357,7 @@ export interface MemoryCaller {
 /** What a bot may use when it works for another bot: rules, and work in that project. */
 export const isWorkMind = (
   memory: {
+    readonly kind: MemoryKind;
     readonly mind?: MemoryMindTraits | undefined;
     readonly sensitivity?: MemorySensitivity | undefined;
   },
@@ -370,7 +365,9 @@ export const isWorkMind = (
 ): boolean => {
   if (memory.sensitivity === "private") return false;
   const { mind } = memory;
-  if (mind === undefined || mind.part === "how") return true;
+  // Saved before `mind` existed. Anything but a rule may be about the person.
+  if (mind === undefined) return memory.kind === "procedural.rule";
+  if (mind.part === "how") return true;
   return (
     (mind.part === "notes" || mind.part === "open") &&
     mind.projectId !== undefined &&
@@ -393,7 +390,6 @@ function sameMemoryScope(left: MemoryScope, right: MemoryScope): boolean {
   return memoryScopeKey(left) === memoryScopeKey(right);
 }
 
-/** The caller's own scope comes first. */
 export function resolveMemoryScopes(
   caller: MemoryCaller,
 ): readonly [MemoryScope, ...ReadonlyArray<MemoryScope>] {
