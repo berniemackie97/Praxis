@@ -70,8 +70,6 @@ const teachingMessages = (messages: ReadonlyArray<OrchestrationV2ConversationMes
     return author === "owner" || author === "agent";
   }).length;
 
-const isAnswer = ({ id }: OrchestrationV2ConversationMessage) => id.startsWith("async-answer:");
-
 /** An answer on a question card repeats the question, which the person did not write. */
 const answered = (
   said: Pick<HeardMessage, "ref" | "text" | "createdAt">,
@@ -227,7 +225,7 @@ export const make = Effect.gen(function* () {
           ),
       ),
     );
-    const questions = messages.some(isAnswer)
+    const questions = messages.some(BotMind.isAnswer)
       ? (yield* projections.getThreadRecords(thread.id, ["turnItems"], {
           turnItemTypes: ["user_input_request"],
         })).turnItems.flatMap((item) =>
@@ -245,7 +243,7 @@ export const make = Effect.gen(function* () {
         text: message.text,
         createdAt: message.createdAt,
       };
-      if (author === "owner" && isAnswer(message)) return answered(said, questions);
+      if (author === "owner" && BotMind.isAnswer(message)) return answered(said, questions);
       if (author === "owner") return [{ ...said, speaker: "PERSON" }];
       if (author === "self") return [{ ...said, speaker: "BOT" }];
       if (author !== "agent") return [];
@@ -275,12 +273,19 @@ export const make = Effect.gen(function* () {
   const learnFrom = Effect.fn("BotLearning.learnFrom")(function* (job: BotMindStore.LearningJob) {
     const { threadId, learnedTo, contextFrom } = job;
     const profile = yield* learnerOf(job.profileId);
-    const read = yield* projections
-      .getThreadRecords(threadId, ["messages", "runs"], {
-        recentMessageLimit: RECENT_MESSAGES,
-        runStatuses: UNFINISHED,
-      })
-      .pipe(Effect.catchTags({ ProjectionStoreThreadNotFoundError: () => Effect.undefined }));
+    const isNew = (message: { readonly createdAt: DateTime.Utc }) =>
+      DateTime.isGreaterThan(message.createdAt, learnedTo);
+    const readChat = (window: { readonly recentMessageLimit?: number }) =>
+      projections
+        .getThreadRecords(threadId, ["messages", "runs"], { ...window, runStatuses: UNFINISHED })
+        .pipe(Effect.catchTags({ ProjectionStoreThreadNotFoundError: () => Effect.undefined }));
+    const recent = yield* readChat({ recentMessageLimit: RECENT_MESSAGES });
+    const [oldest] = recent?.messages ?? [];
+    // One long run can fill the window and push out what the person said before it.
+    const read =
+      recent?.messages.length === RECENT_MESSAGES && oldest !== undefined && isNew(oldest)
+        ? yield* readChat({})
+        : recent;
     if (profile === undefined || read === undefined || read.thread.deletedAt !== null) {
       return yield* store.drop(threadId);
     }
@@ -290,8 +295,6 @@ export const make = Effect.gen(function* () {
     const settled = read.messages.filter(
       (message) => message.runId === null || !unfinished.has(message.runId),
     );
-    const isNew = (message: { readonly createdAt: DateTime.Utc }) =>
-      DateTime.isGreaterThan(message.createdAt, learnedTo);
     const waiting = settled.filter(isNew);
     const end = waiting.at(-1)?.createdAt ?? learnedTo;
 
@@ -299,7 +302,7 @@ export const make = Effect.gen(function* () {
     const said = yield* listen(profile, thread, settled, circle);
     const unheard = said.filter(isNew);
     const heard = oneCallOf(unheard);
-    if (!heard.some((message) => message.speaker !== "BOT")) {
+    if (!unheard.some((message) => message.speaker !== "BOT")) {
       return yield* store.finish(job, { to: end, messages: teachingMessages(waiting) });
     }
     const isAll = heard.length === unheard.length;
@@ -315,16 +318,18 @@ export const make = Effect.gen(function* () {
       now: DateTime.toEpochMillis(now),
     });
     const spend = { profileId: profile.id, day: today.day };
+    // Waiting for a model or for tomorrow is not a failed try.
+    const untried = { ...job, attempts: 0 };
     if (modelSelection === undefined) {
       yield* store.record({ ...spend, paused: "no-model" });
-      return yield* store.postpone(job, DateTime.addDuration(now, NO_MODEL_RETRY));
+      return yield* store.postpone(untried, DateTime.addDuration(now, NO_MODEL_RETRY));
     }
     // Counted before the call, so a crash cannot leave a call uncounted.
     if (!(yield* store.reserve(profile.id, today.day, BotMind.LEARNING_CALLS_PER_DAY))) {
       yield* store.record({ ...spend, paused: "daily-limit" });
       const local = DateTime.setZone(now, DateTime.zoneMakeLocal());
       const tomorrow = DateTime.startOf(DateTime.add(local, { days: 1 }), "day");
-      return yield* store.postpone(job, DateTime.toUtc(tomorrow));
+      return yield* store.postpone(untried, DateTime.toUtc(tomorrow));
     }
 
     const { own, fromLeads } = yield* botMind.heldBy(circle);

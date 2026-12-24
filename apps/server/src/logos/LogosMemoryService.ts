@@ -110,6 +110,7 @@ const fromStore = <A, R>(
 const readableRecord = (
   record: {
     readonly scope: MemoryScope;
+    readonly kind: MemoryRecord["kind"];
     readonly sensitivity?: MemorySensitivity | undefined;
     readonly mind?: MemoryMindTraits | undefined;
   },
@@ -157,7 +158,7 @@ export class LogosMemoryService extends Context.Service<
     ) => Effect.Effect<MemoryProposalsResult, MemoryError>;
     readonly search: (
       input: MemorySearchInput,
-      caller: MemoryCaller,
+      caller: MemoryWriteContext,
     ) => Effect.Effect<MemorySearchResult, MemoryError>;
     readonly get: (
       memoryId: MemoryId,
@@ -366,6 +367,18 @@ const make = Effect.gen(function* () {
     },
   );
 
+  /** Forget looks here for the chats that were given an entry. */
+  const noteGiven = Effect.fn("LogosMemory.noteGiven")(function* (
+    { threadId, turnId }: Pick<MemoryWriteContext, "threadId" | "turnId">,
+    memoryIds: ReadonlyArray<string>,
+    at: DateTime.Utc,
+  ) {
+    if (threadId === undefined || turnId === undefined) return;
+    yield* store
+      .recordUsage({ memoryIds, threadId, turnId, at })
+      .pipe(Effect.catchTags({ MemoryStoreError: () => Effect.void }));
+  });
+
   const search: LogosMemoryService["Service"]["search"] = Effect.fn("LogosMemory.search")(
     function* (input, caller) {
       if (input.scope !== undefined && !memoryScopeHeld(caller, input.scope)) {
@@ -392,6 +405,11 @@ const make = Effect.gen(function* () {
         if (record?.status !== "active" || !readableRecord(record, caller)) return [];
         return [{ record, score: hit.score, matchedTerms: [...hit.matchedTerms] }];
       });
+      yield* noteGiven(
+        caller,
+        hits.map(({ record }) => record.id),
+        now,
+      );
       return { hits, truncated: ranked.length > input.limit };
     },
   );
@@ -609,16 +627,7 @@ const make = Effect.gen(function* () {
       const now = yield* DateTime.now;
       const ranked = rankMemoryCandidates(query, candidates, DateTime.formatIso(now));
       const pack = packMemoryRecall(ranked.slice(0, input.limit ?? 8));
-      if (pack.memoryIds.length > 0 && input.threadId !== undefined && input.turnId !== undefined) {
-        yield* store
-          .recordUsage({
-            memoryIds: pack.memoryIds,
-            threadId: input.threadId,
-            turnId: input.turnId,
-            at: now,
-          })
-          .pipe(Effect.catchTags({ MemoryStoreError: () => Effect.void }));
-      }
+      yield* noteGiven(input, pack.memoryIds, now);
       return pack;
     },
   );
@@ -645,7 +654,6 @@ const make = Effect.gen(function* () {
           {
             owner: false,
             projectId: input.projectId,
-            profileId: input.profileId,
             threadId: input.threadId,
             turnId: input.turnId,
           },

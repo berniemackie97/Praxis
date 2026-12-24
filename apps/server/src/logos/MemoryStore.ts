@@ -204,7 +204,7 @@ const recordOf = (row: RecordRow, evidence: ReadonlyArray<EvidenceRow>): MemoryR
 const candidateOf = (row: RecordRow): MemoryRetrievalCandidate => ({
   id: row.memory_id,
   text: row.text,
-  kind: row.kind,
+  kind: row.kind as MemoryKind,
   scope: scopeFromColumns(row.scope_kind, row.scope_ref),
   importance: row.importance,
   updatedAt: row.updated_at,
@@ -637,7 +637,9 @@ const make = Effect.gen(function* () {
               )
               UNION SELECT memory_id FROM (
                 SELECT memory_id FROM logos_memory_usage
-                WHERE shown = 1 AND ${input.offset === undefined ? 1 : 0} = 1 ORDER BY used_at DESC LIMIT ${moments}
+                WHERE shown = 1 AND ${input.offset === undefined ? 1 : 0} = 1
+                  AND memory_id IN (SELECT memory_id FROM logos_memory_records WHERE ${ofThese})
+                ORDER BY used_at DESC LIMIT ${moments}
               )
             ))`;
       const rows = yield* sql<{ readonly memory_id: string }>`

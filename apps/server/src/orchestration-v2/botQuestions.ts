@@ -40,7 +40,7 @@ export function questionsOf(ask: BotAsk): ReadonlyArray<OrchestrationV2UserInput
         options: [
           {
             label: "Yes",
-            description: `You can take this back on ${ask.bot.name}'s page.`,
+            description: `You can take this back under “What ${ask.bot.name} knows”.`,
             value: BOT_ASK_YES,
           },
           {

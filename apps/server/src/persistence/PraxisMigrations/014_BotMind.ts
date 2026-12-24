@@ -94,7 +94,6 @@ export default Effect.gen(function* () {
       thread_id TEXT PRIMARY KEY,
       giver_thread_id TEXT NOT NULL,
       givers_json TEXT NOT NULL,
-      does_json TEXT NOT NULL,
       who_json TEXT NOT NULL
     ) WITHOUT ROWID
   `;

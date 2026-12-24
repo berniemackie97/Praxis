@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import { chatOf, withTeam } from "../../testkit/BotTeamFixtures.ts";
@@ -51,7 +52,11 @@ const withLearner = <A, E>(
       readonly after: (wait: Parameters<typeof TestClock.adjust>[0]) => Effect.Effect<void>;
       readonly known: (name: "Rex") => Effect.Effect<ReadonlyArray<string>>;
     },
-  ) => Effect.Effect<A, E, AgentProfileService.AgentProfileService | BotMindStore.BotMindStore>,
+  ) => Effect.Effect<
+    A,
+    E,
+    AgentProfileService.AgentProfileService | BotMindStore.BotMindStore | SqlClient.SqlClient
+  >,
 ) =>
   withTeam((team) =>
     Effect.gen(function* () {
@@ -186,6 +191,24 @@ describe("BotLearning", () => {
     ),
   );
 
+  it.effect("a long run hides nothing the person said around it", () =>
+    withLearner(({ say, settle, after, asked }) =>
+      Effect.gen(function* () {
+        yield* say("Rex", "long", "Always use metric units.");
+        for (let step = 0; step < 400; step++) {
+          yield* say("Rex", "long", `Step ${step}. ${"Working on it. ".repeat(16)}`, reply);
+        }
+        yield* settle("Rex", "long");
+        yield* say("Rex", "after", "Call me Bee.");
+        yield* settle("Rex", "after");
+        yield* after("90 seconds");
+        const read = (yield* asked).map(({ prompt }) => conversationOf(prompt)).join("\n");
+        expect(read).toContain("PERSON: Always use metric units.");
+        expect(read).toContain("PERSON: Call me Bee.");
+      }),
+    ),
+  );
+
   it.effect("does not show the model what was said while learning was off", () =>
     withLearner(({ say, settle, after, asked, bots }) =>
       Effect.gen(function* () {
@@ -242,6 +265,8 @@ describe("BotLearning", () => {
         yield* after("90 seconds");
         expect((yield* asked).length).toBe(calls);
         expect(yield* paused).toBe("daily-limit");
+        const sql = yield* SqlClient.SqlClient;
+        expect(yield* sql`SELECT attempts FROM bot_learning_jobs`).toEqual([{ attempts: 0 }]);
         yield* Ref.set(
           answer,
           service
@@ -359,6 +384,13 @@ describe("BotLearning", () => {
         });
         const [forgetful] = yield* learn("PERSON", "peanuts, badly", { op: "replace", id: "k1" });
         expect(forgetful).toMatchObject({ write: { mind: { limit: { line: "No peanuts." } } } });
+        const [healthRule] = yield* learn("PERSON", "No peanuts for me", {
+          part: "how",
+          critical: true,
+          kinds: ["food"],
+          who: "home",
+        });
+        expect(healthRule).toMatchObject({ write: { private: true } });
         const [passedOn] = yield* learn("PERSON", "Pixel uses big type", {
           part: "how",
           for: "Pixel",
