@@ -127,7 +127,7 @@ const writableRecord = (record: MemoryRecord, caller: MemoryCaller): boolean =>
   caller.owner ||
   (record.sensitivity !== "private" &&
     record.author === "agent" &&
-    record.mind?.part !== "how" &&
+    mindOf(record).part !== "how" &&
     record.mind?.limit === undefined &&
     caller.profileId !== undefined &&
     record.scope.kind === "bot" &&
