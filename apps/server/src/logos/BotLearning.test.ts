@@ -186,6 +186,24 @@ describe("BotLearning", () => {
     ),
   );
 
+  it.effect("a long run hides nothing the person said around it", () =>
+    withLearner(({ say, settle, after, asked }) =>
+      Effect.gen(function* () {
+        yield* say("Rex", "long", "Always use metric units.");
+        for (let step = 0; step < 400; step++) {
+          yield* say("Rex", "long", `Step ${step}. ${"Working on it. ".repeat(16)}`, reply);
+        }
+        yield* settle("Rex", "long");
+        yield* say("Rex", "after", "Call me Bee.");
+        yield* settle("Rex", "after");
+        yield* after("90 seconds");
+        const read = (yield* asked).map(({ prompt }) => conversationOf(prompt)).join("\n");
+        expect(read).toContain("PERSON: Always use metric units.");
+        expect(read).toContain("PERSON: Call me Bee.");
+      }),
+    ),
+  );
+
   it.effect("does not show the model what was said while learning was off", () =>
     withLearner(({ say, settle, after, asked, bots }) =>
       Effect.gen(function* () {
