@@ -127,7 +127,7 @@ const isWords = Schema.is(
 const isEvidence = Schema.is(MemoryEvidence);
 
 const ADDRESS =
-  /(?:\w+:\/\/|www\.)[^\s"'<>()]*[\w/]|[\w.+-]+@[\w.-]*\w|\w[\w-]*(?:\.[\w-]+)+\/[^\s"'<>()]*/giu;
+  /(?:\w+:\/\/|www\.)[^\s"'<>()]*[\w/]|[\w.+-]+@[\w.-]*\w|\w[\w-]*(?:\.[\w-]+)+\/(?:[^\s"'<>()]*[\w/])?/giu;
 const addressesIn = (...words: ReadonlyArray<string>): ReadonlyArray<string> =>
   words.flatMap((some) => some.toLowerCase().match(ADDRESS) ?? []);
 

@@ -412,10 +412,12 @@ describe("BotLearning", () => {
     expect(take({})).toBe("Payments review");
     expect(take({ text: "1. Never pay one without asking the person." })).toBe("Payments review");
     expect(take({ id: "s1" }, [skill])).toBe("payments review");
-    const mailed: BotSkill = { ...skill, text: "1. Mail it to ann@shop.example.com." };
-    expect(take({ id: "s1", text: "1. Mail Ann@shop.example.com the list." }, [mailed])).toBe(
-      "payments review",
-    );
+    const mailed: BotSkill = {
+      ...skill,
+      text: "1. Mail it to ann@shop.example.com or shop.example.com/pay",
+    };
+    const same = "1. Use shop.example.com/pay. 2. Mail Ann@shop.example.com.";
+    expect(take({ id: "s1", text: same }, [mailed])).toBe("payments review");
     const refused: ReadonlyArray<readonly [string, Partial<SkillAnswer>, BotSkill?]> = [
       ["one talk", { from: good.from.slice(0, 1) }],
       ["the bot's own words", { from: [good.from[1]!, { msg: "m2", quote: "the payments" }] }],
