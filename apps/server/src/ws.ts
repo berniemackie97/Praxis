@@ -4710,6 +4710,8 @@ const layerWsRpc = (
           [WS_METHODS.botMindRemember]: (input) => botMind.rememberFromMessage(input),
           [WS_METHODS.botMindRevise]: (input) => botMind.revise(input),
           [WS_METHODS.botMindForget]: (input) => botMind.forget(input).pipe(Effect.as({})),
+          [WS_METHODS.botMindSaveSkill]: (input) => botMind.saveSkill(input).pipe(Effect.as({})),
+          [WS_METHODS.botMindUndoSkill]: (input) => botMind.undoSkill(input).pipe(Effect.as({})),
           [WS_METHODS.botMindForgetAll]: (input) =>
             botMind
               .forgetAll(input)

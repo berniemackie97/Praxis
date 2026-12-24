@@ -85,6 +85,7 @@ const MIND_KINDS = {
   open: "semantic.fact",
   notes: "episodic.summary",
   moment: MemoryStore.MOMENT_KIND,
+  skill: MemoryStore.SKILL_KIND,
 } as const satisfies Record<MemoryMindTraits["part"], MemoryRecord["kind"]>;
 
 const sensitivityOf = (write: Pick<MindWrite, "private">): MemorySensitivity =>
@@ -127,7 +128,7 @@ const writableRecord = (record: MemoryRecord, caller: MemoryCaller): boolean =>
   caller.owner ||
   (record.sensitivity !== "private" &&
     record.author === "agent" &&
-    mindOf(record).part !== "how" &&
+    !["how", "skill"].includes(mindOf(record).part) &&
     record.mind?.limit === undefined &&
     caller.profileId !== undefined &&
     record.scope.kind === "bot" &&
@@ -185,7 +186,7 @@ export class LogosMemoryService extends Context.Service<
     readonly recall: (input: MemoryRecallInput) => Effect.Effect<MemoryRecallPack>;
     /**
      * Oldest first. `moments` keeps only that many of the latest moments. `over` lists retired
-     * entries instead.
+     * entries instead. Skills are left out, or are all there is with `skills`.
      */
     readonly minds: (
       profileIds: ReadonlyArray<AgentProfileId>,
@@ -193,6 +194,7 @@ export class LogosMemoryService extends Context.Service<
         readonly moments?: number | undefined;
         readonly offset?: number | undefined;
         readonly over?: boolean;
+        readonly skills?: boolean;
       },
     ) => Effect.Effect<ReadonlyArray<MemoryRecord>, MemoryError>;
     /** Saves without a review. The caller has checked who said it. */
@@ -473,6 +475,7 @@ const make = Effect.gen(function* () {
         status: options?.over ? "superseded" : "active",
         moments: options?.moments,
         offset: options?.offset,
+        skills: options?.skills === true,
       }),
     );
 

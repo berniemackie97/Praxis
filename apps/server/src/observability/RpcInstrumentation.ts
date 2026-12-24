@@ -318,6 +318,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.botMindRevise]: "agentProfiles",
   [WS_METHODS.botMindForget]: "agentProfiles",
   [WS_METHODS.botMindForgetAll]: "agentProfiles",
+  [WS_METHODS.botMindSaveSkill]: "agentProfiles",
+  [WS_METHODS.botMindUndoSkill]: "agentProfiles",
   [WS_METHODS.memoryProposals]: "memory",
   [WS_METHODS.memoryReview]: "memory",
   [WS_METHODS.memorySearch]: "memory",

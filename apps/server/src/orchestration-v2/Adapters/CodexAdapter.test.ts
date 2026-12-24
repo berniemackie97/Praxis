@@ -1919,6 +1919,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           "remember_rule",
           "ask_setting",
           "offer_check_in",
+          "use_skill",
         ],
       });
       assert.deepEqual(config["mcp_servers.t3-code-direct"], {
@@ -1934,6 +1935,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           "remember_rule",
           "ask_setting",
           "offer_check_in",
+          "use_skill",
         ],
         omit_tools_from: ["code_mode", "deferred"],
       });

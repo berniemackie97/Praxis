@@ -28,6 +28,7 @@ import {
   type BotMindRememberInput,
   type BotMindReviseInput,
   type BotMindSnapshot,
+  type BotSkill,
   type EnvironmentId,
   type MemoryId,
   type MessageId,
@@ -55,6 +56,7 @@ import { Switch } from "../settings/controls.tsx";
 import { BotCheckInList, useBotCheckIns } from "./BotCheckIns.tsx";
 import { BotLinkButton } from "./BotLinkButton.tsx";
 import { BotNote, BotPage, BotTextField, focusInput } from "./BotPage.tsx";
+import { BotSkillForm, BotSkillList } from "./BotSkills.tsx";
 import { MoreRow } from "./MoreRow.tsx";
 
 export interface MindBot {
@@ -281,6 +283,12 @@ export function BotMindCue(props: { readonly onPress: () => void }) {
   );
 }
 
+/** Names the skills a reply followed. */
+export function BotSkillCue(props: { readonly names: string; readonly onPress: () => void }) {
+  const m = useMessages();
+  return <BotLinkButton label={m(msg`Used: ${{ names: props.names }}`)} onPress={props.onPress} />;
+}
+
 export function RememberThis(
   props: MindBot & {
     readonly threadId: ThreadId;
@@ -422,6 +430,16 @@ export function BotMindView(props: {
   const mind = botMindOf(result);
   const { forgetAll } = useMindCommands(bot);
   const checkIns = useBotCheckIns(bot);
+  const [skill, setSkill] = useState<BotSkill | "new" | null>(null);
+  if (skill !== null) {
+    return (
+      <BotSkillForm
+        bot={bot}
+        skill={skill === "new" ? null : skill}
+        onClose={() => setSkill(null)}
+      />
+    );
+  }
   if (mind !== null && !everything && used !== undefined) {
     const shown = mind.entries.filter(({ id }) => used.includes(id));
     return (
@@ -456,7 +474,8 @@ export function BotMindView(props: {
     );
   }
   const sections = mind === null ? [] : botMindSections(mind, m);
-  const nothing = sections.length === 0 && checkIns.length === 0;
+  const nothing =
+    sections.length === 0 && checkIns.length === 0 && (mind?.skills ?? []).length === 0;
   return (
     <BotPage footer={<Button fullWidth label={m(msg("Done"))} onPress={props.onDone} />}>
       {props.back ?? (
@@ -524,6 +543,9 @@ export function BotMindView(props: {
           onPress={() => setPage(page + 1)}
         />
       ) : null}
+      {mind?.skills === undefined ? null : (
+        <BotSkillList key="skills" skills={mind.skills} onOpen={setSkill} />
+      )}
       {mind === null || nothing ? null : (
         <View key="forget" layout={{ gap: 8 }}>
           <BotNote>{botMindForgetNote(provider, m)}</BotNote>

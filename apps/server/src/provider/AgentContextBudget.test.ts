@@ -353,6 +353,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           ["remember_rule", { "anthropic/alwaysLoad": true }],
           ["ask_setting", { "anthropic/alwaysLoad": true }],
           ["offer_check_in", { "anthropic/alwaysLoad": true }],
+          ["use_skill", { "anthropic/alwaysLoad": true }],
           ["send_to_user", { "anthropic/alwaysLoad": true }],
         ]);
       }),

@@ -7,6 +7,7 @@ import {
   type BotMindEntry,
   BotMindError,
   type BotMindSnapshot,
+  type BotSkill,
   checkInBot,
   type EnvironmentId,
   messageAuthor,
@@ -71,6 +72,14 @@ export function createBotMindAtoms<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
       label: "environment-data:bot-mind:forget-all",
       tag: WS_METHODS.botMindForgetAll,
     }),
+    saveSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bot-mind:save-skill",
+      tag: WS_METHODS.botMindSaveSkill,
+    }),
+    undoSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bot-mind:undo-skill",
+      tag: WS_METHODS.botMindUndoSkill,
+    }),
   };
 }
 
@@ -96,6 +105,10 @@ export interface BotMindInChat {
   readonly used: ReadonlyMap<string, ReadonlyArray<BotMindEntry>>;
   /** Only the person's own messages: the server rejects others. */
   readonly teachable: ReadonlySet<string>;
+  /** Waits for a yes under the last reply. */
+  readonly offer: { readonly messageId: string; readonly skill: BotSkill } | null;
+  /** Names of the skills a reply followed. */
+  readonly skills: ReadonlyMap<string, string>;
 }
 
 export function botMindInChat(
@@ -122,6 +135,18 @@ export function botMindInChat(
       if (reply !== undefined) gather(used, reply, entry);
     }
   }
+  const skills = new Map<string, string>();
+  for (const { name, usedIn } of mind?.skills ?? []) {
+    for (const use of usedIn) {
+      const reply = use.threadId === threadId ? lastReply.get(use.runId) : undefined;
+      if (reply !== undefined)
+        skills.set(reply, [skills.get(reply), name].filter(Boolean).join(", "));
+    }
+  }
+  const last = messages
+    .filter(({ role, text }) => role === "assistant" && text.trim() !== "")
+    .at(-1);
+  const skill = mind?.skills?.find(({ state }) => state === "proposed");
   return {
     rules,
     learned,
@@ -131,6 +156,8 @@ export function botMindInChat(
         messageAuthor(message) === "owner" && message.text.trim() !== "" ? [message.id] : [],
       ),
     ),
+    offer: last === undefined || skill === undefined ? null : { messageId: last.id, skill },
+    skills,
   };
 }
 
@@ -346,6 +373,12 @@ export function botMindFailure(
     case "full":
       return resolve(
         msg`One bot can follow ${{ count: BOT_RULES_MAX }} of these. Remove one first.`,
+      );
+    case "name-taken":
+      return resolve(msg`There is already a skill with this name.`);
+    case "unsafe":
+      return resolve(
+        msg`This was not saved: a step tells the bot to work around you, or could harm this computer.`,
       );
     case "not-below-you":
     case "store-error":

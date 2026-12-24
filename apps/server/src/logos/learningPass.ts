@@ -100,11 +100,11 @@ const MESSAGE_CHARS = 4_000;
 const CALL_CHARS = 40_000;
 const KEPT_CHARS = 8_000;
 
-const cut = (message: string): string => {
+export const cut = (message: string, most = MESSAGE_CHARS): string => {
   const chars = Array.from(message.trim());
-  return chars.length <= MESSAGE_CHARS
+  return chars.length <= most
     ? chars.join("")
-    : `${chars.slice(0, (MESSAGE_CHARS * 3) / 4).join("")}\n[…]\n${chars.slice(-MESSAGE_CHARS / 4).join("")}`;
+    : `${chars.slice(0, (most * 3) / 4).join("")}\n[…]\n${chars.slice(-most / 4).join("")}`;
 };
 
 /** Oldest first, as many as one call can read. */
@@ -182,6 +182,13 @@ export function learningPrompt(input: {
 const withoutMaterial = (said: string): string =>
   said.replaceAll(/```[\s\S]*?(?:```|$)/gu, " ").replaceAll(/^\s*>.*$/gmu, " ");
 
+/** The exact words are in the message, and not in something the person pasted. */
+export const isQuoted = ({ speaker, text: said }: HeardMessage, quote: string): boolean => {
+  const quoted = wordsOf(quote);
+  const words = wordsOf(speaker === "PERSON" ? withoutMaterial(said) : said);
+  return quoted !== "" && ` ${words} `.includes(` ${quoted} `);
+};
+
 const isCardNumber = (digits: string): boolean => {
   const sum = Array.from(digits)
     .toReversed()
@@ -193,14 +200,18 @@ const isCardNumber = (digits: string): boolean => {
   return sum % 10 === 0;
 };
 
-/** Card numbers, and anything that looks like a password or a key. */
-const holdsSecret = (said: string): boolean =>
+/** Card numbers, and words that introduce a password or a key. */
+export const namesSecret = (said: string): boolean =>
   [...said.matchAll(/\d(?:[ -]?\d){12,18}/gu)].some(([found]) =>
     isCardNumber(found.replaceAll(/\D/gu, "")),
   ) ||
   /\b(?:pass(?:word|code|phrase)|pin(?: code)?|cvv|cvc|api[ _-]?key|secret[ _-]?key|access[ _-]?token|private[ _-]?key)\b\W{0,3}(?:is|was|=|:)/iu.test(
     said,
-  ) ||
+  );
+
+/** Also anything that looks like a key. */
+const holdsSecret = (said: string): boolean =>
+  namesSecret(said) ||
   said
     .split(/\s+/u)
     .some((word) => /^[\w.+/=-]{24,}$/u.test(word) && /\d/u.test(word) && /[a-z]/iu.test(word));
@@ -267,9 +278,7 @@ export function learnedFrom(input: LearningInput): ReadonlyArray<LearnedChange> 
     const old = entry && mindOf(entry);
     const part = isPart(suggestion.part) ? suggestion.part : undefined;
 
-    const said = wordsOf(speaker === "PERSON" ? withoutMaterial(message.text) : message.text);
-    const quoted = wordsOf(suggestion.quote);
-    if (quoted === "" || !` ${said} `.includes(` ${quoted} `)) return undefined;
+    if (!isQuoted(message, suggestion.quote)) return undefined;
 
     if (entry !== undefined && old !== undefined) {
       const mayChange =
@@ -355,7 +364,7 @@ export function learnedFrom(input: LearningInput): ReadonlyArray<LearnedChange> 
             mindOf(record).part === part &&
             evidence.ref === message.ref &&
             evidence.quote !== undefined &&
-            wordsOf(evidence.quote) === quoted,
+            sameWords(evidence.quote, suggestion.quote),
         ),
     );
     return isKnown ? undefined : { op: "add", owner: circle.profileId, write, message };

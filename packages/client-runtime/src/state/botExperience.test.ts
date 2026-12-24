@@ -19,6 +19,7 @@ import {
 import { botAttention, clearBotAttention, nextBotAttention } from "./botAttention.ts";
 import { botFixPhase, finishBotFix, shelveBotFix, stageBotFix } from "./botFixDraft.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
+import { botSkillDraft, botSkillFile, withSkillText } from "./botSkills.ts";
 
 const fox: BotAppearance = {
   character: "Fox",
@@ -215,5 +216,22 @@ describe("botAttention", () => {
     expect(next).toBe(items[1]);
     expect(nextBotAttention(items, next.key)).toBe(items[0]);
     expect(nextBotAttention([], null)).toBeNull();
+  });
+});
+
+describe("botSkills", () => {
+  it("reads a pasted SKILL.md, and its own copy of one, and leaves other steps as typed", () => {
+    const empty = botSkillDraft(null);
+    const file =
+      "---\nname: payments-review\ndescription: >\n  When I ask to go\n  through the payments\nlicense: MIT\n---\n\n1. Late ones first.\n";
+    const read = withSkillText(empty, file);
+    expect(read).toEqual({
+      name: "payments review",
+      description: "When I ask to go through the payments",
+      text: "1. Late ones first.",
+      locked: true,
+    });
+    expect(withSkillText(empty, botSkillFile(read))).toEqual(read);
+    expect(withSkillText(read, "---\nnot a file")).toEqual({ ...read, text: "---\nnot a file" });
   });
 });

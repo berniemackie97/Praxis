@@ -73,6 +73,8 @@ interface DayRow {
   readonly paused: string | null;
 }
 
+const LOOK_AT_CHATS = 20;
+
 const isPause = Schema.is(BotLearningPause);
 const iso = DateTime.formatIso;
 
@@ -143,6 +145,18 @@ export class BotMindStore extends Context.Service<
       readonly learnedAt?: DateTime.Utc;
       readonly paused: BotLearningPause | null;
     }) => Effect.Effect<void, BotMindStoreError>;
+    /** Its chats since `since`, latest first, when it learned something since it last looked. */
+    readonly chatsToLookAt: (
+      profileId: AgentProfileId,
+      since: DateTime.Utc,
+    ) => Effect.Effect<
+      ReadonlyArray<Pick<LearningJob, "threadId" | "learnedTo" | "contextFrom">>,
+      BotMindStoreError
+    >;
+    readonly looked: (
+      profileId: AgentProfileId,
+      day: string,
+    ) => Effect.Effect<void, BotMindStoreError>;
     /** Includes the last time it learned on any day. */
     readonly day: (
       profileId: AgentProfileId,
@@ -332,6 +346,33 @@ const make = Effect.gen(function* () {
         learnedAt: row?.learned_at == null ? undefined : DateTime.makeUnsafe(row.learned_at),
         paused: isPause(row?.paused) ? row.paused : undefined,
       };
+    }),
+
+    chatsToLookAt: Effect.fn("BotMindStore.chatsToLookAt")(function* (profileId, since) {
+      const rows = yield* sql<Pick<JobRow, "thread_id" | "learned_to" | "context_from">>`
+        SELECT thread_id, learned_to, context_from FROM bot_learning_jobs
+        WHERE profile_id = ${profileId} AND learned_to > ${iso(since)} AND EXISTS (
+          SELECT 1 FROM bot_learning_days AS learned
+          WHERE learned.profile_id = ${profileId} AND learned.learned_at IS NOT NULL
+            AND learned.day >= COALESCE((
+              SELECT MAX(day) FROM bot_learning_days
+              WHERE profile_id = ${profileId} AND looked = 1
+            ), '')
+        )
+        ORDER BY learned_to DESC LIMIT ${LOOK_AT_CHATS}
+      `.pipe(at("chats-to-look-at"));
+      return rows.map((row) => ({
+        threadId: ThreadId.make(row.thread_id),
+        learnedTo: DateTime.makeUnsafe(row.learned_to),
+        contextFrom: DateTime.makeUnsafe(row.context_from),
+      }));
+    }),
+
+    looked: Effect.fn("BotMindStore.looked")(function* (profileId, day) {
+      yield* sql`
+        INSERT INTO bot_learning_days (profile_id, day, looked) VALUES (${profileId}, ${day}, 1)
+        ON CONFLICT DO UPDATE SET looked = 1
+      `.pipe(at("looked"));
     }),
 
     limitsMatched: Effect.fn("BotMindStore.limitsMatched")(function* (threadId, giverThreadId) {

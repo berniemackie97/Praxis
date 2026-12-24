@@ -213,6 +213,7 @@ const candidateOf = (row: RecordRow): MemoryRetrievalCandidate => ({
 });
 
 export const MOMENT_KIND = "episodic.example" satisfies MemoryKind;
+export const SKILL_KIND = "procedural.skill_ref" satisfies MemoryKind;
 /** A pasted page would otherwise search for every word in it. */
 const SEARCH_TERMS_MAX = 64;
 /** The best matches come first, so the rest cannot win. */
@@ -297,6 +298,8 @@ export class MemoryStore extends Context.Service<
       readonly profileIds: ReadonlyArray<AgentProfileId>;
       readonly moments?: number | undefined;
       readonly offset?: number | undefined;
+      /** Only the bot's skills. Otherwise they are left out. */
+      readonly skills: boolean;
       readonly status: Exclude<MemoryStatus, "revoked">;
     }) => Effect.Effect<ReadonlyArray<MemoryRecord>, MemoryStoreError>;
     /** Appends the next revision; None when the record is gone, retired, or already moved on. */
@@ -392,6 +395,8 @@ const indexTerms = Effect.fnUntraced(function* (
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  // Agents may propose the same kind for a project, without the text of a bot's skill.
+  const isSkill = sql`(kind = ${SKILL_KIND} AND json_type(mind_json, '$.skill') IS NOT NULL)`;
 
   const readRecords = Effect.fnUntraced(function* (ids: ReadonlyArray<string>) {
     const records = new Map<string, MemoryRecord>();
@@ -615,7 +620,7 @@ const make = Effect.gen(function* () {
           WHERE ${wanted} GROUP BY memory_id
         ) AS hits
         CROSS JOIN logos_memory_records AS r ON r.memory_id = hits.memory_id
-        WHERE r.status = 'active' AND ${inScopes(sql, scopes)}
+        WHERE r.status = 'active' AND ${inScopes(sql, scopes)} AND NOT ${isSkill}
         ORDER BY hits.overlap DESC, r.updated_at DESC, r.memory_id
         LIMIT ${SEARCH_CANDIDATES_MAX}
       `.pipe(at("search"));
@@ -644,7 +649,7 @@ const make = Effect.gen(function* () {
             ))`;
       const rows = yield* sql<{ readonly memory_id: string }>`
         SELECT memory_id FROM logos_memory_records
-        WHERE ${ofThese} AND ${wanted}
+        WHERE ${ofThese} AND ${wanted} AND ${isSkill} = ${input.skills ? 1 : 0}
         ORDER BY created_at, memory_id
       `.pipe(at("search"));
       const records = yield* readRecords(rows.map((row) => row.memory_id)).pipe(at("search"));

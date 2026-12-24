@@ -623,6 +623,7 @@ const praxisMigrationEntries = [
   [13, "LogosMemoryAuthor", () => import("./PraxisMigrations/013_LogosMemoryAuthor.ts")],
   [14, "BotMind", () => import("./PraxisMigrations/014_BotMind.ts")],
   [15, "BotTaskReviews", () => import("./PraxisMigrations/015_BotTaskReviews.ts")],
+  [16, "BotSkills", () => import("./PraxisMigrations/016_BotSkills.ts")],
 ] as const;
 
 export const praxisMigrationManifest = praxisMigrationEntries.map(

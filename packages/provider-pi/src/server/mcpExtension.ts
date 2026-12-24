@@ -665,6 +665,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     "remember_rule",
     "ask_setting",
     "offer_check_in",
+    "use_skill",
   ]);
   const ALIAS_PREFIX = "mcp__t3_code__";
   let deferOptionalTools = supportsExposure;

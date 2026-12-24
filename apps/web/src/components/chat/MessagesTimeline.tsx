@@ -1,4 +1,4 @@
-import { BotReplies, BotAuthor, BotReviewOffer } from "../../agentProfiles/BotReplies";
+import { BotReplies, BotAuthor, BotOffer, BotReviewOffer } from "../../agentProfiles/BotReplies";
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
@@ -2241,6 +2241,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
         <>
           <BotAuthor messageId={row.message.id} working={Boolean(row.message.streaming)} />
           <AssistantTimelineRow row={row} />
+          <BotOffer messageId={row.message.id} />
         </>
       ) : null}
       {row.kind === "assistant-meta" ? <AssistantMetaTimelineRow row={row} /> : null}

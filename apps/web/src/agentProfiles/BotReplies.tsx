@@ -38,7 +38,8 @@ import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { BotCharacter } from "./BotCharacter";
 import { RememberRule } from "./BotRememberRule";
-import { BotMindCue, BotMindDialog, BotMindNotes, RememberThis } from "./BotMind";
+import { BotMindCue, BotMindDialog, BotMindNotes, BotSkillCue, RememberThis } from "./BotMind";
+import { BotSkillOffer } from "./BotSkills";
 import { BotReviewDialog } from "./BotReviewDialog";
 import { useBotPickerStore } from "./botPickerStore";
 import { BotStudio } from "./BotStudio";
@@ -127,6 +128,7 @@ export function BotAuthor({
   const { owner, props } = context;
   const profile = props.profiles.find((p) => p.id === owner.profileId);
   const used = context.mind?.used.get(messageId);
+  const skills = context.mind?.skills.get(messageId);
   return (
     <div className="mb-1 flex min-w-0 items-center gap-2">
       <BotCharacter
@@ -151,6 +153,7 @@ export function BotAuthor({
           openMind={context.openMind}
         />
       )}
+      {skills === undefined ? null : <BotSkillCue names={skills} openMind={context.openMind} />}
     </div>
   );
 }
@@ -174,6 +177,19 @@ export function BotReplies({ messageId }: { readonly messageId: string }) {
       )}
       {group === undefined ? null : <Answers key={messageId} {...props} reviews={group} />}
     </>
+  );
+}
+
+export function BotOffer({ messageId }: { readonly messageId: string }) {
+  const context = use(ReplyContext);
+  const offer = context?.mind?.offer;
+  if (!context?.owner || offer?.messageId !== messageId) return null;
+  return (
+    <BotSkillOffer
+      key={offer.skill.id}
+      bot={{ ...context.owner, environmentId: context.props.environmentId }}
+      skill={offer.skill}
+    />
   );
 }
 

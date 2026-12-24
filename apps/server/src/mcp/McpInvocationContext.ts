@@ -261,7 +261,8 @@ export const hiddenFromNonBots = (): boolean => {
 
 /**
  * An allow-list never hides these. The proxies filter their targets themselves, `remember_rule`
- * only saves the person's own words for this bot, and the other two only ask the person.
+ * only saves the person's own words for this bot, `use_skill` only reads what the person kept, and
+ * the other two only ask the person.
  */
 const PROFILE_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   "tool_search",
@@ -269,6 +270,7 @@ const PROFILE_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   "remember_rule",
   "ask_setting",
   "offer_check_in",
+  "use_skill",
 ]);
 
 /** Whether the allow-list permits a tool; the exempt tools always pass. */

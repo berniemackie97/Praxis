@@ -41,7 +41,18 @@ import {
 } from "./learningPass.ts";
 import * as BotMind from "./BotMind.ts";
 import * as BotMindStore from "./BotMindStore.ts";
+import { keepFoundSkill, putAwayUnused, skillsOf } from "./botSkills.ts";
 import * as LogosMemoryService from "./LogosMemoryService.ts";
+import {
+  foundIn,
+  JudgeAnswer,
+  judgePrompt,
+  lookPrompt,
+  SkillAnswer,
+  talksOf,
+  TryAnswer,
+  tryPrompt,
+} from "./skillPass.ts";
 
 /**
  * Learns from a bot's chats in the background. It reads a chat once it has been quiet, with the
@@ -59,10 +70,11 @@ const MESSAGES_BEFORE = 4;
 const RETRY_AFTER = [2, 10, 60, 240].map(Duration.minutes);
 const NO_MODEL_RETRY = Duration.minutes(30);
 const RETIRED_KEPT = Duration.days(30);
+const LOOK_BACK = Duration.days(30);
+
+const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 const UNFINISHED = ["preparing", "queued", "starting", "running", "waiting"] as const;
-
-const encodeAnswer = Schema.encodeSync(Schema.fromJsonString(LearningAnswer));
 
 const teachingMessages = (messages: ReadonlyArray<OrchestrationV2ConversationMessage>): number =>
   messages.filter((message) => {
@@ -270,6 +282,35 @@ export const make = Effect.gen(function* () {
     return found?.archivedAt == null && found?.learnsFromChats === true ? found : undefined;
   });
 
+  const modelFor = Effect.fn("BotLearning.modelFor")(function* (
+    { modelSelection }: Pick<OrchestrationV2AppThread, "modelSelection">,
+    now: DateTime.Utc,
+  ) {
+    const instance = yield* providers.getInstance(modelSelection.instanceId);
+    return learningModel({
+      provider: instance === undefined ? undefined : yield* instance.snapshot.getSnapshot,
+      thread: modelSelection,
+      smallJobs: (yield* settings.getSettings).textGenerationModelSelection,
+      now: DateTime.toEpochMillis(now),
+    });
+  });
+
+  const generate = Effect.fn("BotLearning.generate")(function* <A, E>(input: {
+    readonly prompt: string;
+    readonly outputSchema: Schema.Codec<A, E>;
+    readonly modelSelection: ModelSelection;
+    readonly projectId: OrchestrationV2AppThread["projectId"];
+  }) {
+    yield* fileSystem.makeDirectory(cwd, { recursive: true });
+    const answer = yield* textGeneration.generateObject({
+      ...input,
+      cwd,
+      responseTimeout: RESPONSE_TIMEOUT,
+      sameProviderOnly: true,
+    });
+    return { answer, tokens: Math.ceil((input.prompt.length + asJson(answer).length) / 4) };
+  });
+
   const learnFrom = Effect.fn("BotLearning.learnFrom")(function* (job: BotMindStore.LearningJob) {
     const { threadId, learnedTo, contextFrom } = job;
     const profile = yield* learnerOf(job.profileId);
@@ -310,13 +351,7 @@ export const make = Effect.gen(function* () {
 
     const now = yield* DateTime.now;
     const today = BotMind.localDay(now);
-    const instance = yield* providers.getInstance(thread.modelSelection.instanceId);
-    const modelSelection = learningModel({
-      provider: instance === undefined ? undefined : yield* instance.snapshot.getSnapshot,
-      thread: thread.modelSelection,
-      smallJobs: (yield* settings.getSettings).textGenerationModelSelection,
-      now: DateTime.toEpochMillis(now),
-    });
+    const modelSelection = yield* modelFor(thread, now);
     const spend = { profileId: profile.id, day: today.day };
     // Waiting for a model or for tomorrow is not a failed try.
     const untried = { ...job, attempts: 0 };
@@ -346,15 +381,11 @@ export const make = Effect.gen(function* () {
         .slice(-MESSAGES_BEFORE),
       heard,
     });
-    yield* fileSystem.makeDirectory(cwd, { recursive: true });
-    const answer = yield* textGeneration.generateObject({
-      cwd,
+    const { answer, tokens } = yield* generate({
       prompt,
       outputSchema: LearningAnswer,
       modelSelection,
       projectId: thread.projectId,
-      responseTimeout: RESPONSE_TIMEOUT,
-      sameProviderOnly: true,
     });
     // Learning may have been switched off during the call.
     const learner = yield* learnerOf(profile.id);
@@ -374,7 +405,7 @@ export const make = Effect.gen(function* () {
     );
     yield* store.record({
       ...spend,
-      tokens: Math.ceil((prompt.length + encodeAnswer(answer).length) / 4),
+      tokens,
       learnedAt: yield* DateTime.now,
       paused: null,
     });
@@ -426,12 +457,78 @@ export const make = Effect.gen(function* () {
     }
   });
 
-  let tidiedOn = "";
-  /** Once a day: retires what is over and deletes what was retired a month ago. */
+  /** Looks through the bot's recent chats for work that came up again, and writes down how it goes. */
+  const lookForSkill = Effect.fn("BotLearning.lookForSkill")(function* (
+    profile: AgentProfile,
+    now: DateTime.Utc,
+  ) {
+    const { day } = BotMind.localDay(now);
+    const jobs = yield* store.chatsToLookAt(profile.id, DateTime.subtractDuration(now, LOOK_BACK));
+    if (jobs.length === 0) return;
+    const skills = yield* skillsOf(profile.id);
+    const circle = yield* botMind.circle(profile.id);
+    const read = yield* Effect.forEach(jobs, ({ threadId, contextFrom, learnedTo }) =>
+      Effect.gen(function* () {
+        const { thread, messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
+          recentMessageLimit: RECENT_MESSAGES,
+        });
+        const allowed = messages.filter(
+          ({ createdAt }) =>
+            DateTime.isGreaterThan(createdAt, contextFrom) &&
+            !DateTime.isGreaterThan(createdAt, learnedTo),
+        );
+        const chat = yield* listen(profile, thread, allowed, circle);
+        return thread.deletedAt === null && chat.some(({ speaker }) => speaker !== "BOT")
+          ? [{ thread, chat }]
+          : [];
+      }).pipe(Effect.catchTags({ ProjectionStoreThreadNotFoundError: () => Effect.succeed([]) })),
+    ).pipe(Effect.map((found) => found.flat()));
+    const [latest] = read;
+    if (latest === undefined) return;
+    const { thread } = latest;
+    // Another provider's chats stay with that provider.
+    const talks = talksOf(
+      read
+        .filter((one) => one.thread.modelSelection.instanceId === thread.modelSelection.instanceId)
+        .map(({ chat }) => chat),
+    );
+    if (talks.length < 2 && !skills.some(({ state }) => state === "on")) return;
+    const modelSelection = yield* modelFor(thread, now);
+    if (modelSelection === undefined) return;
+
+    const ask = Effect.fnUntraced(function* <A, E>(
+      prompt: string,
+      outputSchema: Schema.Codec<A, E>,
+    ) {
+      if (!(yield* store.reserve(profile.id, day, BotMind.LEARNING_CALLS_PER_DAY))) {
+        return undefined;
+      }
+      const { projectId } = thread;
+      const { answer, tokens } = yield* generate({
+        prompt,
+        outputSchema,
+        modelSelection,
+        projectId,
+      });
+      yield* store.record({ profileId: profile.id, day, tokens, paused: null });
+      return answer;
+    });
+    const bot = describeBot(profile, circle);
+    const answer = yield* ask(lookPrompt({ bot, talks, skills }), SkillAnswer);
+    if (answer === undefined) return;
+    yield* store.looked(profile.id, day);
+    const found = foundIn(answer, talks, skills);
+    if (found === undefined) return;
+    const tried = yield* ask(tryPrompt(bot, found), TryAnswer);
+    if (tried === undefined) return;
+    const verdict = yield* ask(judgePrompt(found, tried.result), JudgeAnswer);
+    if (verdict?.passes !== true || (yield* learnerOf(profile.id)) === undefined) return;
+    yield* keepFoundSkill(profile.id, found);
+  });
+
+  /** Retires what is over and deletes what was retired a month ago. */
   const tidy = Effect.fn("BotLearning.tidy")(function* (now: DateTime.Utc) {
     const { day } = BotMind.localDay(now);
-    if (day === tidiedOn) return;
-    tidiedOn = day;
     const profiles = yield* agentProfiles.list({ includeArchived: true });
     const records = yield* memory.minds(
       profiles.map((profile) => profile.id),
@@ -443,14 +540,41 @@ export const make = Effect.gen(function* () {
     yield* memory.eraseRetired(DateTime.subtractDuration(now, RETIRED_KEPT));
   });
 
+  const tendSkills = Effect.fn("BotLearning.tendSkills")(function* (now: DateTime.Utc) {
+    for (const profile of yield* agentProfiles.list({ includeArchived: false })) {
+      yield* putAwayUnused(profile.id, now);
+      if (profile.learnsFromChats !== true) continue;
+      yield* lookForSkill(profile, now).pipe(
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterruptsOnly(cause),
+          (cause) =>
+            Effect.logWarning("A bot could not look for repeated work", {
+              profileId: profile.id,
+              cause,
+            }),
+        ),
+      );
+    }
+  });
+
+  let tidiedOn = "";
   return Effect.fn("BotLearning.sweep", { attributes: routineSpan })(function* () {
     const now = yield* DateTime.now;
-    yield* tidy(now);
-    if (!(yield* store.isDue(now))) return;
-    yield* Effect.all(
-      Array.from({ length: AT_ONCE }, () => learnAll),
-      { concurrency: "unbounded", discard: true },
-    );
+    const { day } = BotMind.localDay(now);
+    const isNewDay = day !== tidiedOn;
+    tidiedOn = day;
+    if (isNewDay) yield* tidy(now);
+    if (yield* store.isDue(now)) {
+      yield* Effect.all(
+        Array.from({ length: AT_ONCE }, () => learnAll),
+        { concurrency: "unbounded", discard: true },
+      );
+    }
+    if (isNewDay) {
+      yield* tendSkills(now).pipe(
+        Effect.provideService(LogosMemoryService.LogosMemoryService, memory),
+      );
+    }
   });
 });
 

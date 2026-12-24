@@ -17,7 +17,7 @@ export const MemoryProposalId = TrimmedNonEmptyString.pipe(Schema.brand("MemoryP
 export type MemoryProposalId = typeof MemoryProposalId.Type;
 
 export const MEMORY_TEXT_MAX_LENGTH = 8000;
-const MEMORY_EVIDENCE_MAX = 8;
+export const MEMORY_EVIDENCE_MAX = 8;
 export const MEMORY_SEARCH_LIMIT_MAX = 20;
 export const MEMORY_SEARCH_LIMIT_DEFAULT = 8;
 export const MEMORY_RECALL_MAX_ITEMS = 8;
@@ -26,7 +26,7 @@ export const MEMORY_RECALL_MAX_BYTES = 1_800;
 export const MemoryText = TrimmedNonEmptyString.check(Schema.isMaxLength(MEMORY_TEXT_MAX_LENGTH));
 export type MemoryText = typeof MemoryText.Type;
 
-/** The plan's six kinds. A skill reference points at the skill store, never a skill body. */
+/** The plan's six kinds. A bot's own skills are kept as `procedural.skill_ref`. */
 export const MemoryKind = Schema.Literals([
   "semantic.fact",
   "semantic.profile",
@@ -82,7 +82,7 @@ export const MemoryScope = Schema.Union([
 export type MemoryScope = typeof MemoryScope.Type;
 
 /** A `moment` is one line about a past chat, found only by search. */
-export const BotMindPart = Schema.Literals(["about", "how", "open", "notes", "moment"]);
+export const BotMindPart = Schema.Literals(["about", "how", "open", "notes", "moment", "skill"]);
 export type BotMindPart = typeof BotMindPart.Type;
 
 export const BotLimitKind = Schema.Literals([
@@ -108,6 +108,31 @@ export const MemoryLimit = Schema.Struct({
 });
 export type MemoryLimit = typeof MemoryLimit.Type;
 
+export const BOT_SKILL_NAME_MAX_LENGTH = 60;
+export const BOT_SKILL_USE_MAX_LENGTH = 200;
+
+const BotSkillWords = {
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(BOT_SKILL_NAME_MAX_LENGTH)),
+  /** When to use it, in one line. */
+  description: TrimmedNonEmptyString.check(Schema.isMaxLength(BOT_SKILL_USE_MAX_LENGTH)),
+};
+
+/** `proposed` waits for the person. `away` is out of use and can come back. */
+export const BotSkillState = Schema.Literals(["proposed", "on", "away"]);
+
+/** The steps are the memory's text. */
+export const BotSkillTraits = Schema.Struct({
+  ...BotSkillWords,
+  state: BotSkillState,
+  /** Only the person changes it. */
+  locked: Schema.optional(Schema.Boolean),
+  /** What the last change replaced. */
+  before: Schema.optional(
+    Schema.Struct({ description: BotSkillWords.description, text: TrimmedNonEmptyString }),
+  ),
+});
+export type BotSkillTraits = typeof BotSkillTraits.Type;
+
 export const MemoryMindTraits = Schema.Struct({
   part: BotMindPart,
   audience: Schema.optionalKey(
@@ -131,6 +156,7 @@ export const MemoryMindTraits = Schema.Struct({
   fixed: Schema.optionalKey(Schema.Boolean),
   /** How often replies broke this rule since the person last changed it. */
   broken: Schema.optionalKey(Schema.Int),
+  skill: Schema.optionalKey(BotSkillTraits),
 });
 export type MemoryMindTraits = typeof MemoryMindTraits.Type;
 

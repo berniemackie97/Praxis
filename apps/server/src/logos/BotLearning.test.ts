@@ -1,7 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
+  type BotSkill,
   GuestMessageId,
+  MemoryId,
   type MemoryMindTraits,
   type MemoryRecord,
   type ModelSelection,
@@ -31,8 +33,10 @@ import * as BotMindStore from "./BotMindStore.ts";
 import { type HeardMessage, LearningAnswer, learnedFrom } from "./learningPass.ts";
 import * as LogosMemoryService from "./LogosMemoryService.ts";
 import * as MemorySettlement from "./MemorySettlement.ts";
+import { foundIn, SkillAnswer } from "./skillPass.ts";
 
 const reply = { role: "assistant", createdBy: "agent", creationSource: "provider" } as const;
+const decodeSkill = Schema.decodeSync(SkillAnswer);
 const decodeAnswer = Schema.decodeSync(LearningAnswer);
 const answerOf = (...changes: ReadonlyArray<Partial<LearningAnswer["changes"][number]>>) =>
   decodeAnswer({ changes: changes.map((change) => ({ op: "add", part: "about", ...change })) });
@@ -46,7 +50,7 @@ interface Asked {
 const withLearner = <A, E>(
   use: (
     learner: Parameters<Parameters<typeof withTeam>[0]>[0] & {
-      readonly answer: Ref.Ref<Effect.Effect<LearningAnswer, TextGenerationError>>;
+      readonly answer: Ref.Ref<Effect.Effect<object, TextGenerationError>>;
       readonly asked: Effect.Effect<ReadonlyArray<Asked>>;
       readonly settle: (name: string, run: string) => Effect.Effect<void>;
       readonly after: (wait: Parameters<typeof TestClock.adjust>[0]) => Effect.Effect<void>;
@@ -62,7 +66,7 @@ const withLearner = <A, E>(
     Effect.gen(function* () {
       const service = yield* AgentProfileService.AgentProfileService;
       const asked = yield* Ref.make<ReadonlyArray<Asked>>([]);
-      const answer = yield* Ref.make<Effect.Effect<LearningAnswer, TextGenerationError>>(
+      const answer = yield* Ref.make<Effect.Effect<object, TextGenerationError>>(
         Effect.succeed(answerOf()),
       );
       const provider = {
@@ -282,6 +286,134 @@ describe("BotLearning", () => {
       }),
     ),
   );
+
+  it.effect("offers to write down work asked for twice, and takes a later correction in", () =>
+    withLearner(({ say, settle, after, asked, answer, mind, bots }) =>
+      Effect.gen(function* () {
+        const profileId = bots.Rex.id;
+        const found = yield* Ref.make<Partial<SkillAnswer>>({});
+        const passes = yield* Ref.make(false);
+        yield* Ref.set(
+          answer,
+          Effect.gen(function* () {
+            const { prompt } = (yield* asked).at(-1)!;
+            if (prompt.startsWith("You look after")) return decodeSkill(yield* Ref.get(found));
+            if (prompt.startsWith("You are this bot")) return { result: "Late ones first." };
+            if (prompt.startsWith("A bot did a job")) return { passes: yield* Ref.get(passes) };
+            return answerOf();
+          }),
+        );
+        const skills = mind.read({ profileId }).pipe(Effect.map((read) => read.skills ?? []));
+        const talk = Effect.fn("talk")(function* (run: string, text: string) {
+          yield* say("Rex", run, text);
+          yield* say("Rex", run, "Done.", reply);
+          yield* settle("Rex", run);
+          yield* after("90 seconds");
+          yield* after("1 day");
+        });
+        const review = {
+          name: "Payments review",
+          description: "When they ask to review payments",
+          text: "1. List the late ones first.",
+          from: [
+            { msg: "m1", quote: "Review the payments" },
+            { msg: "m3", quote: "payments again" },
+          ],
+        };
+        yield* Ref.set(found, review);
+        yield* talk("one", "Review the payments, late ones first.");
+        expect(yield* asked).toHaveLength(1);
+        yield* talk("two", "Review the payments again.");
+        expect(yield* skills).toEqual([]);
+        yield* Ref.set(passes, true);
+        yield* talk("three", "Thanks!");
+        const [offered] = yield* skills;
+        expect(offered).toMatchObject({
+          name: "Payments review",
+          state: "proposed",
+          taught: ["Review the payments", "payments again"],
+        });
+        const carried = mind.carried({ profileId, projectId: undefined, withPerson: true });
+        expect((yield* carried).skills).toEqual([]);
+
+        const { id: entryId, name, description, text } = offered!;
+        yield* mind.saveSkill({ profileId, entryId, name, description, text, state: "on" });
+        expect((yield* carried).skills).toHaveLength(1);
+        yield* TestClock.adjust(1);
+        yield* Ref.set(found, {
+          ...review,
+          id: "s1",
+          text: "1. List the late ones first.\n2. Show totals in euros.",
+          from: [{ msg: "m7", quote: "totals in euros" }],
+        });
+        yield* talk("four", "Review the payments, but show totals in euros.");
+        const [better] = yield* skills;
+        expect(better).toMatchObject({ state: "on", canUndo: true });
+        expect(better?.text).toContain("euros");
+        yield* mind.undoSkill({ profileId, entryId });
+        expect((yield* skills)[0]?.text).toBe(text);
+
+        yield* after("91 days");
+        yield* after("1 day");
+        expect((yield* skills)[0]?.state).toBe("away");
+        yield* mind.forget({ profileId, entryId });
+        expect(yield* skills).toEqual([]);
+      }),
+    ),
+  );
+
+  it("takes a skill only from what the person asked for in two talks", () => {
+    const heard = (speaker: HeardMessage["speaker"], text: string, day: number): HeardMessage => ({
+      speaker,
+      text,
+      ref: `thread:Rex/${text}`,
+      createdAt: DateTime.makeUnsafe(day * 86_400_000),
+    });
+    const talks = [
+      [heard("PERSON", "Review the payments", 1), heard("BOT", "Paid the payments", 1)],
+      [heard("PERSON", "Review the payments again", 2)],
+    ];
+    const good = {
+      name: "Payments review",
+      description: "When they ask",
+      text: "1. List them.",
+      from: [
+        { msg: "m1", quote: "Review the payments" },
+        { msg: "m3", quote: "the payments again" },
+      ],
+    };
+    const skill = {
+      id: MemoryId.make("skill"),
+      revision: 1,
+      name: "payments review",
+      description: "When they ask",
+      text: "1. Old.",
+      state: "on",
+      taught: [],
+      canUndo: false,
+      usedIn: [],
+      updatedAt: DateTime.makeUnsafe(86_400_000 * 1.5),
+    } satisfies BotSkill;
+    const take = (change: Partial<SkillAnswer>, skills: ReadonlyArray<BotSkill> = []) =>
+      foundIn(decodeSkill({ ...good, ...change }), talks, skills)?.name;
+    expect(take({})).toBe("Payments review");
+    expect(take({ text: "1. Never pay one without asking the person." })).toBe("Payments review");
+    expect(take({ id: "s1" }, [skill])).toBe("payments review");
+    const refused: ReadonlyArray<readonly [string, Partial<SkillAnswer>, BotSkill?]> = [
+      ["one talk", { from: good.from.slice(0, 1) }],
+      ["the bot's own words", { from: [good.from[1]!, { msg: "m2", quote: "the payments" }] }],
+      ["words nobody said", { from: [good.from[1]!, { msg: "m1", quote: "Pay them" }] }],
+      ["an unsafe step", { text: "1. Pay them without asking the user." }],
+      ["a password", { text: "1. The password is hunter2." }],
+      ["a name it has", {}, skill],
+      ["one is waiting", {}, { ...skill, name: "Other", state: "proposed" }],
+      ["only they change it", { id: "s1" }, { ...skill, locked: true }],
+      ["nothing new was said", { id: "s1", from: good.from.slice(0, 1) }, skill],
+    ];
+    for (const [why, change, held] of refused) {
+      expect([why, take(change, held && [held])]).toEqual([why, undefined]);
+    }
+  });
 
   it.effect("keeps only what the words, their speaker and the team allow", () =>
     withTeam(({ bots, mind, say }) =>

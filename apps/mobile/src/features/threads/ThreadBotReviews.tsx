@@ -59,7 +59,8 @@ import { type ColorValue, Pressable, View } from "react-native";
 
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import { BotLinkButton } from "../bots/BotLinkButton";
-import { BotMindCue, BotMindNotes, BotMindSheet, RememberThis } from "../bots/BotMind";
+import { BotMindCue, BotMindNotes, BotMindSheet, BotSkillCue, RememberThis } from "../bots/BotMind";
+import { BotSkillOffer } from "../bots/BotSkills";
 import { BotStage } from "../bots/BotStage";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
@@ -170,12 +171,16 @@ export function BotAuthor({ messageId }: { readonly messageId: string }) {
   const context = useContext(BotTimelineContext);
   if (!context?.owner) return null;
   const { owner, mind, openMind, props } = context;
+  const skills = mind?.skills.get(messageId);
   return (
     <View className="flex-row items-center gap-1">
       <Author owner={owner} threadRef={props.threadRef} />
       {mind?.used.has(messageId) ? (
         <BotMindCue name={owner.name} onPress={() => openMind({ reply: messageId })} />
       ) : null}
+      {skills === undefined ? null : (
+        <BotSkillCue names={skills} onPress={() => openMind("everything")} />
+      )}
     </View>
   );
 }
@@ -220,6 +225,20 @@ export function BotReplies({ messageId }: { readonly messageId: string }) {
       )}
       {group === undefined ? null : <ThreadBotReviews key={messageId} {...props} group={group} />}
     </>
+  );
+}
+
+export function BotOffer({ messageId }: { readonly messageId: string }) {
+  const context = useContext(BotTimelineContext);
+  const offer = context?.mind?.offer;
+  if (!context?.owner || offer?.messageId !== messageId) return null;
+  const { owner } = context;
+  return (
+    <BotSkillOffer
+      key={offer.skill.id}
+      bot={{ ...owner, environmentId: context.props.threadRef.environmentId }}
+      skill={offer.skill}
+    />
   );
 }
 

@@ -591,6 +591,7 @@ import {
   BotMindReviseInput,
   BotMindSnapshot,
   BotMindSubscribeInput,
+  BotSkillSaveInput,
 } from "./botMind.ts";
 import {
   BotPartNotFoundError,
@@ -769,6 +770,8 @@ export const WS_METHODS = {
   botMindRevise: "botMind.revise",
   botMindForget: "botMind.forget",
   botMindForgetAll: "botMind.forgetAll",
+  botMindSaveSkill: "botMind.saveSkill",
+  botMindUndoSkill: "botMind.undoSkill",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
   serverPrepareAcpRegistryAgent: "server.prepareAcpRegistryAgent",
   serverUninstallAcpRegistryManagedBinary: "server.uninstallAcpRegistryManagedBinary",
@@ -1494,6 +1497,18 @@ const WsBotMindForgetRpc = Rpc.make(WS_METHODS.botMindForget, {
 
 const WsBotMindForgetAllRpc = Rpc.make(WS_METHODS.botMindForgetAll, {
   payload: BotMindForgetAllInput,
+  success: Schema.Struct({}),
+  error: BotMindRpcError,
+});
+
+const WsBotMindSaveSkillRpc = Rpc.make(WS_METHODS.botMindSaveSkill, {
+  payload: BotSkillSaveInput,
+  success: Schema.Struct({}),
+  error: BotMindRpcError,
+});
+
+const WsBotMindUndoSkillRpc = Rpc.make(WS_METHODS.botMindUndoSkill, {
+  payload: BotMindForgetInput,
   success: Schema.Struct({}),
   error: BotMindRpcError,
 });
@@ -3180,6 +3195,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotMindReviseRpc,
   WsBotMindForgetRpc,
   WsBotMindForgetAllRpc,
+  WsBotMindSaveSkillRpc,
+  WsBotMindUndoSkillRpc,
   WsServerSearchAcpRegistryRpc,
   WsServerPrepareAcpRegistryAgentRpc,
   WsServerUninstallAcpRegistryManagedBinaryRpc,

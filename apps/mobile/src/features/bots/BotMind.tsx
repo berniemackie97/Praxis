@@ -25,6 +25,7 @@ import {
   type BotMindEntry,
   type BotMindReviseInput,
   type BotMindSnapshot,
+  type BotSkill,
   type EnvironmentId,
   type MessageId,
   type ModelSelection,
@@ -51,6 +52,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { BotCheckInList, useBotCheckIns } from "./BotCheckIns";
 import { BotLinkButton } from "./BotLinkButton";
 import { BotSheetBody } from "./BotSheetBody";
+import { BotSkillForm, BotSkillList } from "./BotSkills";
 import { MoreRow } from "./MoreRow";
 
 interface Bot {
@@ -281,6 +283,12 @@ export function BotMindCue(props: { readonly name: string; readonly onPress: () 
   );
 }
 
+/** Names the skills a reply followed. */
+export function BotSkillCue(props: { readonly names: string; readonly onPress: () => void }) {
+  const gt = useGT();
+  return <BotLinkButton label={gt`Used: ${{ names: props.names }}`} onPress={props.onPress} />;
+}
+
 export function RememberThis(
   props: Bot & {
     readonly threadId: ThreadId;
@@ -421,7 +429,18 @@ export function BotMindView({ bot, onDone }: { readonly bot: Bot; readonly onDon
   const { forgetAll } = useMindCommands(bot);
   const sections = mind === null ? [] : botMindSections(mind, m);
   const checkIns = useBotCheckIns(bot);
-  const nothing = sections.length === 0 && checkIns.length === 0;
+  const nothing =
+    sections.length === 0 && checkIns.length === 0 && (mind?.skills ?? []).length === 0;
+  const [skill, setSkill] = useState<BotSkill | "new" | null>(null);
+  if (skill !== null) {
+    return (
+      <BotSkillForm
+        bot={bot}
+        skill={skill === "new" ? null : skill}
+        onClose={() => setSkill(null)}
+      />
+    );
+  }
   return (
     <BotSheetBody footer={<Button fullWidth label={gt`Done`} onPress={onDone} />}>
       {mind === null && error !== null ? (
@@ -464,6 +483,9 @@ export function BotMindView({ bot, onDone }: { readonly bot: Bot; readonly onDon
           {mind.hasOlderMoments ? (
             <Button tone="text" label={gt`Older moments`} onPress={() => setPage(page + 1)} />
           ) : null}
+          {mind.skills === undefined ? null : (
+            <BotSkillList skills={mind.skills} onOpen={setSkill} />
+          )}
           {nothing ? null : (
             <View className="gap-2">
               <Text className="text-xs text-foreground-muted">

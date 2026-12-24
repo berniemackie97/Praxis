@@ -16,6 +16,7 @@ import {
   BOT_CALL_IN_MAX,
   isAgentProfileEligibleInProject,
   type AgentProfileId,
+  type BotSkill,
   type AgentProfileSummary,
   type EnvironmentId,
   type MemoryId,
@@ -47,6 +48,7 @@ import { BotChatPage, type ChatBot } from "./BotChatPage.tsx";
 import { BotBackRow, BotNote, BotPage, BotTextField } from "./BotPage.tsx";
 import { BotReviewForm, useBotDetail } from "./BotReviewForm.tsx";
 import { BotMindView, BotWordsForm, type WordsEdit } from "./BotMind.tsx";
+import { BotSkillForm } from "./BotSkills.tsx";
 import { BotStage } from "./BotStage.tsx";
 import { BotCreateForm, BotStudio, StarterBots, useCanCreateBot } from "./BotStudio.tsx";
 import { openBotChat } from "./openBotChat.ts";
@@ -58,6 +60,11 @@ type BotsView =
   | { readonly name: "edit"; readonly profileId: AgentProfileId }
   | { readonly name: "chat"; readonly threadRef: ScopedThreadRef; readonly bot: ChatBot }
   | { readonly name: "words"; readonly edit: WordsEdit }
+  | {
+      readonly name: "skill";
+      readonly bot: Pick<ChatBot, "profileId" | "name">;
+      readonly skill: BotSkill;
+    }
   | {
       readonly name: "mind";
       readonly bot: Pick<ChatBot, "profileId" | "name">;
@@ -96,6 +103,7 @@ const VIEW_TITLE: Record<Exclude<BotsView["name"], "chat">, string> = {
   edit: msg("Edit bot"),
   words: msg("Remember this"),
   mind: msg("Memory"),
+  skill: msg("Skill"),
 };
 
 /** apps/mobile's BotsSheet: picks a bot for a thread, changes it, or asks for a review. */
@@ -244,6 +252,11 @@ function SheetContent(props: { readonly target: SheetTarget }) {
     );
   }
   if (view.name === "words") return <BotWordsForm {...view.edit} onClose={closeSheet} />;
+  if (view.name === "skill") {
+    return (
+      <BotSkillForm bot={{ ...view.bot, environmentId }} skill={view.skill} onClose={closeSheet} />
+    );
+  }
   if (view.name === "mind") {
     return (
       <BotMindView

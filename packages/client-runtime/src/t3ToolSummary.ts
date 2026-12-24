@@ -2783,6 +2783,10 @@ export function summarizeT3ToolCalls(
       label = done ? resolve(msg`Offered to check in`) : resolve(msg`Offering to check in`);
       break;
     }
+    case "use-skill": {
+      label = done ? resolve(msg`Used a skill`) : resolve(msg`Using a skill`);
+      break;
+    }
     case "task-review": {
       label = done ? resolve(msg`Checked a bot’s work`) : resolve(msg`Checking a bot’s work`);
       break;
