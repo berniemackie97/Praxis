@@ -9,7 +9,6 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type {
   AgentProfile,
   AgentProfileSummary,
-  AgentProfilesCreateInput,
   AgentProfilesUpdateInput,
   BotPartId,
   EnvironmentId,
@@ -21,7 +20,6 @@ import { useContext, useState } from "react";
 import {
   agentProfileAtoms,
   agentProfilesArchiveCommand,
-  agentProfilesCreateCommand,
   agentProfilesGetCommand,
   agentProfilesUnarchiveCommand,
   agentProfilesUpdateCommand,
@@ -54,10 +52,6 @@ export function useAgentProfiles(environmentId: EnvironmentId | null) {
     if (environmentId === null) return undefined;
     return run(agentProfilesGetCommand, { environmentId, input: { profileId } });
   };
-  const create = async (input: AgentProfilesCreateInput) => {
-    if (environmentId === null) return undefined;
-    return run(agentProfilesCreateCommand, { environmentId, input });
-  };
   const update = async (input: AgentProfilesUpdateInput) => {
     if (environmentId === null) return undefined;
     return run(agentProfilesUpdateCommand, { environmentId, input });
@@ -81,7 +75,6 @@ export function useAgentProfiles(environmentId: EnvironmentId | null) {
     profiles: environmentId === null ? [] : agentProfileSummariesOf(live),
     error: error ?? streamError,
     get,
-    create,
     update,
     setArchived,
     setPartRemoved,

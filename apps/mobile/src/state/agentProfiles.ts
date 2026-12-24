@@ -25,11 +25,6 @@ export const agentProfilesGetCommand = createEnvironmentRpcCommand(connectionAto
   tag: WS_METHODS.agentProfilesGet,
 });
 
-export const agentProfilesCreateCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
-  label: "environment-data:agent-profiles:create",
-  tag: WS_METHODS.agentProfilesCreate,
-});
-
 export const agentProfilesUpdateCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:agent-profiles:update",
   tag: WS_METHODS.agentProfilesUpdate,

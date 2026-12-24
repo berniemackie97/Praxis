@@ -3,9 +3,8 @@ import {
   agentProfileSummariesOf,
   botOrganizationOf,
 } from "@t3tools/client-runtime/state/agent-profiles";
-import { botChatThread } from "@t3tools/client-runtime/state/bot-chats";
+import { botChatProjectId, botChatThread } from "@t3tools/client-runtime/state/bot-chats";
 import {
-  botLaunchProjectId,
   botOrchestrationLabel,
   botProjectChoices,
   groupedSidebarBots,
@@ -786,8 +785,9 @@ export function BotsScreen() {
     const scratchWorkspaceRoot = appAtomRegistry.get(
       serverEnvironment.configValueAtom(environmentId),
     )?.scratchWorkspaceRoot;
-    return botLaunchProjectId({
+    return botChatProjectId({
       environmentId,
+      profileId: bot.id,
       projects,
       threads,
       preferredProjectId,

@@ -8,6 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/bot-conversations";
 import {
   AGENT_ORCHESTRATION_HINTS,
+  AGENT_PROFILE_BRIEF_MAX_LENGTH,
   AGENT_PROFILE_DESCRIPTION_MAX_LENGTH,
   AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH,
   AGENT_PROFILE_MAX_CHILD_DEPTH,
@@ -396,8 +397,21 @@ export function AgentProfilesSettings() {
               />
             </div>
             <div className="flex flex-col gap-1.5">
+              <Label htmlFor="agent-profile-brief">
+                <T>Who they are</T>
+              </Label>
+              <Textarea
+                id="agent-profile-brief"
+                value={draft.brief}
+                rows={2}
+                maxLength={AGENT_PROFILE_BRIEF_MAX_LENGTH}
+                placeholder={gt`Describe them in a sentence`}
+                onChange={(event) => updateDraft({ brief: event.target.value })}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor="agent-profile-instructions">
-                <T>Instructions</T>
+                <T>Longer instructions</T>
               </Label>
               <Textarea
                 id="agent-profile-instructions"

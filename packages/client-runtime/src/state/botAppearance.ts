@@ -24,12 +24,7 @@ import { botGradientMarkup, botShapeMarkup, botShapesTop } from "@t3tools/shared
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { msg, type Msg } from "gt-i18n";
-import {
-  botColorIndex,
-  type BotRoleDraft,
-  EMPTY_BOT_ROLE_DRAFT,
-  sameBotRoleDraft,
-} from "./botConversations.ts";
+import { botColorIndex } from "./botConversations.ts";
 
 /** A custom part and where it lives, which is where a picture's image is read from. */
 export interface BotLookPart extends BotPart {
@@ -114,73 +109,6 @@ export const BOT_STARTERS = [
   look: BotLook;
 }>;
 export type BotStarter = (typeof BOT_STARTERS)[number];
-
-interface BotFormPreset {
-  /** Null for a custom bot. */
-  readonly starter: BotStarter | null;
-  readonly draft: BotRoleDraft;
-  readonly look: BotLook;
-}
-
-/** A bot being created. `others` keeps the entries of presets the user switched away from. */
-export interface BotForm extends BotFormPreset {
-  readonly others: ReadonlyArray<BotFormPreset>;
-}
-
-type ResolveMessage = (message: string | Msg) => string;
-
-export function newBotForm(
-  starter: BotStarter | null,
-  resolve: ResolveMessage,
-  customName = "",
-): BotForm {
-  if (starter === null) {
-    return {
-      starter,
-      draft: { ...EMPTY_BOT_ROLE_DRAFT, name: customName },
-      look: BOT_STARTERS[0].look,
-      others: [],
-    };
-  }
-  const about = resolve(starter.about);
-  return {
-    starter,
-    draft: { name: starter.name, role: resolve(starter.role), about, instructions: about },
-    look: starter.look,
-    others: [],
-  };
-}
-
-/** Switches preset. Each keeps what was typed for it, and the chosen model carries over. */
-export function switchBotStarter(
-  form: BotForm,
-  starter: BotStarter | null,
-  resolve: ResolveMessage,
-  customName?: string,
-): BotForm {
-  if (starter === form.starter) return form;
-  const { others, ...current } = form;
-  const next =
-    others.find((preset) => preset.starter === starter) ?? newBotForm(starter, resolve, customName);
-  return {
-    ...next,
-    draft: { ...next.draft, modelPreference: form.draft.modelPreference ?? null },
-    others: [...others.filter((preset) => preset !== next), current],
-  };
-}
-
-export function isBotFormChanged(
-  form: BotForm,
-  resolve: ResolveMessage,
-  customName?: string,
-): boolean {
-  return [form, ...form.others].some((preset) => {
-    const initial = newBotForm(preset.starter, resolve, customName);
-    return (
-      !sameBotRoleDraft(preset.draft, initial.draft) || !sameBotLook(preset.look, initial.look)
-    );
-  });
-}
 
 export interface BotPose {
   readonly x: number;

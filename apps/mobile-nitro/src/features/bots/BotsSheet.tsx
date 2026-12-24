@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { botAppearance, type BotStarter } from "@t3tools/client-runtime/state/bot-appearance";
 import { botCallInProfileIds } from "@t3tools/client-runtime/state/bot-call-ins";
-import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { botChatProjectId, isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import {
   botLaunchProjectId,
   botRole,
@@ -43,6 +43,7 @@ import { ButtonChip, ChipRow } from "../../ui/MenuChips.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { useThreadPicks } from "../modelPicker/ModelPicker.tsx";
+import { BotChatPage, type ChatBot } from "./BotChatPage.tsx";
 import { BotBackRow, BotNote, BotPage, BotTextField } from "./BotPage.tsx";
 import { BotReviewForm, useBotDetail } from "./BotReviewForm.tsx";
 import { BotMindView, BotWordsForm, type WordsEdit } from "./BotMind.tsx";
@@ -55,10 +56,11 @@ type BotsView =
   | { readonly name: "create"; readonly starter?: BotStarter }
   | { readonly name: "review"; readonly reviewer?: AgentProfileId }
   | { readonly name: "edit"; readonly profileId: AgentProfileId }
+  | { readonly name: "chat"; readonly threadRef: ScopedThreadRef; readonly bot: ChatBot }
   | { readonly name: "words"; readonly edit: WordsEdit }
   | {
       readonly name: "mind";
-      readonly bot: { readonly profileId: AgentProfileId; readonly name: string };
+      readonly bot: Pick<ChatBot, "profileId" | "name">;
       readonly used?: ReadonlyArray<MemoryId>;
     };
 
@@ -87,7 +89,7 @@ let native: T3UIKit | undefined;
 let sessions = 0;
 const uikit = () => (native ??= new T3UIKit());
 
-const VIEW_TITLE: Record<BotsView["name"], string> = {
+const VIEW_TITLE: Record<Exclude<BotsView["name"], "chat">, string> = {
   bots: msg("Bots"),
   create: msg("Create bot"),
   review: msg("Review changes"),
@@ -111,10 +113,13 @@ export function openBotsSheet(input: SheetInput): void {
   }
   uikit().presentSheet(
     sheet,
-    mNow(VIEW_TITLE[input.view.name]),
+    input.view.name === "chat" ? input.view.bot.name : mNow(VIEW_TITLE[input.view.name]),
     "",
     () => {},
     () => {
+      const then = afterClose;
+      afterClose = undefined;
+      then?.();
       if (appAtomRegistry.get(sheetTargetAtom)?.session === target.session) {
         appAtomRegistry.set(sheetTargetAtom, null);
       }
@@ -122,9 +127,17 @@ export function openBotsSheet(input: SheetInput): void {
   );
 }
 
+let afterClose: (() => void) | undefined;
+
 function closeSheet(): void {
   appAtomRegistry.set(sheetTargetAtom, null);
   uikit().dismissSheet();
+}
+
+/** A page opened while the sheet is still closing would be dismissed with it. */
+function leaveSheet(then: () => void): void {
+  afterClose = then;
+  closeSheet();
 }
 
 function SheetHost() {
@@ -149,9 +162,10 @@ function SheetContent(props: { readonly target: SheetTarget }) {
   const editing =
     view.name === "edit" ? all.find((profile) => profile.id === view.profileId) : undefined;
   const nested = view !== first;
-  const toPicker = () => setView(first.name === "bots" ? first : { name: "bots" });
+  const toFirst = () =>
+    setView(first.name === "bots" || first.name === "chat" ? first : { name: "bots" });
   const backRow = (title: string) =>
-    nested ? <BotBackRow key="back" title={title} onPress={toPicker} /> : null;
+    nested ? <BotBackRow key="back" title={title} onPress={toFirst} /> : null;
   const newChatDraft = useAtomValue(newChatDraftAtom);
   const ownChatProfileId = ((): AgentProfileId | null => {
     if (thread === undefined || !isBotChatThreadId(thread.ref.threadId)) return null;
@@ -188,7 +202,16 @@ function SheetContent(props: { readonly target: SheetTarget }) {
     openNewChatWithDraft();
   };
   const message = (bot: AgentProfileSummary) => {
-    const targetProjectId = targetProjectFor(bot);
+    const targetProjectId = botChatProjectId({
+      environmentId,
+      profileId: bot.id,
+      projects: allProjects,
+      threads: allThreads,
+      preferredProjectId: projectId,
+      eligibleProjectIds: bot.projectIds,
+      scratchWorkspaceRoot: appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId))
+        ?.scratchWorkspaceRoot,
+    });
     if (targetProjectId === null) return;
     closeSheet();
     void openBotChat(bot, { environmentId, projectId: targetProjectId });
@@ -197,21 +220,12 @@ function SheetContent(props: { readonly target: SheetTarget }) {
   if (view.name === "create") {
     return (
       <BotCreateForm
-        projectId={projectId}
         environmentId={environmentId}
         {...(view.starter === undefined ? {} : { initialStarter: view.starter })}
-        {...(nested ? { onCancel: toPicker } : {})}
-        onCreated={(profile, createdProjectId) => {
-          if (nested && (createdProjectId === null || createdProjectId === projectId)) {
-            setSelected(profile.id);
-            toPicker();
-          } else {
-            closeSheet();
-          }
-        }}
-        onCreatedAndChat={(profile, chatProjectId) => {
+        {...(nested ? { onCancel: toFirst } : {})}
+        onCreated={(bot, chatProjectId) => {
           closeSheet();
-          void openBotChat(profile, { environmentId, projectId: chatProjectId });
+          void openBotChat(bot, { environmentId, projectId: chatProjectId });
         }}
       />
     );
@@ -236,7 +250,18 @@ function SheetContent(props: { readonly target: SheetTarget }) {
         bot={{ ...view.bot, environmentId }}
         back={backRow(m(msg`What ${{ name: view.bot.name }} knows`))}
         used={view.used}
-        onDone={nested ? toPicker : closeSheet}
+        onDone={nested ? toFirst : closeSheet}
+      />
+    );
+  }
+  if (view.name === "chat") {
+    return (
+      <BotChatPage
+        threadRef={view.threadRef}
+        bot={view.bot}
+        onEdit={() => setView({ name: "edit", profileId: view.bot.profileId })}
+        onMind={() => setView({ name: "mind", bot: view.bot })}
+        onLeave={leaveSheet}
       />
     );
   }
@@ -246,8 +271,8 @@ function SheetContent(props: { readonly target: SheetTarget }) {
         key={editing.id}
         profile={editing}
         environmentId={environmentId}
-        back={first.name === "bots" ? backRow(m(msg`Edit ${{ name: editing.name }}`)) : null}
-        onClose={first.name === "bots" ? toPicker : closeSheet}
+        back={backRow(m(msg`Edit ${{ name: editing.name }}`))}
+        onClose={nested ? toFirst : closeSheet}
         onAskBot={(prompt) => start(editing, prompt)}
       />
     );

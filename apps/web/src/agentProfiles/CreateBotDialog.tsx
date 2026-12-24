@@ -1,30 +1,35 @@
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import {
   BOT_STARTERS,
+  type BotLook,
   type BotStarter,
-  isBotFormChanged,
-  newBotForm,
-  switchBotStarter,
 } from "@t3tools/client-runtime/state/bot-appearance";
+import { botLearningPromise } from "@t3tools/client-runtime/state/bot-mind";
 import {
-  BOT_RESPONSIBILITY_MAX_CHARS,
-  BOT_ROLE_MAX_CHARS,
-  botCreation,
-  type BotRoleDraft,
-} from "@t3tools/client-runtime/state/bot-conversations";
+  BOT_BRIEF_EXAMPLES,
+  BOT_MEETING_SLOW_MS,
+  botMeeting,
+  type BotMeetingDraft,
+  isBotMeetingChanged,
+  meetBot,
+  newBotMeeting,
+} from "@t3tools/client-runtime/state/bot-meeting";
 import {
+  AGENT_PROFILE_BRIEF_MAX_LENGTH,
   AGENT_PROFILE_NAME_MAX_LENGTH,
-  type AgentProfileSummary,
-  type BotAppearance,
   type EnvironmentId,
   type ProjectId,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowLeftIcon, MessageCircleIcon, PaletteIcon, PlusIcon, PlayIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { MessageCircleIcon, PlusIcon } from "lucide-react";
+import { useContext, useRef, useState } from "react";
 import { create } from "zustand";
 import { DialogWindow } from "../components/DialogWindow";
 import { Button } from "../components/ui/button";
+import { Collapsible, CollapsiblePanel } from "../components/ui/collapsible";
 import {
   Dialog,
   DialogFooter,
@@ -47,21 +52,21 @@ import { toastManager } from "../components/ui/toast";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { requestConfirmDialog } from "../confirmDialog";
 import { useOpenBotChat } from "../hooks/useOpenBotChat";
+import { agentProfileAtoms } from "../state/agentProfiles";
 import { useProjects } from "../state/entities";
+import { projectEnvironment } from "../state/projects";
 import { BotPortrait } from "./BotPicture";
 import { type BotCharacterHandle } from "./BotCharacter";
-import { departBot } from "./botFlights";
-import { BotModelField } from "./BotModelField";
-import { useBotPickerStore } from "./botPickerStore";
+import { BotModelField, useBotProviderName } from "./BotModelField";
 import { BotStage } from "./BotStage";
+import { LearningSwitch } from "./BotMind";
 import { CharacterGrid, Customize, useCanCreateBot } from "./BotStudio";
-import { useAgentProfiles } from "./useAgentProfiles";
+import { MoreTrigger } from "./MoreTrigger";
 
 interface Request {
   readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId | null;
   readonly starter?: BotStarter | undefined;
-  readonly returnTarget?: string;
+  /** An old draft that names a bot nobody created. The new bot joins that draft. */
   readonly legacy?: { readonly draftId: DraftId; readonly name: string };
 }
 
@@ -74,11 +79,7 @@ export function CreateBotButton({ environmentId }: { readonly environmentId: Env
   const allowed = useCanCreateBot(environmentId);
   if (!allowed) return null;
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      onClick={() => openCreateBot({ environmentId, projectId: null })}
-    >
+    <Button size="sm" variant="outline" onClick={() => openCreateBot({ environmentId })}>
       <PlusIcon />
       <T>Create bot</T>
     </Button>
@@ -107,85 +108,83 @@ function CreateBotDialog({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { environmentId, returnTarget, legacy } = request;
+  const registry = useContext(RegistryContext);
+  const { environmentId, legacy } = request;
   const allowed = useCanCreateBot(environmentId);
-  const { create, update, error, profiles } = useAgentProfiles(environmentId);
+  const profiles = agentProfileSummariesOf(useAtomValue(agentProfileAtoms.profiles(environmentId)));
   const openChat = useOpenBotChat();
   const projects = useProjects().filter(
-    (p) => p.environmentId === environmentId && p.archivedAt == null && p.kind !== "personal",
+    (p) =>
+      p.environmentId === environmentId &&
+      p.archivedAt == null &&
+      p.kind !== "personal" &&
+      !p.isScratch,
   );
-  const [projectId, setProjectId] = useState(request.projectId);
-  const [pickedChatId, setChatId] = useState(request.projectId);
-  const chatId = projectId ?? pickedChatId ?? projects[0]?.id ?? null;
-  const chatProjectId = legacy ? null : chatId;
-  const [form, setForm] = useState(() => newBotForm(request.starter ?? null, m, legacy?.name));
-  const { draft, look } = form;
-  const edit = (patch: Partial<BotRoleDraft>) =>
-    setForm({ ...form, draft: { ...draft, ...patch } });
+  const [initial] = useState(() => newBotMeeting(request.starter ?? null, m, legacy?.name));
+  const [draft, setDraft] = useState(initial);
+  const [more, setMore] = useState(false);
   const [customizing, setCustomizing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState<AgentProfileSummary | null>(null);
-  const nameInput = useRef<HTMLInputElement>(null);
-  const stage = useRef<BotCharacterHandle>(null);
-  const creation = botCreation({
-    draft,
-    projectId,
-    projects,
-    profiles,
-    created,
-    fromStarter: form.starter !== null,
-  });
-  const { name, role, duplicate } = creation;
-  const valid = allowed && creation.valid;
+  const [progress, setProgress] = useState<"idle" | "busy" | "slow">("idle");
+  const busy = progress !== "idle";
+  const [problem, setProblem] = useState<"name" | { readonly message: string } | null>(null);
+  const edit = (patch: Partial<BotMeetingDraft>) => {
+    setDraft({ ...draft, ...patch });
+    setProblem(null);
+  };
+  const form = useRef<HTMLFormElement>(null);
+  const briefInput = useRef<HTMLTextAreaElement>(null);
+  const meeting = botMeeting({ draft, profiles, projects, resolve: m });
+  const nameTaken = meeting.nameTaken || problem === "name";
+  const provider = useBotProviderName(environmentId, draft.projectId, draft.modelPreference);
+
   const dismiss = async () => {
     if (busy) return;
-    const changed = projectId !== request.projectId || isBotFormChanged(form, m, legacy?.name);
     if (
-      !created &&
-      changed &&
+      isBotMeetingChanged(draft, initial) &&
       !(await requestConfirmDialog(gt`Discard this bot draft?`, { variant: "destructive" }))
     )
       return;
     close();
   };
-  const playNextFrame = () => requestAnimationFrame(() => stage.current?.play());
-  const choose = (next: BotAppearance) => {
-    setForm({ ...form, look: next });
-    playNextFrame();
-  };
-  const switchPreset = (name: string) => {
-    const next = BOT_STARTERS.find((item) => item.name === name) ?? null;
-    if (next === form.starter) return;
-    setForm(switchBotStarter(form, next, m, legacy?.name));
-    playNextFrame();
-  };
-  const [chatAfterSave, setChatAfterSave] = useState(false);
-  const save = async (chat: boolean) => {
-    if (!valid || busy) return;
-    setBusy(true);
-    const bot = created ?? (await create(creation.profile));
-    if (!bot) {
-      setBusy(false);
-      return;
+  const meet = async () => {
+    if (!allowed || !meeting.valid || busy) return;
+    setProblem(null);
+    setProgress("busy");
+    const slow = setTimeout(() => setProgress("slow"), BOT_MEETING_SLOW_MS);
+    const stop = (reason: typeof problem) => {
+      clearTimeout(slow);
+      setProgress("idle");
+      setProblem(reason);
+    };
+    const result = await meetBot(
+      registry,
+      { meet: agentProfileAtoms.meet, openScratch: projectEnvironment.openScratch },
+      { environmentId, meeting, opensChat: legacy === undefined },
+    );
+    if ("problem" in result) {
+      const { problem } = result;
+      if (problem.reason === "name-taken") {
+        setMore(true);
+        return stop("name");
+      }
+      return stop({
+        message:
+          problem.reason === "no-chat"
+            ? gt`Couldn’t open the chat. Try again.`
+            : (thrownErrorMessage(problem.error, m) ?? gt`Could not create the bot.`),
+      });
     }
-    // The bot exists even if saving its look fails, so a retry must not create it again.
-    setCreated(bot);
-    setChatAfterSave(chat);
-    if (legacy)
-      useComposerDraftStore.getState().setDraftBot(legacy.draftId, { agentProfileId: bot.id });
-    const styled = await update({ profileId: bot.id, appearance: look });
-    setBusy(false);
-    if (!styled) return;
-    if (chat && chatProjectId) departBot(styled.id, stage.current?.element() ?? null);
+    clearTimeout(slow);
     close();
-    if (chat && chatProjectId) {
-      await openChat(styled, scopeProjectRef(environmentId, chatProjectId));
-    } else if (returnTarget && (!projectId || projectId === request.projectId)) {
-      useBotPickerStore.getState().show({ target: returnTarget, profileId: styled.id });
-    } else {
-      toastManager.add({ type: "success", title: gt`${{ name }} is ready` });
+    const { bot, chatProjectId } = result;
+    if (legacy) {
+      useComposerDraftStore.getState().setDraftBot(legacy.draftId, { agentProfileId: bot.id });
+      toastManager.add({ type: "success", title: gt`${{ name: bot.name }} is ready` });
+    } else if (chatProjectId !== null) {
+      await openChat(bot, scopeProjectRef(environmentId, chatProjectId));
     }
   };
+
   return (
     <Dialog
       open
@@ -194,260 +193,254 @@ function CreateBotDialog({
       }}
     >
       <DialogPopup
-        className="max-w-3xl"
-        initialFocus={(type) => (type === "touch" ? true : (nameInput.current ?? true))}
+        className={customizing ? "max-w-xl" : "max-w-lg"}
+        initialFocus={() => briefInput.current ?? true}
       >
         <DialogHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2 pe-8">
-            <DialogTitle>
-              <T>Create bot</T>
-            </DialogTitle>
-            <Select<string>
-              value={form.starter?.name ?? ""}
-              disabled={busy || !!created}
-              onValueChange={(value) => switchPreset(value ?? "")}
-              items={[
-                { value: "", label: gt`Custom` },
-                ...BOT_STARTERS.map((item) => ({ value: item.name, label: item.name })),
-              ]}
-            >
-              <div className="max-w-36">
-                <SelectTrigger variant="ghost" size="sm" aria-label={gt`Explore bots`}>
-                  <SelectValue />
-                </SelectTrigger>
-              </div>
-              <SelectPopup>
-                <SelectItem value="">
-                  <PlusIcon className="size-4" />
-                  <T>Custom</T>
-                </SelectItem>
-                {BOT_STARTERS.map((item) => (
-                  <SelectItem key={item.name} value={item.name}>
-                    <BotPortrait look={item.look} className="size-6" />
-                    {item.name} · {m(item.role)}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </div>
+          <DialogTitle>
+            {customizing ? <T>Choose a look</T> : <T>Who would you like to talk to?</T>}
+          </DialogTitle>
         </DialogHeader>
         <DialogPanel>
-          <div
-            className="grid min-w-0 items-start gap-4 text-sm sm:grid-cols-[minmax(0,4fr)_minmax(0,5fr)] sm:gap-6"
-            inert={busy}
-          >
-            <div className="grid min-w-0 content-start gap-2 sm:gap-3">
-              <div className="relative">
-                <BotStage
-                  ref={stage}
-                  look={look}
-                  name={name || look.character}
-                  compact
-                  identity="create-bot"
-                />
-                {name ? (
-                  <div className="pointer-events-none absolute inset-x-2 bottom-1.5 flex justify-center">
-                    <span className="flex max-w-full items-baseline gap-1.5 rounded-full bg-background/85 px-3 py-0.5 text-xs shadow-sm backdrop-blur">
-                      <strong className="truncate">{name}</strong>
-                      {role ? <span className="truncate text-muted-foreground">{role}</span> : null}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-              <CharacterGrid look={look} choose={choose} />
-              <div className="flex flex-wrap items-center justify-between gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-pressed={customizing}
-                  onClick={() => setCustomizing(!customizing)}
-                >
-                  {customizing ? (
-                    <>
-                      <ArrowLeftIcon />
-                      <T>Back</T>
-                    </>
-                  ) : (
-                    <>
-                      <PaletteIcon />
-                      <T>Customize</T>
-                    </>
-                  )}
-                </Button>
-                <Button variant="ghost-muted" size="sm" onClick={() => stage.current?.play()}>
-                  <PlayIcon />
-                  <T context="play an animation">Play</T>
-                </Button>
-              </div>
-            </div>
-            <div className="grid min-w-0 content-start gap-4">
-              {customizing ? (
-                <Customize look={look} choose={choose} />
-              ) : (
-                <form
-                  id="bot-create"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void save(chatAfterSave);
-                  }}
-                >
-                  <fieldset className="grid min-w-0 gap-3 sm:gap-4" disabled={!!created}>
-                    <div className="grid grid-cols-2 gap-3">
+          {customizing ? (
+            <LookPicker draft={draft} onChoose={(look) => edit({ look })} />
+          ) : (
+            <form
+              ref={form}
+              id="bot-create"
+              className="grid min-w-0 gap-3 text-sm"
+              inert={busy}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void meet();
+              }}
+            >
+              <Textarea
+                ref={briefInput}
+                aria-label={gt`Who would you like to talk to?`}
+                rows={3}
+                maxLength={AGENT_PROFILE_BRIEF_MAX_LENGTH}
+                placeholder={gt`Describe them in a sentence`}
+                value={draft.brief}
+                onChange={(event) => edit({ brief: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) {
+                    return;
+                  }
+                  event.preventDefault();
+                  form.current?.requestSubmit();
+                }}
+              />
+              {draft.brief === "" ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {BOT_BRIEF_EXAMPLES.map((example) => (
+                    <Button
+                      key={m(example)}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        edit({ brief: m(example) });
+                        briefInput.current?.focus();
+                      }}
+                    >
+                      {m(example)}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+              <LearningSwitch
+                checked={draft.learnsFromChats}
+                disabled={busy}
+                onChange={(learnsFromChats) => edit({ learnsFromChats })}
+                promise={botLearningPromise({ name: draft.name.trim(), provider }, m)}
+              />
+              <Collapsible open={more} onOpenChange={setMore}>
+                <MoreTrigger />
+                <CollapsiblePanel>
+                  <div className="grid gap-4 pt-3">
+                    <div className="grid items-start gap-3 sm:grid-cols-2">
                       <div className="grid min-w-0 gap-1.5">
                         <Label htmlFor="new-bot-name">
                           <T>Name</T>
                         </Label>
                         <Input
-                          ref={nameInput}
                           id="new-bot-name"
-                          placeholder={gt`Nova`}
-                          required
+                          placeholder={gt`Picked for you`}
                           maxLength={AGENT_PROFILE_NAME_MAX_LENGTH}
                           value={draft.name}
-                          aria-invalid={duplicate}
-                          onChange={(e) => edit({ name: e.target.value })}
+                          aria-invalid={nameTaken}
+                          onChange={(event) => edit({ name: event.target.value })}
                         />
-                        {duplicate ? (
+                        {nameTaken ? (
                           <p role="alert" className="text-xs text-destructive">
-                            <T>Choose a different name.</T>
+                            <T>You already have a bot with this name.</T>
                           </p>
                         ) : null}
                       </div>
-                      <div className="grid min-w-0 content-start gap-1.5">
-                        <Label htmlFor="new-bot-role">
-                          <T>Role</T>
+                      <div className="grid min-w-0 gap-1.5">
+                        <Label htmlFor="new-bot-look">
+                          <T>Look</T>
                         </Label>
-                        <Input
-                          id="new-bot-role"
-                          required
-                          maxLength={BOT_ROLE_MAX_CHARS}
-                          placeholder={gt`Reviewer`}
-                          value={draft.role}
-                          onChange={(e) => edit({ role: e.target.value })}
-                        />
+                        <Button
+                          id="new-bot-look"
+                          type="button"
+                          variant="outline"
+                          className="justify-start"
+                          onClick={() => setCustomizing(true)}
+                        >
+                          {draft.look === null ? (
+                            <T>Picked for you</T>
+                          ) : (
+                            <>
+                              <BotPortrait look={draft.look} className="size-5" />
+                              {draft.look.character}
+                            </>
+                          )}
+                        </Button>
                       </div>
-                    </div>
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="new-bot-job">
-                        <T>Ongoing responsibility</T>
-                      </Label>
-                      <Textarea
-                        id="new-bot-job"
-                        required
-                        rows={3}
-                        maxLength={BOT_RESPONSIBILITY_MAX_CHARS}
-                        placeholder={gt`Looks for edge cases and missing tests.`}
-                        value={draft.instructions}
-                        onChange={(e) => edit({ instructions: e.target.value })}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        <T>This guides every new chat. Give it a task when you’re ready.</T>
-                      </p>
-                    </div>
-                    <div className="grid min-w-0 gap-1.5">
-                      <Label htmlFor="new-bot-project">
-                        <T>Project</T>
-                      </Label>
-                      <Select<ProjectId | "">
-                        value={projectId ?? ""}
-                        disabled={!!created || !!legacy}
-                        onValueChange={(value) => setProjectId(value || null)}
-                        items={[
-                          { value: "", label: gt`All projects` },
-                          ...projects.map((p) => ({ value: p.id, label: p.title })),
-                        ]}
-                      >
-                        <SelectTrigger id="new-bot-project">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectPopup>
-                          <SelectItem value="">
-                            <T>All projects</T>
-                          </SelectItem>
-                          {projects.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                              {p.title}
-                            </SelectItem>
-                          ))}
-                        </SelectPopup>
-                      </Select>
                     </div>
                     <BotModelField
                       environmentId={environmentId}
-                      projectId={projectId}
+                      projectId={draft.projectId}
                       value={draft.modelPreference}
                       onChange={(modelPreference) => edit({ modelPreference })}
-                      disabled={!!created || busy}
+                      disabled={busy}
                     />
-                    {!projectId && projects.length > 0 ? (
-                      <div className="grid min-w-0 gap-1.5">
-                        <Label htmlFor="new-bot-chat">
-                          <T>Chat in</T>
-                        </Label>
-                        <Select<ProjectId>
-                          value={chatId}
-                          disabled={!!created}
-                          onValueChange={(value) => setChatId(value)}
-                          items={projects.map((p) => ({ value: p.id, label: p.title }))}
-                        >
-                          <SelectTrigger id="new-bot-chat">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectPopup>
-                            {projects.map((p) => (
-                              <SelectItem key={p.id} value={p.id}>
-                                {p.title}
-                              </SelectItem>
-                            ))}
-                          </SelectPopup>
-                        </Select>
+                    {projects.length > 0 && !legacy ? (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <ProjectSelect
+                          id="new-bot-project"
+                          label={gt`Project`}
+                          none={gt`All projects`}
+                          projects={projects}
+                          value={draft.projectId}
+                          onChange={(projectId) => edit({ projectId })}
+                        />
+                        {draft.projectId === null ? (
+                          <ProjectSelect
+                            id="new-bot-chat"
+                            label={gt`Chat in`}
+                            none={gt`No project`}
+                            projects={projects}
+                            value={meeting.chatProjectId}
+                            onChange={(id) => edit({ chatProjectId: id })}
+                          />
+                        ) : null}
                       </div>
                     ) : null}
-                  </fieldset>
-                </form>
-              )}
-              {error || !allowed ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {created ? <T>Couldn’t save the look. Edit the bot to try again.</T> : null}{" "}
-                  {error ?? gt`You don’t have permission to create bots.`}
+                  </div>
+                </CollapsiblePanel>
+              </Collapsible>
+              {!allowed || (problem !== null && problem !== "name") ? (
+                <p role="alert" className="text-destructive">
+                  {allowed && problem !== null && problem !== "name"
+                    ? problem.message
+                    : gt`You don’t have permission to create bots.`}
                 </p>
               ) : null}
-            </div>
-          </div>
+            </form>
+          )}
         </DialogPanel>
-        <DialogFooter className="max-sm:flex-row max-sm:flex-wrap max-sm:justify-end">
-          <Button
-            variant="ghost"
-            className="max-sm:hidden sm:me-auto"
-            disabled={busy}
-            onClick={() => void dismiss()}
-          >
-            {created ? <T>Close</T> : <T>Cancel</T>}
-          </Button>
+        <DialogFooter>
           {customizing ? (
-            <Button onClick={() => setCustomizing(false)}>
-              <T>Done</T>
-            </Button>
-          ) : (
             <>
               <Button
-                variant={chatProjectId ? "outline" : "default"}
-                type="submit"
-                form="bot-create"
-                disabled={!valid || busy}
+                variant="ghost"
+                className="sm:me-auto"
+                onClick={() => {
+                  edit({ look: null });
+                  setCustomizing(false);
+                }}
               >
-                {created ? <T>Retry</T> : <T>Create bot</T>}
+                <T>Pick for me</T>
               </Button>
-              {chatProjectId && !created ? (
-                <Button disabled={!valid || busy} onClick={() => void save(true)}>
-                  <MessageCircleIcon />
-                  <T>Create and chat</T>
-                </Button>
-              ) : null}
+              <Button onClick={() => setCustomizing(false)}>
+                <T>Done</T>
+              </Button>
             </>
+          ) : (
+            <Button
+              type="submit"
+              form="bot-create"
+              disabled={!allowed || !meeting.valid || busy}
+              aria-live="polite"
+            >
+              <MessageCircleIcon />
+              {progress === "slow" ? (
+                <T>Meeting your bot…</T>
+              ) : legacy ? (
+                <T>Create bot</T>
+              ) : (
+                <T>Start chatting</T>
+              )}
+            </Button>
           )}
         </DialogFooter>
       </DialogPopup>
     </Dialog>
+  );
+}
+
+function LookPicker({
+  draft,
+  onChoose,
+}: {
+  readonly draft: BotMeetingDraft;
+  readonly onChoose: (look: BotLook) => void;
+}) {
+  const stage = useRef<BotCharacterHandle>(null);
+  const look = draft.look ?? BOT_STARTERS[0].look;
+  const choose = (next: BotLook) => {
+    onChoose(next);
+    requestAnimationFrame(() => stage.current?.play());
+  };
+  return (
+    <div className="grid min-w-0 gap-4 text-sm">
+      <BotStage
+        ref={stage}
+        look={look}
+        name={draft.name.trim() || look.character}
+        compact
+        identity="create-bot"
+      />
+      <CharacterGrid look={look} choose={choose} />
+      <Customize look={look} choose={choose} />
+    </div>
+  );
+}
+
+function ProjectSelect(props: {
+  readonly id: string;
+  readonly label: string;
+  readonly none: string;
+  readonly projects: ReadonlyArray<{ readonly id: ProjectId; readonly title: string }>;
+  readonly value: ProjectId | null;
+  readonly onChange: (projectId: ProjectId | null) => void;
+}) {
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <Label htmlFor={props.id}>{props.label}</Label>
+      <Select<ProjectId | "">
+        value={props.value ?? ""}
+        onValueChange={(value) => props.onChange(value || null)}
+        items={[
+          { value: "", label: props.none },
+          ...props.projects.map((p) => ({ value: p.id, label: p.title })),
+        ]}
+      >
+        <SelectTrigger id={props.id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectPopup>
+          <SelectItem value="">{props.none}</SelectItem>
+          {props.projects.map((p) => (
+            <SelectItem key={p.id} value={p.id}>
+              {p.title}
+            </SelectItem>
+          ))}
+        </SelectPopup>
+      </Select>
+    </div>
   );
 }

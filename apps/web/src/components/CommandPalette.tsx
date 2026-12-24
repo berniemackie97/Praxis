@@ -145,11 +145,8 @@ import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds
 import { useStartTriage } from "../hooks/useStartTriage";
 import { useBotsEnabled } from "../agentProfiles/botPreferences";
 import { useOfferedBots } from "../agentProfiles/useAgentProfilesList";
-import {
-  botDefaultProjectRef,
-  botLaunchProjectId,
-  sidebarBots,
-} from "@t3tools/client-runtime/state/bot-conversations";
+import { botChatProjectId } from "@t3tools/client-runtime/state/bot-chats";
+import { botDefaultProjectRef, sidebarBots } from "@t3tools/client-runtime/state/bot-conversations";
 import { BotAvatar } from "../agentProfiles/BotAvatar";
 import { openTeams } from "../agentProfiles/BotDirectory";
 import { openCreateBot } from "../agentProfiles/CreateBotDialog";
@@ -1696,8 +1693,8 @@ function OpenCommandPaletteDialog(props: {
         }),
     });
   }
-  if (botsEnabled && primaryEnvironmentId !== null && botProjectRef !== null) {
-    if (paletteBots.length > 0) {
+  if (botsEnabled && primaryEnvironmentId !== null) {
+    if (paletteBots.length > 0 && botProjectRef !== null) {
       actionItems.push({
         kind: "submenu",
         value: "action:open-bot",
@@ -1710,8 +1707,9 @@ function OpenCommandPaletteDialog(props: {
             value: "bots",
             label: gt`Bots`,
             items: paletteBots.map((bot) => {
-              const launchProjectId = botLaunchProjectId({
+              const launchProjectId = botChatProjectId({
                 environmentId: primaryEnvironmentId,
+                profileId: bot.id,
                 projects,
                 threads: paletteThreads,
                 preferredProjectId: botProjectRef.projectId,
@@ -1719,7 +1717,10 @@ function OpenCommandPaletteDialog(props: {
                 scratchWorkspaceRoot: scratchWorkspaceRootFor(primaryEnvironmentId),
               });
               const chatProject = projects.find(
-                (p) => p.environmentId === primaryEnvironmentId && p.id === launchProjectId,
+                (p) =>
+                  p.environmentId === primaryEnvironmentId &&
+                  p.id === launchProjectId &&
+                  !p.isScratch,
               );
               return {
                 kind: "action" as const,
@@ -1744,7 +1745,7 @@ function OpenCommandPaletteDialog(props: {
       title: gt`New bot`,
       icon: <BotIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        openCreateBot(botProjectRef);
+        openCreateBot({ environmentId: primaryEnvironmentId });
       },
     });
   }

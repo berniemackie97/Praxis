@@ -172,10 +172,19 @@ export function findProjectByPath<T extends { workspaceRoot?: string; cwd?: stri
 }
 
 export function resolveEffectiveThreadCapabilities(
-  thread: { readonly capabilities?: ThreadCapabilities | undefined } | null | undefined,
+  thread:
+    | {
+        readonly capabilities?: ThreadCapabilities | undefined;
+        readonly agentProfile?: unknown;
+      }
+    | null
+    | undefined,
   project: { readonly kind?: ProjectKind | undefined } | null | undefined,
 ): ThreadCapabilities {
-  return thread?.capabilities ?? deriveThreadCapabilities(resolveProjectKind(project?.kind));
+  return (
+    thread?.capabilities ??
+    deriveThreadCapabilities(resolveProjectKind(project?.kind), thread ?? undefined)
+  );
 }
 
 export function isScratchProject(

@@ -1755,10 +1755,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const newBot = () => {
     if (isMobile) setOpenMobile(false);
     if (primaryEnvironmentId === null) return;
-    openCreateBot({
-      environmentId: primaryEnvironmentId,
-      projectId: botProjectRef?.projectId ?? null,
-    });
+    openCreateBot({ environmentId: primaryEnvironmentId });
   };
 
   const handleFileDrop = async (target: ScopedThreadRef | DraftId, files: File[]) => {

@@ -25,6 +25,7 @@ import {
   type BotRoleDraft,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import {
+  AGENT_PROFILE_BRIEF_MAX_LENGTH,
   AGENT_PROFILE_DESCRIPTION_MAX_LENGTH,
   AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH,
   AGENT_PROFILE_NAME_MAX_LENGTH,
@@ -66,10 +67,12 @@ import { toastManager } from "../components/ui/toast";
 import { Toggle, ToggleGroup } from "../components/ui/toggle-group";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
-import { agentProfilesCreateCommand, agentProfilesUpdateCommand } from "../state/agentProfiles";
+import { agentProfileAtoms, agentProfilesUpdateCommand } from "../state/agentProfiles";
 import { BotPortrait } from "./BotPicture";
 import { type BotCharacterHandle } from "./BotCharacter";
+import { BotMindButton } from "./BotMind";
 import { BotStage } from "./BotStage";
+import { MoreTrigger } from "./MoreTrigger";
 import { useAgentProfiles } from "./useAgentProfiles";
 import { BotModelField } from "./BotModelField";
 import { CustomLooks, DesignRequest } from "./CustomLooks";
@@ -289,14 +292,20 @@ export function BotStudioEditor({
                   {error === null ? <T>Loading…</T> : null}
                 </p>
               ) : (
-                <div className="grid min-w-0 content-start gap-3">
-                  <Role draft={draft} change={(patch) => setDraft({ ...draft, ...patch })} />
-                  <BotModelField
+                <div className="grid min-w-0 content-start gap-4">
+                  <Role draft={draft} change={(patch) => setDraft({ ...draft, ...patch })}>
+                    <BotModelField
+                      environmentId={environmentId}
+                      projectId={projectId ?? profile.projectIds[0] ?? null}
+                      value={draft.modelPreference}
+                      onChange={(modelPreference) => setDraft({ ...draft, modelPreference })}
+                      disabled={busy}
+                    />
+                  </Role>
+                  <BotMindButton
                     environmentId={environmentId}
-                    projectId={projectId ?? profile.projectIds[0] ?? null}
-                    value={draft.modelPreference}
-                    onChange={(modelPreference) => setDraft({ ...draft, modelPreference })}
-                    disabled={busy}
+                    profileId={profile.id}
+                    name={profile.name}
                   />
                 </div>
               )}
@@ -598,9 +607,12 @@ function Design(props: {
 function Role(props: {
   readonly draft: BotRoleDraft;
   readonly change: (patch: Partial<BotRoleDraft>) => void;
+  readonly children: ReactNode;
 }) {
   const gt = useGT();
   const { draft, change } = props;
+  // Bots made before `brief` existed have only instructions, so those start open.
+  const [more, setMore] = useState(draft.brief === "" && draft.instructions !== "");
   return (
     <div className="grid gap-3">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -617,7 +629,7 @@ function Role(props: {
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="bot-role">
-            <T>Role</T>
+            <T>Job title</T>
           </Label>
           <Input
             id="bot-role"
@@ -629,40 +641,60 @@ function Role(props: {
         </div>
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="bot-about">
-          <T>About</T>
+        <Label htmlFor="bot-brief">
+          <T>Who they are</T>
         </Label>
         <Textarea
-          id="bot-about"
-          rows={2}
-          value={draft.about}
-          maxLength={AGENT_PROFILE_DESCRIPTION_MAX_LENGTH - 40}
-          placeholder={gt`Looks for edge cases and missing tests.`}
-          onChange={(event) => change({ about: event.target.value })}
+          id="bot-brief"
+          rows={3}
+          value={draft.brief}
+          maxLength={AGENT_PROFILE_BRIEF_MAX_LENGTH}
+          placeholder={gt`Describe them in a sentence`}
+          onChange={(event) => change({ brief: event.target.value })}
         />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="bot-instructions">
-          <T>Instructions</T>
-        </Label>
-        <Textarea
-          id="bot-instructions"
-          rows={6}
-          value={draft.instructions}
-          maxLength={AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH}
-          onChange={(event) => change({ instructions: event.target.value })}
-        />
-
         <p className="text-xs text-muted-foreground">
           <T>Existing chats keep their model and instructions.</T>
         </p>
       </div>
+      <Collapsible open={more} onOpenChange={setMore}>
+        <MoreTrigger />
+        <CollapsiblePanel>
+          <div className="grid gap-3 pt-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="bot-instructions">
+                <T>Longer instructions</T>
+              </Label>
+              <Textarea
+                id="bot-instructions"
+                rows={6}
+                value={draft.instructions}
+                maxLength={AGENT_PROFILE_INSTRUCTIONS_MAX_LENGTH}
+                onChange={(event) => change({ instructions: event.target.value })}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="bot-about">
+                <T>About, shown in lists</T>
+              </Label>
+              <Textarea
+                id="bot-about"
+                rows={2}
+                value={draft.about}
+                maxLength={AGENT_PROFILE_DESCRIPTION_MAX_LENGTH - 40}
+                placeholder={gt`Looks for edge cases and missing tests.`}
+                onChange={(event) => change({ about: event.target.value })}
+              />
+            </div>
+            {props.children}
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
     </div>
   );
 }
 
 export function useCanCreateBot(environmentId: EnvironmentId) {
-  const canCreate = useAtomValue(agentProfilesCreateCommand.permissionAtom(environmentId));
+  const canCreate = useAtomValue(agentProfileAtoms.meet.permissionAtom(environmentId));
   const canUpdate = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
   return canCreate && canUpdate;
 }

@@ -230,7 +230,6 @@ export function InvitedBots({
 const SEARCH_FROM = 5;
 
 function PickerContent({
-  target: propsTarget,
   threadRef,
   draftBotId,
   initial,
@@ -243,7 +242,7 @@ function PickerContent({
   insert,
   review,
   close,
-}: Props & {
+}: Omit<Props, "target"> & {
   readonly edit: (profile: AgentProfileSummary, initial: BotRoleDraft | null) => void;
   readonly initial: AgentProfileSummary["id"] | undefined;
   readonly review: (reviewer: AgentProfileSummary["id"]) => void;
@@ -256,7 +255,7 @@ function PickerContent({
   const canCreate = useCanCreateBot(environmentId);
   const configure = (starter?: BotStarter) => {
     close();
-    openCreateBot({ environmentId, projectId, starter, returnTarget: propsTarget });
+    openCreateBot({ environmentId, starter });
   };
   const [starters, setStarters] = useState(false);
   const [query, setQuery] = useState("");

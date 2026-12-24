@@ -13,12 +13,12 @@ test(
 
     // Scenarios share one server, so each names its own bot.
     await screen.getByRole("button", { name: /New bot/ }).tap();
-    await screen.getByRole("textbox", { name: "Name" }).fill("Juno");
-    await screen.getByRole("textbox", { name: "Role" }).fill("Reviewer");
     await screen
-      .getByRole("textbox", { name: "Ongoing responsibility" })
-      .fill("Looks for missing tests.");
-    await screen.getByRole("button", { name: "Create and chat" }).tap();
+      .getByRole("textbox", { name: "Who would you like to talk to?" })
+      .fill("A reviewer who looks for missing tests");
+    await screen.getByRole("button", { name: "More", exact: true }).tap();
+    await screen.getByRole("textbox", { name: "Name" }).fill("Juno");
+    await screen.getByRole("button", { name: "Start chatting" }).tap();
     // The previous page's composer stays up until the chat opens and would take the text.
     await screen.getByText("Message Juno…", { exact: true }).waitFor();
     const composer = screen.getByTestId("composer-editor");
