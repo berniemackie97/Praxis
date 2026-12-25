@@ -522,6 +522,7 @@ import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplat
 import type { BotChatControls } from "../agentProfiles/BotChatMenu";
 import { useBotsEnabled } from "../agentProfiles/botPreferences";
 import { ThreadBotCompanion, ThreadBotDraft, ThreadBotTimeline } from "../agentProfiles/ThreadBots";
+import { selectBotTurnItems } from "@t3tools/client-runtime/state/bot-reviews";
 import { useBotHello } from "../agentProfiles/useBotHello";
 import { isPlainBotChat } from "@t3tools/client-runtime/state/bot-chats";
 import { KnowledgeDialog } from "../knowledge/KnowledgeDialog";
@@ -711,6 +712,8 @@ export default function ChatView(props: ChatViewProps) {
   });
   const serverThreadProjection = useThreadOutline(routeThreadDetailRef);
   const serverProjection = serverThreadProjection?.projection ?? null;
+  const botTurnItems = useThreadStructureValue(routeThreadDetailRef, selectBotTurnItems);
+  const botProjection = serverProjection && { ...serverProjection, turnItems: botTurnItems };
   // Only the shell-less fallback needs these; with a shell, the shell carries them.
   const fallbackDetailRef = serverThreadShell === null ? routeThreadDetailRef : null;
   const fallbackUpdatedAt = useThreadUpdatedAt(fallbackDetailRef);
@@ -4387,7 +4390,7 @@ export default function ChatView(props: ChatViewProps) {
             >
               <ThreadWorkspaceMutationIdProvider workspace={threadWorkspace}>
                 <ThreadBotTimeline
-                  projection={serverProjection}
+                  projection={botProjection}
                   environmentId={environmentId}
                   threadId={threadId}
                   projectId={activeThread.projectId}
@@ -4531,7 +4534,7 @@ export default function ChatView(props: ChatViewProps) {
 
               {isServerThread && activeThreadRef !== null ? (
                 <ThreadBotCompanion
-                  projection={serverProjection}
+                  projection={botProjection}
                   threadRef={activeThreadRef}
                   projectId={activeThread.projectId}
                   threadProfileId={activeThreadShell?.source.agentProfile?.profileId ?? null}
@@ -4610,7 +4613,7 @@ export default function ChatView(props: ChatViewProps) {
                       onOpenThread={onOpenRelatedThreadStable}
                     />
                     <ThreadBotDraft
-                      projection={serverProjection}
+                      projection={botProjection}
                       environmentId={environmentId}
                       threadKey={routeThreadKey}
                       canSend={

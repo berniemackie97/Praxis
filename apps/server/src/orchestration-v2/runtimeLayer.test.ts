@@ -4052,6 +4052,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const threadManagement = yield* ThreadManagementService.ThreadManagementService;
         const projectId = ProjectId.make(`runtime-layer-${action}-after-run-project`);
         const threadId = ThreadId.make(`runtime-layer-${action}-after-run-thread`);
+        yield* seedProject({
+          projectId,
+          title: projectId,
+          workspaceRoot: `/tmp/${projectId}`,
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
 
         yield* orchestrator.dispatch({
           type: "thread.create",
@@ -4154,7 +4161,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const key = `runtime-layer-archive-holds-${work.replaceAll(" ", "-")}`;
       const threadId = ThreadId.make(key);
       yield* seedProject({
-        projectId: ProjectId.make(key),
+        projectId: ProjectId.make(`${key}-project`),
         title: key,
         workspaceRoot: `/tmp/${key}`,
         defaultModelSelection: null,

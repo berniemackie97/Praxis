@@ -245,6 +245,11 @@ function stateOf(
   return verdict === undefined ? "reported" : verdict === "clear" ? "clear" : "changes";
 }
 
+/** The items `botReviews` reads. A tool call changes none, so a chat screen can hold them. */
+export const selectBotTurnItems = (thread: Pick<ThreadStructure, "turnItems"> | null) =>
+  thread?.turnItems.filter((item) => item.type === "subagent" || item.type === "user_message") ??
+  [];
+
 /**
  * Every answer from a bot the person asked in, oldest first. It stays in the conversation like
  * any other message; only a bot's latest one can still be acted on.

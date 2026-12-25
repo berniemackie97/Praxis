@@ -48,7 +48,7 @@ import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, confirmAlert } from "../../ui/uikit.ts";
 import { buildModelOptions } from "../modelPicker/modelOptions.ts";
-import { Switch } from "../settings/controls.tsx";
+import { Switch } from "../../ui/Switch.tsx";
 import { BotCheckInList, useBotCheckIns } from "./BotCheckIns.tsx";
 import { BotLinkButton } from "./BotLinkButton.tsx";
 import { BotNote, BotPage, BotTextField, focusInput } from "./BotPage.tsx";
@@ -630,12 +630,18 @@ export function LearningSwitch(props: {
   readonly onChange: (on: boolean) => void;
   readonly promise: string;
 }) {
+  const m = useMessages();
   return (
     <View layout={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
       <View layout={{ flex: 1 }}>
         <BotNote>{props.promise}</BotNote>
       </View>
-      <Switch value={props.checked} disabled={props.disabled} onChange={props.onChange} />
+      <Switch
+        accessibilityTitle={m(msg("Learn from our chats"))}
+        value={props.checked}
+        disabled={props.disabled}
+        onChange={props.onChange}
+      />
     </View>
   );
 }

@@ -229,6 +229,7 @@ import {
 import { resolveWorktreeSetupAnchorIndex } from "./worktreeSetupState.ts";
 import { ThreadBotCompanion } from "./ThreadBotCompanion.tsx";
 import { ThreadBotReviews, BotTimeline } from "./ThreadBotReviews.tsx";
+import { selectBotTurnItems } from "@t3tools/client-runtime/state/bot-reviews";
 import { botHelloMessage, isPlainBotChat } from "@t3tools/client-runtime/state/bot-chats";
 import { openBotsSheet } from "../bots/BotsSheet.tsx";
 
@@ -1435,9 +1436,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     [environmentId, navigation],
   );
   const working = activeWorkStartedAt !== null;
+  const botTurnItems = useAtomValue(
+    environmentThreadDetails.structureValueAtom(threadRef, selectBotTurnItems),
+  );
   const botInput = useMemo(
     () => ({
-      projection,
+      projection: projection && { ...projection, turnItems: botTurnItems },
       threadRef,
       projectId,
       working,
@@ -1447,6 +1451,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     }),
     [
       projection,
+      botTurnItems,
       threadRef,
       projectId,
       working,

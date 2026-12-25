@@ -33,7 +33,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { Button } from "../../ui/Button.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, confirmAlert, copyText } from "../../ui/uikit.ts";
-import { Switch } from "../settings/controls.tsx";
+import { Switch } from "../../ui/Switch.tsx";
 import { BotLinkButton } from "./BotLinkButton.tsx";
 import { BotNote, BotPage, BotTextField } from "./BotPage.tsx";
 import { Field } from "./Field.tsx";
@@ -255,7 +255,11 @@ export function BotSkillForm(props: {
         <Text fontSize={14} color={theme.foreground}>
           {m(msg("Only I change this"))}
         </Text>
-        <Switch value={draft.locked} onChange={(locked) => edit({ locked })} />
+        <Switch
+          accessibilityTitle={m(msg("Only I change this"))}
+          value={draft.locked}
+          onChange={(locked) => edit({ locked })}
+        />
       </View>
       {skill === null ? null : (
         <View key="more" layout={{ flexDirection: "row", flexWrap: "wrap" }}>

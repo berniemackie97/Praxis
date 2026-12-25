@@ -1,21 +1,12 @@
 /* oxlint-disable effecttsgo/global-date, effecttsgo/global-fetch, effecttsgo/global-timers -- plain callbacks both mobile clients run outside an Effect runtime */
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 // When the mobile clients ask for a rating, and when they offer a newer store release.
 
-export type StorePlatform = "ios" | "android";
-
-const APP_STORE_PAGE = "https://apps.apple.com/app/id6787819824";
-const PLAY_STORE_PAGE = "https://play.google.com/store/apps/details?id=com.t3tools.t3code";
-
-export const storePageUrl = (platform: StorePlatform): string =>
-  platform === "ios" ? APP_STORE_PAGE : PLAY_STORE_PAGE;
-
-export const storeReviewUrl = (platform: StorePlatform): string =>
-  platform === "ios"
-    ? `${APP_STORE_PAGE}?action=write-review`
-    : `${PLAY_STORE_PAGE}&showAllReviews=true`;
+/** Praxis has no store listing, so a phone gets new versions from the releases page. */
+export const storePageUrl = (): string => PRAXIS_BRAND.urls.releases;
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;

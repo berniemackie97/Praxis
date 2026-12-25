@@ -277,6 +277,7 @@ vi.mock("react-native-svg", () => ({}));
 vi.mock("uniwind", () => ({}));
 vi.mock("../features/threads/ThreadBotReviews", () => ({
   BotAuthor: () => null,
+  BotOffer: () => null,
   BotReplies: () => null,
 }));
 vi.mock("../components/ui/Dialog", () => ({}));

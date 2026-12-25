@@ -13,6 +13,7 @@ import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/ser
 import type { ServerSettings } from "@t3tools/contracts/settings";
 import { containsSecretReference } from "@t3tools/contracts/settingsSecretValue";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
 import { type M, mSource, msg, type Msg } from "gt-i18n";
 
 import {
@@ -601,8 +602,7 @@ function describeNewProvider(
       };
 }
 
-export const MULTIPLE_ACCOUNTS_FAQ_URL =
-  "https://github.com/pingdotgg/t3code/blob/main/docs/user/faq.md#can-i-add-a-bunch-of-accounts-for-one-provider";
+export const MULTIPLE_ACCOUNTS_FAQ_URL = `${PRAXIS_BRAND.urls.userDocs}/faq.md#can-i-add-a-bunch-of-accounts-for-one-provider`;
 
 /** Whether an environment already has a signed-in account of a provider that discourages several. */
 export const hasSignedInAccount = (

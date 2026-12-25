@@ -4744,6 +4744,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService thread list", (it) => {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
       const title = "Workflow listing";
+      yield* seedProject(ProjectId.make("project:workflow"));
       for (const step of [false, true]) {
         const id = step ? "workflow-step" : "ordinary";
         yield* orchestrator.dispatch({

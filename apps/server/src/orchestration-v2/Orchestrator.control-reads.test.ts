@@ -1363,6 +1363,7 @@ it.effect("Stop ends a stuck native subagent that shares the parent's live sessi
     const now = yield* DateTime.now;
     const providerInstanceId = instanceId;
     const { driver } = adapter;
+    yield* seedProject(ProjectId.make("project:stuck-native"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-stuck-native"),
@@ -1878,6 +1879,7 @@ it.effect("an interrupted task dismisses only its own question, without reading 
     const eventSink = yield* EventSink.EventSinkV2;
     const sql = yield* SqlClient.SqlClient;
     const parentThreadId = ThreadId.make("thread:interrupted-parent");
+    yield* seedProject(ProjectId.make("project:interrupted"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-interrupted-parent"),
@@ -3099,6 +3101,7 @@ const finishedThreadToSettle = Effect.fn(function* (threadId: ThreadId, queueWak
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const sql = yield* SqlClient.SqlClient;
+  yield* seedProject(ProjectId.make("project:settle-long-history"));
   yield* orchestrator.dispatch({
     type: "thread.create",
     commandId: CommandId.make(`create:${threadId}`),
@@ -4252,6 +4255,7 @@ it.effect("snoozes a thread without reading its finished runs or answered reques
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sql = yield* SqlClient.SqlClient;
     const threadId = ThreadId.make("thread:snooze-long-history");
+    yield* seedProject(ProjectId.make("project:snooze-long-history"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-snooze-long-history"),
@@ -4504,6 +4508,7 @@ const forkSourceThread = Effect.fn(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const sql = yield* SqlClient.SqlClient;
   const threadId = ThreadId.make("thread:fork-source");
+  yield* seedProject(ProjectId.make("project:fork-source"));
   yield* orchestrator.dispatch({
     type: "thread.create",
     commandId: CommandId.make("create-fork-source"),
@@ -5141,6 +5146,7 @@ it.effect("a wake reads a delegated child's history only to join an open follow-
     const sql = yield* SqlClient.SqlClient;
     const parentThreadId = ThreadId.make("thread:wake-parent");
     const now = yield* DateTime.now;
+    yield* seedProject(ProjectId.make("project:wake"));
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create-wake-parent"),

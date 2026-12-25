@@ -409,6 +409,7 @@ it.effect("sendToThread steer starts one turn when no turn is running", () => {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const eventSink = yield* EventSink.EventSinkV2;
     const threads = yield* ThreadManagementService.ThreadManagementService;
+    yield* seedProject(projectId);
     const create = (threadId: ThreadId) =>
       orchestrator.dispatch({
         type: "thread.create",
@@ -1001,6 +1002,7 @@ it.effect.each([
     const sink = yield* EventSink.EventSinkV2;
     const threadId = ThreadId.make("thread:restart-interrupt");
     const projectId = ProjectId.make("project:restart-interrupt");
+    yield* seedProject(projectId);
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create"),
