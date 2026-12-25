@@ -61,6 +61,7 @@ import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import { BotLinkButton } from "../bots/BotLinkButton";
 import { BotMindCue, BotMindNotes, BotMindSheet, BotSkillCue, RememberThis } from "../bots/BotMind";
 import { BotSkillOffer } from "../bots/BotSkills";
+import { BotSpendNotice } from "../bots/BotSpendNotice";
 import { BotStage } from "../bots/BotStage";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
@@ -230,15 +231,16 @@ export function BotReplies({ messageId }: { readonly messageId: string }) {
 
 export function BotOffer({ messageId }: { readonly messageId: string }) {
   const context = useContext(BotTimelineContext);
-  const offer = context?.mind?.offer;
-  if (!context?.owner || offer?.messageId !== messageId) return null;
-  const { owner } = context;
+  if (!context?.owner || context.mind?.lastReply !== messageId) return null;
+  const { mind, owner } = context;
+  const { environmentId } = context.props.threadRef;
   return (
-    <BotSkillOffer
-      key={offer.skill.id}
-      bot={{ ...owner, environmentId: context.props.threadRef.environmentId }}
-      skill={offer.skill}
-    />
+    <>
+      <BotSpendNotice bot={owner} environmentId={environmentId} inChat />
+      {mind.offer === null ? null : (
+        <BotSkillOffer key={mind.offer.id} bot={{ ...owner, environmentId }} skill={mind.offer} />
+      )}
+    </>
   );
 }
 

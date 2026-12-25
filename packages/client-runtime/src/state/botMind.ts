@@ -105,8 +105,9 @@ export interface BotMindInChat {
   readonly used: ReadonlyMap<string, ReadonlyArray<BotMindEntry>>;
   /** Only the person's own messages: the server rejects others. */
   readonly teachable: ReadonlySet<string>;
-  /** Waits for a yes under the last reply. */
-  readonly offer: { readonly messageId: string; readonly skill: BotSkill } | null;
+  /** What waits for a yes goes under it. */
+  readonly lastReply: string | null;
+  readonly offer: BotSkill | null;
   /** Names of the skills a reply followed. */
   readonly skills: ReadonlyMap<string, string>;
 }
@@ -119,9 +120,9 @@ export function botMindInChat(
   const rules = new Map<string, Array<BotMindEntry>>();
   const learned = new Set<string>();
   const used = new Map<string, Array<BotMindEntry>>();
-  const lastReply = new Map<string, string>();
+  const replies = new Map<string, string>();
   for (const { id, role, runId } of messages) {
-    if (role === "assistant" && runId !== null) lastReply.set(runId, id);
+    if (role === "assistant" && runId !== null) replies.set(runId, id);
   }
   for (const entry of mind?.entries ?? []) {
     const { source, usedIn = [] } = entry;
@@ -131,14 +132,14 @@ export function botMindInChat(
       } else learned.add(source.messageId);
     }
     for (const use of usedIn) {
-      const reply = use.threadId === threadId ? lastReply.get(use.runId) : undefined;
+      const reply = use.threadId === threadId ? replies.get(use.runId) : undefined;
       if (reply !== undefined) gather(used, reply, entry);
     }
   }
   const skills = new Map<string, string>();
   for (const { name, usedIn } of mind?.skills ?? []) {
     for (const use of usedIn) {
-      const reply = use.threadId === threadId ? lastReply.get(use.runId) : undefined;
+      const reply = use.threadId === threadId ? replies.get(use.runId) : undefined;
       if (reply !== undefined)
         skills.set(reply, [skills.get(reply), name].filter(Boolean).join(", "));
     }
@@ -146,7 +147,6 @@ export function botMindInChat(
   const last = messages
     .filter(({ role, text }) => role === "assistant" && text.trim() !== "")
     .at(-1);
-  const skill = mind?.skills?.find(({ state }) => state === "proposed");
   return {
     rules,
     learned,
@@ -156,7 +156,8 @@ export function botMindInChat(
         messageAuthor(message) === "owner" && message.text.trim() !== "" ? [message.id] : [],
       ),
     ),
-    offer: last === undefined || skill === undefined ? null : { messageId: last.id, skill },
+    lastReply: last?.id ?? null,
+    offer: mind?.skills?.find(({ state }) => state === "proposed") ?? null,
     skills,
   };
 }

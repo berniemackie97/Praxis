@@ -49,6 +49,7 @@ import * as AgentProfileStore from "../argos/agentProfiles/AgentProfileStore.ts"
 import * as BotMeeting from "../argos/agentProfiles/BotMeeting.ts";
 import * as BotPrompt from "../argos/agentProfiles/BotPrompt.ts";
 import * as BotMind from "../logos/BotMind.ts";
+import * as BotSpending from "../logos/BotSpending.ts";
 import * as BotLearning from "../logos/BotLearning.ts";
 import * as BotMindStore from "../logos/BotMindStore.ts";
 import * as LogosMemoryService from "../logos/LogosMemoryService.ts";
@@ -108,6 +109,7 @@ const layerBotMind = BotMind.layer.pipe(
     ),
   ),
 );
+const layerBotSpending = BotSpending.layer.pipe(Layer.provide(layerAgentProfiles));
 const layerBotTeamWork = BotTeamWork.layer.pipe(
   Layer.provide(Layer.merge(layerBotMind, ProjectionStore.layer)),
 );
@@ -393,6 +395,7 @@ const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
       layerThreadManagementProvided,
       layerManagedProjectFoldersProvided,
       layerSecretRequestsProvided,
+      layerBotSpending,
       ProcessRunner.layer,
     ),
   ),
@@ -422,7 +425,7 @@ const layerBotCallInProvided = BotCallInService.layer.pipe(
   ),
 );
 const layerBotAskProvided = BotAskService.layer.pipe(
-  Layer.provide(Layer.merge(layerThreadManagementProvided, layerBotMind)),
+  Layer.provide(Layer.mergeAll(layerThreadManagementProvided, layerBotMind, layerBotSpending)),
   Layer.provide(ProjectionStore.layer),
 );
 const layerEffectExecutorProvided = EffectWorker.layerExecutor.pipe(

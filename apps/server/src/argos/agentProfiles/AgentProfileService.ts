@@ -522,6 +522,7 @@ const make = Effect.gen(function* () {
         ...(input.orchestration === undefined ? {} : { orchestration: input.orchestration }),
         ...(input.learns === undefined ? {} : { learns: input.learns }),
         ...(input.learnsFromChats === undefined ? {} : { learnsFromChats: input.learnsFromChats }),
+        ...(input.dailySpend === undefined ? {} : { dailySpend: input.dailySpend ?? undefined }),
         updatedAt: now,
       });
       const updated = yield* store.update({

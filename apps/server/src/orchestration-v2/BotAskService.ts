@@ -29,6 +29,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as BotMind from "../logos/BotMind.ts";
+import * as BotSpending from "../logos/BotSpending.ts";
 import { matchLimits, peopleIn, taskWithLimits, whomItIsFor } from "../logos/handover.ts";
 import { checkInSchedule, checkInWords, comingCheckIns } from "../scheduledTasks/checkIns.ts";
 import * as BotCheckIns from "./BotCheckIns.ts";
@@ -98,8 +99,8 @@ export class BotAskService extends Context.Service<
   BotAskService,
   {
     /**
-     * Adds the limits a task needs, or asks the person and refuses for now. Threads without a bot
-     * and messages to a bot above pass unchanged.
+     * Adds the limits a task needs, or asks the person and refuses for now. Also refuses when a bot
+     * has no money left today. Messages from a thread without a bot or to a bot above pass unchanged.
      */
     readonly handOver: (input: HandOverInput) => Effect.Effect<HandedOver, BotAskRefusal>;
     readonly askToAllow: (input: {
@@ -137,6 +138,7 @@ const isCheckInOffer = (
 
 const make = Effect.gen(function* () {
   const mind = yield* BotMind.BotMind;
+  const spending = yield* BotSpending.BotSpending;
   const checkIns = yield* BotCheckIns.BotCheckIns;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const threads = yield* ThreadManagementService.ThreadManagementService;
@@ -271,9 +273,30 @@ const make = Effect.gen(function* () {
       const { caller, to: receiver } = input;
       const from = caller.agentProfile?.profileId;
       const asItIs: HandedOver = { task: input.task, sentTo: () => Effect.void };
-      if (from === undefined || receiver === undefined) return asItIs;
+      if (from === undefined) return asItIs;
       const around = yield* orRefuse(mind.circle(from));
-      if (around.leads.has(receiver)) return asItIs;
+      if (receiver !== undefined && around.leads.has(receiver)) return asItIs;
+      const origin = yield* orRefuse(originOf(caller.id));
+      const givers = [...new Set([from, ...origin.givers])];
+      const handedOver = Effect.fn("BotAskService.handedOver")(function* (sent: HandedOver) {
+        const release = yield* spending
+          .hold(receiver === undefined ? givers : [...givers, receiver])
+          .pipe(
+            Effect.catchTags({
+              BotOverLimit: ({ bot }) =>
+                refuse(
+                  `${NOTHING_SENT} ${bot === from ? "You have" : `${around.names.get(bot) ?? "A bot above you"} has`} no money left for this today, and only the person can allow more: they open Edit on that bot and choose how much. Do not try again today. Tell them this and what is left undone.`,
+                ),
+              BotSpendingError: (error) => orRefuse(Effect.fail(error)),
+            }),
+          );
+        return {
+          task: sent.task,
+          sentTo: (threadId: ThreadId) => Effect.andThen(sent.sentTo(threadId), release),
+        };
+      });
+      if (receiver === undefined) return yield* handedOver(asItIs);
+
       const toItself = receiver === from;
       const ownName = around.names.get(from) ?? "";
       const name = toItself ? `${ownName}'s helper` : (around.names.get(receiver) ?? "that bot");
@@ -309,14 +332,37 @@ const make = Effect.gen(function* () {
       }
       const task = asked !== undefined && decision !== undefined ? asked.task : input.task;
 
-      const origin = yield* orRefuse(originOf(caller.id));
       const said =
         asked !== undefined && decision !== undefined
           ? { does: decodeDoes(asked.does_json), who: decodeNames(asked.who_json) }
           : { does: input.does ?? [], who: input.who ?? [] };
-      const givers = [...new Set([from, ...origin.givers])];
+      const sentFor = (who: Iterable<string>) =>
+        Effect.fn("BotAskService.sentTo")(
+          function* (threadId: ThreadId) {
+            yield* sql`
+              INSERT OR REPLACE INTO bot_task_origins
+                (thread_id, giver_thread_id, givers_json, who_json)
+              VALUES (${threadId}, ${caller.id}, ${encodeGivers(givers)}, ${encodeNames([...who])})
+            `;
+            if (asked !== undefined) yield* forgetAsk(asked.request_id);
+          },
+          (effect, threadId) =>
+            effect.pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning("Could not note whose work a bot's chat is doing", {
+                  threadId,
+                  cause,
+                }),
+              ),
+            ),
+        );
       const limits = yield* orRefuse(mind.limitsOf([...new Set([...givers, receiver])]));
-      if (toItself && limits.length === 0) return asItIs;
+      if (toItself && limits.length === 0) {
+        // Its helpers also work for whoever gave it the job.
+        return yield* handedOver(
+          origin.givers.length === 0 ? asItIs : { task: input.task, sentTo: sentFor(origin.who) },
+        );
+      }
       // Names come from the bot's own limits only. Other bots' limits stay private.
       const own = limits.filter(({ owner }) => owner.id === from);
       if (said.does.length === 0 || said.who.length === 0) {
@@ -360,31 +406,14 @@ const make = Effect.gen(function* () {
       }
 
       const handover = matchLimits({ limits, work: { does, who }, helperOf, answers: decision });
-      const sentTo = Effect.fn("BotAskService.sentTo")(
-        function* (threadId: ThreadId) {
-          yield* sql`
-            INSERT OR REPLACE INTO bot_task_origins
-              (thread_id, giver_thread_id, givers_json, who_json)
-            VALUES (${threadId}, ${caller.id}, ${encodeGivers(givers)}, ${encodeNames([...who])})
-          `;
-          if (asked !== undefined) yield* forgetAsk(asked.request_id);
-        },
-        (effect, threadId) =>
-          effect.pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning("Could not note whose work a bot's chat is doing", {
-                threadId,
-                cause,
-              }),
-            ),
-          ),
-      );
       if (handover.kept) {
         return yield* refuse(
           `${NOTHING_SENT} The person wants you to do this one yourself. Do it now.`,
         );
       }
-      if (handover.points.length === 0) return { task: taskWithLimits(task, handover), sentTo };
+      if (handover.points.length === 0) {
+        return yield* handedOver({ task: taskWithLimits(task, handover), sentTo: sentFor(who) });
+      }
 
       const isMedical = handover.points.some(({ kind }) => kind === "medicine");
       if (isMedical && task.length > BOT_ASK_TASK_MAX_LENGTH) {

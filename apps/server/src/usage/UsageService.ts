@@ -336,6 +336,10 @@ export class UsageService extends Context.Service<
   {
     readonly readSummary: (input: UsageSummaryInput) => Effect.Effect<UsageSummary, UsageReadError>;
     readonly refreshRates: Effect.Effect<UsagePricing>;
+    readonly rates: Effect.Effect<
+      { readonly table: RateTable; readonly overrides: RateTable },
+      UsageReadError
+    >;
   }
 >()("t3/usage/UsageService") {}
 
@@ -2673,7 +2677,13 @@ export const make = Effect.gen(function* () {
     return summary;
   });
 
-  return { readSummary, refreshRates, awaitPersisted } as const;
+  const currentRates = Effect.gen(function* () {
+    const { usagePriceOverrides } = yield* readSettings;
+    yield* ensureRates(false);
+    return { table: rates, overrides: createOverrideRateTable(usagePriceOverrides) };
+  }).pipe(Effect.withSpan("UsageService.rates"));
+
+  return { readSummary, refreshRates, rates: currentRates, awaitPersisted } as const;
 });
 
 const encodeRevisionPayload = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));

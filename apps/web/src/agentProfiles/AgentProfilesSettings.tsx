@@ -51,6 +51,7 @@ import { agentProfileLineage } from "./agentProfileLineage";
 import { openTeams } from "./BotDirectory";
 import { BotAvatar } from "./BotAvatar";
 import { BotMindButton } from "./BotMind";
+import { BotSpendNotice } from "./BotSpendNotice";
 import { BotStudio } from "./BotStudio";
 import {
   useBotCompanionEnabled,
@@ -366,6 +367,7 @@ export function AgentProfilesSettings() {
           }
         >
           <div className="flex flex-col gap-4 px-3 py-3 sm:px-4">
+            {environmentId && <BotSpendNotice bot={draft} environmentId={environmentId} />}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="agent-profile-name">
                 <T>Name</T>

@@ -20,10 +20,12 @@ import {
   BOT_ROLE_MAX_CHARS,
   botRoleDraftOf,
   botRoleInput,
+  isBotRoleReady,
   sameBotModel,
   sameBotRoleDraft,
   type BotRoleDraft,
 } from "@t3tools/client-runtime/state/bot-conversations";
+import { botLimitNote } from "@t3tools/client-runtime/state/bot-spending";
 import { botLearningPromise } from "@t3tools/client-runtime/state/bot-mind";
 import {
   BOT_BRIEF_EXAMPLES,
@@ -82,6 +84,7 @@ import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { BotMindButton, BotMindView, LearningSwitch, useBotProviderName } from "./BotMind";
 import { BotSheetBody } from "./BotSheetBody";
+import { BotSpendNotice } from "./BotSpendNotice";
 import { BotStage, type BotStageHandle } from "./BotStage";
 import { CustomLooks, DesignRequest } from "./CustomLooks";
 import { Field } from "./Field";
@@ -205,7 +208,7 @@ export function BotStudio(props: {
                     tone="primary"
                     fullWidth
                     loading={busy}
-                    disabled={roleChanged && draft.name.trim() === ""}
+                    disabled={roleChanged && !isBotRoleReady(draft)}
                     label={roleChanged ? gt`Save changes` : gt`Apply look`}
                     onPress={() => void save()}
                   />
@@ -275,6 +278,7 @@ export function BotStudio(props: {
               onPress={() => stage.current?.play()}
             />
           </View>
+          <BotSpendNotice bot={bot} environmentId={environmentId} />
           <SegmentedControl
             selected={tab}
             onSelect={(next) => void openTab(next)}
@@ -1187,6 +1191,7 @@ function BotRoleFields(props: {
   readonly onPickModel: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { draft, change } = props;
   // Bots made before `brief` existed have only instructions, so those start open.
   const [more, setMore] = useState(draft.brief === "" && draft.instructions !== "");
@@ -1255,6 +1260,18 @@ function BotRoleFields(props: {
             mode="edit"
             onPress={props.onPickModel}
           />
+          <Field label={gt`Most it may spend a day, in dollars`}>
+            <AppTextInput
+              accessibilityLabel={gt`Most it may spend a day, in dollars`}
+              keyboardType="decimal-pad"
+              value={draft.dailyLimit}
+              placeholder={gt`No limit`}
+              onChangeText={(dailyLimit) => change({ dailyLimit })}
+            />
+            <Text className="text-xs text-foreground-muted">
+              {botLimitNote(draft.dailyLimit, m)}
+            </Text>
+          </Field>
         </>
       ) : null}
     </>

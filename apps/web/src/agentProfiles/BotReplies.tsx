@@ -40,6 +40,7 @@ import { BotCharacter } from "./BotCharacter";
 import { RememberRule } from "./BotRememberRule";
 import { BotMindCue, BotMindDialog, BotMindNotes, BotSkillCue, RememberThis } from "./BotMind";
 import { BotSkillOffer } from "./BotSkills";
+import { BotSpendNotice } from "./BotSpendNotice";
 import { BotReviewDialog } from "./BotReviewDialog";
 import { useBotPickerStore } from "./botPickerStore";
 import { BotStudio } from "./BotStudio";
@@ -182,14 +183,19 @@ export function BotReplies({ messageId }: { readonly messageId: string }) {
 
 export function BotOffer({ messageId }: { readonly messageId: string }) {
   const context = use(ReplyContext);
-  const offer = context?.mind?.offer;
-  if (!context?.owner || offer?.messageId !== messageId) return null;
+  if (!context?.owner || context.mind?.lastReply !== messageId) return null;
+  const { mind, owner, props } = context;
   return (
-    <BotSkillOffer
-      key={offer.skill.id}
-      bot={{ ...context.owner, environmentId: context.props.environmentId }}
-      skill={offer.skill}
-    />
+    <>
+      <BotSpendNotice bot={owner} environmentId={props.environmentId} inChat />
+      {mind.offer === null ? null : (
+        <BotSkillOffer
+          key={mind.offer.id}
+          bot={{ ...owner, environmentId: props.environmentId }}
+          skill={mind.offer}
+        />
+      )}
+    </>
   );
 }
 

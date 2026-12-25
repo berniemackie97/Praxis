@@ -15,6 +15,9 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as AgentProfileService from "../src/argos/agentProfiles/AgentProfileService.ts";
+import * as AgentProfileStore from "../src/argos/agentProfiles/AgentProfileStore.ts";
+import * as BotSpending from "../src/logos/BotSpending.ts";
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
 
 import * as ServerSecretStore from "../src/auth/ServerSecretStore.ts";
@@ -446,5 +449,12 @@ export function makeStubLaunchResult(
 }
 
 export function makeScheduledTaskServiceLayer(options: ScheduledTaskDepsOptions = {}) {
-  return ScheduledTaskService.layer.pipe(Layer.provideMerge(makeScheduledTaskDepsLayer(options)));
+  const layerSpending = BotSpending.layer.pipe(
+    Layer.provide(AgentProfileService.layer),
+    Layer.provide(AgentProfileStore.layer),
+  );
+  return ScheduledTaskService.layer.pipe(
+    Layer.provide(layerSpending),
+    Layer.provideMerge(makeScheduledTaskDepsLayer(options)),
+  );
 }

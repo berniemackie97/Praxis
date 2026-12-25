@@ -272,6 +272,22 @@ The **Orchestration** setting on a bot is a hint only:
 
 The hint never grants or refuses anything. What a bot can actually start comes from its limits.
 
+## Set how much a bot may spend a day
+
+Edit a bot's **Role**, open **More** and fill in **Most it may spend a day, in dollars**. Leave it
+empty for no limit.
+
+Everything the bot does today counts, your chats with it and the work it hands to other bots
+included. Praxis counts at list prices, even if you pay your provider a flat fee. When it has no
+price for a model, it uses a typical one and calls the amount a rough guess. The bot's own learning
+isn't counted.
+
+When the next job would go over the limit, the bot stops handing out work and running its scheduled
+tasks until tomorrow, and says so in its chat. Choose **Allow … more today** there to let it go on, or
+**Not today**. You find the same choice when you edit the bot, also after **Not today**. Your own messages, **Run now** and the messages you let the bot write first always go
+through, so a reminder still arrives. Work that already started is finished, so a day can end a
+little over the limit.
+
 ## Limits
 
 A bot's limits decide what it may start:

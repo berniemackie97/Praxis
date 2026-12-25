@@ -1,10 +1,11 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
-  AgentProfileId,
   checkInTaskId,
   CommandId,
   EventId,
   MessageId,
+  OWNER_AGENT_SPAWN_POLICY,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -24,6 +25,9 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import { bindingOf } from "../../testkit/BotTeamFixtures.ts";
+import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
+import * as AgentProfileStore from "../argos/agentProfiles/AgentProfileStore.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -675,7 +679,13 @@ it.effect("check-ins missed while the computer was off arrive as one message in 
       );
     const threadId = ThreadId.make("thread:rosie");
     const projectId = ProjectId.make("project-check-in");
-    const rosie = AgentProfileId.make("agent-profile:rosie");
+    const profiles = yield* AgentProfileService.AgentProfileService;
+    const { id: rosie } = yield* profiles.create({
+      name: "Rosie",
+      instructions: "Be kind.",
+      spawnPolicy: OWNER_AGENT_SPAWN_POLICY,
+      createdBy: { kind: "owner" },
+    });
     const sent: Array<string> = [];
     const sql = yield* SqlClient.SqlClient;
     const runDueWork = yield* Ref.make<Effect.Effect<void>>(Effect.void);
@@ -695,17 +705,21 @@ it.effect("check-ins missed while the computer was off arrive as one message in 
             type: "thread.created",
             threadId,
             occurredAt: DateTime.toUtc(at(1, 12)),
-            payload: makeThread(threadId, DateTime.toUtc(at(1, 12)), { projectId }),
+            payload: makeThread(threadId, DateTime.toUtc(at(1, 12)), {
+              projectId,
+              agentProfile: bindingOf(rosie, "Rosie"),
+            }),
           },
         ],
       });
       const agree = Effect.fnUntraced(function* (
         name: string,
         schedule: (typeof ScheduledTaskUpsertInput.Encoded)["schedule"],
+        id = checkInTaskId(rosie, name),
       ) {
-        yield* service.upsert(
+        return yield* service.upsert(
           yield* decodeUpsertInput({
-            id: checkInTaskId(rosie, name),
+            id,
             title: name,
             prompt: name,
             enabled: true,
@@ -743,12 +757,28 @@ it.effect("check-ins missed while the computer was off arrive as one message in 
       yield* pollAt(at(2, 23));
       expect(sent.slice(3)).toEqual([expect.stringContaining("- the late film\n")]);
 
-      yield* sql`
-        INSERT INTO agent_profiles (profile_id, name_key, archived_at, created_at, updated_at, payload_json)
-        VALUES (${rosie}, 'rosie', '2026-07-03', '2026-07-01', '2026-07-03', '{}')
-      `;
+      // No money left stops work she does alone, but never a check-in or what the person starts.
+      yield* profiles.update({ profileId: rosie, dailySpend: { limitUsd: 0.01 } });
+      const { task } = yield* agree(
+        "Read the news",
+        { type: "fixed_time", timeOfDay: "09:00" },
+        ScheduledTaskId.make("news"),
+      );
       yield* pollAt(at(3, 9));
-      expect(sent).toHaveLength(4);
+      expect(sent.slice(4)).toEqual([expect.stringContaining("- the plan for the day\n")]);
+      const skipped = (yield* service.list()).tasks.find(({ id }) => id === task.id);
+      expect(skipped?.lastRunError).toBe("Rosie reached the most it may spend today.");
+      for (const startedFrom of [threadId, null]) {
+        const refused = yield* service.runNow({ id: task.id }, startedFrom).pipe(Effect.flip);
+        expect(refused.message).toContain("Rosie reached the most it may spend today.");
+      }
+      yield* service.runNow({ id: task.id });
+      expect(sent.slice(5)).toEqual(["Read the news"]);
+      yield* service.delete({ id: task.id });
+
+      yield* profiles.archive(rosie);
+      yield* pollAt(at(4, 9));
+      expect(sent).toHaveLength(6);
       yield* service.deleteCheckIns(rosie);
       expect((yield* service.list()).tasks).toEqual([]);
     }).pipe(
@@ -775,5 +805,13 @@ it.effect("check-ins missed while the computer was off arrive as one message in 
         }),
       ),
     );
-  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+  }).pipe(
+    Effect.provide(
+      AgentProfileService.layer.pipe(
+        Layer.provide(AgentProfileStore.layer),
+        Layer.provideMerge(SqlitePersistence.layerMemory),
+        Layer.provide(NodeCrypto.layer),
+      ),
+    ),
+  ),
 );

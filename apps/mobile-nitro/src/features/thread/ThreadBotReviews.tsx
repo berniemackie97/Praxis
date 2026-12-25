@@ -78,6 +78,7 @@ import {
   type WordsEdit,
 } from "../bots/BotMind.tsx";
 import { BotSkillOffer } from "../bots/BotSkills.tsx";
+import { BotSpendNotice } from "../bots/BotSpendNotice.tsx";
 import { BotStage } from "../bots/BotStage.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -246,16 +247,22 @@ const openInSheet = (
 
 export function BotOffer({ messageId }: { readonly messageId: string }) {
   const context = useContext(BotTimelineContext);
-  const offer = context?.mind?.offer;
-  if (!context?.owner || offer?.messageId !== messageId) return null;
-  const { owner } = context;
+  if (!context?.owner || context.mind?.lastReply !== messageId) return null;
+  const { mind, owner, props } = context;
+  const { environmentId } = props.threadRef;
+  const { offer } = mind;
   return (
-    <BotSkillOffer
-      key={offer.skill.id}
-      bot={{ ...owner, environmentId: context.props.threadRef.environmentId }}
-      skill={offer.skill}
-      onSee={() => openInSheet(context.props, { name: "skill", bot: owner, skill: offer.skill })}
-    />
+    <>
+      <BotSpendNotice bot={owner} environmentId={environmentId} inChat />
+      {offer === null ? null : (
+        <BotSkillOffer
+          key={offer.id}
+          bot={{ ...owner, environmentId }}
+          skill={offer}
+          onSee={() => openInSheet(props, { name: "skill", bot: owner, skill: offer })}
+        />
+      )}
+    </>
   );
 }
 

@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
+import * as Struct from "effect/Struct";
 
 import { AuthMcpClientAccess } from "./auth.ts";
 import {
@@ -463,6 +464,7 @@ const {
   customLook: _customLook,
   learns: _learns,
   learnsFromChats: _learnsFromChats,
+  dailySpend: _dailySpend,
   ...botFields
 } = AgentProfilesUpdateInput.fields;
 
@@ -511,8 +513,11 @@ const OrchestratorMcpBotPart = Schema.Struct({
   name: BotPart.fields.name,
 });
 
+/** What a bot may spend is between the person and Praxis. */
+const BotSummaryForAgents = AgentProfileSummary.mapFields(Struct.omit(["dailySpend"]));
+
 export const OrchestratorMcpBotResult = Schema.Struct({
-  bot: AgentProfile,
+  bot: AgentProfile.mapFields(Struct.omit(["dailySpend"])),
   /** The custom look parts it now wears. */
   wears: Schema.optional(Schema.Array(OrchestratorMcpBotPart)),
 });
@@ -583,7 +588,7 @@ export const OrchestratorMcpBotListInput = Schema.Struct({
 export type OrchestratorMcpBotListInput = typeof OrchestratorMcpBotListInput.Type;
 
 export const OrchestratorMcpListedBot = Schema.Struct({
-  ...AgentProfileSummary.fields,
+  ...BotSummaryForAgents.fields,
   /** Absent when the bot is in no team. */
   team: Schema.optional(
     Schema.Struct({
@@ -614,11 +619,11 @@ export const OrchestratorMcpBotGetInput = Schema.Struct({
 export type OrchestratorMcpBotGetInput = typeof OrchestratorMcpBotGetInput.Type;
 
 export const OrchestratorMcpBotGetResult = Schema.Struct({
-  bot: AgentProfileSummary,
+  bot: BotSummaryForAgents,
   /** Absent when the calling bot neither shares this bot's lineage nor leads it. */
   instructions: Schema.optional(AgentProfileInstructions),
-  parent: Schema.NullOr(AgentProfileSummary),
-  children: Schema.Array(AgentProfileSummary),
+  parent: Schema.NullOr(BotSummaryForAgents),
+  children: Schema.Array(BotSummaryForAgents),
   auditEvents: Schema.Array(AgentProfileAuditEvent),
   drawing: Schema.optional(
     Schema.Struct({
