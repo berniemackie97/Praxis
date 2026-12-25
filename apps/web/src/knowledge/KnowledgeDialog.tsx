@@ -1,4 +1,5 @@
-import { AuthKnowledgeReadScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthKnowledgeReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ArrowLeftIcon, SearchIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import { useEffect, useState } from "react";

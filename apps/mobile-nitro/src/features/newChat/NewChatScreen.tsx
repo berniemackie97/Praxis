@@ -1,20 +1,17 @@
+import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
-import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import {
-  AuthFilesystemReadScope,
-  type OrchestrationMessageContext,
-  resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
+import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
+import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { truncate } from "@t3tools/shared/String";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, part, select } from "gt-i18n";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
@@ -25,23 +22,21 @@ import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { useIsFocused } from "../../lib/screenState.ts";
 import { onAppStateChange } from "../../platform/deviceSignals.ts";
 import type { DetailRoutes } from "../../routes.ts";
-import { useBotProfile } from "../../state/agentProfiles.ts";
 import {
   type DraftAttachment,
   draftAttachmentsAtom,
-  restoreDraftAttachments,
   useDraftImportsPending,
+  restoreDraftAttachments,
 } from "../../state/composerAttachments.ts";
 import {
   composerDraftsAtom,
-  demoteBotChatDraftTarget,
   forgetNewChatTarget,
-  restoreComposerDraft,
   setNewChatTarget,
+  demoteBotChatDraftTarget,
+  restoreComposerDraft,
 } from "../../state/composerDrafts.ts";
-import { knownBotChatThreadId, readEnvironmentReady } from "../../state/threadOutbox.ts";
+import { readEnvironmentReady, knownBotChatThreadId } from "../../state/threadOutbox.ts";
 import {
-  hasDraftMessage,
   type NewChatDraft,
   newChatDraftAtom,
   newChatReadyAtom,
@@ -49,6 +44,7 @@ import {
   sendNewChat,
   startNewChat,
   updateNewChat,
+  hasDraftMessage,
 } from "../../state/newChat.ts";
 import { projectCloneAtom } from "../../state/projectClones.ts";
 import { projectEnvironment } from "../../state/projects.ts";
@@ -59,7 +55,6 @@ import {
   composerSettingsAtom,
   environmentThreadShells,
 } from "../../state/threads.ts";
-import { BotPortrait } from "../../ui/BotPortrait.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { KeyboardInset } from "../../ui/KeyboardInset.tsx";
@@ -68,9 +63,6 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { useIOSChromePosture } from "../../ui/chromePosture.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, dismissKeyboard } from "../../ui/uikit.ts";
-import { BotStage } from "../bots/BotStage.tsx";
-import { openBotsSheet } from "../bots/BotsSheet.tsx";
-import { ENVIRONMENT_MACHINE_SYMBOLS } from "../home/ThreadListRow.tsx";
 import { changeRequestTermKind } from "../pull-requests/pullRequestPresentation.ts";
 import { Composer } from "../thread/Composer.tsx";
 import { useNewChatContext } from "./newChatContext.ts";
@@ -78,6 +70,12 @@ import { ProjectCloneBanner } from "./ProjectCloneBanner.tsx";
 import { useDraftGitMenu } from "./useDraftGitMenu.ts";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
+import { useBotProfile } from "../../state/agentProfiles.ts";
+import { BotPortrait } from "../../ui/BotPortrait.tsx";
+import { BotStage } from "../bots/BotStage.tsx";
+import { openBotsSheet } from "../bots/BotsSheet.tsx";
 
 const NO_SETTINGS = Atom.make<ComposerSettings>({});
 // What RN's heading splits on to underline the project in the middle of its sentence.
@@ -436,7 +434,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
   const contextProjectLabel = isScratchDraft ? m(msg("No project")) : (projectLabel ?? "");
   const environmentLabel = target?.label ?? m(msg("Environment"));
-  const machineIcon = ENVIRONMENT_MACHINE_SYMBOLS[resolveEnvironmentMachineKind(context.config)];
+  const machineIcon = MACHINE_SYMBOLS[resolveEnvironmentMachineKind(context.config)];
   const offlineDot =
     target?.connected === false ? (
       <View

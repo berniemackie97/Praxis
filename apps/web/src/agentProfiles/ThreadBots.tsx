@@ -11,9 +11,9 @@ import { botMindInChat, botMindOf } from "@t3tools/client-runtime/state/bot-mind
 import {
   isAgentProfileEligibleInProject,
   type AgentProfileId,
-  type ProjectId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import { botMindAtoms } from "../state/botMind";
 import { childThreadApprovalsAtom } from "../state/threads";

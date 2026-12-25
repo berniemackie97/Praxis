@@ -3,12 +3,11 @@ import {
   AgentProfileNameConflictError,
   type AgentProfilesMeetInput,
   type AgentProfileSummary,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as Schema from "effect/Schema";
-import type { AtomRegistry } from "effect/reactivity";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { msg, type M, type Msg } from "gt-i18n";
 
 import { thrownErrorMessage } from "../errors/translatable.ts";

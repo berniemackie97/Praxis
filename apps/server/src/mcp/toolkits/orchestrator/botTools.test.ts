@@ -2,28 +2,31 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
   AgentProfileId,
+  BOT_CHARACTERS,
+  BOT_COLORS,
+  OWNER_AGENT_SPAWN_POLICY,
+  type AgentProfile,
+  type AgentProfileBinding,
+} from "@t3tools/contracts/agentProfile";
+import {
   CommandId,
   EnvironmentId,
   EventId,
-  BOT_CHARACTERS,
-  BOT_COLORS,
   MessageId,
   NodeId,
-  OWNER_AGENT_SPAWN_POLICY,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProjectId,
   RunId,
   ThreadId,
-  type AgentProfile,
-  type AgentProfileBinding,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2Run,
-  type OrchestrationV2StoredEvent,
-  type OrchestrationV2Subagent,
-  type OrchestratorMcpFailure,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2Run,
+  OrchestrationV2StoredEvent,
+  OrchestrationV2Subagent,
+} from "@t3tools/contracts/orchestrationV2";
+import type { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as Context from "effect/Context";
@@ -34,7 +37,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
-import { McpSchema } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";

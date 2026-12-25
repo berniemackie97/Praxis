@@ -20,12 +20,9 @@ import type { BotMindInChat } from "@t3tools/client-runtime/state/bot-mind";
 import {
   isAgentProfileEligibleInProject,
   type AgentProfileSummary,
-  type EnvironmentId,
-  type MessageId,
-  type ProjectId,
-  type RuntimeMode,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, ScanSearchIcon, XIcon } from "lucide-react";
 import ChatMarkdown from "../components/ChatMarkdown";

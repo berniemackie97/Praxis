@@ -1,26 +1,29 @@
 import {
-  type ChatAttachment,
-  ChatAttachmentId,
   CommandId,
-  GUEST_SHARE_TTL_MS,
   GuestMessageId,
+  GuestShareId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import { type ChatAttachment, ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
+import {
+  GUEST_SHARE_TTL_MS,
   GuestShareCreateError,
   type GuestShareCreateInput,
   type GuestShareCreateResult,
-  GuestShareId,
   type GuestRedeemRequest,
-  type GuestStreamEvent,
   type GuestSubmitRequest,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2CommandOutputFrame,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2GetTurnItemResult,
-  type OrchestrationV2ThreadHistoryPage,
-  type OrchestrationV2ThreadStreamItem,
-  type OrchestrationV2TurnItem,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/guestShare";
+import type { GuestStreamEvent } from "@t3tools/contracts/guestStream";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2CommandOutputFrame,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2GetTurnItemResult,
+  OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2ThreadStreamItem,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -49,7 +52,6 @@ import {
 } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 import { CloudManagedEndpointRuntime } from "../cloud/ManagedEndpointRuntime.ts";
-import { askInShort } from "../orchestration-v2/botQuestions.ts";
 import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
 import { GUEST_FAILURE } from "../orchestration-v2/GuestShareDecider.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
@@ -85,6 +87,7 @@ import {
   matchesImageSignature,
   repliesShowImage,
 } from "./guestAttachments.ts";
+import { askInShort } from "../orchestration-v2/botQuestions.ts";
 
 const SIGNING_SECRET_NAME = "guest-share-signing-key";
 const SHARE_ID_BYTES = 16;
@@ -244,10 +247,13 @@ const threadOf = (event: OrchestrationV2DomainEvent): OrchestrationV2AppThread |
 };
 
 /**
- * A guest sees that a file changed but never its text, and that a bot asked the owner something but
- * never what, because the question can contain private limits.
+ * Guests see the command preview and changed filenames, without host log paths or file diffs. They
+ * see that a bot asked the owner something but never what: the question can contain private limits.
  */
 const itemForGuest = (item: OrchestrationV2TurnItem): OrchestrationV2TurnItem => {
+  if (item.type === "command_execution" && item.savedOutputPath) {
+    return { ...item, savedOutputPath: null };
+  }
   if (item.type === "user_input_request" && item.ask !== undefined) {
     const { ask, questionAnswer: _answer, ...shown } = item;
     const [first] = item.questions;
@@ -866,6 +872,7 @@ const make = Effect.gen(function* () {
       Math.max(0, Date.parse(share.expiresAt) - DateTime.toEpochMillis(yield* DateTime.now)),
     );
     return commandOutputs.subscribe({ threadId: item.threadId, itemId: item.id }).pipe(
+      Stream.map((frame) => (frame.savedOutputPath ? { ...frame, savedOutputPath: null } : frame)),
       // A lost hub stream ends the output; the row reloads it when reopened.
       Stream.catchCause(() => Stream.empty),
       Stream.interruptWhen(Effect.raceAll([shareEnded, untilExpiry, untilRevoked(session)])),

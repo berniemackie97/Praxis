@@ -13,12 +13,9 @@ import {
   type CompanionPosition,
 } from "@t3tools/client-runtime/state/bot-reviews";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
-import type {
-  AgentProfileId,
-  AgentProfileSummary,
-  ProjectId,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   GestureRecognizerState,
   PanGestureRecognizer,

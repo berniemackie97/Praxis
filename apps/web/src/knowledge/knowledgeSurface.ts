@@ -4,7 +4,7 @@ import type {
   KnowledgeHit,
   KnowledgeOpenResponse,
   KnowledgeSearchResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/knowledge";
 
 /**
  * Transient knowledge surface state: Logos content lives in memory only, re-checked

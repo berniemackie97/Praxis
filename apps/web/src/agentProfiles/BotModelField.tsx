@@ -2,12 +2,9 @@ import { useAtomValue } from "@effect/atom-react";
 import { sameBotModel } from "@t3tools/client-runtime/state/bot-conversations";
 import { botProviderName } from "@t3tools/client-runtime/state/bot-mind";
 import { formatModelSelectionEffort } from "@t3tools/client-runtime/state/thread-execution";
-import type {
-  AgentProfileSummary,
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-} from "@t3tools/contracts";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, Undo2Icon } from "lucide-react";

@@ -3,16 +3,16 @@ import type { LocalThreadMessage } from "@t3tools/client-runtime/work-log/thread
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@t3tools/client-runtime/state/thread-outbox";
-import type { ThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
-import { botHelloMessage } from "@t3tools/client-runtime/state/bot-chats";
 import { mSource } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
 import { deriveUnsentThreadTitle } from "../lib/projectThreadStartTurn";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { botHelloMessage } from "@t3tools/client-runtime/state/bot-chats";
 
 export type PendingThreadCreationOutcome =
   | { readonly kind: "delivered"; readonly message: QueuedThreadMessage }

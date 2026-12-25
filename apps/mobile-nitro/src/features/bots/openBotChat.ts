@@ -1,4 +1,5 @@
-import type { AgentProfileSummary, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 
 import { m as mNow } from "../../i18n/messages.ts";

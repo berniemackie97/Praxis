@@ -12,7 +12,7 @@ import type {
   WorkflowDefinitionChangeResult,
   WorkflowDefinitionFiles,
   WorkflowDefinitionProblem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workflow";
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -30,9 +30,17 @@ import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient } from "effect/http";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
+import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import { watchDirectoryPath } from "../watchDirectoryReplacements.ts";
+import { engineTag, text, type WorkflowDefinition } from "./workflow.ts";
+import type * as WorkflowEngine from "./WorkflowEngine.ts";
+import * as WorkflowAgentThreads from "./WorkflowAgentThreads.ts";
+import * as WorkflowForge from "./WorkflowForge.ts";
+import * as Workflows from "./Workflows.ts";
+import * as HttpClient from "effect/http/HttpClient";
+import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { connectorKinds } from "../argos/workflows/connectorKinds.ts";
 import {
   credentialsFrom,
@@ -43,14 +51,6 @@ import {
 } from "../argos/workflows/connectors.ts";
 import { layer as stepKindsLayer } from "../argos/workflows/stepKindRegistry.ts";
 import * as LogosKnowledge from "../knowledge/LogosKnowledgeClient.ts";
-import * as ServerConfig from "../config.ts";
-import * as ServerSettings from "../serverSettings.ts";
-import { watchDirectoryPath } from "../watchDirectoryReplacements.ts";
-import { engineTag, text, type WorkflowDefinition } from "./workflow.ts";
-import type * as WorkflowEngine from "./WorkflowEngine.ts";
-import * as WorkflowAgentThreads from "./WorkflowAgentThreads.ts";
-import * as WorkflowForge from "./WorkflowForge.ts";
-import * as Workflows from "./Workflows.ts";
 
 /** A folder of definition files, or one file, in place of the folder in the T3 home. */
 const definitionsOverride = Config.String("T3CODE_WORKFLOWS").pipe(Config.option);

@@ -10,9 +10,9 @@ import {
 import {
   BOT_PICTURE_FRAME_HEIGHT,
   BOT_PICTURE_FRAME_WIDTH,
-  type AgentProfileSummary,
   type BotReaction,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botLooks";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
 import { Image, View, type ViewRef } from "nitro-ui-renderer";
 import { type Ref, useImperativeHandle, useLayoutEffect, useRef } from "react";
 

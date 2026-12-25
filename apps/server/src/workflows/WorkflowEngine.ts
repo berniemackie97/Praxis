@@ -1,15 +1,13 @@
 // The workflow service on Effect's workflow engine. Loaded only when workflows are enabled: the
 // engine's modules are not worth their load time on a server that registers none.
 import * as Cause from "effect/Cause";
-import {
-  ClusterWorkflowEngine,
-  EntityAddress,
-  EntityId,
-  EntityType,
-  MessageStorage,
-  Sharding,
-  SingleRunner,
-} from "effect/cluster";
+import * as ClusterWorkflowEngine from "effect/cluster/ClusterWorkflowEngine";
+import * as EntityAddress from "effect/cluster/EntityAddress";
+import * as EntityId from "effect/cluster/EntityId";
+import * as EntityType from "effect/cluster/EntityType";
+import * as MessageStorage from "effect/cluster/MessageStorage";
+import * as Sharding from "effect/cluster/Sharding";
+import * as SingleRunner from "effect/cluster/SingleRunner";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -28,17 +26,19 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
-import { DurableDeferred, WorkflowEngine } from "effect/workflow";
+import * as DurableDeferred from "effect/workflow/DurableDeferred";
+import * as WorkflowEngine from "effect/workflow/WorkflowEngine";
+import type { PullRequestListCursors } from "@t3tools/contracts/pullRequest";
+import { DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT } from "@t3tools/contracts/settings";
 import {
-  DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
-  type PullRequestListCursors,
   type WorkflowRunProgress,
   type WorkflowRunsUpdate,
   workflowQuestionKey,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workflow";
 
 import { checkOutput, rejectionText } from "../orchestration-v2/runOutput.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { makeSlotCorrections, rezonedFixedTimeSlot } from "../scheduledTasks/Schedule.ts";
 import { currentScheduleId, nextTriggerAt, planTrigger } from "./triggers.ts";
 import { constantTimeEquals } from "../scheduledTasks/webhookVerification.ts";
 import {
@@ -58,6 +58,7 @@ import { forStep, KeyValues, layerKeyValues, EngineLink, layerEngineLink } from 
 import { WorkflowAgents } from "./WorkflowAgents.ts";
 import { answerProblem, settleTurn, TurnEnd, TurnWatch } from "./workflowAgent.ts";
 import {
+  answersPullRequestQuery,
   type Issue,
   isSettled,
   type PullRequest,
@@ -447,9 +448,12 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     ),
   );
   const unrepresentableSchedules = new Set<string>();
+  const slotCorrections = makeSlotCorrections();
+  let schedulesSweptAt: DateTime.DateTime | undefined;
   /** Start what each schedule is due for, as its catch-up and concurrency policy says. */
   const fireSchedules = Effect.gen(function* () {
     const now = yield* localNow;
+    slotCorrections.observe(DateTime.toEpochMillis(now));
     for (const definition of latestDefinitions) {
       for (const trigger of definition.triggers) {
         if (trigger.kind !== "schedule") continue;
@@ -470,6 +474,28 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           }
           yield* store.triggerSet(id, nextAt.toISOString());
           continue;
+        }
+        if (trigger.schedule.type !== "cron") {
+          const dueAt = DateTime.makeUnsafe(due);
+          const corrected = slotCorrections.correct(
+            id,
+            trigger.schedule,
+            dueAt,
+            now,
+            schedulesSweptAt,
+          );
+          if (corrected !== null) {
+            yield* store.triggerSet(id, DateTime.formatIso(corrected));
+            continue;
+          }
+          const rezoned = rezonedFixedTimeSlot(trigger.schedule, dueAt, now);
+          if (rezoned !== null) {
+            // A crash can leave a time saved whose run has started: its new time is that same run.
+            const ran = yield* store.runSeen(definition.name, `trigger:${id}:${due}`);
+            const next = ran ? nextTriggerAt(trigger.schedule, rezoned) : rezoned;
+            if (next !== null) yield* store.triggerSet(id, DateTime.formatIso(next));
+            continue;
+          }
         }
         const plan = planTrigger({
           id,
@@ -505,6 +531,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         yield* store.triggerSet(id, plan.nextAt);
       }
     }
+    schedulesSweptAt = now;
   }).pipe(Effect.withSpan("Workflows.fireSchedules"));
 
   // Trackers and hosts count requests, and nothing here is in that much of a hurry.
@@ -525,6 +552,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     sinceMillis: number,
   ) {
     const read: Array<PullRequest> = [];
+    const excludedByQuery = new Set<PullRequest>();
     let cursors: PullRequestListCursors | undefined;
     let incomplete = false;
     do {
@@ -536,9 +564,12 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         cursors,
       });
       read.push(...page.entries);
+      // Nonmatches still count for paging and for advancing the trigger's mark.
+      const matches = answersPullRequestQuery(page.localSearchHosts, trigger.query);
       incomplete ||= page.incomplete;
       const oldestByRepository = new Map<string, number>();
       for (const entry of page.entries) {
+        if (!matches(entry)) excludedByQuery.add(entry);
         const key = `${entry.host}\n${entry.repository}`;
         const updated = millisOf(entry.updatedAt) ?? Number.POSITIVE_INFINITY;
         oldestByRepository.set(key, Math.min(oldestByRepository.get(key) ?? updated, updated));
@@ -546,7 +577,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       const readOn = [...oldestByRepository.values()].some((oldest) => oldest >= sinceMillis);
       cursors = readOn ? page.cursors : undefined;
     } while (cursors !== undefined);
-    return { entries: read, incomplete };
+    return { entries: read, incomplete, excludedByQuery };
   });
 
   /**
@@ -586,9 +617,11 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
             Effect.fnUntraced(function* ({
               entries,
               incomplete,
+              excludedByQuery,
             }: {
               entries: ReadonlyArray<Issue | PullRequest>;
               incomplete: boolean;
+              excludedByQuery?: ReadonlySet<Issue | PullRequest>;
             }) {
               // From the mark on, not after it: two items can share a moment. As times, since a
               // host writes them in its own format and the mark is ours.
@@ -612,7 +645,11 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
                 // The key is the address, so an issue seen twice is still one run. One the
                 // workflow turns down is passed over, so it does not hold back the ones after it.
                 const key = `trigger:${id}:${entry.url}`;
-                if (!turnedDown.has(key) && !(yield* store.runSeen(definition.name, key))) {
+                if (
+                  !excludedByQuery?.has(entry) &&
+                  !turnedDown.has(key) &&
+                  !(yield* store.runSeen(definition.name, key))
+                ) {
                   yield* start(definition.name, entry, { idempotencyKey: key }).pipe(
                     // What started the run is the first thing it touched.
                     Effect.flatMap(({ runId }) =>

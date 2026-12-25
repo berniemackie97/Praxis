@@ -1,17 +1,14 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ProviderReplayTranscript,
-} from "@t3tools/contracts";
+import type { ProviderReplayTranscript } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
@@ -21,7 +18,6 @@ import {
 } from "../src/orchestration-v2/Adapters/AcpRegistryAdapter.testkit.ts";
 import * as EffectWorker from "../src/orchestration-v2/EffectWorker.ts";
 import * as Orchestrator from "../src/orchestration-v2/Orchestrator.ts";
-import { seedProject } from "../testkit/seedProject.ts";
 import { provideDeterministicTestRuntime } from "../testkit/DeterministicRuntime.ts";
 import { materializeFixtureInput, SIMPLE_PROMPT } from "../testkit/fixtures/shared.ts";
 import {
@@ -32,6 +28,7 @@ import {
 import { makeProviderReplayGate } from "@t3tools/provider-testing/replayGate";
 import { layerProviderReplay, layerWithRegistry } from "../testkit/ProviderReplayHarness.ts";
 import { materializeReplayTranscriptRuntimeInstructions } from "../testkit/ReplayRuntimeInstructions.ts";
+import { seedProject } from "../testkit/seedProject.ts";
 
 describe("ACP registry replay fixtures", () => {
   it.effect("preserves the ACP model-write open failure through orchestration", () =>

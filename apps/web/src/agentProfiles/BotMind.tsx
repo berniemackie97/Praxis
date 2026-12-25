@@ -12,17 +12,14 @@ import {
   botMindItem,
   botMindSections,
 } from "@t3tools/client-runtime/state/bot-mind";
+import type { AgentProfileId, BotLearns } from "@t3tools/contracts/agentProfile";
 import {
-  type AgentProfileId,
   BOT_MIND_TEXT_MAX_LENGTH,
-  type BotLearns,
   type BotMindEntry,
   type BotMindReviseInput,
   type BotMindSnapshot,
-  type EnvironmentId,
-  type MessageId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botMind";
+import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { BookmarkIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactElement, type ReactNode, useId, useState } from "react";

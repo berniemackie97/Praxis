@@ -1,4 +1,4 @@
-import type { AgentProfileId } from "@t3tools/contracts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import { msg, part, plural } from "gt-i18n";
 
 import { scopedThreadKey, scopeThreadRef } from "../environment/scoped.ts";

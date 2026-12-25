@@ -1,5 +1,6 @@
 import { botRuleInput, type BotReview } from "@t3tools/client-runtime/state/bot-reviews";
-import type { EnvironmentId, MemoryRecord, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryRecord } from "@t3tools/contracts/logosMemory";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 

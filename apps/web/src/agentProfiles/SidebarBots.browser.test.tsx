@@ -1,14 +1,11 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- This browser test's subject is the bot list's live rendering and clicks; a real environment would need a live websocket server and shell.
 import { RegistryContext } from "@effect/atom-react";
-import {
-  AgentProfileId,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type AgentProfileSummary,
-} from "@t3tools/contracts";
+import { AgentProfileId, type AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

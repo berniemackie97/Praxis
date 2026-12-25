@@ -1,11 +1,13 @@
 import {
   BOT_CALL_IN_MAX,
   collectBotMentions,
-  type AgentProfileId,
-  type AgentProfileSummary,
-  type BotAppearance,
   type BotMention,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botMention";
+import type {
+  AgentProfileId,
+  AgentProfileSummary,
+  BotAppearance,
+} from "@t3tools/contracts/agentProfile";
 import { markdownLinkExclusionRanges } from "@t3tools/shared/composerContextReferences";
 
 const BOT_MENTION_RESULT_LIMIT = 6;

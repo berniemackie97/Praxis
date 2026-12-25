@@ -1,16 +1,15 @@
-import {
-  botMentionSource,
-  type AgentProfileId,
-  type AgentProfileSummary,
-  type BotReaction,
-  type MemoryRememberInput,
-  type NodeId,
-  type OrchestrationV2ThreadProjection,
-  type ProjectId,
-  type RunId,
-  type ThreadId,
-  type TurnItemId,
-} from "@t3tools/contracts";
+import { botMentionSource } from "@t3tools/contracts/botMention";
+import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
+import type { MemoryRememberInput } from "@t3tools/contracts/logosMemory";
+import type {
+  NodeId,
+  ProjectId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-i18n";
 
@@ -245,6 +244,11 @@ function stateOf(
   const verdict = VERDICT.exec(result)?.[1]?.toLowerCase();
   return verdict === undefined ? "reported" : verdict === "clear" ? "clear" : "changes";
 }
+
+/** The items `botReviews` reads. A tool call changes none, so a chat screen can hold them. */
+export const selectBotTurnItems = (thread: Pick<ThreadStructure, "turnItems"> | null) =>
+  thread?.turnItems.filter((item) => item.type === "subagent" || item.type === "user_message") ??
+  [];
 
 /**
  * Every answer from a bot the person asked in, oldest first. It stays in the conversation like

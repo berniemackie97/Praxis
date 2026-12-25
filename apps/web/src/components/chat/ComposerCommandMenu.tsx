@@ -4,19 +4,12 @@ import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
 } from "@t3tools/client-runtime/providerSkills";
-import {
-  type BotAppearance,
-  type AgentProfileId,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ProjectEntry,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type PullRequestContextMetadata,
-  type ScopedThreadRef,
-  type ServerProviderSkill,
-  type ServerProviderSlashCommand,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestContextMetadata } from "@t3tools/contracts/composerContext";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ProjectEntry } from "@t3tools/contracts/project";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@t3tools/contracts/server";
 import {
   BlocksIcon,
   FolderIcon,
@@ -38,7 +31,6 @@ import {
 } from "react";
 
 import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
-import { BotAvatar } from "~/agentProfiles/BotAvatar";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
@@ -49,6 +41,8 @@ import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
+import type { BotAppearance, AgentProfileId } from "@t3tools/contracts/agentProfile";
+import { BotAvatar } from "~/agentProfiles/BotAvatar";
 
 export type ComposerCommandItem =
   | {

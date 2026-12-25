@@ -12,15 +12,17 @@ import {
   withSkillText,
 } from "@t3tools/client-runtime/state/bot-skills";
 import { type AtomCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import {
-  type AgentProfileId,
   BOT_SKILL_NAME_MAX_LENGTH,
-  BOT_SKILL_TEXT_MAX_LENGTH,
   BOT_SKILL_USE_MAX_LENGTH,
+} from "@t3tools/contracts/logosMemory";
+import {
+  BOT_SKILL_TEXT_MAX_LENGTH,
   type BotSkill,
   type BotSkillSaveInput,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botMind";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 import { useState } from "react";
@@ -31,7 +33,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { Button } from "../../ui/Button.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, confirmAlert, copyText } from "../../ui/uikit.ts";
-import { Switch } from "../settings/controls.tsx";
+import { Switch } from "../../ui/Switch.tsx";
 import { BotLinkButton } from "./BotLinkButton.tsx";
 import { BotNote, BotPage, BotTextField } from "./BotPage.tsx";
 import { Field } from "./Field.tsx";
@@ -253,7 +255,11 @@ export function BotSkillForm(props: {
         <Text fontSize={14} color={theme.foreground}>
           {m(msg("Only I change this"))}
         </Text>
-        <Switch value={draft.locked} onChange={(locked) => edit({ locked })} />
+        <Switch
+          accessibilityTitle={m(msg("Only I change this"))}
+          value={draft.locked}
+          onChange={(locked) => edit({ locked })}
+        />
       </View>
       {skill === null ? null : (
         <View key="more" layout={{ flexDirection: "row", flexWrap: "wrap" }}>

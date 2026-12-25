@@ -11,7 +11,7 @@ import {
   BOT_PICTURE_FRAME_HEIGHT,
   BOT_PICTURE_FRAME_WIDTH,
   type BotReaction,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botLooks";
 import { Image } from "expo-image";
 import { useImperativeHandle, type Ref } from "react";
 import { View } from "react-native";

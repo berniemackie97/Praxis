@@ -3,8 +3,8 @@ import {
   AgentProfileId,
   type AgentProfile,
   type AgentProfileBinding,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";

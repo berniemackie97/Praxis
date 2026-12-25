@@ -46,14 +46,13 @@ import {
 import {
   isAgentProfileEligibleInProject,
   type AgentProfileSummary,
-  type MemoryRecord,
-  type MessageId,
-  type OrchestrationV2TurnItem,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+} from "@t3tools/contracts/agentProfile";
+import type { MemoryRecord } from "@t3tools/contracts/logosMemory";
+import type { MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, part, plural } from "gt-i18n";
 import { Text, TextInput, View } from "nitro-ui-renderer";
 import { useState, createContext, useContext, type ReactNode } from "react";

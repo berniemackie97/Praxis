@@ -11,7 +11,8 @@ import {
 } from "@t3tools/client-runtime/state/bot-attention";
 import { BOT_RETRY_REQUEST, botRequestDraft } from "@t3tools/client-runtime/state/bot-reviews";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { AgentProfileSummary, ScopedThreadRef } from "@t3tools/contracts";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, XIcon } from "lucide-react";
 import { useState } from "react";

@@ -2,6 +2,9 @@ import {
   type AgentProfileId,
   agentProfileNameKey,
   type BotGroup,
+  isAgentProfileEligibleInProject,
+} from "@t3tools/contracts/agentProfile";
+import {
   type BotLearningState,
   type BotMindEntry,
   BotMindError,
@@ -16,22 +19,22 @@ import {
   type BotRuleLine,
   type BotSkill,
   type BotSkillSaveInput,
-  isAgentProfileEligibleInProject,
+} from "@t3tools/contracts/botMind";
+import {
   isDelegatedAppThread,
+  messageAuthor,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2ConversationMessage,
+} from "@t3tools/contracts/orchestrationV2";
+import {
   isWorkMind,
   type MemoryId,
   type MemoryLimit,
   type MemoryMindTraits,
   type MemoryOperationError,
   type MemoryRecord,
-  messageAuthor,
-  MessageId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ConversationMessage,
-  type ProjectId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/logosMemory";
+import { MessageId, type ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

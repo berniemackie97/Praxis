@@ -1,4 +1,5 @@
-import type { AgentProfileId, EnvironmentId } from "@t3tools/contracts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { useBotProfile } from "../state/agentProfiles";
 import { BotPortrait } from "./BotPortrait";

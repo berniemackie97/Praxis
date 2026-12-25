@@ -1,25 +1,25 @@
+import type { AgentProfileId, BotLearns } from "@t3tools/contracts/agentProfile";
 import {
-  type AgentProfileId,
   BOT_MIND_TEXT_MAX_LENGTH,
   BOT_RULES_MAX,
   type BotLearningState,
-  type BotLearns,
   type BotMindEntry,
   BotMindError,
   type BotMindSnapshot,
   type BotSkill,
-  checkInBot,
-  type EnvironmentId,
+} from "@t3tools/contracts/botMind";
+import { checkInBot, type ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
   messageAuthor,
-  type ModelSelection,
   type OrchestrationV2ThreadProjection,
-  type ScheduledTask,
-  type ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { copySorted } from "@t3tools/shared/Array";
 import { formatTokens } from "@t3tools/shared/usageFormat";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 import { msg, type M, type Msg } from "gt-i18n";
 

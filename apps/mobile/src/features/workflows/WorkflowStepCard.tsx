@@ -3,12 +3,12 @@ import {
   buildWorkflowTimeline,
   workflowRunChildren,
   workflowAgentSummary,
-  workflowAttemptLines,
   isOwnWorkflowAnswer,
   workflowAnswer,
   workflowWithdrawal,
   type WorkflowBeat,
   type WorkflowRunNode,
+  workflowAttemptLines,
 } from "@t3tools/client-runtime/workflows";
 import {
   answeredAgo,
@@ -17,12 +17,9 @@ import {
 } from "@t3tools/client-runtime/relative-time";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { resolveLinkedThreadOpen } from "@t3tools/client-runtime/linked-thread";
-import {
-  EnvironmentId,
-  ThreadId,
-  type ScopedThreadRef,
-  type WorkflowRunDetail,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { WorkflowRunDetail } from "@t3tools/contracts/workflow";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,

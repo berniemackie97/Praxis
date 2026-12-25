@@ -1,16 +1,13 @@
+import type { ApplicationProjectEvent } from "@t3tools/contracts/applicationEvent";
+import { IsoDateTime, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ThreadEnvMode } from "@t3tools/contracts/environment";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import {
-  type ApplicationProjectEvent,
-  DEFAULT_PROJECT_KIND,
-  IsoDateTime,
-  ModelSelection,
-  type OrchestrationProjectShell,
-  ProjectKind,
   StoredProjectIcon,
-  ProjectId,
   ProjectScript,
   ProjectTrackedFolders,
-  ThreadEnvMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/project";
 import * as Context from "effect/Context";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { isWindowsAbsolutePath, normalizeProjectPathForComparison } from "@t3tools/shared/path";
@@ -20,6 +17,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
+import { DEFAULT_PROJECT_KIND, ProjectKind } from "@t3tools/contracts/workspaceContext";
 
 export class ProjectStoreV2Error extends Schema.TaggedError<ProjectStoreV2Error>()(
   "ProjectStoreV2Error",

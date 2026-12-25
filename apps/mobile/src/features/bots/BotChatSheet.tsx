@@ -1,13 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
-import type {
-  AgentProfileId,
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  RuntimeMode,
-} from "@t3tools/contracts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useState } from "react";
 import { Pressable, View } from "react-native";

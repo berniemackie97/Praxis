@@ -4,7 +4,8 @@ import {
   atomCommandFailureMessage,
   isAtomCommandInterrupted,
 } from "@t3tools/client-runtime/state/runtime";
-import type { AgentProfileId, EnvironmentId, ScheduledTaskId } from "@t3tools/contracts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react";
 import { MessageCircleIcon } from "lucide-react";
 import { useState } from "react";

@@ -1,4 +1,4 @@
-import type { BotDailySpend } from "@t3tools/contracts";
+import type { BotDailySpend } from "@t3tools/contracts/agentProfile";
 import { formatUsd } from "@t3tools/shared/usageFormat";
 import * as DateTime from "effect/DateTime";
 import { type M, msg } from "gt-i18n";

@@ -1,6 +1,6 @@
 import { botActivity, botRowMeta } from "@t3tools/client-runtime/state/bot-conversations";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { AgentProfileSummary } from "@t3tools/contracts";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
 import { msg, part, plural } from "gt-i18n";
 
 import type { MessageResolver } from "../../i18n/messages.ts";

@@ -1,5 +1,6 @@
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
-import type { ContextMenuSource } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -14,11 +15,6 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { AgentProfileId, EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { isPlainBotChat } from "@t3tools/client-runtime/state/bot-chats";
-import { BotAvatar } from "../../agentProfiles/BotAvatar";
-import { useBotSummary } from "../../agentProfiles/BotChatIcon";
-import { useBotsEnabled } from "../../agentProfiles/botPreferences";
 import { useShallow } from "zustand/react/shallow";
 import { terminalContextDisplayLabels } from "~/lib/terminalContext";
 import { cn } from "~/lib/utils";
@@ -44,6 +40,11 @@ import {
 } from "./SidebarThreadRow";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { resolveSidebarRowLines, type SidebarRowLayout } from "./sidebarRowLayout";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import { isPlainBotChat } from "@t3tools/client-runtime/state/bot-chats";
+import { BotAvatar } from "../../agentProfiles/BotAvatar";
+import { useBotSummary } from "../../agentProfiles/BotChatIcon";
+import { useBotsEnabled } from "../../agentProfiles/botPreferences";
 
 /**
  * As tall as a thread card with something for every item on the layout, but never shorter than the

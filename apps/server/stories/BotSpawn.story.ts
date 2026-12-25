@@ -5,7 +5,7 @@ import {
   type AgentProfileBinding,
   resolveAgentProfile,
   resolveChildAgentProfile,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
 import * as DateTime from "effect/DateTime";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";

@@ -13,7 +13,7 @@ import {
   botSpark,
   type BotGaze,
 } from "@t3tools/client-runtime/state/bot-appearance";
-import type { BotReaction } from "@t3tools/contracts";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
 import {
   GestureRecognizerState,
   Image,

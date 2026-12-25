@@ -1,24 +1,25 @@
 import {
   AgentProfileId,
+  botHandoverGuide,
+  isBotChatThreadId,
+} from "@t3tools/contracts/agentProfile";
+import {
   BOT_ALLOW_QUESTION_ID,
   BOT_ASK_TASK_MAX_LENGTH,
   BOT_CHECK_IN_QUESTION_ID,
-  BOT_MIND_TEXT_MAX_LENGTH,
   type BotAsk,
   type BotAskAnswer,
   type BotCheckInWhen,
-  botHandoverGuide,
-  type BotMindError,
   BotTaskDoes,
-  CommandId,
-  isBotChatThreadId,
-  type OrchestrationV2ThreadShell,
-  type OrchestrationV2TurnItem,
   readBotAskAnswer,
-  RuntimeRequestId,
-  type ScheduledTaskError,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botAsk";
+import { BOT_MIND_TEXT_MAX_LENGTH, type BotMindError } from "@t3tools/contracts/botMind";
+import { CommandId, RuntimeRequestId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ThreadShell,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ScheduledTaskError } from "@t3tools/contracts/scheduledTask";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

@@ -2,13 +2,9 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import {
-  AgentProfileId,
-  type MemoryCaller,
-  type MemoryProposeInput,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import type { MemoryCaller, MemoryProposeInput } from "@t3tools/contracts/logosMemory";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";

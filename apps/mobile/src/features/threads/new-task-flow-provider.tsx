@@ -1,5 +1,4 @@
 import { ActiveNewTaskContext, ActiveNewTaskEnvironmentContext } from "../../state/active-new-task";
-import { newBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { mSource, msg, useMessages } from "gt-react-native";
@@ -11,26 +10,19 @@ import type { MessageResolver } from "../../i18n/messages";
 import * as Dialog from "../../components/ui/Dialog";
 import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import type {
-  AgentProfileId,
-  AgentProfileSummary,
-  EnvironmentId,
-  ModelSelection,
-  ProviderOptionSelection,
-  RuntimeMode,
-  ServerProvider,
-} from "@t3tools/contracts";
+import { type EnvironmentId, CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
+import type { ProviderOptionSelection } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  CommandId,
+  type RuntimeMode,
   DEFAULT_PROVIDER_INTERACTION_MODE,
-  MessageId,
-  repositoryGroupingKeyOf,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
 import { isTriagePrompt, replaceTriagePlaybookLink } from "@t3tools/shared/triagePrompt";
 import * as Arr from "effect/Array";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 
 import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
 import type { TurnCommandMetadata } from "../../lib/commandMetadata";
@@ -47,7 +39,6 @@ import {
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useAtomValue } from "@effect/atom-react";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { useBotProfile } from "../../state/agentProfiles";
 import { projectEnvironment } from "../../state/projects";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
@@ -115,18 +106,19 @@ import {
   readNewTaskFlowState,
   resolveRouteDraft,
   type RouteDraftResolution,
-  stampedEnvironmentProjectsLoading,
   updateNewTaskFlowState,
 } from "./new-task-flow-state";
 import { usePrepareTriage } from "../triage/usePrepareTriage";
-import { useEnvironmentShellReadiness } from "../../state/shell";
+import { useEnvironmentProjectsLoading } from "./use-environment-projects-loading";
 import { useWorktreeRepositoryChoices } from "../../state/use-worktree-repository-choices";
 import {
   resolveWorktreeRepositorySelection,
   type WorktreeRepositoryChoice,
   type WorktreeRepositorySelection,
 } from "@t3tools/client-runtime/state/thread-repositories";
-import { useConnectionsReady, useWorkspaceEnvironments } from "../../state/workspace";
+import { newBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import { useBotProfile } from "../../state/agentProfiles";
 
 type WorkspaceMode = "local" | "worktree";
 
@@ -297,19 +289,7 @@ export function NewTaskFlowProvider(
   // Readiness of the environment the route's draft is stamped to; another
   // environment's projects loading first says nothing about it.
   const stampedEnvironmentId = routeDraft.project?.environmentId ?? null;
-  const connectionsReady = useConnectionsReady();
-  const stampedEnvironmentConnection =
-    useWorkspaceEnvironments().find(
-      (environment) => environment.environmentId === stampedEnvironmentId,
-    )?.connectionState ?? null;
-  const stampedEnvironmentShell = useEnvironmentShellReadiness(stampedEnvironmentId);
-  const stampedEnvironmentLoading = stampedEnvironmentProjectsLoading({
-    connectionsReady,
-    connectionState: stampedEnvironmentConnection,
-    shellCacheRead: stampedEnvironmentShell.cacheRead,
-    shellStatus: stampedEnvironmentShell.status,
-    shellHasError: stampedEnvironmentShell.hasError,
-  });
+  const stampedEnvironmentLoading = useEnvironmentProjectsLoading(stampedEnvironmentId);
   const resolveRoute = (
     flow: NewTaskFlowState,
     loaded: boolean,
@@ -365,7 +345,7 @@ export function NewTaskFlowProvider(
     projects.some((project) => project.environmentId === selectedEnvironmentIdOverride)
       ? selectedEnvironmentIdOverride
       : (projects[0]?.environmentId ?? null));
-  const projectsForEnvironment = pipe(
+  const projectsForEnvironment = Function.pipe(
     projects,
     Arr.filter((project) => project.environmentId === selectedEnvironmentId),
   );
@@ -456,7 +436,7 @@ export function NewTaskFlowProvider(
   });
   const branchesLoading = branchState.isPending && branchState.data === null;
   const allBranchRefs = branchState.refs;
-  const availableBranches = pipe(
+  const availableBranches = Function.pipe(
     allBranchRefs,
     Arr.filter((branch) => !branch.isRemote),
   );

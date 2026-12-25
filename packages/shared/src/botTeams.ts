@@ -1,4 +1,4 @@
-import type { AgentProfileId, BotGroup } from "@t3tools/contracts";
+import type { AgentProfileId, BotGroup } from "@t3tools/contracts/agentProfile";
 
 export function teamChildren(groups: readonly BotGroup[]) {
   const children = new Map<string | null, BotGroup[]>();

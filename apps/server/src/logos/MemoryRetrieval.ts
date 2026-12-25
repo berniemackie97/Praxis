@@ -6,7 +6,7 @@ import {
   type MemoryScope,
   type MemorySensitivity,
   memoryScopeTag,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/logosMemory";
 
 import { memoryTerms, memoryWords } from "./memoryTerms.ts";
 

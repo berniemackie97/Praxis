@@ -1,17 +1,20 @@
+import type { AgentProfile, AgentProfileId } from "@t3tools/contracts/agentProfile";
 import {
-  type AgentProfile,
-  type AgentProfileId,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
+} from "@t3tools/contracts/model";
+import {
   isProviderAvailable,
   isProviderTextGenerationCapable,
+  type ServerProvider,
+} from "@t3tools/contracts/server";
+import {
   messageAuthor,
-  type ModelSelection,
   type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
-  type ServerProvider,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { routineSpan } from "@t3tools/shared/observability";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import * as Cause from "effect/Cause";

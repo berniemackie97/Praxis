@@ -1,11 +1,13 @@
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import {
-  type AgentProfileId,
   BOT_SKILL_NAME_MAX_LENGTH,
-  BOT_SKILL_TEXT_MAX_LENGTH,
   BOT_SKILL_USE_MAX_LENGTH,
+} from "@t3tools/contracts/logosMemory";
+import {
+  BOT_SKILL_TEXT_MAX_LENGTH,
   type BotSkill,
   type BotSkillSaveInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botMind";
 import { type M, msg } from "gt-i18n";
 
 export type BotSkillDraft = Required<

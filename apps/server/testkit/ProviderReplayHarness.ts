@@ -2,13 +2,10 @@ import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type {
-  ManagedPolicyDocument,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderReplayTranscript,
-  ResponseStreamingMode,
-} from "@t3tools/contracts";
+import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
+import type { ProviderReplayTranscript } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ResponseStreamingMode } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -17,8 +14,8 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import type * as Scope from "effect/Scope";
 import type * as SqlClient from "effect/sql/SqlClient";
-import type { MigrationError } from "effect/sql/Migrator";
-import type { SqlError } from "effect/sql/SqlError";
+import type * as Migrator from "effect/sql/Migrator";
+import type * as SqlError from "effect/sql/SqlError";
 
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -27,8 +24,6 @@ import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSour
 import * as CheckpointStore from "../src/checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../src/config.ts";
 import * as McpSessionRegistryTestkit from "../src/mcp/McpSessionRegistry.testkit.ts";
-import * as AgentProfileService from "../src/argos/agentProfiles/AgentProfileService.ts";
-import * as AgentProfileStore from "../src/argos/agentProfiles/AgentProfileStore.ts";
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
 import * as ManagedPolicy from "../src/policy/ManagedPolicy.ts";
 import * as PreviewAgentActivity from "../src/preview/PreviewAgentActivity.ts";
@@ -50,7 +45,6 @@ import * as EffectWorker from "../src/orchestration-v2/EffectWorker.ts";
 import type * as EventSink from "../src/orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../src/orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../src/orchestration-v2/ProjectionStore.ts";
-import * as ProjectStore from "../src/orchestration-v2/ProjectStore.ts";
 import type * as ProviderAdapterRegistry from "../src/orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderRuntimeRecoveryService from "../src/orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import type * as ProviderSessionManager from "../src/orchestration-v2/ProviderSessionManager.ts";
@@ -69,6 +63,9 @@ import {
   makeProviderReplayGate,
   type ProviderReplayGate,
 } from "@t3tools/provider-testing/replayGate";
+import * as AgentProfileService from "../src/argos/agentProfiles/AgentProfileService.ts";
+import * as AgentProfileStore from "../src/argos/agentProfiles/AgentProfileStore.ts";
+import * as ProjectStore from "../src/orchestration-v2/ProjectStore.ts";
 
 export function makeReplayServerConfig(
   scenario: string,
@@ -198,7 +195,7 @@ export const enabledInstanceSettings = (variant: {
 export interface ProviderReplayLayerOptions {
   readonly databaseLayer?: Layer.Layer<
     SqlClient.SqlClient,
-    MigrationError | PlatformError.PlatformError | SqlError
+    Migrator.MigrationError | PlatformError.PlatformError | SqlError.SqlError
   >;
   /** Runs the effect worker's daemon; tests that leave it off claim work with `runOnce`. */
   readonly runEffectWorker?: boolean;
@@ -242,9 +239,9 @@ export function runOrchestratorV2ProviderReplayScenario<
   | Orchestrator.OrchestratorV2Error
   | OrchestratorV2ScenarioStepError
   | Error
-  | MigrationError
+  | Migrator.MigrationError
   | PlatformError.PlatformError
-  | SqlError,
+  | SqlError.SqlError,
   never
 > {
   const replayGate = makeProviderReplayGate(
@@ -277,7 +274,7 @@ export function layerProviderReplay<Transcript extends ProviderReplayTranscript,
   | EventSink.EventSinkV2
   | CommandOutputRecorder.CommandOutputRecorder
   | ProviderSessionManager.ProviderSessionManagerV2,
-  Error | MigrationError | PlatformError.PlatformError | SqlError
+  Error | Migrator.MigrationError | PlatformError.PlatformError | SqlError.SqlError
 > {
   const layerRegistry = harness.makeProviderAdapterRegistryLayer(
     scenario.transcript,

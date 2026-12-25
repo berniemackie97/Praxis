@@ -1,9 +1,7 @@
+import { BOT_MIND_TEXT_MAX_LENGTH, BotMindError, BotMindText } from "@t3tools/contracts/botMind";
+import { BotCheckInWhen } from "@t3tools/contracts/botAsk";
+import { clampedPositiveInt, OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
-  BOT_MIND_TEXT_MAX_LENGTH,
-  BotCheckInWhen,
-  BotMindError,
-  BotMindText,
-  clampedPositiveInt,
   MEMORY_SEARCH_LIMIT_DEFAULT,
   MEMORY_SEARCH_LIMIT_MAX,
   MemoryCorrectInput,
@@ -13,13 +11,14 @@ import {
   MemoryRecord,
   MemorySearchInput,
   MemorySearchResult,
-  OrchestratorMcpFailure,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/logosMemory";
+import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as BotMind from "../../../logos/BotMind.ts";
 import * as LogosMemoryService from "../../../logos/LogosMemoryService.ts";

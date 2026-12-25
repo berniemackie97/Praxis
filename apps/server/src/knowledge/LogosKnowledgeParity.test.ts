@@ -23,7 +23,7 @@ import {
   KnowledgeSearchResponse,
   KnowledgeTokenRequest,
   KnowledgeTokenResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/knowledge";
 
 const fixturesDir = process.env.PRAXIS_KNOWLEDGE_FIXTURES;
 const enabled = fixturesDir !== undefined && fixturesDir.length > 0;

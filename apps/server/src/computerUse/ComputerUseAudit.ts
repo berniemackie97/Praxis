@@ -1,4 +1,4 @@
-import { type ComputerUseActionKind, type ComputerUseApp } from "@t3tools/contracts";
+import type { ComputerUseActionKind, ComputerUseApp } from "@t3tools/contracts/computerUse";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

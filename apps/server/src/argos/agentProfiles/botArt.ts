@@ -15,7 +15,7 @@ import {
   BOT_PICTURE_WIDTH,
   type BotPicture,
   type BotShape,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botLooks";
 import { readImageDimensions } from "@t3tools/shared/imageDimensions";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

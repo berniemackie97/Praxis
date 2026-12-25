@@ -1,16 +1,12 @@
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  MessageId,
-  newBotChatThreadId,
-  type OrchestrationV2ThreadProjection,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { MessageId, RunId, EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+
+import { normalizeAnswerKeys, queueEntry } from "./handlers.ts";
+import { newBotChatThreadId } from "@t3tools/contracts/agentProfile";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-
 import { bindingOf, chatOf, seedTeam } from "../../../../testkit/BotTeamFixtures.ts";
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
 import {
@@ -27,7 +23,6 @@ import * as MemoryStore from "../../../logos/MemoryStore.ts";
 import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as ThreadAccess from "../../threadAccess.ts";
-import { normalizeAnswerKeys, queueEntry } from "./handlers.ts";
 
 const layerTeam = BotMind.layer.pipe(
   Layer.provide(BotMindStore.layer),

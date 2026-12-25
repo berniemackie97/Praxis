@@ -1,5 +1,5 @@
+import { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import {
-  AgentProfileId,
   MemoryEvidence,
   type MemoryAuthor,
   type MemoryKind,
@@ -11,8 +11,8 @@ import {
   type MemoryScope,
   type MemorySensitivity,
   type MemoryStatus,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/logosMemory";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

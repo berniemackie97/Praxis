@@ -1,12 +1,11 @@
+import { type AgentProfileId, escapeAgentProfileText } from "@t3tools/contracts/agentProfile";
+import type { BotCheckInWhen } from "@t3tools/contracts/botAsk";
 import {
-  type AgentProfileId,
-  type BotCheckInWhen,
   checkInTaskId,
-  escapeAgentProfileText,
   type ScheduledTask,
-  ScheduledTaskId,
   ScheduledTaskSchedule,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/scheduledTask";
+import { ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

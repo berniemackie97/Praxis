@@ -1,19 +1,18 @@
 import {
   AGENT_ORCHESTRATION_HINTS,
   agentOrchestrationRank,
-  isListedThreadLineage,
   type AgentOrchestrationHint,
   type AgentProfile,
   type BotGroup,
   type BotTier,
   type AgentProfileId,
   type AgentProfileSummary,
-  type EnvironmentId,
-  type ModelSelection,
   sameModelSelection,
-  type ScopedProjectRef,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { moveBots, removeGroup, saveGroup, teamChildren, teamTree } from "@t3tools/shared/botTeams";
 import { msg } from "gt-i18n";
 

@@ -13,8 +13,8 @@ import {
   ComputerUseSelectTextInput,
   ComputerUseSetValueInput,
   ComputerUseTypeTextInput,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerUse";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

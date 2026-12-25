@@ -4,7 +4,8 @@ import {
   squashAtomCommandFailure,
   type AtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
-import { AuthKnowledgeReadScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthKnowledgeReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useContext, useEffect, useRef, useState } from "react";
 
 import { useEnvironmentPresentation } from "../state/presentation";

@@ -1,4 +1,4 @@
-import type { AgentProfileId, BotAppearance } from "@t3tools/contracts";
+import type { AgentProfileId, BotAppearance } from "@t3tools/contracts/agentProfile";
 import { BOT_SCENE, type BotLook, botTint } from "@t3tools/client-runtime/state/bot-appearance";
 import type { Ref } from "react";
 

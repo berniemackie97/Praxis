@@ -17,7 +17,7 @@ import {
   type ComputerUseSetValueInput,
   ComputerUseStateSnapshot,
   type ComputerUseTypeTextInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerUse";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -33,7 +33,8 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 const NativeFailure = Schema.Struct({
   code: Schema.String,

@@ -13,10 +13,12 @@ import {
   ComputerUseSetValueInput,
   ComputerUseStateSnapshot,
   ComputerUseTypeTextInput,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerUse";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as ComputerUse from "../../../computerUse/ComputerUse.ts";
 import * as ComputerUseAudit from "../../../computerUse/ComputerUseAudit.ts";

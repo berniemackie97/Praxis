@@ -8,11 +8,11 @@ import {
   threadTitleActions,
   threadTitleDeadline,
 } from "@t3tools/client-runtime/state/thread-list";
-import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
-import { BotChatIcon } from "../../components/BotChatIcon";
 import * as Dialog from "../../components/ui/Dialog";
 import { serverEnvironment } from "../../state/server";
 import { shellEnvironment } from "../../state/shell";
@@ -22,7 +22,6 @@ import {
   useEnvironmentScopeDenied,
 } from "../../state/session";
 import { useNowAfter } from "../../lib/clock";
-import { BotChatSheet, type ChatBot } from "../bots/BotChatSheet";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { useThreadListNow } from "./use-thread-list-now";
@@ -41,6 +40,8 @@ import {
   useThreadGitMenuDefinition,
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
+import { BotChatIcon } from "../../components/BotChatIcon";
+import { BotChatSheet, type ChatBot } from "../bots/BotChatSheet";
 
 export function ThreadHeader(props: {
   readonly thread?: EnvironmentThreadShell;

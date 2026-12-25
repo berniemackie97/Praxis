@@ -24,9 +24,8 @@ import {
   type AgentProfileSummary,
   type AgentProfilesUpdateInput,
   type BotGroup,
-  type EnvironmentId,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import { type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { msg, part, plural } from "gt-i18n";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";

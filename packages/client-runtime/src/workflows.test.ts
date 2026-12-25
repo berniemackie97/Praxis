@@ -1,12 +1,12 @@
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { IssueTrackerKind } from "@t3tools/contracts/issue";
 import {
   applyWorkflowRunsUpdate,
-  IssueTrackerKind,
-  ProjectId,
   type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowStep,
   type WorkflowStepAttempt,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workflow";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -17,7 +17,6 @@ import {
   groupWorkflowRuns,
   readWorkflowQuestion,
   workflowAgentSummary,
-  workflowAttemptLines,
   workflowChip,
   workflowFlowFocus,
   workflowPausedBeat,
@@ -31,6 +30,7 @@ import {
   workflowSaidStart,
   workflowRunsAboutIssue,
   workflowRunsAboutPullRequest,
+  workflowAttemptLines,
 } from "./workflows.ts";
 
 const two = (value: number) => String(value).padStart(2, "0");

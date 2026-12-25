@@ -1,10 +1,9 @@
+import { BOT_RULES_MAX, type BotSkill } from "@t3tools/contracts/botMind";
 import {
-  BOT_RULES_MAX,
-  type BotSkill,
   BotSkillTraits,
   MEMORY_EVIDENCE_MAX,
   MemoryEvidence,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/logosMemory";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

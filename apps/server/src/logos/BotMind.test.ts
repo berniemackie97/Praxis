@@ -1,18 +1,18 @@
 import { describe, expect, it } from "@effect/vitest";
+import { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import {
-  AgentProfileId,
   CommandId,
   GuestMessageId,
-  type MemoryLimit,
   MessageId,
-  type OrchestrationV2ConversationMessage,
   ProjectId,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
   ScheduledTaskId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { MemoryLimit } from "@t3tools/contracts/logosMemory";
+import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

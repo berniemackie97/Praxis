@@ -1,18 +1,20 @@
 // The typed services a workflow's connector steps go through: HTTP, MCP, knowledge and memory.
 // A step kind never talks to the world itself; it calls one of these, so the same access rules
 // reach chat, bots and workflows, and a test can stand in for a service.
-import {
-  type KnowledgeCitation,
-  type KnowledgeOpenResponse,
-  type KnowledgeSearchResponse,
-  SecretReference,
-} from "@t3tools/contracts";
+import type {
+  KnowledgeCitation,
+  KnowledgeOpenResponse,
+  KnowledgeSearchResponse,
+} from "@t3tools/contracts/knowledge";
+import { SecretReference } from "@t3tools/contracts/secretReference";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 /** A connector could not do its part. It names the connector, never a URL, secret or payload. */
 export class ConnectorError extends Schema.TaggedError<ConnectorError>()("ConnectorError", {

@@ -6,12 +6,11 @@ import {
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   isAgentProfileEligibleInProject,
-  WS_METHODS,
   type AgentProfileId,
   type AgentProfileSummary,
-  type EnvironmentId,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";

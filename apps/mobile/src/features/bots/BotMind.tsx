@@ -18,20 +18,16 @@ import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
 } from "@t3tools/client-runtime/state/runtime";
+import type { AgentProfileId, BotLearns } from "@t3tools/contracts/agentProfile";
 import {
-  type AgentProfileId,
   BOT_MIND_TEXT_MAX_LENGTH,
-  type BotLearns,
   type BotMindEntry,
   type BotMindReviseInput,
   type BotMindSnapshot,
   type BotSkill,
-  type EnvironmentId,
-  type MessageId,
-  type ModelSelection,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botMind";
+import type { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { type ColorValue, Pressable, ScrollView, View } from "react-native";

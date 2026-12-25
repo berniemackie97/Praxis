@@ -1,4 +1,5 @@
-import { AgentProfileId, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { createRef, useRef, useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

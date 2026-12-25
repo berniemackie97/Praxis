@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { MEMORY_RECALL_MAX_BYTES, MEMORY_RECALL_MAX_ITEMS } from "@t3tools/contracts";
+import { MEMORY_RECALL_MAX_BYTES, MEMORY_RECALL_MAX_ITEMS } from "@t3tools/contracts/logosMemory";
 
 import {
   memoryUtf8Bytes,

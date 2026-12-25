@@ -1,4 +1,4 @@
-import type { AgentProfileSummary } from "@t3tools/contracts";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
 import { T, useGT } from "gt-react";
 import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";

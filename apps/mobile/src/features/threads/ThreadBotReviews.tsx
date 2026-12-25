@@ -45,14 +45,11 @@ import {
 import {
   isAgentProfileEligibleInProject,
   type AgentProfileSummary,
-  type EnvironmentId,
-  type MemoryRecord,
-  type MessageId,
-  type ProjectId,
-  type RuntimeMode,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryRecord } from "@t3tools/contracts/logosMemory";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { part, plural, T, useGT, useMessages } from "gt-react-native";
 import { useState, createContext, useContext, type ReactNode } from "react";
 import { type ColorValue, Pressable, View } from "react-native";

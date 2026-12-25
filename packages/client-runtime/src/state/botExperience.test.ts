@@ -1,12 +1,9 @@
 import {
   AgentProfileId,
   BOT_CHARACTERS,
-  EnvironmentId,
-  NodeId,
-  RunId,
-  ThreadId,
   type BotAppearance,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import { EnvironmentId, NodeId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

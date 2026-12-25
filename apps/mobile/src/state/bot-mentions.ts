@@ -1,10 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
-import {
-  collectBotMentions,
-  type AgentProfileSummary,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { collectBotMentions } from "@t3tools/contracts/botMention";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { agentProfileAtoms } from "./agentProfiles";
 

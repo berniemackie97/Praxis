@@ -1,5 +1,5 @@
 import { BOT_FLIGHT_MS, botFlight } from "@t3tools/client-runtime/state/bot-appearance";
-import type { AgentProfileId } from "@t3tools/contracts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
 
 import { botKeyframes, prefersLessMotion } from "./botMotionDom";
 

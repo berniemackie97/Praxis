@@ -1,4 +1,4 @@
-import type { BotDrawing, BotGradient, BotPaint, BotShape } from "@t3tools/contracts";
+import type { BotDrawing, BotGradient, BotPaint, BotShape } from "@t3tools/contracts/botLooks";
 
 /** Turns stored art into SVG source. Everything in it is a checked number, name or color. */
 

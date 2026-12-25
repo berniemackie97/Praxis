@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { botSpendAnswer, botSpendNotice } from "@t3tools/client-runtime/state/bot-spending";
-import type { AgentProfileId, EnvironmentId } from "@t3tools/contracts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useMessages } from "gt-react";
 import { useState } from "react";
 import { Button } from "../components/ui/button";

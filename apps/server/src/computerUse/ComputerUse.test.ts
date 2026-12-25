@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { COMPUTER_USE_LIMITS, type ComputerUseError } from "@t3tools/contracts";
+import { COMPUTER_USE_LIMITS, type ComputerUseError } from "@t3tools/contracts/computerUse";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
@@ -14,7 +14,8 @@ import * as Ref from "effect/Ref";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ComputerUse from "./ComputerUse.ts";
 

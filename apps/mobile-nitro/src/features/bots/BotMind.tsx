@@ -20,22 +20,18 @@ import {
   isAtomCommandInterrupted,
   runAtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
+import type { AgentProfileId, BotLearns } from "@t3tools/contracts/agentProfile";
 import {
-  type AgentProfileId,
   BOT_MIND_TEXT_MAX_LENGTH,
-  type BotLearns,
   type BotMindEntry,
   type BotMindRememberInput,
   type BotMindReviseInput,
   type BotMindSnapshot,
   type BotSkill,
-  type EnvironmentId,
-  type MemoryId,
-  type MessageId,
-  type ModelSelection,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botMind";
+import type { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryId } from "@t3tools/contracts/logosMemory";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 import { type ReactNode, useState } from "react";
@@ -52,7 +48,7 @@ import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, confirmAlert } from "../../ui/uikit.ts";
 import { buildModelOptions } from "../modelPicker/modelOptions.ts";
-import { Switch } from "../settings/controls.tsx";
+import { Switch } from "../../ui/Switch.tsx";
 import { BotCheckInList, useBotCheckIns } from "./BotCheckIns.tsx";
 import { BotLinkButton } from "./BotLinkButton.tsx";
 import { BotNote, BotPage, BotTextField, focusInput } from "./BotPage.tsx";
@@ -634,12 +630,18 @@ export function LearningSwitch(props: {
   readonly onChange: (on: boolean) => void;
   readonly promise: string;
 }) {
+  const m = useMessages();
   return (
     <View layout={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
       <View layout={{ flex: 1 }}>
         <BotNote>{props.promise}</BotNote>
       </View>
-      <Switch value={props.checked} disabled={props.disabled} onChange={props.onChange} />
+      <Switch
+        accessibilityTitle={m(msg("Learn from our chats"))}
+        value={props.checked}
+        disabled={props.disabled}
+        onChange={props.onChange}
+      />
     </View>
   );
 }

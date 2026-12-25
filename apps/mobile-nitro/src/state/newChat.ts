@@ -2,23 +2,24 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import {
-  type AgentProfileId,
   CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
   ProjectId,
-  type RuntimeMode,
-  type ScopedThreadRef,
-  type ServerConfig,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  type RuntimeMode,
+} from "@t3tools/contracts/providerPolicy";
+import type { ServerConfig } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 
 import { buildModelOptions, findModelOption } from "../features/modelPicker/modelOptions.ts";
@@ -28,28 +29,22 @@ import { randomUUID } from "../platform/native.ts";
 import {
   type DraftAttachment,
   draftAttachmentsAtom,
-  moveDraftAttachments,
   readDraftAttachments,
   restoreDraftAttachments,
+  moveDraftAttachments,
 } from "./composerAttachments.ts";
 import {
-  clearComposerDraft,
   type ComposerDraft,
   composerDraftsAtom,
-  demoteBotChatDraftTarget,
   forgetNewChatTarget,
+  waitForComposerDraftsLoaded,
+  clearComposerDraft,
+  demoteBotChatDraftTarget,
   isEmptyComposerDraft,
   moveDraftTextAndRecords,
   readComposerDraft,
-  waitForComposerDraftsLoaded,
 } from "./composerDrafts.ts";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import {
-  type BotChatIdentity,
-  isBotChatThreadId,
-  newBotChatThreadId,
-} from "@t3tools/client-runtime/state/bot-chats";
-import { readAgentProfiles } from "./agentProfiles.ts";
 import { readNewChatSeed } from "./newThreadProject.ts";
 import { readPreferences, savePreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
@@ -62,6 +57,13 @@ import {
   threadPendingMessageAtom,
 } from "./threadOutbox.ts";
 import { composerSettingsAtom, environmentProjects, environmentThreadShells } from "./threads.ts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import {
+  type BotChatIdentity,
+  isBotChatThreadId,
+  newBotChatThreadId,
+} from "@t3tools/client-runtime/state/bot-chats";
+import { readAgentProfiles } from "./agentProfiles.ts";
 
 /**
  * The new-thread draft, like apps/mobile's new-task flow: where it runs and on which branch. The

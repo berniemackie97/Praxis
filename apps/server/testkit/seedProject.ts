@@ -1,4 +1,4 @@
-import { EventId, type ProjectId } from "@t3tools/contracts";
+import { EventId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 
 import * as ProjectStore from "../src/orchestration-v2/ProjectStore.ts";

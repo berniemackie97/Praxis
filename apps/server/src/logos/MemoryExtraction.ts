@@ -1,11 +1,6 @@
-import type {
-  MemoryEvidence,
-  MemoryKind,
-  MemoryScope,
-  OrchestrationV2MessageAuthor,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { MemoryEvidence, MemoryKind, MemoryScope } from "@t3tools/contracts/logosMemory";
+import type { OrchestrationV2MessageAuthor } from "@t3tools/contracts/orchestrationV2";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 export interface MemoryExtractionMessage {
   readonly id: string;

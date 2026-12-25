@@ -11,14 +11,13 @@ import {
   isBotSkillReady,
   withSkillText,
 } from "@t3tools/client-runtime/state/bot-skills";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import {
-  type AgentProfileId,
   BOT_SKILL_NAME_MAX_LENGTH,
   BOT_SKILL_USE_MAX_LENGTH,
-  type BotSkill,
-  type BotSkillSaveInput,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/logosMemory";
+import type { BotSkill, BotSkillSaveInput } from "@t3tools/contracts/botMind";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";

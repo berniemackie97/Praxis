@@ -1,5 +1,6 @@
 import { botHelloMessage } from "@t3tools/client-runtime/state/bot-chats";
-import type { AgentProfileId, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useState } from "react";
 
 import type { ChatMessage } from "../types";

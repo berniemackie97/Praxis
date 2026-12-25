@@ -3,7 +3,7 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { MemoryHit, MemoryProposal } from "@t3tools/contracts";
+import type { MemoryHit, MemoryProposal } from "@t3tools/contracts/logosMemory";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { TextInput as RNTextInput, View } from "react-native";

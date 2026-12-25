@@ -4,13 +4,9 @@ import {
   botReviewDraft,
   suggestedReviewers,
 } from "@t3tools/client-runtime/state/bot-reviews";
-import {
-  narrowRuntimeMode,
-  type EnvironmentId,
-  type AgentProfileId,
-  type AgentProfileSummary,
-  type RuntimeMode,
-} from "@t3tools/contracts";
+import { narrowRuntimeMode, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts/agentProfile";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { ScanSearchIcon } from "lucide-react";
 import { useState } from "react";

@@ -1,17 +1,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  type BotSkill,
-  type BotSkillSaveInput,
-  GuestMessageId,
-  MemoryId,
-  type MemoryMindTraits,
-  type MemoryRecord,
-  type ModelSelection,
-  RunId,
-  type ServerProvider,
-  TextGenerationError,
-} from "@t3tools/contracts";
+import type { BotSkill, BotSkillSaveInput } from "@t3tools/contracts/botMind";
+import { GuestMessageId, RunId } from "@t3tools/contracts/baseSchemas";
+import { MemoryId, type MemoryMindTraits, type MemoryRecord } from "@t3tools/contracts/logosMemory";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

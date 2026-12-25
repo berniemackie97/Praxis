@@ -1,4 +1,5 @@
-import type { AgentProfileId, BotReaction } from "@t3tools/contracts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
 import {
   BOT_ARRIVAL,
   BOT_JOY_MS,

@@ -1,16 +1,16 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- Tests the inbox's review/search/forget calls without a live WebSocket server.
 import { RegistryContext } from "@effect/atom-react";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   MemoryId,
   MemoryProposalId,
   type MemoryHit,
   type MemoryProposal,
   type MemoryRecord,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/logosMemory";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

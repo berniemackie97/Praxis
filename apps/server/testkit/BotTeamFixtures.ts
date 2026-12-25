@@ -4,12 +4,10 @@ import {
   type AgentProfileBinding,
   type AgentProfileId,
   type BotGroup,
-  MessageId,
-  type OrchestrationV2ConversationMessage,
   OWNER_AGENT_SPAWN_POLICY,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import { MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

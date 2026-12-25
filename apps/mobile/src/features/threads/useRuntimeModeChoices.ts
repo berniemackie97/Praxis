@@ -1,4 +1,6 @@
-import type { EnvironmentId, ManagedPolicySummary, RuntimeMode } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { useMessages } from "gt-react-native";
 
 import type { ModelOption } from "../../lib/modelOptions";

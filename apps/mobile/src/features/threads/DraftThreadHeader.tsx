@@ -3,9 +3,9 @@ import * as Dialog from "../../components/ui/Dialog";
 import { useNavigation } from "@react-navigation/native";
 import { vcsActionLabelText } from "@t3tools/client-runtime/state/vcs";
 import { useGT, useMessages } from "gt-react-native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
-import { AuthFilesystemReadScope, AuthSourceControlWriteScope } from "@t3tools/contracts";
+import { AuthFilesystemReadScope, AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -15,8 +15,8 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsActionManager, vcsEnvironment } from "../../state/vcs";
 import { useVcsActionState } from "../../state/use-vcs-action-state";
-import type { ChatBot } from "../bots/BotChatSheet";
 import { ThreadHeader } from "./ThreadHeader";
+import type { ChatBot } from "../bots/BotChatSheet";
 
 export function DraftThreadHeader(props: {
   readonly thread: EnvironmentThreadShell;

@@ -15,8 +15,8 @@ import {
   AGENT_PROFILE_MAX_CHILDREN,
   AGENT_PROFILE_NAME_MAX_LENGTH,
   type AgentProfileSummary,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { T, useGT, useMessages } from "gt-react";

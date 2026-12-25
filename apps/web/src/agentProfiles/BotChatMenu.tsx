@@ -3,10 +3,10 @@ import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import {
   type AgentProfileIdentity,
   type AgentProfileSummary,
-  type ProjectId,
   sameModelSelection,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { part, plural, T, useGT } from "gt-react";
 import {
   BookOpenTextIcon,

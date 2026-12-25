@@ -1,10 +1,6 @@
-import {
-  AgentProfileId,
-  escapeAgentProfileText,
-  type OrchestrationV2ThreadShell,
-  type RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { AgentProfileId, escapeAgentProfileText } from "@t3tools/contracts/agentProfile";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { type RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
