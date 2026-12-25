@@ -4914,6 +4914,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
         const threadId = ThreadId.make(`restart-preparing-${kind}`);
+        yield* seedProject({
+          projectId: ProjectId.make(`${threadId}:project`),
+          title: threadId,
+          workspaceRoot: `/tmp/${threadId}`,
+          defaultModelSelection: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make(`${threadId}:create`),
