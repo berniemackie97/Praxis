@@ -72,7 +72,7 @@ const withAsks = <A, E, R>(
       readonly asks: BotAskService.BotAskService["Service"];
       readonly give: (
         from: "Nova" | "Vera" | "Ivy",
-        to: "Nova" | "Vera" | "Pixel" | "Ivy",
+        to: "Nova" | "Vera" | "Pixel" | "Ivy" | null,
         task: string,
         about?: { readonly does: ReadonlyArray<BotTaskDoes>; readonly who: ReadonlyArray<string> },
       ) => Effect.Effect<string>;
@@ -160,12 +160,12 @@ const withAsks = <A, E, R>(
                 id: chatOf(from),
                 agentProfile: bindingOf(team.bots[from].id, from),
               },
-              to: team.bots[to].id,
+              to: to === null ? undefined : team.bots[to].id,
               task,
               ...about,
             })
             .pipe(
-              Effect.tap(({ sentTo }) => sentTo(chatOf(to))),
+              Effect.tap(({ sentTo }) => sentTo(chatOf(to ?? "nobody"))),
               Effect.match({ onSuccess: (sent) => sent.task, onFailure: (no) => no.message }),
             ),
         openQuestion: Effect.map(all, (cards) => {
@@ -211,6 +211,7 @@ describe("BotAskService", () => {
         expect(yield* give("Nova", "Vera", "Write a headline", HEADLINE)).toBe("Write a headline");
         yield* profiles.update({ profileId: bots.Nova.id, dailySpend: { limitUsd: 0.01 } });
         expect(yield* give("Nova", "Nova", "Look it up")).toContain("You have no money");
+        expect(yield* give("Nova", null, "Look it up")).toContain("You have no money");
         expect(yield* give("Vera", "Pixel", "Draw it", HEADLINE)).toContain("Nova has no money");
         expect(yield* give("Vera", "Vera", "Check it", HEADLINE)).toContain("Nova has no money");
       }),

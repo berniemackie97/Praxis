@@ -273,9 +273,31 @@ const make = Effect.gen(function* () {
       const { caller, to: receiver } = input;
       const from = caller.agentProfile?.profileId;
       const asItIs: HandedOver = { task: input.task, sentTo: () => Effect.void };
-      if (from === undefined || receiver === undefined) return asItIs;
+      if (from === undefined) return asItIs;
       const around = yield* orRefuse(mind.circle(from));
-      if (around.leads.has(receiver)) return asItIs;
+      if (receiver !== undefined && around.leads.has(receiver)) return asItIs;
+      const origin = yield* orRefuse(originOf(caller.id));
+      const givers = [...new Set([from, ...origin.givers])];
+      const handedOver = Effect.fn("BotAskService.handedOver")(function* (sent: HandedOver) {
+        const release = yield* spending
+          .hold(receiver === undefined ? givers : [...givers, receiver])
+          .pipe(
+            Effect.catchTags({
+              BotOverLimit: ({ bot }) =>
+                refuse(
+                  `${NOTHING_SENT} ${bot === from ? "You have" : `${around.names.get(bot) ?? "A bot above you"} has`} no money left for this today, and only the person can allow more. Do not try again today. Tell them what is left undone.`,
+                ),
+              BotSpendingError: (error) => orRefuse(Effect.fail(error)),
+            }),
+          );
+        return {
+          task: sent.task,
+          sentTo: (threadId: ThreadId) => Effect.andThen(sent.sentTo(threadId), release),
+        };
+      });
+      // The chat has no bot. It is not noted as theirs, or their limit would stop the person's work there.
+      if (receiver === undefined) return yield* handedOver(asItIs);
+
       const toItself = receiver === from;
       const ownName = around.names.get(from) ?? "";
       const name = toItself ? `${ownName}'s helper` : (around.names.get(receiver) ?? "that bot");
@@ -311,12 +333,10 @@ const make = Effect.gen(function* () {
       }
       const task = asked !== undefined && decision !== undefined ? asked.task : input.task;
 
-      const origin = yield* orRefuse(originOf(caller.id));
       const said =
         asked !== undefined && decision !== undefined
           ? { does: decodeDoes(asked.does_json), who: decodeNames(asked.who_json) }
           : { does: input.does ?? [], who: input.who ?? [] };
-      const givers = [...new Set([from, ...origin.givers])];
       const sentFor = (who: Iterable<string>) =>
         Effect.fn("BotAskService.sentTo")(
           function* (threadId: ThreadId) {
@@ -337,22 +357,6 @@ const make = Effect.gen(function* () {
               ),
             ),
         );
-      const handedOver = Effect.fn("BotAskService.handedOver")(function* (sent: HandedOver) {
-        const release = yield* spending.hold([...givers, receiver]).pipe(
-          Effect.catchTags({
-            BotOverLimit: ({ bot }) =>
-              refuse(
-                `${NOTHING_SENT} ${bot === from ? "You have" : `${around.names.get(bot) ?? "A bot above you"} has`} no money left for this today, and only the person can allow more. Do not try again today. Tell them what is left undone.`,
-              ),
-            BotSpendingError: (error) => orRefuse(Effect.fail(error)),
-          }),
-        );
-        return {
-          task: sent.task,
-          sentTo: (threadId: ThreadId) => Effect.andThen(sent.sentTo(threadId), release),
-        };
-      });
-
       const limits = yield* orRefuse(mind.limitsOf([...new Set([...givers, receiver])]));
       if (toItself && limits.length === 0) {
         // Its helpers also work for whoever gave it the job.
