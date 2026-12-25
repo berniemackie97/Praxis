@@ -174,6 +174,10 @@ export const Thread = {
       readonly branch?: string;
       readonly worktreePath?: string;
       readonly agentProfile?: AgentProfileBinding;
+      readonly importedNativeThread?: Extract<
+        OrchestrationV2Command,
+        { type: "thread.create" }
+      >["importedNativeThread"];
     } = {},
   ): CommandBuilder => ({
     _tag: "CommandBuilder",
@@ -192,6 +196,9 @@ export const Thread = {
         branch: options.branch ?? null,
         worktreePath: options.worktreePath ?? null,
         ...(options.agentProfile === undefined ? {} : { agentProfile: options.agentProfile }),
+        ...(options.importedNativeThread === undefined
+          ? {}
+          : { importedNativeThread: options.importedNativeThread }),
         createdBy: "user",
         creationSource: "web",
       }),

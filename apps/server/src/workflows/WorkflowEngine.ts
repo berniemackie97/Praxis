@@ -38,7 +38,7 @@ import {
 
 import { checkOutput, rejectionText } from "../orchestration-v2/runOutput.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { rezonedFixedTimeSlot } from "../scheduledTasks/Schedule.ts";
+import { makeSlotCorrections, rezonedFixedTimeSlot } from "../scheduledTasks/Schedule.ts";
 import { currentScheduleId, nextTriggerAt, planTrigger } from "./triggers.ts";
 import { constantTimeEquals } from "../scheduledTasks/webhookVerification.ts";
 import {
@@ -448,9 +448,12 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     ),
   );
   const unrepresentableSchedules = new Set<string>();
+  const slotCorrections = makeSlotCorrections();
+  let schedulesSweptAt: DateTime.DateTime | undefined;
   /** Start what each schedule is due for, as its catch-up and concurrency policy says. */
   const fireSchedules = Effect.gen(function* () {
     const now = yield* localNow;
+    slotCorrections.observe(DateTime.toEpochMillis(now));
     for (const definition of latestDefinitions) {
       for (const trigger of definition.triggers) {
         if (trigger.kind !== "schedule") continue;
@@ -472,8 +475,20 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           yield* store.triggerSet(id, nextAt.toISOString());
           continue;
         }
-        if (trigger.schedule.type === "fixed_time") {
-          const rezoned = rezonedFixedTimeSlot(trigger.schedule, DateTime.makeUnsafe(due), now);
+        if (trigger.schedule.type !== "cron") {
+          const dueAt = DateTime.makeUnsafe(due);
+          const corrected = slotCorrections.correct(
+            id,
+            trigger.schedule,
+            dueAt,
+            now,
+            schedulesSweptAt,
+          );
+          if (corrected !== null) {
+            yield* store.triggerSet(id, DateTime.formatIso(corrected));
+            continue;
+          }
+          const rezoned = rezonedFixedTimeSlot(trigger.schedule, dueAt, now);
           if (rezoned !== null) {
             // A crash can leave a time saved whose run has started: its new time is that same run.
             const ran = yield* store.runSeen(definition.name, `trigger:${id}:${due}`);
@@ -516,6 +531,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         yield* store.triggerSet(id, plan.nextAt);
       }
     }
+    schedulesSweptAt = now;
   }).pipe(Effect.withSpan("Workflows.fireSchedules"));
 
   // Trackers and hosts count requests, and nothing here is in that much of a hurry.

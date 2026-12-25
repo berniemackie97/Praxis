@@ -234,6 +234,7 @@ function LabsNotice() {
       </View>
       <Pressable
         onPress={() => void savePreferences({ labsWarningAccepted: true })}
+        accessibilityTitle={m(msg("Dismiss"))}
         layout={{
           width: 40,
           height: 40,
