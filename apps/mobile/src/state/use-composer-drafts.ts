@@ -2485,7 +2485,10 @@ export function moveBotChatDraftToThread(
   threadId: ThreadId,
 ): boolean {
   const destinationKey = scopedThreadKey(environmentId, threadId);
-  if (hasMessageContent(getComposerDraftSnapshot(destinationKey))) {
+  if (
+    hasMessageContent(getComposerDraftSnapshot(destinationKey)) ||
+    hasComposerAttachmentImports(destinationKey)
+  ) {
     updateComposerDraftSettings(draftKey, { botChat: undefined });
     return false;
   }

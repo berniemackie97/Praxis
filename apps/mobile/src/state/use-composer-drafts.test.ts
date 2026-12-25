@@ -2038,6 +2038,14 @@ describe("mobile composer drafts", () => {
     expect(getComposerDraftSnapshot(target).text).toBe("My question");
     expect(getComposerDraftSnapshot(second).text).toBe("Another question");
     expect(findBotChatDraftKey(identity)).toBeNull();
+
+    setComposerDraftText(target, "");
+    const photo = startComposerDraftOperation(target);
+    photo.startAttachmentImport();
+    const third = compose("One more question");
+    reconcileBotChatDraftsWithThread(identity, chat);
+    photo.finish();
+    expect(getComposerDraftSnapshot(third).text).toBe("One more question");
   });
 
   it("keeps agentProfileId across same-environment project changes and drops it across environments", async () => {
