@@ -201,7 +201,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         });
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const { task, threadId } = yield* scheduler
-        .runNow({ id: input.taskId }, scope.thread?.threadId)
+        .runNow({ id: input.taskId }, scope.thread?.threadId ?? null)
         .pipe(
           Effect.mapError(
             (error) =>

@@ -185,10 +185,9 @@ export function BotOffer({ messageId }: { readonly messageId: string }) {
   const context = use(ReplyContext);
   if (!context?.owner || context.mind?.lastReply !== messageId) return null;
   const { mind, owner, props } = context;
-  const profile = props.profiles.find(({ id }) => id === owner.profileId);
   return (
     <>
-      {profile && <BotSpendNotice bot={profile} environmentId={props.environmentId} inChat />}
+      <BotSpendNotice bot={owner} environmentId={props.environmentId} inChat />
       {mind.offer === null ? null : (
         <BotSkillOffer
           key={mind.offer.id}

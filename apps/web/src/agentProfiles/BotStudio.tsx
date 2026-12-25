@@ -241,7 +241,10 @@ export function BotStudioEditor({
               </div>
             </div>
             <div className="grid min-w-0 content-start gap-4">
-              <BotSpendNotice bot={profile} environmentId={environmentId} />
+              <BotSpendNotice
+                bot={{ profileId: profile.id, name: profile.name }}
+                environmentId={environmentId}
+              />
               <ToggleGroup
                 aria-label={gt`What to edit`}
                 className="w-full"

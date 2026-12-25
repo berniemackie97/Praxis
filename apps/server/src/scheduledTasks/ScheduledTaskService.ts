@@ -338,8 +338,11 @@ export class ScheduledTaskService extends Context.Service<
     /** The dispatched thread, or null if dispatch failed; leaves the task's binding unchanged. */
     readonly runNow: (
       input: ScheduledTaskRunNowInput,
-      /** The agent's chat. The spending limit does not stop what the person starts. */
-      startedFrom?: ThreadId,
+      /**
+       * The agent's chat, or null for an agent outside the app. Left out when the person starts it,
+       * which the spending limit does not stop.
+       */
+      startedFrom?: ThreadId | null,
     ) => Effect.Effect<
       ScheduledTaskRunNowResult & { readonly threadId: ThreadId | null },
       ScheduledTaskError

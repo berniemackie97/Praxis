@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { botSpendAnswer, botSpendNotice } from "@t3tools/client-runtime/state/bot-spending";
-import type { AgentProfileSummary, EnvironmentId } from "@t3tools/contracts";
+import type { AgentProfileId, EnvironmentId } from "@t3tools/contracts";
 import { T, useMessages } from "gt-react";
 import { useState } from "react";
 import { Button } from "../components/ui/button";
@@ -8,21 +8,25 @@ import { agentProfilesUpdateCommand } from "../state/agentProfiles";
 import { useAgentProfiles } from "./useAgentProfiles";
 
 export function BotSpendNotice(props: {
-  readonly bot: Pick<AgentProfileSummary, "id" | "name" | "dailySpend">;
+  readonly bot: { readonly profileId: AgentProfileId; readonly name: string };
   readonly environmentId: EnvironmentId;
   readonly inChat?: boolean;
 }) {
-  const { bot, environmentId, inChat = false } = props;
-  const { dailySpend } = bot;
+  const {
+    bot: { profileId, name },
+    environmentId,
+    inChat = false,
+  } = props;
   const m = useMessages();
   const allowed = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
-  const { update, error } = useAgentProfiles(environmentId);
+  const { profiles, update, error } = useAgentProfiles(environmentId);
   const [busy, setBusy] = useState(false);
-  const notice = botSpendNotice(bot.name, dailySpend, m);
+  const dailySpend = profiles.find(({ id }) => id === profileId)?.dailySpend;
+  const notice = botSpendNotice(name, dailySpend, m);
   if (notice === null || dailySpend === undefined || (inChat && notice.declined)) return null;
   const answer = async (given: "more" | "no") => {
     setBusy(true);
-    await update({ profileId: bot.id, dailySpend: botSpendAnswer(dailySpend, given) });
+    await update({ profileId, dailySpend: botSpendAnswer(dailySpend, given) });
     setBusy(false);
   };
   return (
