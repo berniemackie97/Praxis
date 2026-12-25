@@ -91,6 +91,7 @@ import {
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import { BotBackRow, BotNote, BotPage, BotTextField, focusInput } from "./BotPage.tsx";
 import { BotMindButton, BotMindView, LearningSwitch, useBotProviderName } from "./BotMind.tsx";
+import { BotSpendNotice } from "./BotSpendNotice.tsx";
 import { BotStage, type BotStageHandle } from "./BotStage.tsx";
 import { CustomLooks, DesignRequest } from "./CustomLooks.tsx";
 import { Field } from "./Field.tsx";
@@ -320,6 +321,7 @@ export function BotStudio(props: {
               onPress={() => stage.current?.play()}
             />
           </View>
+          <BotSpendNotice key="spending" bot={bot} environmentId={environmentId} />
           <SegmentedControl
             key="tabs"
             selected={tab}

@@ -768,7 +768,7 @@ it.effect("check-ins missed while the computer was off arrive as one message in 
       expect(sent.slice(4)).toEqual([expect.stringContaining("- the plan for the day\n")]);
       const skipped = (yield* service.list()).tasks.find(({ id }) => id === task.id);
       expect(skipped?.lastRunError).toBe("Rosie reached the most it may spend today.");
-      const refused = yield* service.runNow({ id: task.id }, "agent").pipe(Effect.flip);
+      const refused = yield* service.runNow({ id: task.id }, threadId).pipe(Effect.flip);
       expect(refused.message).toContain("Rosie reached the most it may spend today.");
       yield* service.runNow({ id: task.id });
       expect(sent.slice(5)).toEqual(["Read the news"]);

@@ -284,7 +284,7 @@ isn't counted.
 
 When the next job would go over the limit, the bot stops handing out work and running its scheduled
 tasks until tomorrow, and says so in its chat. Choose **Allow … more today** there to let it go on, or
-**Not today**. Your own messages, **Run now** and the messages you let the bot write first always go
+**Not today**. You find the same choice when you edit the bot, also after **Not today**. Your own messages, **Run now** and the messages you let the bot write first always go
 through, so a reminder still arrives. Work that already started is finished, so a day can end a
 little over the limit.
 

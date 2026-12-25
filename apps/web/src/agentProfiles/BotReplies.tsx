@@ -17,11 +17,9 @@ import {
   type BotReviewState,
 } from "@t3tools/client-runtime/state/bot-reviews";
 import type { BotMindInChat } from "@t3tools/client-runtime/state/bot-mind";
-import { botSpendAnswer, botSpendNotice } from "@t3tools/client-runtime/state/bot-spending";
 import {
   isAgentProfileEligibleInProject,
   type AgentProfileSummary,
-  type BotDailySpend,
   type EnvironmentId,
   type MessageId,
   type ProjectId,
@@ -34,7 +32,6 @@ import ChatMarkdown from "../components/ChatMarkdown";
 import { Button } from "../components/ui/button";
 import { toastManager } from "../components/ui/toast";
 import { cn } from "../lib/utils";
-import { agentProfilesUpdateCommand } from "../state/agentProfiles";
 import { memoryRememberCommand } from "../state/logosMemory";
 import { useTurnItemDetail } from "../state/queries";
 import { threadEnvironment } from "../state/threads";
@@ -43,10 +40,10 @@ import { BotCharacter } from "./BotCharacter";
 import { RememberRule } from "./BotRememberRule";
 import { BotMindCue, BotMindDialog, BotMindNotes, BotSkillCue, RememberThis } from "./BotMind";
 import { BotSkillOffer } from "./BotSkills";
+import { BotSpendNotice } from "./BotSpendNotice";
 import { BotReviewDialog } from "./BotReviewDialog";
 import { useBotPickerStore } from "./botPickerStore";
 import { BotStudio } from "./BotStudio";
-import { useAgentProfiles } from "./useAgentProfiles";
 import { useBotFix, type BotComposer } from "./useBotFix";
 import { useDismissedBotReviews } from "./botPreferences";
 const STATE_CLASS_NAME: Record<BotReviewState, string> = {
@@ -188,10 +185,10 @@ export function BotOffer({ messageId }: { readonly messageId: string }) {
   const context = use(ReplyContext);
   if (!context?.owner || context.mind?.lastReply !== messageId) return null;
   const { mind, owner, props } = context;
-  const dailySpend = props.profiles.find(({ id }) => id === owner.profileId)?.dailySpend;
+  const profile = props.profiles.find(({ id }) => id === owner.profileId);
   return (
     <>
-      <SpendNotice owner={owner} environmentId={props.environmentId} dailySpend={dailySpend} />
+      {profile && <BotSpendNotice bot={profile} environmentId={props.environmentId} inChat />}
       {mind.offer === null ? null : (
         <BotSkillOffer
           key={mind.offer.id}
@@ -200,55 +197,6 @@ export function BotOffer({ messageId }: { readonly messageId: string }) {
         />
       )}
     </>
-  );
-}
-
-function SpendNotice(props: {
-  readonly owner: Owner;
-  readonly environmentId: EnvironmentId;
-  readonly dailySpend: BotDailySpend | undefined;
-}) {
-  const { owner, environmentId, dailySpend } = props;
-  const m = useMessages();
-  const allowed = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
-  const { update, error } = useAgentProfiles(environmentId);
-  const [busy, setBusy] = useState(false);
-  const notice = botSpendNotice(owner.name, dailySpend, m);
-  if (notice === null || dailySpend === undefined) return null;
-  const answer = async (given: "more" | "no") => {
-    setBusy(true);
-    await update({ profileId: owner.profileId, dailySpend: botSpendAnswer(dailySpend, given) });
-    setBusy(false);
-  };
-  return (
-    <div role="status" className="mt-2 flex flex-wrap items-center text-xs text-muted-foreground">
-      <span className="min-w-0 py-1 pe-1 wrap-anywhere">{notice.text}</span>
-      {allowed ? (
-        <>
-          <Button
-            size="compact"
-            variant="ghost-muted"
-            disabled={busy}
-            onClick={() => void answer("more")}
-          >
-            {notice.more}
-          </Button>
-          <Button
-            size="compact"
-            variant="ghost-muted"
-            disabled={busy}
-            onClick={() => void answer("no")}
-          >
-            <T>Not today</T>
-          </Button>
-        </>
-      ) : null}
-      {error === null ? null : (
-        <span role="alert" className="text-destructive">
-          {error}
-        </span>
-      )}
-    </div>
   );
 }
 

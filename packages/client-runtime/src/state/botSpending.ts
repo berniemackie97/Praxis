@@ -12,15 +12,14 @@ export function readBotLimit(text: string): BotDailySpend | null | "invalid" {
   return limitUsd > 0 ? { limitUsd } : "invalid";
 }
 
-/** Asks once the limit stopped the bot, until they answer or the day ends. */
+/** While the limit stops the bot. After "Not today" its chat stays quiet, and editing the bot still offers more. */
 export function botSpendNotice(
   name: string,
   dailySpend: BotDailySpend | undefined,
   resolve: M,
-): { readonly text: string; readonly more: string } | null {
+): { readonly text: string; readonly more: string; readonly declined: boolean } | null {
   const stopped = dailySpend?.stopped;
-  if (dailySpend === undefined || stopped === undefined || stopped.answer !== undefined)
-    return null;
+  if (dailySpend === undefined || stopped === undefined || stopped.answer === "more") return null;
   // oxlint-disable-next-line effecttsgo/global-date -- The clients call this while they draw.
   if (DateTime.toEpochMillis(stopped.until) <= Date.now()) return null;
   const [used, limit] = [formatUsd(stopped.usedUsd), formatUsd(stopped.limitUsd)];
@@ -33,6 +32,7 @@ export function botSpendNotice(
           msg`${{ name }} starts nothing more by itself today. About ${{ used }} of ${{ limit }} is used or under way, and the next job would go over.`,
         ),
     more: resolve(msg`Allow ${{ amount: formatUsd(dailySpend.limitUsd) }} more today`),
+    declined: stopped.answer === "no",
   };
 }
 

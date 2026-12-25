@@ -84,6 +84,7 @@ import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { BotMindButton, BotMindView, LearningSwitch, useBotProviderName } from "./BotMind";
 import { BotSheetBody } from "./BotSheetBody";
+import { BotSpendNotice } from "./BotSpendNotice";
 import { BotStage, type BotStageHandle } from "./BotStage";
 import { CustomLooks, DesignRequest } from "./CustomLooks";
 import { Field } from "./Field";
@@ -277,6 +278,7 @@ export function BotStudio(props: {
               onPress={() => stage.current?.play()}
             />
           </View>
+          <BotSpendNotice bot={bot} environmentId={environmentId} />
           <SegmentedControl
             selected={tab}
             onSelect={(next) => void openTab(next)}

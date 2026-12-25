@@ -219,6 +219,32 @@ describe("BotSpending", () => {
     ),
   );
 
+  it.effect(
+    "a scheduled task is held for whoever it is work for, and for the bot that starts it",
+    () =>
+      withSpending(({ bots: { Nova }, spending, allow }) =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`
+          INSERT INTO bot_task_origins (thread_id, giver_thread_id, givers_json, who_json)
+          VALUES (${chatOf("Vera")}, ${chatOf("Nova")}, ${`["${Nova.id}"]`}, '[]')
+        `;
+          yield* allow(Nova, 0.01);
+          const runs = (...task: Parameters<typeof spending.holdFor>) =>
+            Effect.isSuccess(spending.holdFor(...task));
+          const inVera = chatOf("Vera");
+          expect(yield* runs({ threadId: inVera, createdBy: "agent" })).toBe(false);
+          expect(yield* runs({ threadId: inVera, createdBy: "user" })).toBe(true);
+          for (const threadId of [null, plainThread, inVera]) {
+            const task = { threadId, createdBy: "user" } as const;
+            expect(yield* runs(task, chatOf("Nova"))).toBe(false);
+            expect(yield* runs(task, inVera)).toBe(false);
+            expect(yield* runs(task, chatOf("Rex"))).toBe(true);
+          }
+        }),
+      ),
+  );
+
   it.effect("two runs cannot take the same money, and the person is asked once", () =>
     withSpending(({ bots: { Rex }, spending, profiles, ran, fits, allow }) =>
       Effect.gen(function* () {

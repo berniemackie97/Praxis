@@ -73,6 +73,7 @@ import { agentProfileAtoms, agentProfilesUpdateCommand } from "../state/agentPro
 import { BotPortrait } from "./BotPicture";
 import { type BotCharacterHandle } from "./BotCharacter";
 import { BotMindButton } from "./BotMind";
+import { BotSpendNotice } from "./BotSpendNotice";
 import { BotStage } from "./BotStage";
 import { MoreTrigger } from "./MoreTrigger";
 import { useAgentProfiles } from "./useAgentProfiles";
@@ -240,6 +241,7 @@ export function BotStudioEditor({
               </div>
             </div>
             <div className="grid min-w-0 content-start gap-4">
+              <BotSpendNotice bot={profile} environmentId={environmentId} />
               <ToggleGroup
                 aria-label={gt`What to edit`}
                 className="w-full"

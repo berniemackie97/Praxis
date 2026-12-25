@@ -1,5 +1,6 @@
 import {
   AgentProfileId,
+  type ScheduledTask,
   type ThreadId,
   TurnTokenUsage,
   type UsageReadError,
@@ -75,9 +76,10 @@ export class BotSpending extends Context.Service<
     readonly hold: (
       bots: ReadonlyArray<AgentProfileId>,
     ) => Effect.Effect<Release, BotOverLimit | BotSpendingError>;
-    /** For everyone who pays for work in this chat. */
+    /** For everyone who pays for this task, and for the chat of the agent that starts it. */
     readonly holdFor: (
-      threadId: ThreadId,
+      task: Pick<ScheduledTask, "threadId" | "createdBy">,
+      startedFrom?: ThreadId | null,
     ) => Effect.Effect<Release, BotOverLimit | BotSpendingError>;
   }
 >()("t3/logos/BotSpending") {}
@@ -286,14 +288,20 @@ const make = Effect.gen(function* () {
 
   return BotSpending.of({
     hold,
-    holdFor: Effect.fn("BotSpending.holdFor")(function* (threadId) {
+    holdFor: Effect.fn("BotSpending.holdFor")(function* (
+      { threadId, createdBy },
+      startedFrom = null,
+    ) {
       const payers = yield* sql<PayerRow>`
         SELECT json_extract(payload_json, '$.agentProfile.profileId') AS bot
         FROM orchestration_v2_projection_threads
-        WHERE thread_id = ${threadId} AND json_extract(payload_json, '$.agentProfile') IS NOT NULL
+        WHERE thread_id IN (${threadId}, ${startedFrom})
+          AND json_extract(payload_json, '$.agentProfile') IS NOT NULL
         UNION
         SELECT giver.value FROM bot_task_origins AS origin, json_each(origin.givers_json) AS giver
-        WHERE origin.thread_id = ${threadId}
+        WHERE origin.thread_id = ${startedFrom}
+          -- What the person scheduled in someone else's chat is not the giver's doing.
+          OR (origin.thread_id = ${threadId} AND ${createdBy} <> 'user')
       `.pipe(orFail);
       return yield* hold(payers.map(({ bot }) => AgentProfileId.make(bot)));
     }),

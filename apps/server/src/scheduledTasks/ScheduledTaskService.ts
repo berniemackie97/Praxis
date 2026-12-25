@@ -338,8 +338,8 @@ export class ScheduledTaskService extends Context.Service<
     /** The dispatched thread, or null if dispatch failed; leaves the task's binding unchanged. */
     readonly runNow: (
       input: ScheduledTaskRunNowInput,
-      /** The spending limit does not stop what the person starts. */
-      by?: "agent",
+      /** The agent's chat. The spending limit does not stop what the person starts. */
+      startedFrom?: ThreadId,
     ) => Effect.Effect<
       ScheduledTaskRunNowResult & { readonly threadId: ThreadId | null },
       ScheduledTaskError
@@ -1559,7 +1559,7 @@ export const layer = Layer.effect(
           trigger === "manual" || active.threadId === null || checkInBot(active.id) !== undefined;
         const money = isWatched
           ? Result.succeed(Effect.void)
-          : yield* Effect.result(spending.holdFor(ThreadId.make(active.threadId)));
+          : yield* Effect.result(spending.holdFor(active));
         if (Result.isFailure(money)) {
           const reason = money.failure.message;
           if (webhook !== undefined) return yield* new WebhookDeliverySkipped({ reason });
@@ -2582,7 +2582,7 @@ export const layer = Layer.effect(
 
     const runNow: ScheduledTaskService["Service"]["runNow"] = Effect.fn(
       "ScheduledTaskService.runNow",
-    )(function* (input, by) {
+    )(function* (input, startedFrom) {
       const task = yield* loadTask(input.id);
       if (task.schedule.type === "webhook") {
         return yield* taskError("Webhook tasks run when their URL receives a request.", {
@@ -2590,10 +2590,10 @@ export const layer = Layer.effect(
         });
       }
       const release =
-        by === undefined || task.threadId === null
+        startedFrom === undefined
           ? Effect.void
           : yield* spending
-              .holdFor(ThreadId.make(task.threadId))
+              .holdFor(task, startedFrom)
               .pipe(Effect.mapError(({ message }) => taskError(message, { taskId: input.id })));
       return yield* runTask(task, "manual").pipe(
         Effect.ensuring(release),

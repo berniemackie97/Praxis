@@ -285,7 +285,7 @@ const make = Effect.gen(function* () {
             Effect.catchTags({
               BotOverLimit: ({ bot }) =>
                 refuse(
-                  `${NOTHING_SENT} ${bot === from ? "You have" : `${around.names.get(bot) ?? "A bot above you"} has`} no money left for this today, and only the person can allow more. Do not try again today. Tell them what is left undone.`,
+                  `${NOTHING_SENT} ${bot === from ? "You have" : `${around.names.get(bot) ?? "A bot above you"} has`} no money left for this today, and only the person can allow more: they open Edit on that bot and choose how much. Do not try again today. Tell them this and what is left undone.`,
                 ),
               BotSpendingError: (error) => orRefuse(Effect.fail(error)),
             }),

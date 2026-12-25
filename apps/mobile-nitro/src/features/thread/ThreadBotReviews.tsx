@@ -37,7 +37,6 @@ import {
   botMindInChat,
   botMindOf,
 } from "@t3tools/client-runtime/state/bot-mind";
-import { botSpendAnswer, botSpendNotice } from "@t3tools/client-runtime/state/bot-spending";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import {
   isAtomCommandInterrupted,
@@ -47,7 +46,6 @@ import {
 import {
   isAgentProfileEligibleInProject,
   type AgentProfileSummary,
-  type EnvironmentId,
   type MemoryRecord,
   type MessageId,
   type OrchestrationV2TurnItem,
@@ -61,7 +59,7 @@ import { Text, TextInput, View } from "nitro-ui-renderer";
 import { useState, createContext, useContext, type ReactNode } from "react";
 
 import { useMessages } from "../../i18n/messages.ts";
-import { agentProfileAtoms, agentProfilesUpdateCommand } from "../../state/agentProfiles.ts";
+import { agentProfileAtoms } from "../../state/agentProfiles.ts";
 import { botMindAtoms } from "../../state/botMind.ts";
 import { readDraftAttachments } from "../../state/composerAttachments.ts";
 import { readComposerDraft } from "../../state/composerDrafts.ts";
@@ -80,12 +78,13 @@ import {
   type WordsEdit,
 } from "../bots/BotMind.tsx";
 import { BotSkillOffer } from "../bots/BotSkills.tsx";
+import { BotSpendNotice } from "../bots/BotSpendNotice.tsx";
 import { BotStage } from "../bots/BotStage.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
-import { alert, showAlert } from "../../ui/uikit.ts";
+import { showAlert } from "../../ui/uikit.ts";
 import { openBotsSheet } from "../bots/BotsSheet.tsx";
 import { insertComposerBotRequest, queueComposerDraft } from "./Composer.tsx";
 import { MessageMarkdown } from "./MessageMarkdown.tsx";
@@ -254,7 +253,7 @@ export function BotOffer({ messageId }: { readonly messageId: string }) {
   const { offer } = mind;
   return (
     <>
-      <SpendNotice owner={owner} environmentId={environmentId} />
+      <BotSpendNotice bot={owner} environmentId={environmentId} inChat />
       {offer === null ? null : (
         <BotSkillOffer
           key={offer.id}
@@ -264,59 +263,6 @@ export function BotOffer({ messageId }: { readonly messageId: string }) {
         />
       )}
     </>
-  );
-}
-
-function SpendNotice({
-  owner,
-  environmentId,
-}: {
-  readonly owner: Owner;
-  readonly environmentId: EnvironmentId;
-}) {
-  const m = useMessages();
-  const theme = useTheme();
-  const live = useAtomValue(agentProfileAtoms.profiles(environmentId));
-  const allowed = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
-  const [busy, setBusy] = useState(false);
-  const { profileId } = owner;
-  const dailySpend = agentProfileSummariesOf(live).find(({ id }) => id === profileId)?.dailySpend;
-  const notice = botSpendNotice(owner.name, dailySpend, m);
-  if (notice === null || dailySpend === undefined) return null;
-  const answer = async (given: "more" | "no") => {
-    setBusy(true);
-    const result = await runAtomCommand(
-      appAtomRegistry,
-      agentProfilesUpdateCommand,
-      { environmentId, input: { profileId, dailySpend: botSpendAnswer(dailySpend, given) } },
-      { reportFailure: false },
-    );
-    setBusy(false);
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      alert(m(msg("Couldn’t save this bot.")), "");
-    }
-  };
-  return (
-    <View layout={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
-      <Text
-        fontSize={12}
-        color={theme.muted}
-        numberOfLines={0}
-        layout={{ flexShrink: 1, paddingTop: 4, paddingBottom: 4 }}
-      >
-        {notice.text}
-      </Text>
-      {allowed ? (
-        <>
-          <BotLinkButton label={notice.more} disabled={busy} onPress={() => void answer("more")} />
-          <BotLinkButton
-            label={m(msg("Not today"))}
-            disabled={busy}
-            onPress={() => void answer("no")}
-          />
-        </>
-      ) : null}
-    </View>
   );
 }
 
