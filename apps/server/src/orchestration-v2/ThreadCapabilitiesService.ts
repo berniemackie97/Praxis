@@ -7,18 +7,19 @@ import {
   AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
   EnvironmentAuthorizationError,
-  type OrchestrationV2ThreadShell,
-  type ProjectId,
+} from "@t3tools/contracts/auth";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
   type ProjectKind,
-  type RuntimeMode,
   type ThreadCapabilities,
   ThreadCapabilityDeniedError,
-  type ThreadId,
   deriveThreadCapabilities,
   hasThreadCapability,
   narrowThreadCapabilities,
   resolveProjectKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workspaceContext";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { canonicalizePath, PraxisIsolationError } from "@t3tools/shared/praxisIsolation";
 import * as Context from "effect/Context";

@@ -1,11 +1,7 @@
-import { PRAXIS_BRAND } from "@t3tools/shared/brand";
-import {
-  ModelCapabilities,
-  TrimmedNonEmptyString,
-  type ProviderDriverKind,
-} from "@t3tools/contracts";
+import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import { ModelCapabilities } from "@t3tools/contracts/model";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as Clock from "effect/Clock";
-import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -14,7 +10,8 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { ServerConfig } from "../config.ts";
@@ -26,6 +23,8 @@ import {
   resolveProviderCompatibility,
 } from "./providerCompatibility.ts";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
+import * as Config from "effect/Config";
 
 const MODEL_MANIFEST_URL = `https://raw.githubusercontent.com/${PRAXIS_BRAND.repository}/main/apps/server/src/provider/model-manifest.json`;
 

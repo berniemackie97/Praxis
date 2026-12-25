@@ -11,13 +11,10 @@ import {
   type CompanionPosition,
 } from "@t3tools/client-runtime/state/bot-reviews";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
-import type {
-  AgentProfileId,
-  AgentProfileSummary,
-  BotReaction,
-  ProjectId,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef } from "react";
 import { View } from "react-native";

@@ -20,9 +20,8 @@ import {
 import {
   AGENT_PROFILE_BRIEF_MAX_LENGTH,
   AGENT_PROFILE_NAME_MAX_LENGTH,
-  type EnvironmentId,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react";
 import { MessageCircleIcon, PlusIcon } from "lucide-react";
 import { useContext, useRef, useState } from "react";

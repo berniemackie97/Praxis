@@ -1,10 +1,10 @@
-import type { DesktopAppBranding } from "@t3tools/contracts";
-import { PRAXIS_BRAND } from "@t3tools/shared/brand";
+import type { DesktopAppBranding } from "@t3tools/contracts/ipc";
 import {
   formatAppDisplayName,
   resolveHostedAppChannelLabel,
   resolveWebAppStageLabel,
 } from "./branding.logic";
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
 
 function readInjectedDesktopAppBranding(): DesktopAppBranding | null {
   if (typeof window === "undefined") {

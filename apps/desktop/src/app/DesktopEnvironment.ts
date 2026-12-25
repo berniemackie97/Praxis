@@ -3,7 +3,7 @@ import type {
   DesktopAppStageLabel,
   DesktopRuntimeArch,
   DesktopRuntimeInfo,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -16,9 +16,9 @@ import * as DesktopConfig from "./DesktopConfig.ts";
 import { resolveLinuxDesktopEntryName } from "./DesktopEarlyElectronStartup.ts";
 import { resolveDesktopBaseDir, resolveDesktopStateDir } from "./DesktopStatePaths.ts";
 import { isNightlyDesktopVersion } from "../updates/updateChannels.ts";
-import { PRAXIS_BRAND } from "@t3tools/shared/brand";
 import { CLIENT_SETTINGS_FILE_NAME } from "@t3tools/shared/clientSettingsFile";
 import type { OtlpProtocol } from "@t3tools/shared/observability";
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
 
 export interface MakeDesktopEnvironmentInput {
   readonly dirname: string;

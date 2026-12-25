@@ -5,7 +5,7 @@ import {
   type BotCompanionMood,
   type CompanionPosition,
 } from "@t3tools/client-runtime/state/bot-reviews";
-import type { AgentProfileSummary } from "@t3tools/contracts";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
 import { useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 

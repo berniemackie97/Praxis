@@ -1,9 +1,9 @@
 import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2RunAttempt,
-  type OrchestrationV2SenderBot,
   withMessageSenderNote,
-} from "@t3tools/contracts";
+  type OrchestrationV2SenderBot,
+} from "@t3tools/contracts/orchestrationV2";
 import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/server/ProviderAdapter";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import * as Effect from "effect/Effect";

@@ -12,15 +12,17 @@ import {
   withSkillText,
 } from "@t3tools/client-runtime/state/bot-skills";
 import { type AtomCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import {
-  type AgentProfileId,
   BOT_SKILL_NAME_MAX_LENGTH,
-  BOT_SKILL_TEXT_MAX_LENGTH,
   BOT_SKILL_USE_MAX_LENGTH,
+} from "@t3tools/contracts/logosMemory";
+import {
+  BOT_SKILL_TEXT_MAX_LENGTH,
   type BotSkill,
   type BotSkillSaveInput,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botMind";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 import { useState } from "react";

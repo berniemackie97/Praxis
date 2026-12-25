@@ -4,13 +4,17 @@ import {
   type AgentProfileId,
   agentProfileSummaryOf,
   type BotGroup,
-  type BotPart,
-  type BotPartId,
   isAgentProfileEligibleInProject,
+  NEW_BOT_SPAWN_POLICY,
+} from "@t3tools/contracts/agentProfile";
+import type { BotPart, BotPartId } from "@t3tools/contracts/botLooks";
+import {
   isRuntimeModeAbove,
   narrowRuntimeMode,
-  NEW_BOT_SPAWN_POLICY,
-  type OrchestrationV2ThreadProjection,
+  type RuntimeMode,
+} from "@t3tools/contracts/providerPolicy";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import {
   type OrchestratorMcpBotGetInput,
   type OrchestratorMcpBotGetResult,
   type OrchestratorMcpBotListInput,
@@ -20,8 +24,7 @@ import {
   type OrchestratorMcpBotResult,
   type OrchestratorMcpBotSaveInput,
   OrchestratorMcpFailure,
-  type RuntimeMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestratorMcp";
 import { botDrawingSource } from "@t3tools/shared/botArt";
 import { teamStanding, teamTree } from "@t3tools/shared/botTeams";
 import * as DateTime from "effect/DateTime";

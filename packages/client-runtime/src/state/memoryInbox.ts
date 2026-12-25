@@ -1,9 +1,6 @@
-import {
-  AgentProfileId,
-  type MemoryProposal,
-  type MemoryScope,
-  ProjectId,
-} from "@t3tools/contracts";
+import { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import type { MemoryProposal, MemoryScope } from "@t3tools/contracts/logosMemory";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 
 export type MemoryScopeChoice = "personal" | "project" | "bot";
 

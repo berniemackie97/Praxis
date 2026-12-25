@@ -8,7 +8,7 @@ import {
   type AgentProfileId,
   type BotGroup,
   type BotOrganization,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
 import {
   moveBots,
   removeGroup,

@@ -5,9 +5,9 @@ import {
   BOT_CHECK_IN_QUESTION_ID,
   type BotAsk,
   type BotHandoverAsk,
-  type OrchestrationV2UserInputQuestion,
   readBotAskAnswer,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botAsk";
+import type { OrchestrationV2UserInputQuestion } from "@t3tools/contracts/orchestrationV2";
 
 /** Sent as the task text once the person has agreed. */
 const APPROVED = "approved:";

@@ -1,15 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
+import type { BotTaskDoes } from "@t3tools/contracts/botAsk";
 import {
-  type BotTaskDoes,
   CommandId,
-  type MemoryLimit,
-  type MemoryRecord,
   NodeId,
   ProviderThreadId,
   RunId,
   RuntimeRequestId,
   ScheduledTaskId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { MemoryLimit, MemoryRecord } from "@t3tools/contracts/logosMemory";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

@@ -3,18 +3,21 @@ import {
   type AgentProfileId,
   agentProfilePromptBlock,
   botHelloMessageId,
+  isAgentProfileEligibleInProject,
+} from "@t3tools/contracts/agentProfile";
+import {
   botMindChangesBlock,
   botMindPromptBlock,
   botRulesPromptBlock,
   botSkillsPromptBlock,
-  isAgentProfileEligibleInProject,
+} from "@t3tools/contracts/botMind";
+import {
   isDelegatedAppThread,
   type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2SenderBot,
-  type ProviderThreadId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -5,17 +5,21 @@ import {
   type AgentSpawnPolicy,
   BOT_ORGANIZATION_MAX_GROUPS,
   type BotGroup,
-  type BotPartId,
   type BotPlace,
   isAgentToolAccessSubset,
+  sameModelSelection,
+} from "@t3tools/contracts/agentProfile";
+import type { BotPartId } from "@t3tools/contracts/botLooks";
+import {
   isRuntimeModeAbove,
   narrowRuntimeMode,
-  type OrchestratorMcpBotLearning,
-  type OrchestratorMcpBotOrganizeInput,
-  type OrchestratorMcpBotSaveInput,
   type RuntimeMode,
-  sameModelSelection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
+import type {
+  OrchestratorMcpBotLearning,
+  OrchestratorMcpBotOrganizeInput,
+  OrchestratorMcpBotSaveInput,
+} from "@t3tools/contracts/orchestratorMcp";
 import {
   moveBots,
   removeGroup,

@@ -5,8 +5,9 @@ import {
   isAtomCommandInterrupted,
   runAtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
-import type { AgentProfileId, EnvironmentId, ScheduledTaskId } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 import { useState } from "react";

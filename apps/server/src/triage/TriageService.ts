@@ -1,10 +1,9 @@
-import { PRAXIS_BRAND } from "@t3tools/shared/brand";
+import type { AuthClientPresentationMetadata } from "@t3tools/contracts/auth";
 import {
-  type AuthClientPresentationMetadata,
   ServerPrepareTriageError,
   type ServerPrepareTriageInput,
   type ServerPrepareTriageResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -18,6 +17,7 @@ import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { buildTriageAppPrompt, type TriageSourceClone } from "./triagePrompt.ts";
 import { triageSourceCacheDir, writeTriageSession } from "./triageSession.ts";
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
 
 const T3CODE_REPOSITORY_URL = PRAXIS_BRAND.urls.repository;
 

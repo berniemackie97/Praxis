@@ -1,18 +1,18 @@
+import { type AgentProfileId, agentProfileNameKey } from "@t3tools/contracts/agentProfile";
 import {
-  type AgentProfileId,
-  agentProfileNameKey,
   BOT_RULES_MAX,
   BotMindError,
   type BotSkill,
   type BotSkillSaveInput,
+} from "@t3tools/contracts/botMind";
+import {
   type BotSkillTraits,
   MEMORY_EVIDENCE_MAX,
   type MemoryEvidence,
   type MemoryId,
   type MemoryRecord,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/logosMemory";
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

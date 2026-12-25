@@ -1,12 +1,20 @@
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
-  isDelegatedAppThread,
-  isOrchestrationV2WorkActive,
   CommandId,
   type EventId,
-  type ModelSelection,
   type NodeId,
+  type ProviderSessionId,
+  type ProviderThreadId,
+  type ProviderTurnId,
+  type RunAttemptId,
+  type ThreadId,
+  type TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  isDelegatedAppThread,
+  isOrchestrationV2WorkActive,
   type OrchestrationV2AppThread,
   type OrchestrationV2CheckpointScope,
   type OrchestrationV2ContextHandoff,
@@ -19,13 +27,7 @@ import {
   type OrchestrationV2RunAttempt,
   type OrchestrationV2Subagent,
   type OrchestrationV2TurnItem,
-  type ProviderSessionId,
-  type ProviderThreadId,
-  type ProviderTurnId,
-  type RunAttemptId,
-  type ThreadId,
-  type TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -44,7 +46,6 @@ import * as Stream from "effect/Stream";
 
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
-import * as MemoryRecall from "../logos/MemoryRecall.ts";
 import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as CheckpointService from "./CheckpointService.ts";
@@ -74,6 +75,7 @@ import * as RunFinalizationService from "./RunFinalizationService.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 import { userFacingDatabaseErrorMessage } from "./UserFacingErrors.ts";
+import * as MemoryRecall from "../logos/MemoryRecall.ts";
 
 export interface ProviderEventRoutingState {
   readonly ownedThreadIds: ReadonlySet<ThreadId>;
@@ -217,7 +219,10 @@ function streamedThreadId(event: ProviderAdapter.ProviderAdapterEvent): ThreadId
 }
 
 function childTurnsContinue(terminal: ProviderTerminalEvent): boolean {
-  return terminal.status === "failed" && terminal.childTurnsContinue === true;
+  return (
+    (terminal.status === "failed" || terminal.status === "interrupted") &&
+    terminal.childTurnsContinue === true
+  );
 }
 
 function emptyOpenRunOwnedSubagentProjection(): OpenRunOwnedSubagentProjection {
@@ -507,6 +512,7 @@ export function routeProviderEvent(
         event.appThread.lineage.parentThreadId !== null &&
         ownsThread(event.appThread.lineage.parentThreadId) &&
         (!state.rootTurnEnded ||
+          event.runId === input.runId ||
           state.workflowMemberParents.get(event.appThread.id) ===
             event.appThread.lineage.parentThreadId);
       if (!isOwnedSubagent) {
@@ -725,6 +731,10 @@ export interface RunExecutionServiceV2StartRootRunInput {
   readonly loadInheritedBackgroundTurnItems?: () => Effect.Effect<
     ReadonlyArray<InheritedBackgroundTurnItemRoute>,
     unknown
+  >;
+  /** Work can end between the snapshot in `providerThread` and the turn's start. */
+  readonly loadPendingBackgroundTasks?: () => Effect.Effect<
+    OrchestrationV2ProviderThread["pendingBackgroundTasks"]
   >;
   readonly relatedThreadIds?: ReadonlyArray<ThreadId>;
   readonly relatedProviderThreadIds?: ReadonlyArray<ProviderThreadId>;
@@ -1337,6 +1347,11 @@ export const layer: Layer.Layer<
           failure,
           threadDisposition: "reusable",
         });
+        const loadProviderThread = Effect.gen(function* () {
+          if (input.loadPendingBackgroundTasks === undefined) return input.providerThread;
+          const pendingBackgroundTasks = yield* input.loadPendingBackgroundTasks();
+          return { ...input.providerThread, pendingBackgroundTasks };
+        });
         const responseStreamingMode = yield* Effect.gen(function* () {
           const responseStreamingMode = yield* serverSettings.getSettings.pipe(
             Effect.map(
@@ -1367,7 +1382,7 @@ export const layer: Layer.Layer<
                 run: input.run,
                 rootNode: input.rootNode,
                 checkpointScope: input.checkpointScope,
-                providerThread: input.providerThread,
+                providerThread: yield* loadProviderThread,
                 attempt: input.attempt,
                 terminal: makeFailedTerminalEvent(
                   makeProviderFailure({
@@ -2307,11 +2322,16 @@ export const layer: Layer.Layer<
             );
             storedEventCount = stored;
             if (!owned) {
+              // Steering also supersedes an attempt. Only a recorded Stop should end its children.
+              const closeSession =
+                input.session.closeSessionOnStop === true &&
+                (yield* input.loadRunInterruptReason?.() ?? Effect.undefined) !== undefined;
               yield* Ref.get(latestProviderThread).pipe(
                 Effect.flatMap((providerThread) =>
                   input.session.interruptTurn({
                     providerThread,
                     providerTurnId: startedRootTurn.id,
+                    ...(closeSession ? { requestRuntimeRestart: true } : {}),
                   }),
                 ),
                 Effect.catchCauseIf(
@@ -2734,13 +2754,17 @@ export const layer: Layer.Layer<
                   ? Exit.succeed(true)
                   : yield* Effect.exit(input.shouldStartProviderTurn());
               if (Exit.isSuccess(shouldStart) && !shouldStart.value) return null;
-              return { providerEventFiber, appContext, shouldStart };
+              const providerThread = yield* loadProviderThread;
+              yield* Ref.update(latestProviderThread, (latest) =>
+                latest === input.providerThread ? providerThread : latest,
+              );
+              return { providerEventFiber, appContext, providerThread, shouldStart };
             }),
           (fiber, exit) =>
             Exit.isFailure(exit) || exit.value === null ? Fiber.interrupt(fiber) : Effect.void,
         );
         if (prepared === null) return;
-        const { providerEventFiber, appContext, shouldStart } = prepared;
+        const { providerEventFiber, appContext, providerThread, shouldStart } = prepared;
         const turnInput = {
           appThread: input.appThread,
           threadId: input.run.threadId,
@@ -2757,7 +2781,7 @@ export const layer: Layer.Layer<
               }),
           attemptId: input.attemptId,
           rootNodeId: input.rootNode.id,
-          providerThread: input.providerThread,
+          providerThread,
           message: input.message,
           modelSelection: input.modelSelection,
           runtimePolicy: input.runtimePolicy,

@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  AgentProfileId,
-  type MemoryProposal,
-  MemoryProposalId,
-  ProjectId,
-} from "@t3tools/contracts";
+import { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import { type MemoryProposal, MemoryProposalId } from "@t3tools/contracts/logosMemory";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 
 import {

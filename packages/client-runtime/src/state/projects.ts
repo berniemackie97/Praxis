@@ -3,7 +3,7 @@ import {
   type ProjectKind,
   resolveProjectKind,
   type ThreadCapabilities,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workspaceContext";
 import {
   isExplicitRelativePath,
   isUncPath,

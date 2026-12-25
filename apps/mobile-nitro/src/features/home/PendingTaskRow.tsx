@@ -1,8 +1,8 @@
+import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentMachineKind } from "@t3tools/contracts";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 
@@ -11,7 +11,6 @@ import { openNewChatWithDraft } from "../../navigation/rootNavigation.ts";
 import { clearDraftAttachments } from "../../state/composerAttachments.ts";
 import { clearComposerDraft, forgetNewChatTarget } from "../../state/composerDrafts.ts";
 import { newChatDraftAtom, type PendingTask } from "../../state/newChat.ts";
-import { preferencesAtom } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { clearReviewComments } from "../../state/reviewComments.ts";
 import { holdQueuedChat, removeQueuedChat, retryQueuedChat } from "../../state/threadOutbox.ts";
@@ -22,10 +21,12 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { SwipeActions } from "../../ui/SwipeActions.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, confirmAlert, showAlert } from "../../ui/uikit.ts";
-import { BotChatIcon } from "../../ui/BotChatIcon.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge.tsx";
-import { ENVIRONMENT_MACHINE_SYMBOLS, themeRowStyles } from "./ThreadListRow.tsx";
+import { themeRowStyles } from "./ThreadListRow.tsx";
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { preferencesAtom } from "../../state/preferences.ts";
+import { BotChatIcon } from "../../ui/BotChatIcon.tsx";
 
 const TITLE_LINE_HEIGHT = 23;
 const PROJECT_ICON_SIZE = 20;
@@ -271,11 +272,7 @@ export function PendingTaskRow(props: {
             }}
           >
             {props.environmentLabel !== null && props.machine !== undefined ? (
-              <Icon
-                name={ENVIRONMENT_MACHINE_SYMBOLS[props.machine]}
-                size={13}
-                color={tone.tertiary}
-              />
+              <Icon name={MACHINE_SYMBOLS[props.machine]} size={13} color={tone.tertiary} />
             ) : null}
             <Text
               fontSize={13}

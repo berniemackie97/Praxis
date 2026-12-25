@@ -1,11 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
@@ -15,9 +12,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as AgentProfileService from "../src/argos/agentProfiles/AgentProfileService.ts";
-import * as AgentProfileStore from "../src/argos/agentProfiles/AgentProfileStore.ts";
-import * as BotSpending from "../src/logos/BotSpending.ts";
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
 
 import * as ServerSecretStore from "../src/auth/ServerSecretStore.ts";
@@ -66,6 +60,9 @@ import * as TaskFolderStore from "../src/workspace/TaskFolderStore.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as ProviderReplayHarness from "./ProviderReplayHarness.ts";
 import { makeThread } from "./PersistenceFixtures.ts";
+import * as AgentProfileService from "../src/argos/agentProfiles/AgentProfileService.ts";
+import * as AgentProfileStore from "../src/argos/agentProfiles/AgentProfileStore.ts";
+import * as BotSpending from "../src/logos/BotSpending.ts";
 
 const defaultCodexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
   instanceId: ProviderInstanceId.make("codex"),

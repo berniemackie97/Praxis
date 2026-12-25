@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { type OrchestrationV2Run, RunId, ThreadId } from "@t3tools/contracts";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";

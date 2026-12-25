@@ -1,14 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderThreadId,
-  ProviderTurnId,
-  type ExecutionEnvironmentDescriptor,
-  type OrchestrationV2ProviderCapabilities,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProviderThreadId, ProviderTurnId } from "@t3tools/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ProviderCapabilities } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
@@ -53,16 +48,6 @@ import * as ProjectCloneTracker from "../src/project/ProjectCloneTracker.ts";
 import * as ProjectEnrichmentService from "../src/project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../src/project/ProjectFaviconResolver.ts";
 import * as ProjectService from "../src/project/ProjectService.ts";
-import * as BotAskService from "../src/orchestration-v2/BotAskService.ts";
-import * as BotCheckIns from "../src/orchestration-v2/BotCheckIns.ts";
-import * as BotTeamWork from "../src/orchestration-v2/BotTeamWork.ts";
-import * as BotMind from "../src/logos/BotMind.ts";
-import * as BotMindStore from "../src/logos/BotMindStore.ts";
-import * as BotSpending from "../src/logos/BotSpending.ts";
-import * as LogosMemoryService from "../src/logos/LogosMemoryService.ts";
-import * as MemoryStore from "../src/logos/MemoryStore.ts";
-import * as AgentProfileService from "../src/argos/agentProfiles/AgentProfileService.ts";
-import * as AgentProfileStore from "../src/argos/agentProfiles/AgentProfileStore.ts";
 import * as ProjectSetupScriptRunner from "../src/project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../src/project/RepositoryIdentityResolver.ts";
 import * as T3ProjectFileLoader from "../src/project/T3ProjectFileLoader.ts";
@@ -90,6 +75,16 @@ import * as TaskFolderStore from "../src/workspace/TaskFolderStore.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as ProviderReplayHarness from "./ProviderReplayHarness.ts";
 import { makeProviderSession, makeProviderThread } from "./PersistenceFixtures.ts";
+import * as BotAskService from "../src/orchestration-v2/BotAskService.ts";
+import * as BotCheckIns from "../src/orchestration-v2/BotCheckIns.ts";
+import * as BotTeamWork from "../src/orchestration-v2/BotTeamWork.ts";
+import * as BotMind from "../src/logos/BotMind.ts";
+import * as BotMindStore from "../src/logos/BotMindStore.ts";
+import * as BotSpending from "../src/logos/BotSpending.ts";
+import * as LogosMemoryService from "../src/logos/LogosMemoryService.ts";
+import * as MemoryStore from "../src/logos/MemoryStore.ts";
+import * as AgentProfileService from "../src/argos/agentProfiles/AgentProfileService.ts";
+import * as AgentProfileStore from "../src/argos/agentProfiles/AgentProfileStore.ts";
 
 const layerTerminalManager = Layer.effect(
   TerminalManager.TerminalManager,

@@ -37,10 +37,9 @@ import {
   BOT_GESTURES,
   type AgentProfileSummary,
   type AgentProfilesUpdateInput,
-  type BotReaction,
-  type EnvironmentId,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useRef, useState, type ReactNode } from "react";
 import { T, useGT, useMessages } from "gt-react";
 import {

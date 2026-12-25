@@ -54,11 +54,10 @@ import {
   BOT_COLORS,
   BOT_GESTURES,
   type AgentProfileSummary,
-  type BotReaction,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { msg } from "gt-i18n";
 import { Text, type TextInputRef, View } from "nitro-ui-renderer";
 import { Fragment, type ReactNode, useRef, useState } from "react";

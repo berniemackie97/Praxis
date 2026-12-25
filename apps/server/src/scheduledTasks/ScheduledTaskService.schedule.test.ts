@@ -1,20 +1,16 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
-  checkInTaskId,
   CommandId,
   EventId,
   MessageId,
-  OWNER_AGENT_SPAWN_POLICY,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
   ScheduledTaskId,
-  ScheduledTaskUpsertInput,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ScheduledTaskUpsertInput, checkInTaskId } from "@t3tools/contracts/scheduledTask";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -25,9 +21,6 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
-import { bindingOf } from "../../testkit/BotTeamFixtures.ts";
-import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
-import * as AgentProfileStore from "../argos/agentProfiles/AgentProfileStore.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -47,6 +40,11 @@ import {
   makeStubLaunchResult,
 } from "../../testkit/ScheduledTaskHarness.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { OWNER_AGENT_SPAWN_POLICY } from "@t3tools/contracts/agentProfile";
+import { bindingOf } from "../../testkit/BotTeamFixtures.ts";
+import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
+import * as AgentProfileStore from "../argos/agentProfiles/AgentProfileStore.ts";
 
 const decodeUpsertInput = Schema.decodeUnknownEffect(ScheduledTaskUpsertInput);
 
@@ -491,6 +489,25 @@ it.effect("a fixed-time slot missed while the server was off shows on the task",
 
     expect(yield* Ref.get(launches)).toBe(3);
     expect(recovered?.nextRunAt).toBe(DateTime.formatIso(DateTime.toUtc(at(9, 0, 6))));
+
+    // The slot was saved an hour's zone to the east, so its 09:00 is 08:00 here. The day still
+    // gets one run, at 09:00 here.
+    yield* sql`UPDATE scheduled_tasks SET next_run_at = ${DateTime.formatIso(DateTime.toUtc(at(8, 0, 6)))}`;
+    const pollAt = (time: DateTime.Zoned) =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(DateTime.toEpochMillis(time));
+        return yield* withServer(
+          Effect.gen(function* () {
+            const service = yield* ScheduledTaskService.ScheduledTaskService;
+            yield* TestClock.adjust("6 seconds");
+            return (yield* service.list()).tasks[0]?.nextRunAt;
+          }),
+        );
+      });
+    expect(yield* pollAt(at(8, 0, 6))).toBe(DateTime.formatIso(DateTime.toUtc(at(9, 0, 6))));
+    expect(yield* Ref.get(launches)).toBe(3);
+    expect(yield* pollAt(at(9, 0, 6))).toBe(DateTime.formatIso(DateTime.toUtc(at(9, 0, 7))));
+    expect(yield* Ref.get(launches)).toBe(4);
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 

@@ -12,20 +12,19 @@ import {
   agentProfileSummariesOf,
   botOrganizationOf,
 } from "@t3tools/client-runtime/state/agent-profiles";
+import { BOT_CALL_IN_MAX } from "@t3tools/contracts/botMention";
 import {
-  BOT_CALL_IN_MAX,
   isAgentProfileEligibleInProject,
   type AgentProfileId,
-  type BotSkill,
   type AgentProfileSummary,
-  type EnvironmentId,
-  type MemoryId,
-  type ProjectId,
-  type RuntimeMode,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { BotSkill } from "@t3tools/contracts/botMind";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryId } from "@t3tools/contracts/logosMemory";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { T3UIKit } from "app-t3uikit";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";
 import { useState } from "react";

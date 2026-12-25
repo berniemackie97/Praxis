@@ -26,10 +26,9 @@ import {
   type AgentProfileSummary,
   type AgentProfilesUpdateInput,
   type BotGroup,
-  type EnvironmentId,
-  ProjectId,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@t3tools/contracts/agentProfile";
+import { type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, part, plural, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { ScrollView as HorizontalScrollView, View } from "react-native";

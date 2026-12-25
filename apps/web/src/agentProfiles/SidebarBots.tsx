@@ -6,7 +6,8 @@ import {
   sidebarBots,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { AgentProfileSummary, EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { part, plural, useGT, useMessages } from "gt-react";

@@ -4,14 +4,12 @@ import { teamRoster, groupAncestors } from "@t3tools/client-runtime/state/bot-co
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   AgentProfileId,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
   type AgentProfileSummary,
   type BotGroup,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import { m } from "../../i18n/messages.ts";

@@ -1,22 +1,23 @@
 import { expect, it } from "@effect/vitest";
+import { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import {
-  AgentProfileId,
   deriveThreadCapabilities,
-  EnvironmentId,
-  type OrchestrationV2LinkOrigin,
-  type OrchestrationV2ThreadShell,
-  ProviderInstanceId,
-  type ProviderInteractionMode,
-  type RuntimeMode,
   type ThreadCapabilities,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workspaceContext";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2LinkOrigin,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { McpSchema, McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 
 import * as ComputerUse from "../../../computerUse/ComputerUse.ts";
 import * as ComputerUseAudit from "../../../computerUse/ComputerUseAudit.ts";

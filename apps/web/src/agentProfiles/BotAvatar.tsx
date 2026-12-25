@@ -1,4 +1,4 @@
-import type { AgentProfileSummary } from "@t3tools/contracts";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import type { BotActivity } from "@t3tools/client-runtime/state/bot-conversations";
 import { cn } from "../lib/utils";

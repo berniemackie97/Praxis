@@ -10,8 +10,8 @@ import {
   createThreadFamilyAtoms,
 } from "@t3tools/client-runtime/state/threads";
 import { createSteadyShellAtoms } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -19,18 +19,18 @@ import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
-  type BotChatIdentity,
-  createBotChatAtoms,
-  queuedBotChatThreadId,
-} from "@t3tools/client-runtime/state/bot-chats";
-import {
   pendingThreadCreationOutcomesAtom,
   selectThreadCreationDetail,
 } from "./pending-thread-creation";
 import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 import { environmentPresentations } from "./presentation";
-import { flattenQueuedThreadMessages, threadOutboxManager } from "./thread-outbox";
+import { threadOutboxManager, flattenQueuedThreadMessages } from "./thread-outbox";
+import {
+  type BotChatIdentity,
+  createBotChatAtoms,
+  queuedBotChatThreadId,
+} from "@t3tools/client-runtime/state/bot-chats";
 
 export const threadFamilies = createThreadFamilyAtoms(
   connectionAtomRuntime,

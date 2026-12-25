@@ -1,5 +1,5 @@
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
-import type { AgentProfileSummary } from "@t3tools/contracts";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
 
 import { BotLookPortrait } from "./BotPicture";
 

@@ -43,12 +43,10 @@ import {
 } from "@tiptap/pm/model";
 import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
-  AgentProfileId,
-  type AgentProfileSummary,
   type AssistantCitation,
-  type ComposerContextClipboardFragment,
-  type ServerProviderSkill,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assistantCitations";
+import type { ComposerContextClipboardFragment } from "@t3tools/contracts/composerContextClipboard";
+import type { ServerProviderSkill } from "@t3tools/contracts/server";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,
@@ -170,7 +168,6 @@ import {
   type TimelineScrollKey,
 } from "./chat/pageScrollController";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
-import { BotAvatar } from "~/agentProfiles/BotAvatar";
 import {
   ComposerContextActionsContext,
   ComposerContextReferenceChip,
@@ -199,6 +196,8 @@ import {
 } from "@t3tools/client-runtime/composer-editor/attachment-insertion";
 import type { ComposerDraftContextRecords } from "./composerContextPresentation";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { AgentProfileId, type AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import { BotAvatar } from "~/agentProfiles/BotAvatar";
 
 export interface ComposerPromptEditorHandle {
   focus: () => void;

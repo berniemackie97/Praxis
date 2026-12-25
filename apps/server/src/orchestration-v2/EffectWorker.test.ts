@@ -1,11 +1,9 @@
 import { assert, it } from "@effect/vitest";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import {
   CheckpointId,
   CheckpointScopeId,
   CommandId,
   MessageId,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
@@ -13,8 +11,9 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-  VcsProcessExitError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { VcsProcessExitError } from "@t3tools/contracts/vcs";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -25,7 +24,6 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlError from "effect/sql/SqlError";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -36,7 +34,6 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as CheckpointRollbackService from "./CheckpointRollbackService.ts";
 import * as CheckpointService from "./CheckpointService.ts";
 import * as DelegateLaunches from "./DelegateLaunches.ts";
-import * as BotCallInService from "./BotCallInService.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
@@ -47,6 +44,9 @@ import * as RuntimeRequestService from "./RuntimeRequestService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import { makePersistenceLayers } from "../../testkit/PersistenceLayers.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as BotCallInService from "./BotCallInService.ts";
 
 const threadId = ThreadId.make("thread:effect-worker-restart");
 const providerThreadId = ProviderThreadId.make("provider-thread:effect-worker-restart");

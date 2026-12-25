@@ -1,16 +1,15 @@
-import {
-  botMentionSource,
-  type AgentProfileId,
-  type AgentProfileSummary,
-  type BotReaction,
-  type MemoryRememberInput,
-  type NodeId,
-  type OrchestrationV2ThreadProjection,
-  type ProjectId,
-  type RunId,
-  type ThreadId,
-  type TurnItemId,
-} from "@t3tools/contracts";
+import { botMentionSource } from "@t3tools/contracts/botMention";
+import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
+import type { MemoryRememberInput } from "@t3tools/contracts/logosMemory";
+import type {
+  NodeId,
+  ProjectId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-i18n";
 

@@ -7,12 +7,11 @@ import {
   AgentProfileId,
   DEFAULT_AGENT_ORCHESTRATION_HINT,
   OWNER_AGENT_SPAWN_POLICY,
-  ProjectId,
-  ThreadId,
   type AgentProfileChildCreateInput,
   type AgentProfilesSubscribeResult,
   type BotGroup,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

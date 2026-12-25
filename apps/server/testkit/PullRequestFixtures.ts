@@ -1,13 +1,11 @@
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
-  deriveThreadCapabilities,
-  type ModelSelection,
-  OrchestrationV2ThreadShell,
-  ProjectId,
-  RuntimeMode,
-  ThreadId,
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadPullRequest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -17,6 +15,7 @@ import * as BackgroundPolicy from "../src/background/BackgroundPolicy.ts";
 import * as GitManager from "../src/git/GitManager.ts";
 import * as RepositoryIdentityResolver from "../src/project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../src/pullRequest/PullRequestService.ts";
+import { deriveThreadCapabilities } from "@t3tools/contracts/workspaceContext";
 
 export interface PullRequestTestThread {
   readonly id: ThreadId;
@@ -90,6 +89,7 @@ export function gitManagerTestLayer(
 ): Layer.Layer<GitManager.GitManager> {
   return Layer.succeed(GitManager.GitManager, {
     createWorktree: unused("GitManager.createWorktree"),
+    prepareWorktreeCheckout: unused("GitManager.prepareWorktreeCheckout"),
     updateWorktreeSubmodules: () => Effect.void,
     status: unused("GitManager.status"),
     localStatus: unused("GitManager.localStatus"),
@@ -161,6 +161,7 @@ export function pullRequestServiceTestLayer(
     submitReview: unused("PullRequestService.submitReview"),
     replyToThread: unused("PullRequestService.replyToThread"),
     setThreadResolution: unused("PullRequestService.setThreadResolution"),
+    respondToThread: unused("PullRequestService.respondToThread"),
     setReaction: unused("PullRequestService.setReaction"),
     reviewerCandidates: unused("PullRequestService.reviewerCandidates"),
     requestReviewers: unused("PullRequestService.requestReviewers"),

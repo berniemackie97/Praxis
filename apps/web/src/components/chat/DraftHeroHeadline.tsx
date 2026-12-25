@@ -1,17 +1,11 @@
-import { BotCharacter } from "../../agentProfiles/BotCharacter";
-import { useOfferedBots } from "../../agentProfiles/useAgentProfilesList";
-import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { DraftId } from "~/composerDraftStore";
 import { useComposerDraftStore } from "~/composerDraftStore";
-import {
-  resolveEnvironmentMachineKind,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ResolvedKeybindingsConfig,
-  type ScopedProjectRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { T, useGT, Var } from "gt-react";
@@ -38,8 +32,6 @@ import {
   resolveProjectDisplayTitle,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
-import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
 import {
   buildSidebarProjectPickerEntries,
   projectGroupsSpanEnvironments,
@@ -63,12 +55,17 @@ import {
 } from "../ui/combobox";
 import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { Button, InlineButton } from "../ui/button";
-import { openCreateBot } from "../../agentProfiles/CreateBotDialog";
-import { BotStudio } from "../../agentProfiles/BotStudio";
+import { InlineButton, Button } from "../ui/button";
 import { DraftProjectName } from "./DraftProjectName";
 import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 import { TriageDraftHero } from "./TriageDraftHero";
+import { BotCharacter } from "../../agentProfiles/BotCharacter";
+import { useOfferedBots } from "../../agentProfiles/useAgentProfilesList";
+import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
+import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { botRole } from "@t3tools/client-runtime/state/bot-conversations";
+import { openCreateBot } from "../../agentProfiles/CreateBotDialog";
+import { BotStudio } from "../../agentProfiles/BotStudio";
 
 const ADD_PROJECT_VALUE = "add-project";
 

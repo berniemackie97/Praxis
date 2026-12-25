@@ -1,4 +1,4 @@
-import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts";
+import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts/agentProfile";
 
 /** What the settings row shows about one profile's place in the bot tree. */
 export interface AgentProfileLineage {

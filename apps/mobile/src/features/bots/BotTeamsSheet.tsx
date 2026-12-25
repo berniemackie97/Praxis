@@ -21,8 +21,8 @@ import {
   type AgentProfileId,
   type BotGroup,
   type BotOrganization,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

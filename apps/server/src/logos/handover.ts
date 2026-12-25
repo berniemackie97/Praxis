@@ -1,9 +1,5 @@
-import type {
-  AgentProfileId,
-  BotAskAnswer,
-  BotHandoverPoint,
-  BotTaskDoes,
-} from "@t3tools/contracts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import type { BotAskAnswer, BotHandoverPoint, BotTaskDoes } from "@t3tools/contracts/botAsk";
 
 import { type HeldLimit, sameWords, wordsOf } from "./BotMind.ts";
 

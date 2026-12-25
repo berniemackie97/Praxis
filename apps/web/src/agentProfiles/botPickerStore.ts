@@ -1,4 +1,4 @@
-import type { AgentProfileId } from "@t3tools/contracts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import { create } from "zustand";
 
 /** Which composer's bot picker is open, so a bot anywhere in that conversation can open it. */

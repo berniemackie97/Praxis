@@ -1,6 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
-import type { AgentProfileSummary, ScopedProjectRef } from "@t3tools/contracts";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { type AnyRouter, useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 

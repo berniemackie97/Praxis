@@ -6,15 +6,11 @@ import {
   type BotStarter,
 } from "@t3tools/client-runtime/state/bot-appearance";
 import { botRole, type BotRoleDraft } from "@t3tools/client-runtime/state/bot-conversations";
-import {
-  BOT_CALL_IN_MAX,
-  narrowRuntimeMode,
-  type RuntimeMode,
-  type ScopedThreadRef,
-  type AgentProfileSummary,
-  type EnvironmentId,
-  type ProjectId,
-} from "@t3tools/contracts";
+import { BOT_CALL_IN_MAX } from "@t3tools/contracts/botMention";
+import { narrowRuntimeMode, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react";
 import {
   AtSignIcon,

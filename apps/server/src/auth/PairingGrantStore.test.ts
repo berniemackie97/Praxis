@@ -1,8 +1,7 @@
-import { AuthKnowledgeReadScope, AuthStandardClientScopes } from "@t3tools/contracts";
+import { AuthStandardClientScopes, AuthKnowledgeReadScope } from "@t3tools/contracts/auth";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -19,6 +18,7 @@ import * as ServerConfig from "../config.ts";
 import { MCP_APPROVAL_SUBJECT_PREFIX } from "../persistence/AuthPairingLinks.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as PairingGrantStore from "./PairingGrantStore.ts";
+import * as Cause from "effect/Cause";
 
 const layerServerConfig = (
   overrides?: Partial<

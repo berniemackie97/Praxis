@@ -94,6 +94,7 @@ Praxis merges new T3 Code releases and keeps these features:
 | Pi                       | [Pi](docs/user/providers-pi.md)                   |
 | Muse Code                | [Muse Code](docs/user/providers-muse.md)          |
 | fx                       | [fx](docs/user/providers-fx.md)                   |
+| GitHub Copilot           | [GitHub Copilot](docs/user/providers-copilot.md)  |
 | Any ACP-compatible agent | [ACP](docs/user/providers-acp.md)                 |
 
 You can switch agents partway through a thread, or let one agent delegate a task to another.

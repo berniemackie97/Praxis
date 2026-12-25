@@ -1,8 +1,9 @@
 import { assert, it } from "@effect/vitest";
-import { SecretProviderId, SecretReferencePath } from "@t3tools/contracts";
+import { SecretProviderId, SecretReferencePath } from "@t3tools/contracts/secretReference";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { connectorKinds } from "./connectorKinds.ts";
 import {

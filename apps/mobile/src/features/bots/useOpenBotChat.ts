@@ -1,4 +1,5 @@
-import type { AgentProfileSummary, EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";

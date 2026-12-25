@@ -1,11 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
-import {
-  type AgentProfileId,
-  AuthOrchestrationOperateScope,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 import { useState } from "react";

@@ -1,4 +1,4 @@
-import { AgentProfileId, type AgentProfile } from "@t3tools/contracts";
+import { AgentProfileId, type AgentProfile } from "@t3tools/contracts/agentProfile";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

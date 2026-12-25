@@ -1,4 +1,6 @@
-import type { AgentProfileId, MemoryPastMessage, RunId } from "@t3tools/contracts";
+import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import type { MemoryPastMessage } from "@t3tools/contracts/logosMemory";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 
 import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";

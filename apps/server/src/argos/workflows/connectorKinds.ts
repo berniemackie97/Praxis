@@ -4,7 +4,7 @@ import {
   KnowledgeCitation,
   KnowledgeOpenResponse,
   KnowledgeSearchResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/knowledge";
 import * as Schema from "effect/Schema";
 
 import { defineStepKind, type StepKind } from "../../workflows/stepKinds.ts";

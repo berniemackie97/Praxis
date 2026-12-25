@@ -7,7 +7,7 @@ import {
   botPictureRest,
   botPortrait,
 } from "@t3tools/client-runtime/state/bot-appearance";
-import type { BotReaction } from "@t3tools/contracts";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
 import { type Ref, useImperativeHandle, useRef } from "react";
 
 import { useAssetUrlState, useShownImageAssetUrlState } from "../assets/assetUrls";

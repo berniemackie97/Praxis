@@ -11,7 +11,8 @@ import {
   toggleBotPart,
 } from "@t3tools/client-runtime/state/bot-appearance";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { BotReaction, EnvironmentId } from "@t3tools/contracts";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 import { useState } from "react";

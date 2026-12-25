@@ -1,7 +1,7 @@
-import type { AuthClientPresentationMetadata } from "@t3tools/contracts";
-import { PRAXIS_BRAND } from "@t3tools/shared/brand";
+import type { AuthClientPresentationMetadata } from "@t3tools/contracts/auth";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
+import { PRAXIS_BRAND } from "@t3tools/shared/brand";
 
 export function authClientMetadata(appVersion?: string): AuthClientPresentationMetadata {
   const osMajorVersion = Number.parseInt(Device.osVersion?.split(".")[0] ?? "", 10);

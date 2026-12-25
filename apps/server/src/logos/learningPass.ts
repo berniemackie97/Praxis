@@ -1,13 +1,12 @@
+import type { AgentProfileId, BotLearns } from "@t3tools/contracts/agentProfile";
+import { BOT_MIND_TEXT_MAX_LENGTH } from "@t3tools/contracts/botMind";
 import {
-  type AgentProfileId,
-  BOT_MIND_TEXT_MAX_LENGTH,
   BotLimitKind,
-  type BotLearns,
   type MemoryLimit,
   type MemoryMindTraits,
   type MemoryRecord,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/logosMemory";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

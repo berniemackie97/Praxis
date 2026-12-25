@@ -1,17 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import {
-  botHelloMessageId,
-  CommandId,
-  EventId,
-  MessageId,
-  ProjectId,
-  type ProjectKind,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type RuntimeMode,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, ProjectId, ThreadId, EventId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -25,8 +15,6 @@ import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
-import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
-import * as AgentProfileStore from "../argos/agentProfiles/AgentProfileStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -43,15 +31,20 @@ import {
 } from "../workspace/TaskFolders.testkit.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
-import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
-import * as ProjectStore from "./ProjectStore.ts";
-import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as ThreadLaunch from "./ThreadLaunchService.ts";
-import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { botHelloMessageId } from "@t3tools/contracts/agentProfile";
+import type { ProjectKind } from "@t3tools/contracts/workspaceContext";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import * as AgentProfileService from "../argos/agentProfiles/AgentProfileService.ts";
+import * as AgentProfileStore from "../argos/agentProfiles/AgentProfileStore.ts";
+import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectStore from "./ProjectStore.ts";
+import * as RuntimePolicy from "./RuntimePolicy.ts";
+import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 
 const projectId = ProjectId.make("project:launch-test");
 const modelSelection = {
@@ -1143,6 +1136,91 @@ it.live(
         }).pipe(Effect.provide(fixture.layer));
       }),
     ),
+);
+
+it.live.each([
+  // The agent already works in the worktree, so its packages must still finish installing.
+  {
+    name: "leaves a background setup script running",
+    holdsAgent: false,
+    expected: { phase: "done", script: "done", keepsWorktree: true },
+  },
+  {
+    name: "cancels a setup script the agent waits for",
+    holdsAgent: true,
+    expected: { phase: "cancelled", script: "skipped", keepsWorktree: false },
+  },
+])("Stop $name", ({ holdsAgent, expected }) =>
+  withGitRepo("launch-stop-setup-", ({ repo }) =>
+    Effect.gen(function* () {
+      const scriptStarted = yield* Deferred.make<void>();
+      const scriptExited = yield* Deferred.make<void>();
+      const fixture = makeLaunchFixture({
+        workspaceRoot: repo,
+        runSetup: ({ worktreePath }) =>
+          Effect.succeed({
+            status: "started" as const,
+            scriptId: "install",
+            scriptName: "Install",
+            scriptCommand: "npm install",
+            terminalId: "setup-install",
+            cwd: worktreePath,
+            async: !holdsAgent,
+            completion: Deferred.succeed(scriptStarted, undefined).pipe(
+              Effect.andThen(Deferred.await(scriptExited)),
+              Effect.as({ exitCode: 0, durationMs: 0 }),
+            ),
+          }),
+      });
+      yield* Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const { threadId, projection } = yield* launches.launch(
+          launchInput({
+            command: "command:launch:stop-setup",
+            thread: "thread:stop-setup",
+            message: "Start",
+            workspace: { type: "worktree", baseRef: "main" },
+          }),
+        );
+        yield* Deferred.await(scriptStarted);
+        if (!holdsAgent) {
+          assert.equal((yield* preparationSettled(threadId)).runs[0]?.status, "starting");
+        }
+        yield* threads.dispatch({
+          type: "run.interrupt",
+          commandId: CommandId.make("command:stop-setup"),
+          threadId,
+          runId: projection.runs[0]!.id,
+        });
+        yield* threads.streamStoredEventsFrom({ threadId }).pipe(
+          Stream.filter(
+            ({ event }) =>
+              event.type === "run.updated" &&
+              (event.payload.status === "interrupted" || event.payload.status === "cancelled"),
+          ),
+          Stream.runHead,
+        );
+        if (!holdsAgent) yield* Deferred.succeed(scriptExited, undefined);
+        const setup = yield* tracker.stream({ threadId }).pipe(
+          Stream.filter((snapshot) => snapshot !== null && snapshot.phase !== "running"),
+          Stream.runHead,
+          Effect.map(Option.getOrThrow),
+        );
+        yield* tracker.awaitWorkspaceRelease(threadId);
+        const { thread } = yield* threads.getThreadProjection(threadId);
+        assert.deepEqual(
+          {
+            phase: setup!.phase,
+            script: setup!.stages.find((stage) => stage.id === "setup-script")!.status,
+            keepsWorktree: thread.worktreePath !== null,
+          },
+          expected,
+        );
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  ),
 );
 
 const launchInExistingTaskFolder = <E>(

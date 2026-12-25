@@ -18,14 +18,6 @@ import {
   AgentProfilesUpdateInput,
   type BotOrganization,
   type BotOrganizeError,
-  type BotPart,
-  BotPartId,
-  type BotPartInvalidError,
-  type BotPartKind,
-  type BotPartNotFoundError,
-  type BotPartSetRemovedInput,
-  type BotWornParts,
-  wearBotParts,
   type AgentProfilesSubscribeResult,
   type AgentSpawnPolicy,
   agentProfileSummaryOf,
@@ -35,14 +27,22 @@ import {
   inheritedChildSpawnPolicy,
   isAgentProfileEligibleInProject,
   isAgentToolAccessSubset,
-  isRuntimeModeAbove,
   narrowAgentToolAccess,
-  narrowRuntimeMode,
-  ProjectId,
   resolveAgentProfile,
   sameModelSelection,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import {
+  type BotPart,
+  BotPartId,
+  type BotPartInvalidError,
+  type BotPartKind,
+  type BotPartNotFoundError,
+  type BotPartSetRemovedInput,
+  type BotWornParts,
+  wearBotParts,
+} from "@t3tools/contracts/botLooks";
+import { isRuntimeModeAbove, narrowRuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { teamStanding } from "@t3tools/shared/botTeams";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

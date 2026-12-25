@@ -53,11 +53,10 @@ import {
   BOT_COLORS,
   BOT_GESTURES,
   type AgentProfileSummary,
-  type BotReaction,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { T, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, useContext, useRef, useState } from "react";
 import { Pressable, type TextInputInstance, View } from "react-native";

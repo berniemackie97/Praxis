@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
+import type { AgentProfile } from "@t3tools/contracts/agentProfile";
 import {
-  type AgentProfile,
   EventId,
   MessageId,
   NodeId,
@@ -9,7 +9,7 @@ import {
   RunAttemptId,
   RunId,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

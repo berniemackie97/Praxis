@@ -15,7 +15,7 @@ import {
   botSpark,
   type BotSpark,
 } from "@t3tools/client-runtime/state/bot-appearance";
-import type { BotReaction } from "@t3tools/contracts";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
 import { useGT } from "gt-react-native";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Pressable, View, type GestureResponderEvent } from "react-native";

@@ -1,4 +1,4 @@
-import { WS_METHODS } from "@t3tools/contracts";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { createAgentProfileAtoms } from "@t3tools/client-runtime/state/agent-profiles";
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
 

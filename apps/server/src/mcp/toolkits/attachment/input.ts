@@ -1,7 +1,6 @@
-import { AgentChatFileAttachment, ChatImageAttachment } from "@t3tools/contracts";
+import { AgentChatFileAttachment, ChatImageAttachment } from "@t3tools/contracts/chatAttachment";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
-
 import { advertiseAs } from "../../advertisedJsonSchema.ts";
 
 // Keep screenshot provenance in app metadata; its recursive tree breaks model tool schemas.

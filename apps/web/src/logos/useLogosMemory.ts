@@ -5,8 +5,8 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   MemoryCorrectInput,
   MemoryId,
   MemoryHistoryResult,
@@ -15,7 +15,7 @@ import type {
   MemoryRememberInput,
   MemoryScope,
   MemorySearchInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/logosMemory";
 import { useContext, useState } from "react";
 
 import {

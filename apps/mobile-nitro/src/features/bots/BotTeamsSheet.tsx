@@ -22,10 +22,10 @@ import {
   type AgentProfileId,
   type BotGroup,
   type BotOrganization,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T3UIKit } from "app-t3uikit";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, part, plural } from "gt-i18n";
 import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";
 import { useState } from "react";

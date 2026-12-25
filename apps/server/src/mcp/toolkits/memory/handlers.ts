@@ -1,6 +1,8 @@
 import * as Effect from "effect/Effect";
 
-import { BotMindError, type MemoryCaller, OrchestratorMcpFailure } from "@t3tools/contracts";
+import { BotMindError } from "@t3tools/contracts/botMind";
+import type { MemoryCaller } from "@t3tools/contracts/logosMemory";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 
 import * as BotMind from "../../../logos/BotMind.ts";
 import { readSkill } from "../../../logos/botSkills.ts";

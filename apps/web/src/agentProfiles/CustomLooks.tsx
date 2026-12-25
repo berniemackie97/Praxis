@@ -10,7 +10,8 @@ import {
   restoreBotPart,
   toggleBotPart,
 } from "@t3tools/client-runtime/state/bot-appearance";
-import type { BotReaction, EnvironmentId } from "@t3tools/contracts";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react";
 import { SquarePenIcon, XIcon } from "lucide-react";
 import { useState } from "react";

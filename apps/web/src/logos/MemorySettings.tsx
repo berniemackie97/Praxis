@@ -1,4 +1,6 @@
-import { AgentProfileId, type MemoryId, ProjectId } from "@t3tools/contracts";
+import { AgentProfileId } from "@t3tools/contracts/agentProfile";
+import type { MemoryId } from "@t3tools/contracts/logosMemory";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { CheckIcon, HistoryIcon, RefreshCwIcon, SearchIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { T, useGT, Var } from "gt-react";

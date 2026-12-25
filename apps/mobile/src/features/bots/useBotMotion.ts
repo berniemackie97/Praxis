@@ -5,7 +5,7 @@ import {
   botPoseAt,
   botReaction,
 } from "@t3tools/client-runtime/state/bot-appearance";
-import type { BotReaction } from "@t3tools/contracts";
+import type { BotReaction } from "@t3tools/contracts/botLooks";
 import { useRef } from "react";
 import {
   Easing,

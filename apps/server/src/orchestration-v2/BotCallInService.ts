@@ -5,19 +5,21 @@ import {
   AgentProfileStoreError,
   type AgentAuthority,
   agentModelPin,
+  OWNER_AGENT_SPAWN_POLICY,
+  agentSpawnRefusal,
+} from "@t3tools/contracts/agentProfile";
+import {
   CommandId,
   MessageId,
   NodeId,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
-  OWNER_AGENT_SPAWN_POLICY,
   ThreadId,
-  agentSpawnRefusal,
-  messageAuthor,
-  narrowRuntimeMode,
-  stripBotMentions,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { messageAuthor } from "@t3tools/contracts/orchestrationV2";
+import { narrowRuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { stripBotMentions } from "@t3tools/contracts/botMention";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

@@ -1,11 +1,9 @@
-import {
-  WS_METHODS,
-  type BotOrganization,
-  type AgentProfileSummary,
-  type BotPartId,
-  type EnvironmentId,
-} from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { BotOrganization, AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { BotPartId } from "@t3tools/contracts/botLooks";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { botAppearance, type BotLook, type BotLookPart } from "./botAppearance.ts";

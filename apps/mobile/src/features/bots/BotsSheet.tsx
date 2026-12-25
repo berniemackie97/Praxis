@@ -9,15 +9,10 @@ import {
   teamPicker,
 } from "@t3tools/client-runtime/state/bot-conversations";
 import { botRequestDraft } from "@t3tools/client-runtime/state/bot-reviews";
-import {
-  BOT_CALL_IN_MAX,
-  type AgentProfileId,
-  type AgentProfileSummary,
-  type EnvironmentId,
-  type ProjectId,
-  type RuntimeMode,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { BOT_CALL_IN_MAX } from "@t3tools/contracts/botMention";
+import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { T, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";

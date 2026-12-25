@@ -3,23 +3,25 @@ import {
   BOT_COLORS,
   BOT_GESTURES,
   BOT_ACCESSORIES,
+  type BotAppearance,
+  BotAppearance as BotAppearanceSchema,
+  type AgentProfileSummary,
+  type AgentProfilesUpdateInput,
+} from "@t3tools/contracts/agentProfile";
+import {
   BOT_REACTIONS,
   type BotAnchor,
   type BotAnchorName,
-  type AssetResource,
-  type BotAppearance,
-  BotAppearance as BotAppearanceSchema,
   type BotDrawing,
   type BotDrawingLayer,
   type BotPaint,
   type BotPart,
   type BotPartKind,
   type BotReaction,
-  type AgentProfileSummary,
-  type AgentProfilesUpdateInput,
-  type EnvironmentId,
   wearBotParts,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botLooks";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { botGradientMarkup, botShapeMarkup, botShapesTop } from "@t3tools/shared/botArt";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

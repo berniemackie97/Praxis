@@ -15,15 +15,16 @@ import {
   BotOrganizationConflictError,
   BotOrganizationInvalidError,
   type BotOrganizeError,
+} from "@t3tools/contracts/agentProfile";
+import {
   BOT_LIBRARY_MAX_PARTS,
   BotPart,
   BotPartId,
   BotPartInvalidError,
   type BotPartKind,
   BotPartNotFoundError,
-  ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/botLooks";
+import { ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

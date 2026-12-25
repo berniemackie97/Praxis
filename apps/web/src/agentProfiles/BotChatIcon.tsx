@@ -1,5 +1,6 @@
 import { plainBotChatProfile } from "@t3tools/client-runtime/state/bot-chats";
-import type { AgentProfileId, AgentProfileSummary, EnvironmentId } from "@t3tools/contracts";
+import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts/agentProfile";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { BotAvatar } from "./BotAvatar";
 import { useBotsEnabled } from "./botPreferences";
