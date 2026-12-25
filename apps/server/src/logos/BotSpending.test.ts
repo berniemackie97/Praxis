@@ -16,7 +16,13 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
-import { chatOf, layerBotTeam, seedTeam } from "../../testkit/BotTeamFixtures.ts";
+import {
+  chatOf,
+  fromBot,
+  layerBotTeam,
+  plainThread,
+  seedTeam,
+} from "../../testkit/BotTeamFixtures.ts";
 import {
   makeMessage,
   makeRun,
@@ -64,7 +70,11 @@ const withSpending = <A, E, R>(
     readonly ran: (
       threadId: ThreadId,
       usd: number | undefined,
-      options?: { readonly by?: "user" | "agent"; readonly hoursAgo?: number },
+      options?: {
+        readonly by?: "user" | "agent";
+        readonly from?: string;
+        readonly hoursAgo?: number;
+      },
     ) => Effect.Effect<void>;
     readonly fits: (...bots: ReadonlyArray<AgentProfile>) => Effect.Effect<boolean>;
     readonly allow: (bot: AgentProfile, limitUsd: number) => Effect.Effect<void>;
@@ -90,7 +100,8 @@ const withSpending = <A, E, R>(
           profiles
             .update({ profileId: id, dailySpend: { limitUsd } })
             .pipe(Effect.orDie, Effect.asVoid),
-        ran: Effect.fnUntraced(function* (threadId, usd, { by = "user", hoursAgo = 1 } = {}) {
+        ran: Effect.fnUntraced(function* (threadId, usd, options) {
+          const { by = "user", from, hoursAgo = 1 } = options ?? {};
           count += 1;
           const key = `spent-${count}`;
           const at = DateTime.toUtc(DateTime.subtract(NOON, { hours: hoursAgo }));
@@ -101,6 +112,7 @@ const withSpending = <A, E, R>(
             role: "user",
             runId,
             createdBy: by,
+            ...(from === undefined ? {} : fromBot(from)),
           });
           yield* eventSink
             .write({
@@ -190,6 +202,17 @@ describe("BotSpending", () => {
         // What the person asked Vera for is not Nova's.
         yield* allow(Nova, 2);
         expect(yield* fits(Nova, Vera)).toBe(true);
+        // Work Vera starts in a chat without a bot is for both. The person's work there is not.
+        yield* ran(plainThread, 1);
+        expect(yield* fits(Nova)).toBe(true);
+        yield* ran(plainThread, 1, { from: "Vera" });
+        expect(yield* fits(Nova)).toBe(false);
+        yield* allow(Vera, 4);
+        expect(yield* fits(Vera)).toBe(true);
+        yield* allow(Vera, 3.9);
+        expect(yield* fits(Vera)).toBe(false);
+        yield* allow(Nova, 3);
+        expect(yield* fits(Nova)).toBe(true);
         yield* ran(chatOf("Vera"), undefined, { by: "agent" });
         expect(yield* fits(Nova)).toBe(false);
       }),

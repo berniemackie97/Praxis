@@ -212,6 +212,7 @@ describe("BotAskService", () => {
         yield* profiles.update({ profileId: bots.Nova.id, dailySpend: { limitUsd: 0.01 } });
         expect(yield* give("Nova", "Nova", "Look it up")).toContain("You have no money");
         expect(yield* give("Nova", null, "Look it up")).toContain("You have no money");
+        expect(yield* give("Vera", null, "Look it up")).toContain("Nova has no money");
         expect(yield* give("Vera", "Pixel", "Draw it", HEADLINE)).toContain("Nova has no money");
         expect(yield* give("Vera", "Vera", "Check it", HEADLINE)).toContain("Nova has no money");
       }),

@@ -159,19 +159,30 @@ const make = Effect.gen(function* () {
 
   /** Its runs that are open or ended today, and the last few before those. */
   const runsOf = (bot: AgentProfileId, since: DateTime.Utc) => sql<TurnRow>`
-    WITH bot_runs AS (
-      SELECT run.run_id, run.completed_at FROM orchestration_v2_projection_threads AS thread
+    WITH bot_chats AS (
+      SELECT thread_id, 1 AS is_own FROM orchestration_v2_projection_threads
+      WHERE json_extract(payload_json, '$.agentProfile.profileId') = ${bot}
+      UNION ALL
+      SELECT origin.thread_id, 0 FROM bot_task_origins AS origin, json_each(origin.givers_json) AS giver
+      WHERE giver.value = ${bot}
+    ), bot_runs AS (
+      SELECT run.run_id, run.completed_at FROM bot_chats AS chat
       -- CROSS keeps SQLite from reading every run first.
-      CROSS JOIN orchestration_v2_projection_runs AS run ON run.thread_id = thread.thread_id
-      WHERE CASE WHEN json_valid(thread.payload_json)
-        THEN json_extract(thread.payload_json, '$.agentProfile.profileId') END = ${bot}
-      UNION
-      SELECT run.run_id, run.completed_at FROM bot_task_origins AS origin, json_each(origin.givers_json) AS giver
-      CROSS JOIN orchestration_v2_projection_runs AS run ON run.thread_id = origin.thread_id
+      CROSS JOIN orchestration_v2_projection_runs AS run ON run.thread_id = chat.thread_id
       LEFT JOIN orchestration_v2_projection_messages AS message
         ON message.message_id = json_extract(run.payload_json, '$.userMessageId')
-      -- What the person asks for in that chat is not the giver's doing.
-      WHERE giver.value = ${bot} AND json_extract(message.payload_json, '$.createdBy') IS NOT 'user'
+      -- What the person asks for in someone else's chat is not the giver's doing.
+      WHERE chat.is_own OR json_extract(message.payload_json, '$.createdBy') IS NOT 'user'
+      UNION
+      -- Today's runs it started by writing to a chat that has no bot.
+      SELECT run.run_id, run.completed_at FROM orchestration_v2_projection_threads AS thread
+      CROSS JOIN orchestration_v2_projection_runs AS run ON run.thread_id = thread.thread_id
+        AND (run.completed_at >= ${DateTime.formatIso(since)} OR run.completed_at IS NULL)
+      JOIN orchestration_v2_projection_messages AS message
+        ON message.message_id = json_extract(run.payload_json, '$.userMessageId')
+      WHERE thread.updated_at >= ${DateTime.formatIso(since)}
+        AND json_extract(thread.payload_json, '$.agentProfile') IS NULL
+        AND json_extract(message.payload_json, '$.senderThreadId') IN (SELECT thread_id FROM bot_chats)
     )
     SELECT run.run_id, run.completed_at, turn.provider_turn_id AS turn_id,
       COALESCE(json_extract(turn.payload_json, '$.model'),

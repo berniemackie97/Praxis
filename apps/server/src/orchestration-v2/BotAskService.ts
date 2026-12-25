@@ -99,8 +99,8 @@ export class BotAskService extends Context.Service<
   BotAskService,
   {
     /**
-     * Adds the limits a task needs, or asks the person and refuses for now. Threads without a bot
-     * and messages to a bot above pass unchanged.
+     * Adds the limits a task needs, or asks the person and refuses for now. Also refuses when a bot
+     * has no money left today. Messages from a thread without a bot or to a bot above pass unchanged.
      */
     readonly handOver: (input: HandOverInput) => Effect.Effect<HandedOver, BotAskRefusal>;
     readonly askToAllow: (input: {
@@ -295,7 +295,6 @@ const make = Effect.gen(function* () {
           sentTo: (threadId: ThreadId) => Effect.andThen(sent.sentTo(threadId), release),
         };
       });
-      // The chat has no bot. It is not noted as theirs, or their limit would stop the person's work there.
       if (receiver === undefined) return yield* handedOver(asItIs);
 
       const toItself = receiver === from;
