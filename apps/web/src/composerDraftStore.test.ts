@@ -1213,6 +1213,25 @@ describe("composerDraftStore project draft thread mapping", () => {
     expect(hydrated.logicalProjectDraftThreadKeyByLogicalProjectKey[logicalKey]).toBe(draftId);
   });
 
+  it("keeps a bot draft's project through a reload", () => {
+    const store = useComposerDraftStore.getState();
+    // The scratch project's logical key is a workspace path, not a project id.
+    const logicalKey = `${TEST_ENVIRONMENT_ID}:/home/me/scratch`;
+    const botId = `chat:${scopedProjectKey(projectRef)}:profile:fern`;
+    store.setLogicalProjectDraftThreadId(logicalKey, projectRef, draftId, { threadId, botId });
+
+    const hydrated = useComposerDraftStore.persist.getOptions().merge!(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    );
+    expect(hydrated.draftThreadsByThreadKey[draftId]).toMatchObject({
+      projectId: projectRef.projectId,
+      logicalProjectKey: logicalKey,
+    });
+  });
+
   it("rotates a failed bootstrap thread id without losing its draft", () => {
     const store = useComposerDraftStore.getState();
     const retryThreadId = ThreadId.make("thread-retry");

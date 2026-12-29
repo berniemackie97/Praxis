@@ -2237,8 +2237,13 @@ function normalizePersistedDraftThreads(
       const parsedThreadRef = parseScopedThreadKey(threadKeyOrId);
       const threadKey = normalizeLegacyComposerStorageKey(threadKeyOrId);
       logicalProjectDraftThreadKeyByLogicalProjectKey[logicalProjectKey] = threadKey;
-      // A group draft's key is not its logical project key, so it repairs no draft.
-      if (logicalProjectKey.includes(GROUP_DRAFT_KEY_SEPARATOR)) continue;
+      // A group or bot draft's key is not its logical project key, so it repairs no draft.
+      if (
+        logicalProjectKey.includes(GROUP_DRAFT_KEY_SEPARATOR) ||
+        logicalProjectKey.includes(BOT_DRAFT_KEY_SEPARATOR)
+      ) {
+        continue;
+      }
       const existingDraftThread = draftThreadsByThreadKey[threadKey];
       if (parsedThreadRef) {
         environmentIdByThreadId.set(parsedThreadRef.threadId, parsedThreadRef.environmentId);
