@@ -214,20 +214,24 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
             host: undefined,
             port: undefined,
             devUrl: undefined,
-          }).pipe(Effect.provideService(HostProcess.HomeDirectory, "/home/dev"));
+          }).pipe(Effect.provideService(HostProcess.HomeDirectory, devServerHome));
         const homeFor = (t3Home: string) =>
           homeForEffect(t3Home).pipe(Effect.map((env) => env.T3CODE_HOME));
 
-        assert.equal(yield* homeFor("~/t3-dev"), path.join("/home/dev", "t3-dev"));
-        assert.equal(yield* homeFor("~"), "/home/dev");
-        assert.equal(yield* homeFor("~\\t3-dev"), path.join("/home/dev", "t3-dev"));
-        assert.equal(yield* homeFor("  ~/t3-dev  "), path.join("/home/dev", "t3-dev"));
+        assert.equal(yield* homeFor("~/t3-dev"), path.join(devServerHome, "t3-dev"));
+        assert.equal(yield* homeFor("~"), devServerHome);
+        assert.equal(yield* homeFor("~\\t3-dev"), path.join(devServerHome, "t3-dev"));
+        assert.equal(yield* homeFor("  ~/t3-dev  "), path.join(devServerHome, "t3-dev"));
         assert.equal(yield* homeFor("~someone/t3-dev"), path.resolve("~someone/t3-dev"));
         assert.equal(yield* homeFor("relative/t3-dev"), path.resolve("relative/t3-dev"));
         assert.equal(yield* homeFor("/tmp/t3-dev"), path.resolve("/tmp/t3-dev"));
         // Explicitly selecting the live ~/.t3 (or a directory inside it) is rejected
         // canonically, never silently redirected or used for dev state.
-        for (const liveHome of ["~/.t3", "/home/dev/.t3/", "/home/dev/.t3/userdata"]) {
+        for (const liveHome of [
+          "~/.t3",
+          path.join(devServerHome, ".t3") + path.sep,
+          path.join(devServerHome, ".t3", "userdata"),
+        ]) {
           const exit = yield* Effect.exit(homeForEffect(liveHome));
           assert.equal(exit._tag, "Failure");
           if (exit._tag === "Failure") {

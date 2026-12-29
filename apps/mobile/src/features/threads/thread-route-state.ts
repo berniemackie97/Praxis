@@ -1,3 +1,5 @@
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+
 export type NewTaskDraftRouteParams = {
   readonly requestId?: string;
   readonly environmentId?: string | string[];
@@ -11,6 +13,8 @@ export type NewTaskDraftRouteParams = {
   readonly agentProfileId?: string | string[];
   /** The draft becomes the bot's direct chat once a project is picked. */
   readonly botChat?: boolean;
+  /** The group the new thread joins, when the draft starts from a group heading. */
+  readonly group?: ThreadGroup;
 };
 
 export function isDraftThreadRoute(
@@ -41,5 +45,6 @@ export function draftRouteIdentity(draft: NewTaskDraftRouteParams): string {
     draft.worktreePath ?? null,
     first(draft.incomingShareId),
     first(draft.agentProfileId),
+    draft.group?.id ?? null,
   ]);
 }

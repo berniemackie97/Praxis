@@ -347,7 +347,7 @@ const layerThreadManagementProvided = ThreadManagementService.layerWithLegacyImp
     ),
   ),
 );
-export const layerThreadCapabilitiesService = ThreadCapabilitiesService.layer.pipe(
+const layerThreadCapabilitiesService = ThreadCapabilitiesService.layer.pipe(
   Layer.provide(Layer.mergeAll(ProjectStore.layer, ProjectionStore.layer)),
 );
 export const layerProjectSetupScriptRunner = ProjectSetupScriptRunner.layer.pipe(

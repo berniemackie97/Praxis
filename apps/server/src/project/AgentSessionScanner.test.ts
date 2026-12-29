@@ -2451,6 +2451,12 @@ describe("parseAgentSessionTranscript", () => {
             role: "assistant",
             model: "claude-sonnet-5",
             content: [{ type: "text", text: "Updated the login flow" }],
+            usage: {
+              input_tokens: 2,
+              cache_creation_input_tokens: null,
+              cache_read_input_tokens: 300_000,
+              output_tokens: 500,
+            },
           },
         }),
         JSON.stringify({
@@ -2460,6 +2466,7 @@ describe("parseAgentSessionTranscript", () => {
             role: "assistant",
             model: "<synthetic>",
             content: [{ type: "text", text: "The provider request failed" }],
+            usage: { input_tokens: 0, output_tokens: 0 },
           },
         }),
       ].join("\n"),
@@ -2473,6 +2480,7 @@ describe("parseAgentSessionTranscript", () => {
       providerSessionId: "claude-session",
       title: "Fix authentication",
       model: "claude-sonnet-5",
+      contextTokens: 300_502,
       messages: [
         { role: "user", text: "Fix authentication" },
         { role: "user", text: "/review the login flow" },

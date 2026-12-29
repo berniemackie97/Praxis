@@ -242,6 +242,7 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
           }
           botChat={params.botChat === true}
           draftId={draftId}
+          group={params.group}
         />
       )}
     </>
