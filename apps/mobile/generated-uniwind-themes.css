@@ -356,6 +356,7 @@
       --color-separator: rgba(217, 224, 237, 0.55);
       --color-subtle: #edf1fa;
       --color-subtle-strong: #e6ecf9;
+      --color-icon-tile: #cfd5e1;
       --color-inline-skill-background: #dce6ff;
       --color-inline-skill-border: rgba(52, 90, 197, 0.42);
       --color-inline-skill-foreground: #233d81;
@@ -519,6 +520,7 @@
       --color-separator: rgba(54, 57, 70, 0.55);
       --color-subtle: #292c37;
       --color-subtle-strong: #303548;
+      --color-icon-tile: #393e50;
       --color-inline-skill-background: #333e59;
       --color-inline-skill-border: rgba(145, 182, 255, 0.42);
       --color-inline-skill-foreground: #e0eaff;

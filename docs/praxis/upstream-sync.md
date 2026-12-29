@@ -504,7 +504,12 @@ Upstream's text arrives as T3 Code in every merge. Put it back to Praxis before 
    other products such as T3 Chat alone. `scripts/lib/rebrand.ts` lists the exceptions with reasons.
 3. If the merge touched an icon or a welcome image, run `vp run icons:render`, which draws them all
    from the Praxis mark.
-4. Look for new links to upstream's repository or sites and point them at `PRAXIS_BRAND.urls` in
+   `assets/nightly/Assets.car` and `assets/prod/Assets.car` hold compiled icons that neither script
+   can write. If the merge changed them, they carry upstream's logo into the macOS app: compile them
+   again as [assets/README.md](../../assets/README.md) says.
+4. If the merge changed `packages/shared/src/mobileTheme.ts`, run `vp run generate` in `apps/mobile`.
+   Upstream's generated theme file has no entry for the Praxis theme's new variables.
+5. Look for new links to upstream's repository or sites and point them at `PRAXIS_BRAND.urls` in
    `packages/shared/src/brand.ts`:
 
    ```bash
