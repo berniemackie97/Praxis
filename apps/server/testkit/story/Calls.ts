@@ -2,7 +2,7 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import type { QuiescenceTracker } from "@t3tools/shared/Quiescence";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import type * as Exit from "effect/Exit";
+import * as Exit from "effect/Exit";
 
 import { isRecord, partial, summarize } from "./Match.ts";
 import {
@@ -58,6 +58,7 @@ export const describeCall = (call: PendingCall): string =>
 
 export const make = (quiescence: QuiescenceTracker) => {
   let seq = 0;
+  let nextCall = Deferred.makeUnsafe<void>();
   const buckets: Buckets = {
     openSession: [],
     ensureThread: [],
@@ -101,6 +102,8 @@ export const make = (quiescence: QuiescenceTracker) => {
       resumed: undefined,
     };
     bucket.push(call);
+    Deferred.doneUnsafe(nextCall, Exit.void);
+    nextCall = Deferred.makeUnsafe<void>();
     return yield* quiescence.waiting(Deferred.await(call.deferred)).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -112,7 +115,7 @@ export const make = (quiescence: QuiescenceTracker) => {
     );
   });
 
-  const check = (op: ProviderOp, matcher: unknown) =>
+  const check = (op: ProviderOp, matcher: unknown): Effect.Effect<void, StepFailed> =>
     Effect.suspend(() => {
       const { tag } = op;
       const candidates = pending().filter((call) => matchesOp(call, op));
@@ -120,6 +123,15 @@ export const make = (quiescence: QuiescenceTracker) => {
         (call) => !call.checked && (matcher === undefined || partial(matcher, call.view)),
       );
       if (match === undefined) {
+        // A detached ingestion call can count as waiting while the next worker is still busy.
+        // Let the story step's deadline bound the wait for a second, separately tagged call.
+        if (
+          tag !== undefined &&
+          candidates.length > 0 &&
+          candidates.every((call) => call.checked)
+        ) {
+          return Deferred.await(nextCall).pipe(Effect.andThen(() => check(op, matcher)));
+        }
         const keys = isRecord(matcher) ? Object.keys(matcher) : undefined;
         const seen = candidates.map((call) =>
           keys === undefined
