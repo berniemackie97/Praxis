@@ -7,6 +7,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { createWorktreeWhileTyping } from "@t3tools/client-runtime/state/vcs";
 import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
 import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
@@ -54,7 +55,9 @@ import {
   type ComposerSettings,
   composerSettingsAtom,
   environmentThreadShells,
+  shownConnectionPhaseAtom,
 } from "../../state/threads.ts";
+import { vcsEnvironment } from "../../state/vcs.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { KeyboardInset } from "../../ui/KeyboardInset.tsx";
@@ -78,6 +81,7 @@ import { BotStage } from "../bots/BotStage.tsx";
 import { openBotsSheet } from "../bots/BotsSheet.tsx";
 
 const NO_SETTINGS = Atom.make<ComposerSettings>({});
+const NO_CONNECTION_PHASE = Atom.make(undefined);
 // What RN's heading splits on to underline the project in the middle of its sentence.
 const HEADING_PROJECT_SLOT = "\uE000";
 // The hero sits a third of the way down the space above the composer, like apps/mobile; measured
@@ -202,6 +206,9 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     draft.agentProfileId,
   );
   const botUnavailable = draft.agentProfileId !== undefined && draftBot === null;
+  const shownPhase = useAtomValue(
+    environmentId === null ? NO_CONNECTION_PHASE : shownConnectionPhaseAtom(environmentId),
+  );
   const gitMenu = useDraftGitMenu(isScratchDraft ? null : project, navigation);
   const screenFocused = useIsFocused();
   // The model chip and picker read the draft's project for its default model. A pushed picker may
@@ -276,6 +283,17 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     baseBranch,
   };
   const threadRef = environmentId === null ? null : { environmentId, threadId: draft.threadId };
+  const prepareWorktree = () => {
+    if (workspaceMode !== "worktree" || draft.pullRequestReference) return;
+    createWorktreeWhileTyping(
+      appAtomRegistry,
+      vcsEnvironment,
+      context.config,
+      project,
+      baseBranch,
+      context.startFromOrigin,
+    );
+  };
 
   const addProject = () => {
     dismissKeyboard();
@@ -432,11 +450,22 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   const headingBreak = headingBefore.trimEnd().lastIndexOf(" ");
   const headingFirstLine = headingBreak < 0 ? headingBefore : headingBefore.slice(0, headingBreak);
   const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
+  // A machine with Thread groups off starts the thread ungrouped, so the draft names no group.
+  const groupLabel =
+    draft.group !== undefined && context.config?.settings.threadGroupsEnabled === true
+      ? m(msg`In group ${{ name: draft.group.name }}`)
+      : null;
+  const groupNote =
+    groupLabel === null ? null : (
+      <Text fontSize={15} color={theme.secondary} numberOfLines={1}>
+        {groupLabel}
+      </Text>
+    );
   const contextProjectLabel = isScratchDraft ? m(msg("No project")) : (projectLabel ?? "");
   const environmentLabel = target?.label ?? m(msg("Environment"));
   const machineIcon = MACHINE_SYMBOLS[resolveEnvironmentMachineKind(context.config)];
   const offlineDot =
-    target?.connected === false ? (
+    target !== null && shownPhase !== "connected" ? (
       <View
         layout={{ width: 6, height: 6 }}
         style={{ background: theme.danger, cornerRadius: 3 }}
@@ -764,6 +793,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
               />
               {environmentControl}
             </View>
+            {groupNote}
           </View>
         ) : (
           <View layout={{ alignItems: "center", gap: 24 }}>
@@ -780,6 +810,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
                 </Pressable>
                 <Text {...headingText}>{headingAfter}</Text>
               </View>
+              {groupNote}
             </View>
             {environmentControl}
           </View>
@@ -804,6 +835,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
           placeholder={m(msg("Ask anything"))}
           accessory={accessory}
           onFocusChange={setFocused}
+          onEdit={prepareWorktree}
           onSend={send}
         />
       )}

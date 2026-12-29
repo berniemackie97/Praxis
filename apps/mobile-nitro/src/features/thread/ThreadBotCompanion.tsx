@@ -125,10 +125,11 @@ function BotCompanion(props: {
     const pan = new PanGestureRecognizer();
     pan.minimumNumberOfTouches = 1;
     pan.maximumNumberOfTouches = 1;
-    let from = position.current;
+    let from: CompanionPosition | undefined;
     pan.onPan = (recognizer, view) => {
       const { freeWidth, freeHeight } = latest.current;
-      if (recognizer.state === GestureRecognizerState.Began) from = position.current;
+      if (recognizer.state === GestureRecognizerState.Began || from === undefined)
+        from = position.current;
       // Measured against a still view: this one moves under the finger.
       const moved = recognizer.translation(anchor.current ?? view);
       position.current = clampCompanion({
