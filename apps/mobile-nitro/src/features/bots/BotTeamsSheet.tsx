@@ -97,6 +97,7 @@ function present(request: TeamsSheetRequest, title: string): void {
     sheet,
     title,
     "",
+    false,
     () => {},
     () => {
       if (appAtomRegistry.get(sheetTargetAtom)?.session === target.session) {

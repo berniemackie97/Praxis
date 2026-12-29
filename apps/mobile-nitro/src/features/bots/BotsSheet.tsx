@@ -122,6 +122,7 @@ export function openBotsSheet(input: SheetInput): void {
     sheet,
     input.view.name === "chat" ? input.view.bot.name : mNow(VIEW_TITLE[input.view.name]),
     "",
+    false,
     () => {},
     () => {
       const then = afterClose;

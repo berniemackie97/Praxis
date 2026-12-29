@@ -427,7 +427,8 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
         return result.failure;
       }
       if (result.queued || environmentId === null) {
-        navigation.goBack();
+        if (navigation.isFocused()) navigation.goBack();
+        else setSubmitting(false);
       } else {
         // The stack holds the replace while the draft's editor keeps the keyboard up.
         dismissKeyboard();
@@ -618,11 +619,14 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   );
   const accessory =
     project === null ? null : (
-      // The composer stacks this 6pt above the bar; apps/mobile leaves 4.
-      <View layout={{ paddingLeft: 7, paddingRight: 7, marginBottom: -2 }}>
-        {editing && chatBot === null ? contextControls : null}
-        {isScratchDraft ? null : workspaceControls}
-      </View>
+      <>
+        {cloning ? <ProjectCloneBanner clone={clone} project={project} /> : null}
+        {/* The composer stacks this 6pt above the bar; apps/mobile leaves 4. */}
+        <View layout={{ paddingLeft: 7, paddingRight: 7, marginBottom: -2 }}>
+          {editing && chatBot === null ? contextControls : null}
+          {isScratchDraft ? null : workspaceControls}
+        </View>
+      </>
     );
   const filesAction =
     project !== null && canReadFiles && project.workspaceRoot !== ""
@@ -817,17 +821,6 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
         )}
         <View layout={{ flexGrow: 2 }} />
       </View>
-      {cloning && project !== null ? (
-        <View
-          layout={{
-            paddingLeft: insets.left + 12,
-            paddingRight: insets.right + 12,
-            paddingBottom: 8,
-          }}
-        >
-          <ProjectCloneBanner clone={clone} project={project} />
-        </View>
-      ) : null}
       {threadRef === null || project === null ? null : (
         <Composer
           threadRef={threadRef}

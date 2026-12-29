@@ -17,3 +17,16 @@ Some file names still say `t3-black` or `blueprint`. They are kept so upstream m
 same paths.
 
 `node scripts/rebrand.ts` puts the mark into vector files that arrive from upstream with theirs.
+
+macOS 26 and newer use `nightly/Assets.car` or `prod/Assets.car` instead of the `.icns`, and only
+Xcode can write them. After `vp run icons:render` changes an `app-icon.icon` project, or a merge
+brings in upstream's `Assets.car`, compile both with Xcode 26 or newer:
+
+```sh
+for channel in nightly prod; do
+  xcrun actool assets/$channel/app-icon.icon --compile assets/$channel --app-icon app-icon \
+    --output-partial-info-plist /dev/null --target-device mac --platform macosx \
+    --minimum-deployment-target 26.0
+  rm assets/$channel/app-icon.icns
+done
+```
