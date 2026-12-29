@@ -126,7 +126,11 @@ const create = (config: Partial<PiSettings> = {}, enabled = true) =>
     instanceId: ProviderInstanceId.make("pi-workspace-test"),
     displayName: "My Pi",
     accentColor: "#abcdef",
-    environment: [{ name: "PI_CODING_AGENT_DIR", value: "/isolated-pi", sensitive: false }],
+    environment: [
+      { name: "PI_CODING_AGENT_DIR", value: "/isolated-pi", sensitive: false },
+      // The fake Pi process cannot answer probes for package managers on the host.
+      { name: "PATH", value: "/isolated-pi/bin", sensitive: false },
+    ],
     enabled,
     config: { ...PiDriver.defaultConfig(), binaryPath: "custom-pi", ...config },
   });

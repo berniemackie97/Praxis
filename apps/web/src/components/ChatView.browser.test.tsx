@@ -1939,16 +1939,23 @@ vi.mock(import("~/components/ChatView.logic"), async (original) => {
 });
 
 it("a tool call's start and finish reach the timeline without rendering the chat screen", async () => {
-  const history = threadWithHistory("tools", 1);
-  const run = { ...history.runs[0]!, status: "running" as const, completedAt: null };
+  const history = coldClaudeThread("tools");
+  const run = { ...history.runs[2]!, status: "running" as const, completedAt: null };
+  // During a live run the shell omits background work. The provider still lists earlier tasks.
   const thread = {
     ...history,
-    runs: [run],
-    pendingBackgroundTasks: [
+    runs: [...history.runs.slice(0, -1), run],
+    providerThreads: [
       {
-        kind: "monitor" as const,
-        taskId: "pull-request-watch:github.com/example/repo#1",
-        description: "Watching pull request #1",
+        ...history.providerThreads[0]!,
+        status: "active" as const,
+        pendingBackgroundTasks: [
+          {
+            kind: "monitor" as const,
+            taskId: "pull-request-watch:github.com/example/repo#1",
+            description: "Watching pull request #1",
+          },
+        ],
       },
     ],
   };
@@ -1961,13 +1968,13 @@ it("a tool call's start and finish reach the timeline without rendering the chat
       id: EventId.make(`event-${id}-${status}`),
       type: "turn-item.updated",
       threadId: thread.id,
-      occurredAt: thread.items[0]!.updatedAt,
+      occurredAt: thread.items.at(-1)!.updatedAt,
       payload: {
-        ...thread.items[0]!,
+        ...thread.items.at(-1)!,
         id: TurnItemId.make(id),
         ordinal,
         status,
-        completedAt: status === "completed" ? thread.items[0]!.updatedAt : null,
+        completedAt: status === "completed" ? thread.items.at(-1)!.updatedAt : null,
         type: "command_execution",
         input: id === "warm-up" ? "pwd" : `ls ${id}`,
         output: "",
@@ -1984,15 +1991,15 @@ it("a tool call's start and finish reach the timeline without rendering the chat
       )
       .map((row) => [row.item.id, row.item.status]);
   // The first tool row releases what the open thread still holds; the count starts after it.
-  command("warm-up", 2, "running");
-  command("warm-up", 2, "completed");
+  command("warm-up", thread.items.length, "running");
+  command("warm-up", thread.items.length, "completed");
   await vi.waitFor(() => expect(delivered()).toContainEqual(["warm-up", "completed"]));
   const renders = vi.mocked(deriveTimelineWorking);
   renders.mockClear();
 
   for (const [index, id] of ["first", "second"].entries()) {
-    command(id, index + 3, "running");
-    command(id, index + 3, "completed");
+    command(id, thread.items.length + 1 + index, "running");
+    command(id, thread.items.length + 1 + index, "completed");
   }
   await vi.waitFor(() => expect(delivered()).toContainEqual(["second", "completed"]));
   await expect.element(page.getByText("Ran ls")).toBeVisible();

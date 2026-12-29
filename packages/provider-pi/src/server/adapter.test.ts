@@ -523,9 +523,12 @@ describe("PiAdapter", () => {
       const block =
         "<agent_profile_configuration>\nYou are the Reviewer profile.\n<agent_profile_instructions>\nReview carefully.\n</agent_profile_instructions>\n</agent_profile_configuration>";
       const text = `${block}\n\nUser message:\nReview this change.`;
-      const turn = yield* thread.startTurn(text, {
-        inlineContextLength: text.length - "Review this change.".length,
-      });
+      const inlineContextLength = text.length - "Review this change.".length;
+      const turn = yield* thread.startTurn(text, { inlineContextLength });
+      assert.equal(
+        (yield* fake.takeRequest("prompt"))["message"],
+        `/${PI_T3_INLINE_CONTEXT_COMMAND} ${inlineContextLength} ${text.length}`,
+      );
       // The block is configuration the provider receives verbatim; no adapter drops or reorders it.
       assert.equal((yield* fake.takeRequest("prompt"))["message"], text);
       yield* fake.emitAll(pi.promptAck(), pi.agentStart, pi.settled());
