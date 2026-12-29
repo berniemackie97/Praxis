@@ -19,8 +19,11 @@ export function useRuntimeModeChoices(input: {
   readonly cwd: string | null;
   readonly model: Pick<ModelOption, "selection" | "supportedRuntimeModes"> | null;
   readonly managedPolicy: ManagedPolicySummary | undefined;
-  readonly runtimeMode: RuntimeMode;
-}): { readonly choices: ReadonlyArray<RuntimeModeChoice>; readonly mode: RuntimeMode } {
+  readonly runtimeMode: RuntimeMode | undefined;
+}): {
+  readonly choices: ReadonlyArray<RuntimeModeChoice>;
+  readonly mode: RuntimeMode | undefined;
+} {
   const messages = useMessages();
   const { environmentId, cwd, model } = input;
   const limits = useEnvironmentQuery(
@@ -40,5 +43,8 @@ export function useRuntimeModeChoices(input: {
     limits,
     messages,
   );
-  return { choices, mode: compatibleRuntimeModeForChoices(input.runtimeMode, choices) };
+  return {
+    choices,
+    mode: input.runtimeMode && compatibleRuntimeModeForChoices(input.runtimeMode, choices),
+  };
 }

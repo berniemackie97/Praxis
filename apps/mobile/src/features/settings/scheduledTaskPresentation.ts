@@ -1,6 +1,9 @@
 import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { weekdayShortLabel } from "@t3tools/client-runtime/weekday-label";
-import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import {
+  scheduledTaskEffectiveIntervalMs,
+  type ScheduledTask,
+} from "@t3tools/contracts/scheduledTask";
 import { mSource, msg, plural, part, select } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -85,9 +88,10 @@ const INTERVAL_UNITS = [
 ] as const;
 
 export function formatScheduledTaskInterval(
-  everyMs: number,
+  storedMs: number,
   resolve: MessageResolver = mSource,
 ): string {
+  const everyMs = scheduledTaskEffectiveIntervalMs(storedMs);
   let remaining = everyMs;
   const parts: string[] = [];
   for (const [size, every, amount] of INTERVAL_UNITS) {

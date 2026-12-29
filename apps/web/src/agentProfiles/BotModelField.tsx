@@ -9,8 +9,10 @@ import { createModelSelection, pickModelSelection } from "@t3tools/shared/model"
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, Undo2Icon } from "lucide-react";
 import { useState } from "react";
+import { type StoreApi, useStore } from "zustand";
 
 import { ComposerControl } from "../components/chat/ComposerControl";
+import type { ComposerPickerTarget } from "../components/chat/ComposerControlsBar";
 import { ProviderModelPicker } from "../components/chat/ProviderModelPicker";
 import { TraitsPicker } from "../components/chat/TraitsPicker";
 import { getDisplayModelName } from "../components/chat/providerIconUtils";
@@ -150,20 +152,20 @@ export function BotLaunchModel({
   environmentId,
   profile,
   projectId,
-  open,
-  setOpen,
+  openPicker,
   disabled,
 }: {
   environmentId: EnvironmentId;
   projectId: ProjectId | null;
   profile: AgentProfileSummary;
-  open: boolean;
-  setOpen: (open: boolean) => void;
+  openPicker: StoreApi<ComposerPickerTarget | null>;
   disabled: boolean;
 }) {
   const gt = useGT();
   const allowed = useAtomValue(agentProfilesUpdateCommand.permissionAtom(environmentId));
   const display = useBotModelName(environmentId);
+  const open = useStore(openPicker) === "bot";
+  const setOpen = (next: boolean) => openPicker.setState(next ? "bot" : null);
   const model = profile.modelPreference;
   if (!model) return null;
   return (
