@@ -26,9 +26,12 @@ Your sentence is what the bot goes by. Change it any time under **Who they are**
 Open **More** before you start to choose the name or look yourself, or to set a model or project.
 Longer instructions go in the bot's **Role**.
 
-The chat isn't part of any project, so there are no branches, diffs or files in the way. Select the
-bot's name at the top to see who it is and to set its **Permissions** for that chat. The terminal,
-files and other tools are there too, under **More**.
+The chat isn't part of any project, so there are no branches, diffs or files in the way. New bots
+created without a project start in **Supervised** mode, while project-scoped bots start with that
+project's default permissions. Select the bot's name at the top to see who it is and to change its
+**Permissions** for that chat, or edit **Permissions in new chats** in the bot's **Role** (under
+**More**) to change its default for future chats. The terminal, files and other tools are there too,
+under **More**.
 
 ## Correct a bot
 

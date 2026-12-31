@@ -25,6 +25,7 @@ import {
   teamView,
   groupDraft,
   botDefaultProjectRef,
+  botDraftRuntimeMode,
   botRoleInput,
   botRoleDraftOf,
   botColorIndex,
@@ -254,6 +255,12 @@ it("saves model and effort independently of the role and clears the preference e
     modelPreference: null,
   });
   expect(botRoleInput({ ...draft, name: "Fern" }, draft)).toEqual({ name: "Fern" });
+  expect(botRoleInput({ ...draft, runtimeModeCeiling: "approval-required" }, draft)).toEqual({
+    runtimeModeCeiling: "approval-required",
+  });
+  expect(botDraftRuntimeMode("full-access", "approval-required")).toBe("approval-required");
+  expect(botDraftRuntimeMode("approval-required", "full-access")).toBe("approval-required");
+  expect(botDraftRuntimeMode("full-access", undefined)).toBe("full-access");
 });
 
 it("asks for one sentence, and sends only what the person chose beyond it", () => {

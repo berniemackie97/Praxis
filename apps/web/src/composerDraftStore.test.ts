@@ -985,6 +985,34 @@ describe("composerDraftStore bot mentions", () => {
     );
     expect(hydrated.draftsByThreadKey[scopedThreadKey(threadRef)]?.prompt).toBe(draft?.prompt);
   });
+
+  it("clears a picked runtime mode when switching bots on a draft", () => {
+    const store = useComposerDraftStore.getState();
+    const draftId = DraftId.make("draft-bot-mode");
+    const iris = AgentProfileId.make("profile:iris");
+    const nova = AgentProfileId.make("profile:nova");
+    store.setProjectDraftThreadId(
+      scopeProjectRef(TEST_ENVIRONMENT_ID, ProjectId.make("project-a")),
+      draftId,
+      { threadId },
+    );
+    store.setRuntimeMode(draftId, "full-access");
+    expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.runtimeMode).toBe(
+      "full-access",
+    );
+
+    store.setDraftBot(draftId, { agentProfileId: iris });
+    expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.runtimeMode).toBeNull();
+
+    store.setRuntimeMode(draftId, "auto-accept-edits");
+    store.setDraftBot(draftId, { agentProfileId: iris });
+    expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.runtimeMode).toBe(
+      "auto-accept-edits",
+    );
+
+    store.setDraftBot(draftId, { agentProfileId: nova });
+    expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.runtimeMode).toBeNull();
+  });
 });
 
 describe("composerDraftStore environment contexts", () => {

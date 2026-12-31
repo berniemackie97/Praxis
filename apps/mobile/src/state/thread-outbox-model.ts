@@ -65,6 +65,7 @@ const QueuedThreadCreationSchema = Schema.Struct({
   repositories: Schema.optional(Schema.Array(Schema.String)),
   startsFromRepositoryDefaults: Schema.optional(Schema.Boolean),
   agentProfileId: Schema.optional(AgentProfileId),
+  raisesBotCeiling: Schema.optional(Schema.Boolean),
   agentName: Schema.optional(Schema.String),
   agentHello: Schema.optional(Schema.String),
   group: Schema.optional(ThreadGroup),
@@ -109,6 +110,8 @@ export interface QueuedThreadCreation {
   readonly startsFromRepositoryDefaults?: boolean;
   /** An Argos agent profile the new thread launches as. */
   readonly agentProfileId?: AgentProfileIdType;
+  /** Owner explicitly picked a mode above the bot's ceiling in a draft. */
+  readonly raisesBotCeiling?: boolean;
   readonly agentName?: string;
   readonly agentHello?: string;
   /** The group the new thread joins, as the draft stored it. */

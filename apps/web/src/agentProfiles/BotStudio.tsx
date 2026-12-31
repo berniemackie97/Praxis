@@ -53,6 +53,14 @@ import {
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../components/ui/collapsible";
+import { runtimeModeConfig, runtimeModeOptions } from "../components/chat/runtimeModeConfig";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "../components/ui/select";
 import {
   Dialog,
   DialogPopup,
@@ -693,6 +701,32 @@ function Role(props: {
               />
             </div>
             {props.children}
+            <div className="grid gap-1.5">
+              <Label htmlFor="bot-permissions">
+                <T>Permissions in new chats</T>
+              </Label>
+              <Select
+                value={draft.runtimeModeCeiling}
+                onValueChange={(value) => {
+                  const mode = runtimeModeOptions.find((candidate) => candidate === value);
+                  if (mode !== undefined) change({ runtimeModeCeiling: mode });
+                }}
+              >
+                <SelectTrigger id="bot-permissions" size="sm" className="w-fit">
+                  <SelectValue>{m(runtimeModeConfig[draft.runtimeModeCeiling].label)}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="start" alignItemWithTrigger={false}>
+                  {runtimeModeOptions.map((mode) => (
+                    <SelectItem key={mode} value={mode}>
+                      {m(runtimeModeConfig[mode].label)}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                <T>Existing chats keep theirs.</T>
+              </p>
+            </div>
             <div className="grid gap-1.5">
               <Label htmlFor="bot-limit">
                 <T>Most it may spend a day, in dollars</T>

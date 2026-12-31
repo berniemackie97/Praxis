@@ -1351,6 +1351,7 @@ export function createThreadOutboxDelivery(): {
         ...(creation.agentProfileId === undefined
           ? {}
           : { agentProfileId: creation.agentProfileId }),
+        ...(creation.raisesBotCeiling === true ? { raisesBotCeiling: true } : {}),
       },
       m,
     );
@@ -1360,6 +1361,7 @@ export function createThreadOutboxDelivery(): {
       modelSelection: _model,
       titleSeed: _title,
       agentProfileId: _bot,
+      raisesBotCeiling: _raises,
       ...turn
     } = start;
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {

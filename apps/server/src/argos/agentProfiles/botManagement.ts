@@ -9,12 +9,14 @@ import {
   isAgentToolAccessSubset,
   sameModelSelection,
 } from "@t3tools/contracts/agentProfile";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { BotPartId } from "@t3tools/contracts/botLooks";
 import {
   isRuntimeModeAbove,
   narrowRuntimeMode,
   type RuntimeMode,
 } from "@t3tools/contracts/providerPolicy";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import type {
   OrchestratorMcpBotLearning,
   OrchestratorMcpBotOrganizeInput,
@@ -27,11 +29,27 @@ import {
   teamChildren,
   teamStanding,
 } from "@t3tools/shared/botTeams";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 
 interface Place {
   readonly group: BotGroup;
   readonly tierId: string | null;
 }
+
+/**
+ * Default permission ceiling for a newly created root bot when the caller omits one.
+ * Unscoped bots start supervised; project-scoped bots take the narrowest of their projects'
+ * defaults (already clamped to managed policy by `serverSettings.getSettings`).
+ */
+export const newBotRuntimeModeCeiling = (
+  settings: ServerSettings | null,
+  projectIds: ReadonlyArray<ProjectId> = [],
+): RuntimeMode =>
+  projectIds.length === 0 || settings === null
+    ? "approval-required"
+    : projectIds
+        .map((id) => resolveProjectSettings(settings, id).settings.defaultRuntimeMode)
+        .reduce((mode, next) => narrowRuntimeMode(mode, next));
 
 /** Where each grouped bot sits. */
 export function placesOf(groups: ReadonlyArray<BotGroup>): ReadonlyMap<AgentProfileId, Place> {

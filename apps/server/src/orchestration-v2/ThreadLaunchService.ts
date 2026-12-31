@@ -30,6 +30,7 @@ import type {
 } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
+  isRuntimeModeAbove,
   type ProviderInteractionMode,
   type RuntimeMode,
   narrowRuntimeMode,
@@ -181,6 +182,8 @@ export interface ThreadLaunchInput {
   readonly workflowRun?: OrchestrationV2WorkflowOrigin;
   /** An Argos profile to launch as. The launch resolves and narrows it; clients only name it. */
   readonly agentProfileId?: AgentProfileId;
+  /** Owner explicitly picked a mode above the bot's ceiling in a draft; raises only this thread. */
+  readonly raisesBotCeiling?: boolean;
   /**
    * Internal: the authority this launch is narrowed under. MCP launches pass their caller's;
    * a person's launch is the owner's. Never accepted from a client.
@@ -1808,6 +1811,18 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError(mapError(input, "resolve-agent-profile")));
       }
       // The profile's ceiling is the thread's own cap, below the caller's and the managed one.
+      // An owner who explicitly chose a higher mode in a draft raises only this new thread.
+      const ownerRaisesBotCeiling =
+        input.raisesBotCeiling === true &&
+        input.createdBy === "user" &&
+        input.agentAuthority === undefined &&
+        input.agentInheritedProfile === undefined;
+      if (agentProfileBinding !== undefined && ownerRaisesBotCeiling) {
+        const raised = narrowRuntimeMode(input.runtimeMode, maxRuntimeMode);
+        if (isRuntimeModeAbove(raised, agentProfileBinding.runtimeModeCeiling)) {
+          agentProfileBinding = { ...agentProfileBinding, runtimeModeCeiling: raised };
+        }
+      }
       const launchRuntimeMode =
         agentProfileBinding === undefined
           ? input.runtimeMode

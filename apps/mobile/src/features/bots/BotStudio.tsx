@@ -68,6 +68,8 @@ import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { Menu } from "../../components/ui/Menu";
+import { OptionMenu } from "../threads/OptionMenu";
+import { RUNTIME_MODE_CHOICES } from "../threads/thread-settings-options";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import * as Dialog from "../../components/ui/Dialog";
 import { cn } from "../../lib/cn";
@@ -1259,6 +1261,30 @@ function BotRoleFields(props: {
             mode="edit"
             onPress={props.onPickModel}
           />
+          <Field label={gt`Permissions in new chats`}>
+            <View className="overflow-hidden rounded-2xl bg-card">
+              <OptionMenu
+                isLast
+                label={gt`Permissions`}
+                value={(() => {
+                  const chosen = RUNTIME_MODE_CHOICES.find(
+                    (choice) => choice.mode === draft.runtimeModeCeiling,
+                  );
+                  return chosen === undefined ? draft.runtimeModeCeiling : m(chosen.label);
+                })()}
+                choices={RUNTIME_MODE_CHOICES.map((choice) => ({
+                  id: choice.mode,
+                  label: m(choice.label),
+                  description: m(choice.description),
+                  selected: choice.mode === draft.runtimeModeCeiling,
+                  onPress: () => change({ runtimeModeCeiling: choice.mode }),
+                }))}
+              />
+            </View>
+            <Text className="text-xs text-foreground-muted">
+              <T>Existing chats keep theirs.</T>
+            </Text>
+          </Field>
           <Field label={gt`Most it may spend a day, in dollars`}>
             <AppTextInput
               accessibilityLabel={gt`Most it may spend a day, in dollars`}

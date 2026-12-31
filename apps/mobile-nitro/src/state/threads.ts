@@ -387,8 +387,24 @@ export function reconcileAnswerModel(ref: ThreadRef, pick: ModelSelection, seque
 }
 
 /** The permissions the next message runs with; the server records them on the turn. */
-export function setComposerRuntimeMode(ref: ThreadRef, runtimeMode: RuntimeMode) {
-  updateComposerSettings(ref, (current) => ({ ...current, runtimeMode }));
+export function setComposerRuntimeMode(ref: ThreadRef, runtimeMode: RuntimeMode | undefined) {
+  updateComposerSettings(ref, ({ runtimeMode: _current, ...rest }) =>
+    runtimeMode === undefined ? rest : { ...rest, runtimeMode },
+  );
+}
+
+/** Saves immediately on a started thread, or updates the draft pick on an unsent chat. */
+export function saveThreadRuntimeMode(ref: ThreadRef, runtimeMode: RuntimeMode) {
+  const shell = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
+  const previous = appAtomRegistry.get(composerSettingsAtom(ref)).runtimeMode;
+  setComposerRuntimeMode(ref, runtimeMode);
+  if (shell === null || shell.latestRun === null) return;
+  void runAtomCommand(appAtomRegistry, threadEnvironment.setRuntimeMode, {
+    environmentId: ref.environmentId,
+    input: { threadId: ref.threadId, runtimeMode },
+  }).then((result) => {
+    setComposerRuntimeMode(ref, result._tag === "Success" ? undefined : previous);
+  });
 }
 
 const BUSY_THREAD_STATUSES: ReadonlySet<string> = new Set([
@@ -448,25 +464,34 @@ export function sendMessage(
         });
   const runtimeMode = settings.runtimeMode ?? thread.projection.thread.runtimeMode;
   const interactionMode = thread.projection.thread.interactionMode;
+  const modeDiffers = runtimeMode !== thread.projection.thread.runtimeMode;
+  const syncMode = () =>
+    modeDiffers
+      ? runAtomCommand(appAtomRegistry, threadEnvironment.setRuntimeMode, {
+          environmentId: input.environmentId,
+          input: { threadId: input.threadId, runtimeMode },
+        })
+      : Promise.resolve({ _tag: "Success" as const });
   const compaction = input.compactFirst
-    ? runAtomCommand(appAtomRegistry, threadEnvironment.startTurn, {
-        environmentId: input.environmentId,
-        input: {
-          threadId: input.threadId,
-          message: {
-            messageId: MessageId.make(randomUUID()),
-            role: "user",
-            text: "/compact",
-            attachments: [],
-            idleCompaction: "onReturn",
+    ? () =>
+        runAtomCommand(appAtomRegistry, threadEnvironment.startTurn, {
+          environmentId: input.environmentId,
+          input: {
+            threadId: input.threadId,
+            message: {
+              messageId: MessageId.make(randomUUID()),
+              role: "user",
+              text: "/compact",
+              attachments: [],
+              idleCompaction: "onReturn",
+            },
+            ...(modelSelection ? { modelSelection } : {}),
+            runtimeMode,
+            interactionMode,
+            dispatchMode: "queue",
+            waitForSession: input.onSent !== undefined,
           },
-          ...(modelSelection ? { modelSelection } : {}),
-          runtimeMode,
-          interactionMode,
-          dispatchMode: "queue",
-          waitForSession: input.onSent !== undefined,
-        },
-      })
+        })
     : null;
   const { text, ...callIns } = prepareBotCallIns(
     input.text,
@@ -496,11 +521,20 @@ export function sendMessage(
     });
   const inFlight = threadSendsInFlightAtom(scopedThreadKey(input));
   appAtomRegistry.update(inFlight, (count) => count + 1);
-  return (
-    compaction === null
-      ? send()
-      : compaction.then((result) => (result._tag === "Success" ? send() : result))
-  )
+  return syncMode()
+    .then((modeResult) => {
+      if (modeResult._tag !== "Success") return modeResult;
+      if (modeDiffers) {
+        updateComposerSettings(input, ({ runtimeMode: current, ...rest }) =>
+          current === runtimeMode
+            ? rest
+            : { ...rest, ...(current ? { runtimeMode: current } : {}) },
+        );
+      }
+      return compaction === null
+        ? send()
+        : compaction().then((result) => (result._tag === "Success" ? send() : result));
+    })
     .then((result) => {
       if (result._tag === "Success" && pick !== undefined) {
         updateComposerSettings(input, ({ modelSelection: current, ...rest }) =>

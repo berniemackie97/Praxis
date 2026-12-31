@@ -520,7 +520,10 @@ import {
   codexArtifactTemplatePromptToAppend,
   type CodexArtifactTemplate,
 } from "@t3tools/shared/codexArtifactTemplates";
+import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
+import { botDraftRuntimeMode } from "@t3tools/client-runtime/state/bot-conversations";
 import type { BotChatControls } from "../agentProfiles/BotChatMenu";
+import { agentProfileAtoms } from "../state/agentProfiles";
 import { useBotsEnabled } from "../agentProfiles/botPreferences";
 import { ThreadBotCompanion, ThreadBotDraft, ThreadBotTimeline } from "../agentProfiles/ThreadBots";
 import { selectBotTurnItems } from "@t3tools/client-runtime/state/bot-reviews";
@@ -1241,8 +1244,21 @@ export default function ChatView(props: ChatViewProps) {
   const [, setThreadErrorBannerDismissTick] = useState(0);
   const threadErrorIsServerRuntimeError =
     localServerError === null && visibleThreadError === serverRuntime?.lastError;
-  const defaultRuntimeMode = resolveProjectSettings(settings, activeThread?.projectId ?? null)
-    .settings.defaultRuntimeMode;
+  const draftBotProfileId = useComposerDraftStore((store) =>
+    draftId ? store.getComposerDraft(draftId)?.agentProfileId : undefined,
+  );
+  const environmentProfiles = agentProfileSummariesOf(
+    useAtomValue(agentProfileAtoms.profiles(environmentId)),
+  );
+  const draftBotCeiling =
+    isServerThread || draftBotProfileId === undefined
+      ? undefined
+      : environmentProfiles.find((entry) => entry.id === draftBotProfileId)?.runtimeModeCeiling;
+  const projectDefaultRuntimeMode = resolveProjectSettings(
+    settings,
+    activeThread?.projectId ?? null,
+  ).settings.defaultRuntimeMode;
+  const defaultRuntimeMode = botDraftRuntimeMode(projectDefaultRuntimeMode, draftBotCeiling);
   const runtimeMode =
     composerRuntimeMode ??
     (isServerThread ? activeThread?.runtimeMode : undefined) ??
@@ -1978,9 +1994,7 @@ export default function ChatView(props: ChatViewProps) {
   const withBotHello = useBotHello({
     environmentId,
     threadId,
-    profileId: useComposerDraftStore((store) =>
-      draftId ? store.getComposerDraft(draftId)?.agentProfileId : undefined,
-    ),
+    profileId: draftBotProfileId,
   });
   const pendingMessages = withBotHello(optimisticUserMessages);
   const needsChatViewWorkEntries =
@@ -3708,6 +3722,26 @@ export default function ChatView(props: ChatViewProps) {
     multipleModelSelections,
     runtimeMode,
     isLocalDraftThread,
+    ...(isServerThread && activeThread?.source.agentProfile !== undefined
+      ? {
+          onSaveStartedBotRuntimeMode: async (mode: RuntimeMode) => {
+            try {
+              await setThreadRuntimeMode({
+                environmentId,
+                input: { threadId: activeThread.id, runtimeMode: mode },
+              });
+              return true;
+            } catch (error) {
+              toastManager.add({
+                type: "error",
+                title: gt`Could not update permissions`,
+                description: thrownErrorMessage(error, messages) ?? undefined,
+              });
+              return false;
+            }
+          },
+        }
+      : {}),
     canOverrideServerThreadEnvMode,
     setPendingServerThreadEnvModeEntry,
     setPendingServerThreadStartFromOriginByThreadId,

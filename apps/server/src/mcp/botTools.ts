@@ -13,6 +13,7 @@ import {
   narrowRuntimeMode,
   type RuntimeMode,
 } from "@t3tools/contracts/providerPolicy";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import {
   type OrchestratorMcpBotGetInput,
@@ -45,6 +46,7 @@ import {
   editTeams,
   isLearningAbove,
   managingBot,
+  newBotRuntimeModeCeiling,
   placesOf,
 } from "../argos/agentProfiles/botManagement.ts";
 import { assertNotLinked } from "./linkOrigin.ts";
@@ -94,6 +96,7 @@ const outlineOf = ({ id, name, parentId, tiers }: BotGroup) => ({
 
 export const make = Effect.fn("BotTools.make")(function* (dependencies: {
   readonly agentProfiles: AgentProfileService["Service"];
+  readonly getSettings: Effect.Effect<ServerSettings | null>;
   readonly maxRuntimeMode: RuntimeMode | undefined;
   readonly loadThread: (
     scope: McpInvocationScope,
@@ -107,7 +110,7 @@ export const make = Effect.fn("BotTools.make")(function* (dependencies: {
     clientRequestId: string | undefined,
   ) => Effect.Effect<string, OrchestratorMcpFailure>;
 }) {
-  const { agentProfiles, maxRuntimeMode, loadThread } = dependencies;
+  const { agentProfiles, getSettings, maxRuntimeMode, loadThread } = dependencies;
   const fileSystem = yield* FileSystem.FileSystem;
   const introduceBot = yield* makeIntroduceBot;
 
@@ -213,7 +216,9 @@ export const make = Effect.fn("BotTools.make")(function* (dependencies: {
       modelPreference: input.modelPreference ?? undefined,
       toolAccess: input.toolAccess ?? undefined,
     };
-    const ceiling = runtimeModeCeiling ?? runtimeMode;
+    const ceiling =
+      runtimeModeCeiling ??
+      narrowRuntimeMode(newBotRuntimeModeCeiling(yield* getSettings, projectIds), runtimeMode);
     if (binding === undefined && isRuntimeModeAbove(ceiling, runtimeMode)) {
       return yield* refuse(
         "capability_denied",

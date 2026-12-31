@@ -82,6 +82,7 @@ import {
   isBotChatThreadId,
   newBotChatThreadId,
 } from "@t3tools/client-runtime/state/bot-chats";
+import { botDraftRuntimeMode } from "@t3tools/client-runtime/state/bot-conversations";
 import { readAgentProfiles } from "./agentProfiles.ts";
 
 /**
@@ -610,11 +611,16 @@ export async function startNewChat(input: {
   if (modelSelection === null) {
     return { failure: mNow(msg("No model is available on this environment.")) };
   }
-  const runtimeMode =
+  const defaultRuntimeMode = botDraftRuntimeMode(
+    defaultNewThreadRuntimeMode(config, project),
+    bot?.runtimeModeCeiling,
+  );
+  const explicitRuntimeMode =
     settings.runtimeMode !== undefined &&
     managedRuntimeModeDenial(config?.managedPolicy, settings.runtimeMode) === undefined
       ? settings.runtimeMode
-      : defaultNewThreadRuntimeMode(config, project);
+      : undefined;
+  const runtimeMode = explicitRuntimeMode ?? defaultRuntimeMode;
   const canWorktree = input.isGitRepo !== false || input.tracksGitRepositories;
   const workspaceMode = canWorktree
     ? (draft.workspaceMode ??
@@ -650,6 +656,9 @@ export async function startNewChat(input: {
       ? { pullRequestReference: draft.pullRequestReference }
       : {}),
     ...(draft.agentProfileId === undefined ? {} : { agentProfileId: draft.agentProfileId }),
+    ...(draft.agentProfileId !== undefined && explicitRuntimeMode !== undefined
+      ? { raisesBotCeiling: true }
+      : {}),
     ...(bot === undefined ? {} : { agentName: bot.name }),
     ...(bot?.hello === undefined ? {} : { agentHello: bot.hello }),
     ...(draft.group ? { group: draft.group } : {}),

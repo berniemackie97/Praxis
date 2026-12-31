@@ -234,6 +234,7 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly botCallIns?: ReadonlyArray<import("@t3tools/contracts/agentProfile").AgentProfileId>;
   /** Argos profile for a thread this send creates; ignored when it continues one. */
   readonly agentProfileId?: import("@t3tools/contracts/agentProfile").AgentProfileId;
+  readonly raisesBotCeiling?: boolean;
   readonly titleSeed?: string;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
@@ -1012,6 +1013,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       workspaceStrategy,
       ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
       ...(input.agentProfileId === undefined ? {} : { agentProfileId: input.agentProfileId }),
+      ...(input.raisesBotCeiling === true ? { raisesBotCeiling: true } : {}),
       initialMessage: {
         messageId: input.message.messageId,
         text: input.message.text,

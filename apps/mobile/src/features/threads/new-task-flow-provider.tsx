@@ -118,6 +118,7 @@ import {
   type WorktreeRepositorySelection,
 } from "@t3tools/client-runtime/state/thread-repositories";
 import { newBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
+import { botDraftRuntimeMode } from "@t3tools/client-runtime/state/bot-conversations";
 import type { AgentProfileId, AgentProfileSummary } from "@t3tools/contracts/agentProfile";
 import { useBotProfile } from "../../state/agentProfiles";
 
@@ -480,7 +481,10 @@ export function NewTaskFlowProvider(
   );
   const startFromOrigin =
     isGitRepo && (draftStartFromOrigin ?? projectSettings.settings.newWorktreesStartFromOrigin);
-  const defaultRuntimeMode = projectSettings.settings.defaultRuntimeMode;
+  const defaultRuntimeMode = botDraftRuntimeMode(
+    projectSettings.settings.defaultRuntimeMode,
+    draftBot?.runtimeModeCeiling,
+  );
   const managedPolicy = selectedEnvironmentServerConfig?.managedPolicy;
   const runtimeMode = resolveNewThreadRuntimeMode(
     selectedProjectDraft.runtimeMode,
@@ -917,6 +921,9 @@ export function NewTaskFlowProvider(
           : {}),
         ...(mode === "worktree" ? worktreeCreation(workspaceSelection.repositories) : {}),
         ...(draft.agentProfileId === undefined ? {} : { agentProfileId: draft.agentProfileId }),
+        ...(draft.agentProfileId !== undefined && draft.runtimeMode !== undefined
+          ? { raisesBotCeiling: true }
+          : {}),
         ...(draftBot === null ? {} : { agentName: draftBot.name }),
         ...(draftBot?.hello === undefined ? {} : { agentHello: draftBot.hello }),
         ...(draft.group ? { group: draft.group } : {}),

@@ -343,6 +343,11 @@ describe("bot tools", () => {
       expect(lead).toMatchObject({
         depth: 0,
         createdBy: { kind: "owner" },
+        runtimeModeCeiling: "approval-required",
+      });
+      expect(worker).toMatchObject({
+        depth: 0,
+        createdBy: { kind: "owner" },
         runtimeModeCeiling: "full-access",
       });
 

@@ -1766,6 +1766,7 @@ export function useComposerSend(input: ComposerSendInput) {
       if (backgroundThreadRef) beginBackgroundDraftSubmissionByRef(backgroundThreadRef);
       // Only a send that creates the thread may name a profile; a running thread keeps its own.
       const agentProfileId = botDraft?.agentProfileId ?? null;
+      const raisesBotCeiling = agentProfileId !== null && botDraft?.runtimeMode != null;
       const finishProjectCheck =
         baseBranchForWorktree === undefined && !sendQueuesBehindSetup && isCurrentRouteThread()
           ? beginWorktreeSetup({ environmentId, threadId: threadIdForSend }, true)
@@ -1791,6 +1792,7 @@ export function useComposerSend(input: ComposerSendInput) {
           interactionMode: DEFAULT_INTERACTION_MODE,
           dispatchMode: turnDispatchMode,
           ...(agentProfileId === null ? {} : { agentProfileId }),
+          ...(raisesBotCeiling ? { raisesBotCeiling: true } : {}),
           ...(botCallIns === undefined ? {} : { botCallIns }),
           ...(freshArm === undefined ? {} : { freshContext: true }),
           ...(bootstrap ? { bootstrap } : {}),

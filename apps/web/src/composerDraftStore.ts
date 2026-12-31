@@ -3656,9 +3656,11 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           if (!threadKey) return;
           set((state) => {
             const existing = state.draftsByThreadKey[threadKey] ?? createEmptyThreadDraft();
+            const botChanged = existing.agentProfileId !== bot?.agentProfileId;
             const { agentProfileId: _agentProfileId, newBotName: _newBotName, ...rest } = existing;
             const nextDraft: ComposerThreadDraftState = {
               ...rest,
+              runtimeMode: botChanged ? null : existing.runtimeMode,
               ...(bot?.agentProfileId === undefined ? {} : { agentProfileId: bot.agentProfileId }),
             };
             const nextDraftsByThreadKey = { ...state.draftsByThreadKey };

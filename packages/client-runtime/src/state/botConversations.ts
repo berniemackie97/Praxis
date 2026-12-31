@@ -13,6 +13,7 @@ import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import { narrowRuntimeMode, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { moveBots, removeGroup, saveGroup, teamChildren, teamTree } from "@t3tools/shared/botTeams";
 import { msg } from "gt-i18n";
 
@@ -419,6 +420,7 @@ function botDescriptionOf(role: string, about: string): string {
 
 export interface BotRoleDraft {
   readonly modelPreference?: ModelSelection | null;
+  readonly runtimeModeCeiling: RuntimeMode;
   readonly name: string;
   readonly role: string;
   readonly about: string;
@@ -429,17 +431,34 @@ export interface BotRoleDraft {
   readonly dailyLimit: string;
 }
 
+/** Starting permission mode for an unsent bot draft: narrowed to the bot's own ceiling. */
+export function botDraftRuntimeMode(
+  defaultRuntimeMode: RuntimeMode,
+  botCeiling: RuntimeMode | null | undefined,
+): RuntimeMode {
+  return botCeiling == null
+    ? defaultRuntimeMode
+    : narrowRuntimeMode(defaultRuntimeMode, botCeiling);
+}
+
 export const BOT_ROLE_MAX_CHARS = ROLE_MAX_CHARS;
 
 export function botRoleDraftOf(
   profile: Pick<
     AgentProfile,
-    "name" | "description" | "brief" | "instructions" | "modelPreference" | "dailySpend"
+    | "name"
+    | "description"
+    | "brief"
+    | "instructions"
+    | "modelPreference"
+    | "runtimeModeCeiling"
+    | "dailySpend"
   >,
 ): BotRoleDraft {
   const { role, about } = botRole(profile.description);
   return {
     modelPreference: profile.modelPreference ?? null,
+    runtimeModeCeiling: profile.runtimeModeCeiling,
     name: profile.name,
     role: role ?? "",
     about,
@@ -462,6 +481,7 @@ export function sameBotModel(
 export function sameBotRoleDraft(left: BotRoleDraft, right: BotRoleDraft): boolean {
   return (
     sameBotModel(left.modelPreference, right.modelPreference) &&
+    left.runtimeModeCeiling === right.runtimeModeCeiling &&
     left.name === right.name &&
     left.role === right.role &&
     left.about === right.about &&
@@ -479,6 +499,9 @@ export function botRoleInput(draft: BotRoleDraft, saved: BotRoleDraft) {
     ...(sameBotModel(draft.modelPreference, saved.modelPreference)
       ? {}
       : { modelPreference: draft.modelPreference ?? null }),
+    ...(draft.runtimeModeCeiling !== saved.runtimeModeCeiling
+      ? { runtimeModeCeiling: draft.runtimeModeCeiling }
+      : {}),
     ...(draft.name !== saved.name ? { name: draft.name.trim() } : {}),
     ...(draft.role !== saved.role || draft.about !== saved.about
       ? { description: description || null }

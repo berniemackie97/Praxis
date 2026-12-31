@@ -38,6 +38,8 @@ export interface ProjectThreadStartTurnSpec {
   readonly worktreeRepositories?: ReadonlyArray<string>;
   /** An Argos agent profile the new thread launches as. */
   readonly agentProfileId?: AgentProfileId;
+  /** Owner explicitly picked a mode above the bot's ceiling in a draft. */
+  readonly raisesBotCeiling?: boolean;
   readonly botCallIns?: ReadonlyArray<AgentProfileId>;
   /** The group the new thread starts in. */
   readonly group?: ThreadGroup;
@@ -68,6 +70,7 @@ export function buildProjectThreadStartTurnInput(
     runtimeMode: spec.runtimeMode,
     interactionMode: spec.interactionMode,
     ...(spec.agentProfileId === undefined ? {} : { agentProfileId: spec.agentProfileId }),
+    ...(spec.raisesBotCeiling === true ? { raisesBotCeiling: true } : {}),
     ...(spec.botCallIns === undefined ? {} : { botCallIns: spec.botCallIns }),
     bootstrap: {
       createThread: {

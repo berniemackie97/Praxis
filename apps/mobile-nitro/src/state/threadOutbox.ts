@@ -97,6 +97,7 @@ const QueuedNewChat = Schema.Struct({
   pullRequestReference: Schema.optional(Schema.String),
   /** An Argos agent profile the thread launches as. */
   agentProfileId: Schema.optional(AgentProfileId),
+  raisesBotCeiling: Schema.optional(Schema.Boolean),
   agentName: Schema.optional(Schema.String),
   agentHello: Schema.optional(Schema.String),
   /** The group the thread starts in, under the group's name when it is sent. */
@@ -490,6 +491,7 @@ async function deliver(chat: QueuedNewChat) {
                 ...(chat.agentProfileId === undefined
                   ? {}
                   : { agentProfileId: chat.agentProfileId }),
+                ...(chat.raisesBotCeiling === true ? { raisesBotCeiling: true } : {}),
                 bootstrap: {
                   createThread: {
                     projectId: chat.projectId,
