@@ -561,6 +561,22 @@ describe("BotLearning", () => {
           write: { text: "Never delete drafts without asking" },
         });
 
+        const [promotedMeds] = yield* learn(
+          "PERSON",
+          "I take warfarin and metformin every day, so check anything new against those",
+          {
+            part: "about",
+            critical: false,
+          },
+        );
+        expect(promotedMeds).toMatchObject({
+          op: "add",
+          write: {
+            private: true,
+            mind: { limit: { kinds: ["medicine"], who: "home", approved: false } },
+          },
+        });
+
         // The approval was for the old line.
         const [reworded] = yield* learn("PERSON", "I'm allergic to all nuts", {
           op: "replace",

@@ -40,7 +40,7 @@ notes: where the bot's work with them stands, so it can pick up again: the story
 msg and quote: the one message this comes from, and exact words copied from it that support everything in text. No quote, no entry; retire and replace need them too. For about, only a PERSON message. For how and open, a PERSON or LEAD message. For notes, any message, this bot's included.
 for: "team" when the PERSON or a LEAD says a rule is for everyone this bot runs; the name when it is for one bot or group below; otherwise "me".
 until: the date it stops mattering, if it has one. today: true for a mood, or a request about this conversation only.
-critical: true when forgetting it could hurt someone, such as an allergy, a medicine or medical limit, or a safety rule. Write the text as the bare limit, without the story behind it.
+critical: true when forgetting it could hurt someone, such as any allergy, prescription medicine, medical limit, or safety rule (always true for allergies and daily medicines). Write the text as the bare limit, without the story behind it.
 kinds: for a critical entry, every kind of task where ignoring it could do harm: food (eating or drinking), medicine (medicines, supplements, treatment), body (exercise, travel, anything physical), data (deleting or overwriting files or records), money (spending), public (publishing or sending something outside). Otherwise empty.
 who: for a critical entry, whose tasks it covers: "home" for the PERSON, their family and guests; the name of the client or other person it protects; or "any" when it holds whoever the work is for.
 rule: for a critical entry, the one line another bot needs to keep to it, saying only what to do or avoid, with no names, illness, medicine being taken or reason: "No peanuts in any food or sauce." It must name exactly what to avoid. If it would only say to check or be careful, leave it empty.
@@ -314,6 +314,36 @@ const PERMISSION_NEGATION =
 export const isPermissionGrantRule = (rule: string): boolean =>
   PERMISSION_GRANT_CUE.test(rule) && !PERMISSION_NEGATION.test(rule);
 
+const CRITICAL_ALLERGY_CUE =
+  /\b(?:severely\s+allergic|allergic\s+to|anaphylax\w*|coeliac|celiac|epipen)\b/iu;
+const CRITICAL_MEDICINE_CUE =
+  /\b(?:take|takes|taking|prescribed|on(?:\s+a)?)\b[^.]{0,60}\b(?:warfarin|metformin|insulin|statin|blood\s+thinner|penicillin|medication|prescription)\b|\b(?:check\s+(?:anything\s+new|interactions?)\s+against|doctor\s+says\s+no)\b/iu;
+const MEDICINE_WORD =
+  /\b(?:warfarin|metformin|insulin|statin|blood\s+thinner|penicillin|medication|medicine|prescription|supplement|drug|interaction)\b/iu;
+const FOOD_WORD =
+  /\b(?:peanut|peanuts|tree\s+nut|nuts|gluten|coeliac|celiac|shellfish|grapefruit|dairy|milk|egg|eggs|soy|sesame|wheat|food)\b/iu;
+
+/** Promotes clear allergy or daily-medicine `about` facts even when a small model omits `critical`. */
+const inferredCriticalLimit = (
+  part: LearnedPart,
+  learned: string,
+  quote: string,
+): MemoryLimit | undefined => {
+  if (part !== "about") return undefined;
+  const combined = `${learned} ${quote}`;
+  if (!CRITICAL_ALLERGY_CUE.test(combined) && !CRITICAL_MEDICINE_CUE.test(combined)) {
+    return undefined;
+  }
+  const kinds: Array<BotLimitKind> = [];
+  if (MEDICINE_WORD.test(combined)) kinds.push("medicine");
+  if (FOOD_WORD.test(combined)) kinds.push("food");
+  return {
+    kinds,
+    who: "home",
+    approved: false,
+  };
+};
+
 const isDay = (day: string): boolean =>
   /^\d{4}-\d{2}-\d{2}$/u.test(day) &&
   Option.exists(DateTime.make(day), (date) => DateTime.formatIsoDate(date) === day);
@@ -398,7 +428,8 @@ export function learnedFrom(input: LearningInput): ReadonlyArray<LearnedChange> 
     }
 
     const taughtBy = speaker === "LEAD" && part !== "notes" ? message.profileId : undefined;
-    const limit = limitOf(suggestion, old?.limit);
+    const limit =
+      limitOf(suggestion, old?.limit) ?? inferredCriticalLimit(part, learned, suggestion.quote);
     // Only rules can be for other bots.
     const mayReach =
       speaker === "PERSON"
