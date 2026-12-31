@@ -498,25 +498,15 @@ Do the steps once for `v0.1.16` and again for `v0.1.17`, each on its own branch 
 Upstream's text arrives as T3 Code in every merge. Put it back to Praxis before committing:
 
 1. Where a conflict is only about the product name, take upstream's side. The next step renames it.
-2. Run `node scripts/rebrand.ts`. It renames text people read in apps, packages and scripts, replaces
-   upstream's mark in vector files, regenerates the translation catalogs and carries existing
-   translations over to the reworded strings. It leaves comments, identifiers, recorded fixtures and
-   other products such as T3 Chat alone. `scripts/lib/rebrand.ts` lists the exceptions with reasons.
-3. If the merge touched an icon or a welcome image, run `vp run icons:render`, which draws them all
-   from the Praxis mark.
-   `assets/nightly/Assets.car` and `assets/prod/Assets.car` hold compiled icons that neither script
-   can write. If the merge changed them, they carry upstream's logo into the macOS app: compile them
-   again as [assets/README.md](../../assets/README.md) says.
-4. If the merge changed `packages/shared/src/mobileTheme.ts`, run `vp run generate` in `apps/mobile`.
-   Upstream's generated theme file has no entry for the Praxis theme's new variables.
-5. Look for new links to upstream's repository or sites and point them at `PRAXIS_BRAND.urls` in
+2. Run `vp run sync:fix` (or `vp run sync:fix -- --icons` if the merge touched icons or `Assets.car`). It rewrites upstream Blacksmith runners in active CI workflows to GitHub-hosted runners, runs `node scripts/rebrand.ts` (text, vector marks, and i18n catalogs with carried translations), regenerates the mobile theme from `packages/shared/src/mobileTheme.ts`, optionally renders Praxis icons and recompiles `Assets.car` with `xcrun actool` on macOS, and runs `vp run sync:check`.
+3. Look for new links to upstream's repository or sites and point them at `PRAXIS_BRAND.urls` in
    `packages/shared/src/brand.ts`:
 
    ```bash
    git diff praxis/pre-sync-<version> -- apps packages scripts | grep -E '^\+.*(pingdotgg/t3code|t3\.codes)'
    ```
 
-`scripts/lib/rebrand.test.ts` fails while any upstream name or mark is left. The plain-text
+`scripts/lib/rebrand.test.ts` and `scripts/lib/praxis-sync.test.ts` fail while any upstream name, mark, Blacksmith CI runner, or regressed isolation guard is left. The plain-text
 "unofficial fork" notice in About stays: [TRADEMARK.md](../../TRADEMARK.md) requires forks to say it.
 
 ### Conflicts git does not report
@@ -533,41 +523,13 @@ Git merges these without a conflict, and type checks pass:
 
 ### Branding and isolation guard
 
-Run this against the staged result before committing. It uses git only. It passes on current `main`, fails on plain `v0.1.17`, and reports the conflict markers in the simulated merge.
+Run `vp run sync:check` before committing. It runs `scripts/praxis-sync.ts --check`, which verifies every isolation and authorization invariant below, rejects Blacksmith runners in active workflows, rejects conflict markers, and invokes `scripts/rebrand.ts --check`. The same check runs automatically in `scripts/lib/praxis-sync.test.ts`.
 
-Save it outside the repository as `guard.sh`:
+To inspect newly introduced upstream-identity lines against the pre-sync baseline tag:
 
 ```bash
-#!/usr/bin/env bash
-# usage: guard.sh <tree-ish> [baseline-tree-ish]; exits 1 on any failure
-T=$1; B=${2:-fb9cf369}; rc=0
-has()  { git grep -qF -e "$2" "$T" -- "$1" || { echo "MISSING  $1: $2"; rc=1; }; }
-hasnt(){ ! git grep -qE -e "$2" "$T" -- "$1" || { echo "REGRESSED $1: $2"; rc=1; }; }
-hasnt apps/server/src/telemetry/AnalyticsService.ts 'phc_|ingest\.t3\.codes'
-has   apps/server/src/telemetry/AnalyticsService.ts hasConfiguredEndpoint
-hasnt .env.example '^[A-Z0-9_]+=.*(pk_live_|t3\.codes)'
-has   apps/server/src/provider/ModelManifest.ts PRAXIS_DEV_ISOLATED
-has   scripts/dev-runner.ts 'applyPraxisDevIsolation('
-has   scripts/dev-runner.ts DEFAULT_PRAXIS_DEV_HOME
-has   scripts/lib/public-config.ts stripUpstreamServiceEnv
-has   apps/desktop/src/app/DesktopUserData.ts 'userDataDir'
-has   apps/desktop/src/app/DesktopAppIdentity.ts runtimeNameOverride
-has   apps/desktop/src/app/DesktopConfig.ts T3CODE_DESKTOP_RUNTIME_NAME
-has   apps/desktop/scripts/electron-launcher.mjs T3CODE_SKIP_PROTOCOL_REGISTRATION
-has   apps/server/src/persistence/Migrations.ts ProjectionProjectsKind
-has   packages/provider-acp/src/server/clientPolicy.ts isAcpNoAccessPolicy
-has   apps/server/src/orchestration-v2/RuntimePolicy.ts '"noAccess"'
-has   apps/server/src/ws.ts 'requireThreadCapability('
-has   apps/server/src/ws.ts isKnowledgeAuthorizedSession
-if git grep -nE '^(<<<<<<<|>>>>>>>) ' "$T" -- apps packages scripts pnpm-lock.yaml; then echo "CONFLICT MARKERS"; rc=1; fi
-echo "-- new upstream-identity lines to review (report only)"
-git diff -U0 "$B" "$T" -- apps packages scripts infra .env.example ':!*.test.*' ':!*/translations/*' |
+git diff -U0 praxis/pre-sync-<version> HEAD -- apps packages scripts infra .env.example ':!*.test.*' ':!*/translations/*' |
   awk '/^\+\+\+ /{f=substr($0,7)} /^\+[^+]/&&/T3 Code|t3\.codes|t3\.chat|com\.t3tools|pk_live_|phc_/{n[f]++} END{for(f in n)print n[f]"\t"f}' | sort -rn
-[ $rc = 0 ] && echo "guard: PASS" || echo "guard: FAIL"; exit $rc
-```
-
-```bash
-git add -A && bash /path/to/guard.sh "$(git write-tree)" praxis/pre-sync-v0.1.16
 ```
 
 Check each file in its review list. Nothing new may contact a T3 service by default. A pass proves only that the named safeguards exist, not that they work.
