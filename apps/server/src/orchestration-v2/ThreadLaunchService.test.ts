@@ -635,6 +635,27 @@ it.live("a launch never exceeds the bound profile's runtime-mode ceiling", () =>
       const moved = (yield* threads.getThreadProjection(created.threadId)).thread;
       assert.equal(moved.runtimeMode, "approval-required");
       assert.equal(moved.agentProfile?.runtimeModeCeiling, "auto");
+
+      // Owner explicitly picking a higher mode in a draft raises only that new thread, never the profile.
+      const raised = yield* launches.launch({
+        ...launchInput({ command: "command:launch:profile-raise", thread: "thread:ceiling-raise" }),
+        agentProfileId: profile.id,
+        runtimeMode: "auto",
+        raisesBotCeiling: true,
+      });
+      assert.equal(raised.projection.thread.runtimeMode, "auto");
+      assert.equal(raised.projection.thread.agentProfile?.runtimeModeCeiling, "auto");
+      assert.equal((yield* profiles.get(profile.id)).runtimeModeCeiling, "approval-required");
+
+      // An agent launch with raisesBotCeiling is still narrowed to the profile ceiling.
+      const agentAttempt = yield* launches.launch({
+        ...launchInput({ command: "command:launch:agent-raise", thread: "thread:ceiling-agent" }),
+        createdBy: "agent",
+        agentProfileId: profile.id,
+        runtimeMode: "full-access",
+        raisesBotCeiling: true,
+      });
+      assert.equal(agentAttempt.projection.thread.runtimeMode, "approval-required");
     }).pipe(Effect.provide(fixture.layer));
   }),
 );

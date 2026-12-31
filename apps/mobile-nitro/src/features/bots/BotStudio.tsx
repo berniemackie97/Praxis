@@ -75,6 +75,7 @@ import { serverEnvironment } from "../../state/server.ts";
 import { environmentProjects } from "../../state/threads.ts";
 import { BotLookPortrait } from "../../ui/BotPortrait.tsx";
 import { Button } from "../../ui/Button.tsx";
+import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
@@ -87,6 +88,7 @@ import {
   findModelOption,
   groupByProvider,
 } from "../modelPicker/modelOptions.ts";
+import { RUNTIME_MODE_CHOICES } from "../modelPicker/ModelPicker.tsx";
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import { BotBackRow, BotNote, BotPage, BotTextField, focusInput } from "./BotPage.tsx";
 import { BotMindButton, BotMindView, LearningSwitch, useBotProviderName } from "./BotMind.tsx";
@@ -1097,6 +1099,7 @@ function BotRoleFields(props: {
   readonly onPickModel: () => void;
 }) {
   const m = useMessages();
+  const theme = useTheme();
   const { draft, change } = props;
   // Bots made before `brief` existed have only instructions, so those start open.
   const [more, setMore] = useState(draft.brief === "" && draft.instructions !== "");
@@ -1154,6 +1157,36 @@ function BotRoleFields(props: {
             mode="edit"
             onPress={props.onPickModel}
           />
+          <Field label={m(msg("Permissions in new chats"))}>
+            <GroupedSection>
+              <View>
+                <GroupedRow
+                  title={m(msg("Permissions"))}
+                  detail={(() => {
+                    const chosen = RUNTIME_MODE_CHOICES.find(
+                      (choice) => choice.mode === draft.runtimeModeCeiling,
+                    );
+                    return chosen === undefined ? draft.runtimeModeCeiling : m(chosen.label);
+                  })()}
+                  accessory={<Icon name="chevron.up.chevron.down" size={12} color={theme.muted} />}
+                />
+                <MenuOverlay
+                  accessibilityTitle={m(msg("Permissions in new chats"))}
+                  items={RUNTIME_MODE_CHOICES.map((choice) => ({
+                    id: choice.mode,
+                    title: m(choice.label),
+                    group: "",
+                    on: choice.mode === draft.runtimeModeCeiling,
+                  }))}
+                  onSelect={(id) => {
+                    const picked = RUNTIME_MODE_CHOICES.find((choice) => choice.mode === id);
+                    if (picked !== undefined) change({ runtimeModeCeiling: picked.mode });
+                  }}
+                />
+              </View>
+            </GroupedSection>
+            <BotNote>{m(msg("Existing chats keep theirs."))}</BotNote>
+          </Field>
           <Field label={m(msg("Most it may spend a day, in dollars"))}>
             <BotTextField
               defaultValue={draft.dailyLimit}

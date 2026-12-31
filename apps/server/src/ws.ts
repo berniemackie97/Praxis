@@ -396,6 +396,7 @@ import * as ThreadCapabilitiesService from "./orchestration-v2/ThreadCapabilitie
 import * as LogosKnowledge from "./knowledge/LogosKnowledgeClient.ts";
 import * as AgentProfileService from "./argos/agentProfiles/AgentProfileService.ts";
 import * as BotMeeting from "./argos/agentProfiles/BotMeeting.ts";
+import { newBotRuntimeModeCeiling } from "./argos/agentProfiles/botManagement.ts";
 import * as BotMind from "./logos/BotMind.ts";
 import * as LogosMemoryService from "./logos/LogosMemoryService.ts";
 import * as CloudLink from "./cloud/CloudLink.ts";
@@ -4086,6 +4087,9 @@ const layerWsRpc = (
                         ...(input.agentProfileId === undefined
                           ? {}
                           : { agentProfileId: input.agentProfileId }),
+                        ...(input.raisesBotCeiling === undefined
+                          ? {}
+                          : { raisesBotCeiling: input.raisesBotCeiling }),
                         ...(input.initialMessage === undefined
                           ? {}
                           : {
@@ -4727,18 +4731,38 @@ const layerWsRpc = (
           [WS_METHODS.agentProfilesGet]: ({ profileId }) => agentProfiles.get(profileId),
           // Only a person's authenticated session creates profiles in A1; agents get tool-spawned
           // children, not profile authoring (A2).
-          [WS_METHODS.agentProfilesCreate]: (input) =>
-            agentProfiles.create({ ...input, createdBy: { kind: "owner" } }),
-          [WS_METHODS.agentProfilesMeet]: (input) =>
-            introduceBot(input, (bot) =>
-              agentProfiles.create({
-                ...bot,
-                modelPreference: input.modelPreference,
-                spawnPolicy: input.spawnPolicy ?? NEW_BOT_SPAWN_POLICY,
-                runtimeModeCeiling: input.runtimeModeCeiling,
-                projectIds: input.projectIds,
-                learnsFromChats: input.learnsFromChats,
+          [WS_METHODS.agentProfilesCreate]: Effect.fn("WsRpc.agentProfilesCreate")(
+            function* (input) {
+              const settings = yield* serverSettings.getSettings.pipe(
+                Effect.orElseSucceed(() => null),
+              );
+              const runtimeModeCeiling =
+                input.runtimeModeCeiling ?? newBotRuntimeModeCeiling(settings, input.projectIds);
+              return yield* agentProfiles.create({
+                ...input,
+                runtimeModeCeiling,
                 createdBy: { kind: "owner" },
+              });
+            },
+          ),
+          [WS_METHODS.agentProfilesMeet]: (input) =>
+            introduceBot(
+              input,
+              Effect.fn("WsRpc.agentProfilesMeet.create")(function* (bot) {
+                const settings = yield* serverSettings.getSettings.pipe(
+                  Effect.orElseSucceed(() => null),
+                );
+                const runtimeModeCeiling =
+                  input.runtimeModeCeiling ?? newBotRuntimeModeCeiling(settings, input.projectIds);
+                return yield* agentProfiles.create({
+                  ...bot,
+                  modelPreference: input.modelPreference,
+                  spawnPolicy: input.spawnPolicy ?? NEW_BOT_SPAWN_POLICY,
+                  runtimeModeCeiling,
+                  projectIds: input.projectIds,
+                  learnsFromChats: input.learnsFromChats,
+                  createdBy: { kind: "owner" },
+                });
               }),
             ),
           [WS_METHODS.agentProfilesUpdate]: (input) =>

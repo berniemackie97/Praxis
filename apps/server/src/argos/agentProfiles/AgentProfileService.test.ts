@@ -12,6 +12,7 @@ import {
   type BotGroup,
 } from "@t3tools/contracts/agentProfile";
 import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -30,7 +31,7 @@ import BotPartsMigration from "../../persistence/PraxisMigrations/012_BotParts.t
 import * as AgentProfileService from "./AgentProfileService.ts";
 import * as AgentProfileStore from "./AgentProfileStore.ts";
 import * as BotMeeting from "./BotMeeting.ts";
-import { botPlace } from "./botManagement.ts";
+import { botPlace, newBotRuntimeModeCeiling } from "./botManagement.ts";
 
 const database = NodeSqliteClient.layer({ filename: ":memory:" });
 const dependencies = Layer.mergeAll(database, NodeServices.layer, NodeCrypto.layer);
@@ -1252,4 +1253,20 @@ describe("AgentProfile bot spawning", () => {
       );
     }).pipe(Effect.provide(spawnLayer)),
   );
+
+  it("defaults unscoped bots to approval-required and project bots to the narrowest project default", () => {
+    const projectA = ProjectId.make("project:a");
+    const projectB = ProjectId.make("project:b");
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      defaultRuntimeMode: "full-access" as const,
+      projectSettingsOverrides: {
+        [projectB]: { defaultRuntimeMode: "auto-accept-edits" as const },
+      },
+    };
+    expect(newBotRuntimeModeCeiling(null, [projectA])).toBe("approval-required");
+    expect(newBotRuntimeModeCeiling(settings, [])).toBe("approval-required");
+    expect(newBotRuntimeModeCeiling(settings, [projectA])).toBe("full-access");
+    expect(newBotRuntimeModeCeiling(settings, [projectA, projectB])).toBe("auto-accept-edits");
+  });
 });

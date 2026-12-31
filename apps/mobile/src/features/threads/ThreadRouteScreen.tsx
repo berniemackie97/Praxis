@@ -1677,11 +1677,21 @@ function ThreadRouteContent(
     projectId: selectedThread.projectId,
     modelSelection: composer.modelSelection ?? selectedThread.modelSelection,
     runtimeMode: composer.runtimeMode ?? selectedThread.runtimeMode,
-    onUpdateRuntimeMode: (runtimeMode: RuntimeMode) =>
-      updateComposerDraftSettings(
-        scopedThreadKey(selectedThread.environmentId, selectedThread.id),
-        { runtimeMode },
-      ),
+    onUpdateRuntimeMode: (runtimeMode: RuntimeMode) => {
+      const key = scopedThreadKey(selectedThread.environmentId, selectedThread.id);
+      const previous = composer.runtimeMode;
+      updateComposerDraftSettings(key, { runtimeMode });
+      if (selectedThreadCreation === null) {
+        void setThreadRuntimeMode({
+          environmentId: selectedThread.environmentId,
+          input: { threadId: selectedThread.id, runtimeMode },
+        }).then((result) => {
+          updateComposerDraftSettings(key, {
+            runtimeMode: result._tag === "Success" ? undefined : (previous ?? undefined),
+          });
+        });
+      }
+    },
   };
   return (
     <>

@@ -49,6 +49,7 @@ interface ComposerSelectionInput {
   readonly multipleModelSelections: ReadonlyArray<ModelSelection> | null;
   readonly runtimeMode: RuntimeMode;
   readonly isLocalDraftThread: boolean;
+  readonly onSaveStartedBotRuntimeMode?: (mode: RuntimeMode) => Promise<boolean>;
   readonly canOverrideServerThreadEnvMode: boolean;
   readonly setPendingServerThreadEnvModeEntry: Dispatch<
     SetStateAction<{ readonly threadId: ThreadId; readonly mode: DraftThreadEnvMode } | null>
@@ -82,6 +83,7 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     multipleModelSelections,
     runtimeMode,
     isLocalDraftThread,
+    onSaveStartedBotRuntimeMode,
     canOverrideServerThreadEnvMode,
     setPendingServerThreadEnvModeEntry,
     setPendingServerThreadStartFromOriginByThreadId,
@@ -100,9 +102,16 @@ export function useComposerSelection(input: ComposerSelectionInput) {
   const handleRuntimeModeChange = (mode: RuntimeMode) => {
     if (mode === runtimeMode) return;
     cancelHeldComposerSend(composerTargetKey(composerDraftTarget));
+    const previous = useComposerDraftStore
+      .getState()
+      .getComposerDraft(composerDraftTarget)?.runtimeMode;
     setComposerDraftRuntimeMode(composerDraftTarget, mode);
     if (isLocalDraftThread) {
       setDraftThreadContext(composerDraftTarget, { runtimeMode: mode });
+    } else if (onSaveStartedBotRuntimeMode !== undefined) {
+      void onSaveStartedBotRuntimeMode(mode).then((saved) => {
+        setComposerDraftRuntimeMode(composerDraftTarget, saved ? undefined : previous);
+      });
     }
     scheduleComposerFocus();
   };

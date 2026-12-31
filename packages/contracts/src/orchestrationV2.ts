@@ -4797,6 +4797,8 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   group: Schema.optional(ThreadGroup),
   /** An Argos agent profile to launch as. The server resolves it; clients never send the binding. */
   agentProfileId: Schema.optional(AgentProfileId),
+  /** Owner explicitly picked a mode above the bot's ceiling in a draft; raises only this thread. */
+  raisesBotCeiling: Schema.optional(Schema.Boolean),
   initialMessage: Schema.optional(
     Schema.Struct({
       messageId: Schema.optional(MessageId),

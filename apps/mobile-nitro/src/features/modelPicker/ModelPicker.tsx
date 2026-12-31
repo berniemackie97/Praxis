@@ -72,12 +72,13 @@ import {
   selectComposerModel,
   useQueuedRunEdit,
 } from "../../state/threadRun.ts";
+import { botDraftRuntimeMode } from "@t3tools/client-runtime/state/bot-conversations";
 import {
   type ComposerSettings,
   composerSettingsAtom,
   environmentProjects,
   environmentThreadShells,
-  setComposerRuntimeMode,
+  saveThreadRuntimeMode,
 } from "../../state/threads.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { MenuChevron, MenuOverlay } from "../../ui/MenuButton.tsx";
@@ -211,7 +212,12 @@ export function useThreadPicks(ref: ThreadRef | null) {
     runtimeMode:
       settings.runtimeMode ??
       shell?.runtimeMode ??
-      (draftProjectId ? defaultNewThreadRuntimeMode(config, project) : "full-access"),
+      (draftProjectId
+        ? botDraftRuntimeMode(
+            defaultNewThreadRuntimeMode(config, project),
+            draftBot?.runtimeModeCeiling,
+          )
+        : "full-access"),
   };
 }
 const lastModelSelectionOf = (preferences: Preferences) => preferences.lastModelSelection;
@@ -992,7 +998,7 @@ function ModelPickerContent() {
           target.onUpdateRuntimeMode?.(mode);
           return;
         }
-        setComposerRuntimeMode(target, mode);
+        saveThreadRuntimeMode(target, mode);
       },
     };
   });

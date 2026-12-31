@@ -2060,6 +2060,7 @@ const make = Effect.gen(function* () {
 
   const botTools = yield* BotTools.make({
     agentProfiles,
+    getSettings: serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null)),
     maxRuntimeMode: serverSettings.managedPolicy?.limits?.maxRuntimeMode,
     loadThread: (callerScope, operation) =>
       Effect.map(loadThreadCaller(callerScope, operation), ({ scope, parent }) => ({

@@ -11,7 +11,7 @@ import { useState } from "react";
 import { useMessages } from "../../i18n/messages.ts";
 import { agentProfileAtoms, agentProfilesUpdateCommand } from "../../state/agentProfiles.ts";
 import { useEnvironmentScope } from "../../state/server.ts";
-import { setComposerRuntimeMode } from "../../state/threads.ts";
+import { saveThreadRuntimeMode } from "../../state/threads.ts";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -100,7 +100,7 @@ function Permissions({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
           }))}
           onSelect={(id) => {
             const picked = modes.find((choice) => choice.mode === id);
-            if (picked !== undefined) setComposerRuntimeMode(threadRef, picked.mode);
+            if (picked !== undefined) saveThreadRuntimeMode(threadRef, picked.mode);
           }}
         />
       </View>

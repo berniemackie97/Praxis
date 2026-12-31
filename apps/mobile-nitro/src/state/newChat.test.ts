@@ -9,6 +9,7 @@ const { enqueueNewChat, moveDraftAttachments, restoreDraftAttachments, saved } =
   saved: {
     config: null as object | null,
     preferences: { useLastProjectForNewThreads: false, lastThreadProject: null } as object,
+    profiles: [] as ReadonlyArray<object>,
   },
   enqueueNewChat: vi.fn<typeof import("./threadOutbox.ts").enqueueNewChat>(async () => ({
     queued: true,
@@ -70,7 +71,7 @@ vi.mock("../features/notifications/pushRegistration.ts", () => ({
   armLiveActivityForLocalWork: () => {},
 }));
 vi.mock("../i18n/messages.ts", () => ({ m: String }));
-vi.mock("./agentProfiles.ts", () => ({ readAgentProfiles: () => [] }));
+vi.mock("./agentProfiles.ts", () => ({ readAgentProfiles: () => saved.profiles }));
 vi.mock("./newThreadProject.ts", () => ({ readNewChatSeed: (seed: object) => seed }));
 vi.mock("./preferences.ts", () => ({
   readPreferences: () => saved.preferences,
@@ -98,9 +99,14 @@ vi.mock("./threads.ts", () => ({
       ? unsentSettings
       : threadId === "unpicked"
         ? Atom.make({})
-        : threadId === "picked"
-          ? Atom.make({ modelSelection: lastUsed })
-          : Atom.make({ modelSelection: { instanceId: "codex", model: "gpt-5" } }),
+        : threadId === "bot-picked"
+          ? Atom.make({
+              modelSelection: { instanceId: "codex", model: "gpt-5" },
+              runtimeMode: "full-access",
+            })
+          : threadId === "picked"
+            ? Atom.make({ modelSelection: lastUsed })
+            : Atom.make({ modelSelection: { instanceId: "codex", model: "gpt-5" } }),
   environmentProjects: {
     projectAtom: () =>
       Atom.make({ id: "project", title: "Project", workspaceRoot: "/projects/repo", scripts: [] }),
@@ -139,6 +145,7 @@ const outboxReady = Promise.withResolvers<boolean>();
 const pullRequestReference = "https://github.com/acme/repo/pull/123";
 
 beforeEach(() => {
+  saved.profiles = [];
   enqueueNewChat.mockClear();
   beginNewChatFromPullRequest({
     environmentId: EnvironmentId.make("env"),
@@ -356,4 +363,44 @@ it("starts a new chat on the model and options the last one was sent with", asyn
   await send({ threadId: "unpicked" });
   expect(enqueueNewChat.mock.calls[0]?.[0].modelSelection).toEqual(lastUsed);
   expect(enqueueNewChat.mock.calls[1]?.[0].modelSelection).toEqual(lastUsed);
+});
+
+it("narrows a bot draft's default mode to its ceiling and sets raisesBotCeiling only on an explicit pick", async () => {
+  const iris = AgentProfileId.make("profile:iris");
+  saved.config = {
+    settings: { ...DEFAULT_SERVER_SETTINGS, defaultRuntimeMode: "full-access" },
+    providers: [
+      {
+        instanceId: "codex",
+        driver: "codex",
+        enabled: true,
+        installed: true,
+        auth: { status: "authenticated" },
+        models: [
+          { slug: "gpt-5", name: "gpt-5", isCustom: false, isDefault: true, capabilities: null },
+        ],
+      },
+    ],
+  };
+  saved.profiles = [{ id: iris, runtimeModeCeiling: "approval-required" }];
+  beginNewChatWithBot({
+    environmentId: EnvironmentId.make("env"),
+    projectId: ProjectId.make("project"),
+    agentProfileId: iris,
+  });
+
+  await send({ threadId: "unpicked" });
+  expect(enqueueNewChat.mock.calls[0]?.[0]).toMatchObject({
+    agentProfileId: iris,
+    runtimeMode: "approval-required",
+  });
+  expect(enqueueNewChat.mock.calls[0]?.[0].raisesBotCeiling).toBeUndefined();
+
+  await send({ threadId: "bot-picked" });
+  expect(enqueueNewChat.mock.calls[1]?.[0]).toMatchObject({
+    agentProfileId: iris,
+    runtimeMode: "full-access",
+    raisesBotCeiling: true,
+  });
+  saved.config = null;
 });
