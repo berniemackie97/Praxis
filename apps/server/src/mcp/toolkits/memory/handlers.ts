@@ -5,6 +5,7 @@ import type { MemoryCaller } from "@t3tools/contracts/logosMemory";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 
 import * as BotMind from "../../../logos/BotMind.ts";
+import { isPermissionGrantRule } from "../../../logos/learningPass.ts";
 import { readSkill } from "../../../logos/botSkills.ts";
 import type { MemoryWriteContext } from "../../../logos/LogosMemoryService.ts";
 import * as LogosMemoryService from "../../../logos/LogosMemoryService.ts";
@@ -151,6 +152,13 @@ export const layer = McpToolAccess.toLayer(MemoryToolkit, {
         const mind = yield* BotMind.BotMind;
         const { caller } = yield* loadCaller();
         if (caller === undefined) return yield* new BotMindError({ reason: "not-a-bot" });
+        if (isPermissionGrantRule(input.rule)) {
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message:
+              "That is a setting for what you may do without asking. Call ask_setting instead.",
+          });
+        }
         const saved = yield* mind.rememberFromTurn({ threadId: caller.id, runId, ...input });
         return {
           saved: true as const,

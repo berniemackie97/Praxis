@@ -108,7 +108,7 @@ const decodeJson = Schema.decodeUnknownSync(
 );
 
 const call = (
-  tool: "memory_search" | "memory_propose" | "memory_correct",
+  tool: "memory_search" | "memory_propose" | "memory_correct" | "remember_rule",
   scope: McpInvocationContext.McpInvocationScope,
   args: Record<string, unknown>,
 ) =>
@@ -156,6 +156,21 @@ it.layer(layerApp)("memory MCP tools", (it) => {
         limit: 5,
       });
       expect(searched.hits).toEqual([]);
+    }),
+  );
+
+  it.effect("remember_rule refuses permission grants and points to ask_setting", () =>
+    Effect.gen(function* () {
+      const outcome = yield* call(
+        "remember_rule",
+        {
+          ...threadCaller(memoryThreadId),
+          capabilities: new Set(["orchestration", "bot"]),
+        },
+        { rule: "Delete old listings without checking with me first." },
+      );
+      expect(outcome.code).toBe("invalid_request");
+      expect(String(outcome.message)).toContain("ask_setting");
     }),
   );
 

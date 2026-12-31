@@ -2058,6 +2058,11 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const isBotCheckInPrompt = (prompt: string): boolean =>
+    /\b(?:write\s+to\s+(?:the\s+user|them|me)|check\s+in\s+(?:with|on)\s+(?:the\s+user|them|me)|ask\s+(?:the\s+user|them|me)\s+(?:how|what|about))\b/iu.test(
+      prompt,
+    );
+
   const botTools = yield* BotTools.make({
     agentProfiles,
     maxRuntimeMode: serverSettings.managedPolicy?.limits?.maxRuntimeMode,
@@ -3329,6 +3334,17 @@ const make = Effect.gen(function* () {
         yield* assertNotBot(parent.thread, "schedule a new thread; use bindToCurrentThread: true");
       }
       yield* assertAskedByPerson(parent);
+      if (
+        parent?.thread.agentProfile !== undefined &&
+        parent.thread.createdBy === "user" &&
+        bindToCurrentThread &&
+        isBotCheckInPrompt(input.prompt)
+      ) {
+        return yield* failure(
+          "invalid_request",
+          "To write to the person first or set up a check-in routine, use offer_check_in so they can confirm.",
+        );
+      }
       let modelSelection = parent?.thread.modelSelection;
       if (modelSelection === undefined) {
         modelSelection = yield* projectDefaultModelSelection(project);

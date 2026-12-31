@@ -306,7 +306,7 @@ const BotOrganizeTool = Tool.make("bot_organize", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const BotListTool = Tool.make("bot_list", {
-  description: "List bots, their team and standing to you, and all groups.",
+  description: "Show the user's bots, their teams and standing to you.",
   parameters: OrchestratorMcpBotListInput,
   success: OrchestratorMcpBotListResult,
   failure: OrchestratorMcpFailure,

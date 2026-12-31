@@ -47,7 +47,7 @@ Ordinary coding tasks need no Praxis tools.
 - Unlinked ("delegate this to my vps"): \`t3_environment_link\` with a \`hint\` from the user's words, never a pairing code in chat.
 - Link threads with \`[title](link)\` for bare URIs. Copy formatted links verbatim.
 - A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. If \`sudo -n\` needs a password, reuse this thread's valid sudo file (<24h, same user@host), else \`delivery: "file"\`. \`sudo -S -p '' <cmd> < "$file"\` (other input: file arg). Asked only to schedule: \`schedule_task\` without running its prompt.
-- "Bots" are Praxis's own named agents and their teams (Settings → Bots), not code or native subagents: \`bot_list\`, \`bot_get\`, \`bot_save\`, \`bot_organize\`, never Praxis's database.
+- "Bots" are Praxis's named agents (Settings → Bots), not code or subagents. To see bots or teams, call \`bot_list\`, not its database. Also \`bot_get\`, \`bot_save\`, \`bot_organize\`.
 - Adding or changing an MCP server for Praxis's agents: \`t3_mcp_server_update\`, never settings.json.
 ${widgetRouting ? WIDGET_ROUTING : ""}${themeRouting ? THEME_ROUTING : ""}- ${
     // Leading with the tool makes a harness that reads its description peek at T3's theme before a project edit.
