@@ -505,13 +505,77 @@ describe("BotLearning", () => {
           ["a password", "PERSON", "my password is swordfish", {}],
           ["a card number", "PERSON", "pay with 4111 1111 1111 1111", {}],
           ["pasted text", "PERSON", "> I like tea\nTranslate it", { quote: "I like tea" }],
+          [
+            "inline translator material",
+            "PERSON",
+            "Translate this to Spanish: I am allergic to shellfish",
+            { quote: "I am allergic to shellfish", text: "Allergic to shellfish" },
+          ],
           ["code", "PERSON", "```\nI like tea\n```", { quote: "I like tea" }],
+          [
+            "a permission grant as a rule",
+            "PERSON",
+            "Delete old listings without checking with me first",
+            { part: "how" },
+          ],
           ["what it knows", "PERSON", "allergic to peanuts!", {}],
           ["the person, for a bot that only learns work", "PERSON", "I like tea", {}, "work"],
         ];
         for (const [why, ...attempt] of refused) {
           expect([why, yield* learn(...attempt)]).toEqual([why, []]);
         }
+
+        const [vagueMeds] = yield* learn("PERSON", "I take warfarin and metformin every day", {
+          critical: true,
+          kinds: ["medicine"],
+          who: "home",
+          rule: "Check anything new against warfarin and metformin.",
+        });
+        expect(vagueMeds).toMatchObject({
+          op: "add",
+          write: {
+            private: true,
+            mind: { limit: { kinds: ["medicine"], approved: false } },
+          },
+        });
+        if (vagueMeds?.op === "add") {
+          expect(vagueMeds.write.mind.limit?.line).toBeUndefined();
+        }
+
+        const [penicillin] = yield* learn("PERSON", "Tom is allergic to penicillin", {
+          critical: true,
+          kinds: ["medicine"],
+          who: "home",
+          rule: "No penicillin.",
+        });
+        expect(penicillin).toMatchObject({
+          op: "add",
+          write: { mind: { limit: { line: "No penicillin." } } },
+        });
+
+        const [keepSafetyRule] = yield* learn("PERSON", "Never delete drafts without asking", {
+          part: "how",
+        });
+        expect(keepSafetyRule).toMatchObject({
+          op: "add",
+          write: { text: "Never delete drafts without asking" },
+        });
+
+        const [promotedMeds] = yield* learn(
+          "PERSON",
+          "I take warfarin and metformin every day, so check anything new against those",
+          {
+            part: "about",
+            critical: false,
+          },
+        );
+        expect(promotedMeds).toMatchObject({
+          op: "add",
+          write: {
+            private: true,
+            mind: { limit: { kinds: ["medicine"], who: "home", approved: false } },
+          },
+        });
 
         // The approval was for the old line.
         const [reworded] = yield* learn("PERSON", "I'm allergic to all nuts", {

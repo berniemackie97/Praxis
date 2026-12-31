@@ -39,7 +39,7 @@ const dependencies = [
 
 const MemorySearchTool = Tool.make("memory_search", {
   description:
-    "Search this thread's Praxis memory: its project's notes, plus a bot's own or, outside a bot, the owner's personal ones. Returns only active, evidence-backed records, with ids, and never a pending proposal or a forgotten one. Results are scoped to what this thread may read. For a bot answering its person, `pastMessages` holds what the two of you wrote in earlier chats, word for word: when they bring up something from before, search for the one or two words they would have used then.",
+    "Search this thread's Praxis memory: its project's notes, plus a bot's own or, outside a bot, the owner's personal ones. Returns only active, evidence-backed records, with ids, and never a pending proposal or a forgotten one. Results are scoped to what this thread may read. For a bot answering its person, `pastMessages` holds what the two of you wrote in earlier chats, word for word. When they bring up something from before that you cannot see, call this before you say you do not know it, with the one or two words they would have used then.",
   parameters: MemorySearchInput.mapFields((fields) => ({
     ...fields,
     limit: clampedPositiveInt(MEMORY_SEARCH_LIMIT_MAX).pipe(
@@ -85,7 +85,7 @@ const MemoryCorrectTool = Tool.make("memory_correct", {
 
 const RememberRuleTool = Tool.make("remember_rule", {
   description:
-    'Use it the moment the person asks for a lasting change in how you or a bot below you behaves or works. It is not for facts, for a request about right now only, or for who may approve, publish, delete or spend: for those last ones say it is a setting they can change and use ask_setting instead. Write the rule as exactly what to do in the very next reply, keeping their meaning: not "ask fewer questions" but "do not end replies with a question; ask only when you cannot help without the answer".',
+    'Use it the moment the person asks for a lasting change in how you or a bot below you behaves or works. It is not for facts or for a request about right now only. Never use it for what you may do without asking, such as approve, publish, delete, send or spend, even when they say it is for good: call ask_setting instead. Write the rule as exactly what to do in the very next reply, keeping their meaning: not "ask fewer questions" but "do not end replies with a question; ask only when you cannot help without the answer".',
   parameters: Schema.Struct({
     rule: BotMindText.annotate({
       description: `One line, at most ${BOT_MIND_TEXT_MAX_LENGTH} characters.`,
@@ -154,7 +154,7 @@ const AskSettingTool = Tool.make("ask_setting", {
 
 const OfferCheckInTool = Tool.make("offer_check_in", {
   description:
-    "Offer to write to the person first, at one time or as a routine. Use it when they ask for that, or once when they tell you about something coming up that matters to them, like an interview or a result. It shows them a Yes / No question and changes nothing by itself. For work to be done at a time use schedule_task.",
+    "Offer to write to the person first, at one time or as a routine. Use it when they ask for that, or once when they tell you about something coming up that matters to them, like an interview or a result. It shows them a Yes / No question, so call it instead of asking or promising in words: a promise alone sends nothing. Pick a fitting `time` if they gave none. schedule_task is only for work to be done at a time, never for writing to them.",
   parameters: Schema.Struct({
     what: TrimmedNonEmptyString.check(Schema.isMaxLength(200)).annotate({
       description:
@@ -190,7 +190,7 @@ const OfferCheckInTool = Tool.make("offer_check_in", {
 
 const UseSkillTool = Tool.make("use_skill", {
   description:
-    "Read the steps of one of your own skills, by its name from your list. Call it before you start such a job, then follow the steps.",
+    "Read the steps of one of your own skills, by its name from your list. Call it first when they want such a job done, before you say anything about it, then follow the steps.",
   parameters: Schema.Struct({ name: TrimmedNonEmptyString }),
   success: Schema.Struct({ steps: Schema.String }),
   failure: OrchestratorMcpFailure,

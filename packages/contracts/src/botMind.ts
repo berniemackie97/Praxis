@@ -271,7 +271,7 @@ export function botSkillsPromptBlock(
   if (skills.length === 0) return "";
   return [
     "<agent_profile_skills>",
-    "Jobs you have written down how to do. When the work is one of these, call use_skill with its name before you start and follow the steps. What the person says now comes before the steps.",
+    "Jobs you have written down how to do. When the person wants one of these done, however casually they say it, your first step is to call the use_skill tool with its name, even if the message already holds all you need. You do not know the steps until the tool returns them; never guess or answer before calling use_skill. News or a remark about the subject is not a job.",
     ...skills.map(({ name, description }) => `- ${inline(name)}: ${inline(description)}`),
     "</agent_profile_skills>",
   ].join("\n");
