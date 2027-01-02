@@ -3,6 +3,8 @@
 // t3-apple-speech transcribe <locale> <wav-path> -> {"value":"..."}    (transcript)
 // t3-apple-speech listen <locale>                -> one {"value":"..."} or {"error":"..."} line per line of input
 // t3-apple-speech ears <app-pid>                 -> sound, see VoiceEars.swift
+// t3-apple-speech access                         -> {"value":"<microphone>,<mac-sound>"}, without asking
+// t3-apple-speech allow microphone|mac-sound     -> the same, once macOS has asked the person
 // Exit codes are consumed by AppleSpeech.ts; failures print one message line to stderr.
 
 import AVFoundation
@@ -36,9 +38,22 @@ struct AppleSpeech {
         guard await AVCaptureDevice.requestAccess(for: .audio) else {
           fail(.microphoneDenied, "The microphone is not allowed.")
         }
-        do { try VoiceEars(app: app).run() } catch let failure as VoiceEars.Failure where failure.isMacSound {
+        // Without it macOS plays along and delivers silence.
+        guard await MacSoundAccess.request() else {
+          fail(.macSoundDenied, "The sound of other apps is not allowed.")
+        }
+        do { try await VoiceEars(app: app).run() } catch let failure as VoiceEars.Failure where failure.isMacSound {
           fail(.macSoundDenied, failure.localizedDescription)
         }
+      case ("access", 1):
+        try writeAccess()
+      case ("allow", 2):
+        if arguments[1] == "microphone" {
+          _ = await AVCaptureDevice.requestAccess(for: .audio)
+        } else {
+          _ = await MacSoundAccess.request()
+        }
+        try writeAccess()
       default:
         fail(.usage, "Unknown command.")
       }
@@ -75,6 +90,16 @@ struct AppleSpeech {
 
   private static func write(_ value: String) throws {
     FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: ["value": value]))
+  }
+
+  private static func writeAccess() throws {
+    let microphone: Access =
+      switch AVCaptureDevice.authorizationStatus(for: .audio) {
+      case .authorized: .granted
+      case .notDetermined: .undecided
+      default: .denied
+      }
+    try write("\(microphone.rawValue),\(MacSoundAccess.status.rawValue)")
   }
 
   private static func fail(_ code: ExitCode, _ message: String) -> Never {

@@ -1,6 +1,7 @@
 // The light half of voice mode, for what every page shows; the rest loads when it is turned on.
 import type { Marked } from "@t3tools/client-runtime/errors";
 import type { VoiceConversation, VoiceConversationState } from "@t3tools/client-runtime/voice-chat";
+import type { VoiceSetupStep } from "@t3tools/client-runtime/voice-chat/setup";
 import { voiceBotAmong } from "@t3tools/client-runtime/state/voice-chat";
 import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
@@ -23,6 +24,13 @@ export interface VoiceChatTarget extends VoiceChatBotRef {
   readonly threadId: ThreadId;
 }
 
+export interface VoiceChatEnded {
+  readonly text: Marked;
+  readonly isError: boolean;
+  /** For a bug report. */
+  readonly detail?: string | undefined;
+}
+
 interface VoiceChatState {
   readonly status: "off" | "opening" | "on";
   readonly target: VoiceChatTarget | null;
@@ -30,8 +38,10 @@ interface VoiceChatState {
   readonly conversation: VoiceConversationState | null;
   /** The voice used now; null speaks in text only. */
   readonly voice: VoiceChatSpeech | null;
+  /** What is still to be set up, in a window that takes the place of the card. */
+  readonly setup: VoiceSetupStep | null;
   /** Why voice mode went off by itself. */
-  readonly ended: { readonly text: Marked; readonly isError: boolean } | null;
+  readonly ended: VoiceChatEnded | null;
 }
 
 export const VOICE_CHAT_OFF: VoiceChatState = {
@@ -40,6 +50,7 @@ export const VOICE_CHAT_OFF: VoiceChatState = {
   listening: "always",
   conversation: null,
   voice: null,
+  setup: null,
   ended: null,
 };
 

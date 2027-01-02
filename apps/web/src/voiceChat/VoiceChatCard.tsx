@@ -1,6 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { agentProfileSummariesOf } from "@t3tools/client-runtime/state/agent-profiles";
 import { botAppearance } from "@t3tools/client-runtime/state/bot-appearance";
 import type { VoiceConversationState } from "@t3tools/client-runtime/voice-chat";
 import { PRAXIS_BOT } from "@t3tools/contracts/praxisBot";
@@ -26,9 +24,10 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../components/ui/popover"
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
 import { useClientSettings } from "../hooks/useSettings";
 import { cn } from "../lib/utils";
-import { agentProfileAtoms } from "../state/agentProfiles";
 import { buildThreadRouteParams, resolveThreadRouteRef } from "../threadRoutes";
+import { CopyDetailsButton } from "./CopyDetailsButton";
 import { useCardDrag } from "./useCardDrag";
+import { useVoiceChatProfile } from "./useVoiceChatProfile";
 import { VoiceChatNotices } from "./VoiceChatNotices";
 import {
   HostedVoiceKeyDialog,
@@ -58,11 +57,9 @@ function useStatus(
     case "starting":
       return gt`Getting ready…`;
     case "fetching":
-      return gt`Getting ready for the first time… ${{ percent }}%`;
+      return gt`Downloading what listening needs… ${{ percent }}%`;
     case "learning":
-      return conversation.learningAgain
-        ? gt`I heard more than one voice. Keep talking, just you… ${{ percent }}%`
-        : gt`Learning your voice… ${{ percent }}%`;
+      return gt`Learning your voice… ${{ percent }}%`;
     case "waiting":
       return listening !== "always"
         ? gt`Waiting`
@@ -322,10 +319,7 @@ export function VoiceChatCard({ compact }: { readonly compact: boolean }) {
     select: (params) => resolveThreadRouteRef(params)?.threadId,
   });
   const inItsChat = target !== null && openThread === target.threadId;
-  const profile = agentProfileSummariesOf(
-    useAtomValue(agentProfileAtoms.profiles(target?.environmentId ?? null)),
-  ).find(({ id }) => id === target?.profileId);
-  const name = profile?.name ?? PRAXIS_BOT.name;
+  const { profile, name } = useVoiceChatProfile(target);
   const status = useStatus(name, listening, conversation);
   const drag = useCardDrag();
   // Over a page that covers the window it stays in the strip below.
@@ -355,21 +349,23 @@ export function VoiceChatCard({ compact }: { readonly compact: boolean }) {
 
   if (ended !== null)
     return floating(
-      <div
-        className="flex max-w-sm items-center gap-2 p-1 ps-3 text-sm"
-        role={ended.isError ? "alert" : "status"}
-      >
-        <span
-          className={cn("min-w-0 flex-1 py-1 wrap-anywhere", ended.isError && "text-destructive")}
-        >
-          {m(ended.text)}
-        </span>
-        <Button size="sm-pill" variant="ghost" onClick={() => void retryVoiceChat()}>
-          {ended.isError ? <T>Try again</T> : <T>Turn on</T>}
-        </Button>
-        <IconButton label={gt`Dismiss`} onClick={() => stopVoiceChat()}>
-          <XIcon />
-        </IconButton>
+      <div className="w-80 max-w-full p-1 text-sm" role={ended.isError ? "alert" : "status"}>
+        <div className="flex items-start gap-2 ps-2">
+          <span
+            className={cn("min-w-0 flex-1 py-1 wrap-anywhere", ended.isError && "text-destructive")}
+          >
+            {m(ended.text)}
+          </span>
+          <IconButton label={gt`Dismiss`} onClick={() => stopVoiceChat()}>
+            <XIcon />
+          </IconButton>
+        </div>
+        <div className="flex justify-end gap-1">
+          {ended.detail === undefined ? null : <CopyDetailsButton detail={ended.detail} />}
+          <Button size="sm" variant="ghost" onClick={() => void retryVoiceChat()}>
+            {ended.isError ? <T>Try again</T> : <T>Turn on</T>}
+          </Button>
+        </div>
       </div>,
     );
 

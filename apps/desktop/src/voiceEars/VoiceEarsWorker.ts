@@ -151,7 +151,7 @@ function makeEars(
       }
     });
     own.on("error", fail);
-    own.on("exit", (code) => {
+    own.on("exit", (code, signal) => {
       const denied =
         code === MICROPHONE_DENIED
           ? "microphone-denied"
@@ -167,7 +167,11 @@ function makeEars(
         on.devicesChanged();
         return open();
       }
-      void stop({ type: "stopped", reason: denied ?? "failed", detail: trouble.trim() });
+      void stop({
+        type: "stopped",
+        reason: denied ?? "failed",
+        detail: `The microphone helper ended (${signal ?? code}). ${trouble.trim()}`.trim(),
+      });
     });
     if (ducked) tellDuck();
   };

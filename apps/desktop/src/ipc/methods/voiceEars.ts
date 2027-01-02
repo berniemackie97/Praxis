@@ -1,5 +1,7 @@
 import {
+  DesktopVoiceEarsAccessSchema,
   DesktopVoiceEarsCommandSchema,
+  DesktopVoiceEarsSetupSchema,
   DesktopVoiceEarsStartInputSchema,
 } from "@t3tools/contracts/ipc";
 import * as Effect from "effect/Effect";
@@ -15,6 +17,24 @@ export const voiceEarsSupported = DesktopIpc.makeIpcMethod({
   result: Schema.Boolean,
   handler: Effect.fn("desktop.ipc.voiceEars.supported")(function* () {
     return yield* (yield* VoiceEars.VoiceEars).supported;
+  }),
+});
+
+export const voiceEarsSetup = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.VOICE_EARS_SETUP_CHANNEL,
+  payload: Schema.Void,
+  result: DesktopVoiceEarsSetupSchema,
+  handler: Effect.fn("desktop.ipc.voiceEars.setup")(function* () {
+    return yield* (yield* VoiceEars.VoiceEars).setup;
+  }),
+});
+
+export const voiceEarsAllow = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.VOICE_EARS_ALLOW_CHANNEL,
+  payload: DesktopVoiceEarsAccessSchema,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.voiceEars.allow")(function* (access) {
+    yield* (yield* VoiceEars.VoiceEars).allow(access);
   }),
 });
 

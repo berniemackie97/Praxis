@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import {
+  SETTINGS_PICKER_TRIGGER_CLASSNAME,
   SettingsRow,
   SettingsSearchTarget,
   SettingsSection,
@@ -45,7 +46,7 @@ export function VoiceModeSettingsSection() {
         <SettingsRow
           title={gt`Talk out loud`}
           devicePreference
-          description={gt`Talk with Praxis or a bot. He answers at once and sends real work to his chat. Nothing listens while voice mode is off, and your voice stays on this computer.`}
+          description={gt`Talk with Praxis or a bot. You get an answer at once, and real work goes to the chat. Nothing listens while voice mode is off, and your voice stays on this computer.`}
           control={
             <Button size="sm" variant="outline" onClick={toggleVoiceChat}>
               {on ? <T>Turn off voice mode</T> : <T>Turn on voice mode</T>}
@@ -90,7 +91,12 @@ export function VoiceModeSettingsSection() {
             title={gt`Model for talking`}
             devicePreference
             description={gt`Answers while you talk, on the same subscription as typing. A small, fast one feels best. Work is done by the model picked in the chat.`}
-            control={<VoiceChatModelPicker bot={ref} />}
+            control={
+              <VoiceChatModelPicker
+                bot={ref}
+                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+              />
+            }
           />
           <SettingsRow
             title={gt`Voice`}

@@ -110,6 +110,8 @@ let cachedLocalEnvironmentEnabled: boolean | undefined;
 
 const voiceEars: NonNullable<DesktopBridge["voiceEars"]> = {
   supported: () => ipcRenderer.invoke(IpcChannels.VOICE_EARS_SUPPORTED_CHANNEL, undefined),
+  setup: () => ipcRenderer.invoke(IpcChannels.VOICE_EARS_SETUP_CHANNEL, undefined),
+  allow: (access) => ipcRenderer.invoke(IpcChannels.VOICE_EARS_ALLOW_CHANNEL, access),
   start: (input) => ipcRenderer.invoke(IpcChannels.VOICE_EARS_START_CHANNEL, input),
   command: (command) => ipcRenderer.invoke(IpcChannels.VOICE_EARS_COMMAND_CHANNEL, command),
   stop: () => ipcRenderer.invoke(IpcChannels.VOICE_EARS_STOP_CHANNEL, undefined),

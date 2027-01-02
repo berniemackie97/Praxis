@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { type Marked, thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -14,9 +14,10 @@ import {
 } from "@t3tools/client-runtime/voice-chat";
 import { followVoiceWork } from "@t3tools/client-runtime/voice-chat/news";
 import { voiceChatProblem, VoiceChatStartError } from "@t3tools/client-runtime/voice-chat/problems";
+import { nextVoiceSetupStep, type VoiceSetupStep } from "@t3tools/client-runtime/voice-chat/setup";
 import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { DesktopVoiceEarsEvent } from "@t3tools/contracts/ipc";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
@@ -48,6 +49,7 @@ import {
   useVoiceChat,
   VOICE_CHAT_OFF,
   type VoiceChatBotRef,
+  type VoiceChatEnded,
   type VoiceChatTarget,
   voiceLevels,
 } from "./voiceChatStore";
@@ -62,7 +64,9 @@ let session: Session | undefined;
 /** Names the latest start, so one that was overtaken gives up. */
 let attempt: symbol | undefined;
 /** What the latest start was asked for, to go on with after it ended by itself. */
-let latest: { readonly bot: VoiceChatBotRef | null; readonly chat: ChatToOpen } | undefined;
+let latest: { readonly bot: VoiceChatBotRef | null; readonly options: StartOptions } | undefined;
+/** Ends the sample of a voice being played. */
+let endSample: (() => void) | undefined;
 /** One time voice mode is on in a chat, which a change of how it listens does not end. */
 interface Talk {
   readonly target: VoiceChatTarget;
@@ -78,34 +82,29 @@ const ears = () => window.desktopBridge?.voiceEars;
 
 const PAUSED = msg("Voice mode is paused while the Mac is locked or asleep.");
 const STOPPED: Record<
-  Extract<DesktopVoiceEarsEvent, { type: "stopped" }>["reason"],
-  { readonly text: Marked; readonly isError: boolean }
+  Exclude<
+    Extract<DesktopVoiceEarsEvent, { type: "stopped" }>["reason"],
+    "microphone-denied" | "mac-sound-denied"
+  >,
+  VoiceChatEnded
 > = {
-  "microphone-denied": {
-    text: msg(
-      "Praxis cannot use the microphone. Allow it in System Settings, under Privacy & Security, then try again.",
-    ),
-    isError: true,
-  },
-  "mac-sound-denied": {
-    text: msg(
-      "Praxis cannot tell your voice from what the Mac plays. Allow it in System Settings, under Privacy & Security and then Screen & System Audio Recording, and try again.",
-    ),
-    isError: true,
-  },
   unsupported: { text: msg("Voice mode needs a newer version of macOS."), isError: true },
   "fetch-failed": {
     text: msg("What voice mode needs to listen could not be downloaded. Try again."),
     isError: true,
   },
   paused: { text: PAUSED, isError: false },
-  failed: { text: msg("Listening stopped. Try again."), isError: true },
+  failed: {
+    text: msg("Listening stopped. If trying again doesn’t help, copy the error for a bug report."),
+    isError: true,
+  },
 };
 
 function endSession() {
   attempt = undefined;
   unpaused?.();
   unpaused = undefined;
+  endSample?.();
   const ending = session;
   session = undefined;
   setVoiceConversation(undefined);
@@ -132,10 +131,19 @@ function closeTalk() {
   );
 }
 
-export function stopVoiceChat(ended: (typeof STOPPED)[keyof typeof STOPPED] | null = null) {
+export function stopVoiceChat(ended: VoiceChatEnded | null = null) {
   endSession();
   closeTalk();
   useVoiceChat.setState({ ...VOICE_CHAT_OFF, ended }, true);
+}
+
+/** Ends because of a fault. The setup, when that was open, is where it can be put right. */
+function breakOff(ended: VoiceChatEnded | null, step = useVoiceChat.getState().setup) {
+  const { target, listening, voice } = useVoiceChat.getState();
+  if (step === null) return stopVoiceChat(ended);
+  endSession();
+  closeTalk();
+  useVoiceChat.setState({ ...VOICE_CHAT_OFF, ended, setup: step, target, listening, voice }, true);
 }
 
 /** Goes on by itself once the Mac is unlocked, since only the person ends voice mode. */
@@ -210,39 +218,51 @@ function streamed(
   return () => abort.abort();
 }
 
+/** Says a fixed line, in the voice used now. */
+const sayAloud = (environmentId: EnvironmentId, text: string, listener: ReplyListener) =>
+  streamed(async (onEvent, signal) => {
+    const speech = useVoiceChat.getState().voice;
+    if (speech === null) return onEvent({ type: "sentence", index: 0, text });
+    await command(
+      runAtomCommand(
+        appAtomRegistry,
+        voiceChatCommands.say,
+        { environmentId, input: { text, speech }, onEvent },
+        { ...quiet, signal },
+      ),
+      "model-failed",
+    );
+  }, listener);
+
 function listen(talk: Talk, listening: VoiceChatListening): Session {
   const { target } = talk;
   const { environmentId, profileId, threadId } = target;
   const speaker = makeVoiceSpeaker(showVoiceLevel);
-  const readSpeech = () => useVoiceChat.getState().voice;
   const onState = (conversation: VoiceConversationState) => {
-    const before = useVoiceChat.getState().conversation?.phase;
+    const { conversation: previous, setup } = useVoiceChat.getState();
+    const before = previous?.phase;
     // One voice at a time.
     if (
       conversation.phase !== before &&
       (conversation.phase === "hearing" || conversation.phase === "speaking")
     )
       readAloudController.stop();
-    useVoiceChat.setState({ conversation });
+    useVoiceChat.setState({
+      conversation,
+      setup:
+        conversation.phase === "learning"
+          ? "voice"
+          : // They called him, so they know how it works.
+            listening === "always" && conversation.phase === "listening"
+            ? null
+            : setup,
+    });
   };
   const conversation = makeVoiceConversation(
     {
       ears: (input) => void ears()?.command(input),
       speaker: speaker.utter,
-      say: (text, listener) =>
-        streamed(async (onEvent, signal) => {
-          const speech = readSpeech();
-          if (speech === null) return onEvent({ type: "sentence", index: 0, text });
-          await command(
-            runAtomCommand(
-              appAtomRegistry,
-              voiceChatCommands.say,
-              { environmentId, input: { text, speech }, onEvent },
-              { ...quiet, signal },
-            ),
-            "model-failed",
-          );
-        }, listener),
+      say: (text, listener) => sayAloud(environmentId, text, listener),
       keepDraft: (text) => keepAsDraft(target, text),
       refusal: (text) => {
         if (!isReplyLimitReached()) return undefined;
@@ -268,7 +288,7 @@ function listen(talk: Talk, listening: VoiceChatListening): Session {
                   sessionId: talk.sessionId,
                   modelSelection: readVoiceModel(environmentId, profileId),
                   ...pickedWorkModel(target),
-                  speech: readSpeech(),
+                  speech: useVoiceChat.getState().voice,
                 },
                 onEvent,
               },
@@ -314,10 +334,17 @@ function listen(talk: Talk, listening: VoiceChatListening): Session {
         // The app's own voice is drawn while it speaks.
         if (useVoiceChat.getState().conversation?.phase !== "speaking") showVoiceLevel(event.level);
       } else if (event.type === "stopped") {
-        if (event.detail !== undefined) console.error("Voice mode stopped listening", event.detail);
-        if (event.reason === "paused") pauseVoiceChat();
-        else stopVoiceChat(STOPPED[event.reason]);
-      } else if (event.type !== "unpaused") conversation.onEars(event);
+        const { reason, detail } = event;
+        if (detail !== undefined) console.error("Voice mode stopped listening", detail);
+        if (reason === "paused") pauseVoiceChat();
+        else if (reason === "microphone-denied" || reason === "mac-sound-denied")
+          breakOff(null, "access");
+        else breakOff({ ...STOPPED[reason], detail });
+      } else if (event.type !== "unpaused") {
+        if (event.type === "learned" && latest !== undefined)
+          latest = { ...latest, options: { ...latest.options, learn: false } };
+        conversation.onEars(event);
+      }
     }),
     onVoiceInputStart(() =>
       stopVoiceChat({ text: msg("Voice mode turned off so you can dictate."), isError: false }),
@@ -391,63 +418,97 @@ async function openChat(bot: VoiceChatBotRef | null, { threadId, draft }: ChatTo
   return { environmentId, ...chat };
 }
 
-/** Turns voice mode on with a bot, or with Praxis, who is made on first use. */
-export async function startVoiceChat(
-  wanted: VoiceChatBotRef | null = null,
-  { learn = false, ...chat }: ChatToOpen & { readonly learn?: boolean } = {},
-) {
+interface StartOptions extends ChatToOpen {
+  /** Learns their voice anew. */
+  readonly learn?: boolean;
+  /** They were asked how he should sound and when he listens, so only what is missing is asked. */
+  readonly basicsDone?: boolean;
+}
+
+/** Listens, or opens the setup at what is missing. */
+async function goOn(own: symbol) {
+  const { target, listening, voice } = useVoiceChat.getState();
+  const inPlace = await ears()?.setup();
+  if (attempt !== own || target === null || inPlace === undefined) return;
+  const { learn = false, basicsDone = false } = latest?.options ?? {};
+  const setup = nextVoiceSetupStep(inPlace, { listening, learn, basicsDone });
+  if (setup === "basics" || setup === "access") return useVoiceChat.setState({ setup });
+  endSample?.();
+  // The microphone has one owner.
+  finishVoiceInput();
+  if (talk !== undefined && talk.target.threadId !== target.threadId) closeTalk();
+  useVoiceChat.setState({ status: "on", setup, voice });
+  talk ??= {
+    target,
+    sessionId: randomUUID(),
+    over: new AbortController(),
+    settling: Promise.resolve(),
+  };
+  session = listen(talk, listening);
+  setVoiceConversation(session.conversation);
+  warmUp(talk);
+  await ears()?.start({ mode: listening, learn: setup === "voice", locale: navigator.language });
+}
+
+/** Runs one way of starting, unless another overtakes it, and shows what went wrong. */
+async function attemptTo(start: (own: symbol) => Promise<void>) {
   endSession();
   const own = Symbol();
   attempt = own;
-  latest = { bot: wanted, chat };
-  useVoiceChat.setState({ ...VOICE_CHAT_OFF, status: "opening" }, true);
   try {
+    await start(own);
+  } catch (cause) {
+    const text = await explain(cause, msg("Voice mode could not start. Try again."));
+    if (attempt === own) breakOff({ text, isError: true });
+  }
+}
+
+/** Turns voice mode on with a bot, or with Praxis, who is made on first use. */
+export const startVoiceChat = (wanted: VoiceChatBotRef | null = null, options: StartOptions = {}) =>
+  attemptTo(async (own) => {
+    latest = { bot: wanted, options };
+    useVoiceChat.setState({ ...VOICE_CHAT_OFF, status: "opening" }, true);
     if ((await ears()?.supported()) !== true) {
       if (attempt === own) stopVoiceChat(STOPPED.unsupported);
       return;
     }
     await ensureClientSettingsHydrated();
-    const { voiceChat } = getClientSettings();
-    const target = await openChat(wanted ?? voiceChat.bot, chat);
+    const target = await openChat(wanted ?? getClientSettings().voiceChat.bot, options);
     const voice = await readVoice(target.environmentId, target.profileId);
     if (attempt !== own) return;
-    // The microphone has one owner.
-    finishVoiceInput();
-    if (talk !== undefined && talk.target.threadId !== target.threadId) closeTalk();
-    const { listening } = voiceChat;
-    useVoiceChat.setState({ status: "on", target, listening, voice });
-    talk ??= {
-      target,
-      sessionId: randomUUID(),
-      over: new AbortController(),
-      settling: Promise.resolve(),
-    };
-    session = listen(talk, listening);
-    setVoiceConversation(session.conversation);
-    warmUp(talk);
-    await ears()?.start({
-      mode: listening,
-      learn,
-      locale: navigator.language,
-    });
-  } catch (cause) {
-    const text = await explain(cause, msg("Voice mode could not start. Try again."));
-    if (attempt === own) stopVoiceChat({ text, isError: true });
-  }
+    const { listening } = getClientSettings().voiceChat;
+    useVoiceChat.setState({ target, listening, voice });
+    await goOn(own);
+  });
+
+/** Goes to the next step of the setup, or tries the one it is at again. */
+export const continueVoiceSetup = () =>
+  attemptTo(async (own) => {
+    if (latest !== undefined)
+      latest = { ...latest, options: { ...latest.options, basicsDone: true } };
+    useVoiceChat.setState({ status: "opening", ended: null, conversation: null });
+    await goOn(own);
+  });
+/** Goes back to a step that was done. */
+export function returnToVoiceSetup(setup: VoiceSetupStep) {
+  endSession();
+  useVoiceChat.setState({ status: "opening", ended: null, conversation: null, setup });
 }
+export const closeVoiceSetup = () => useVoiceChat.setState({ setup: null });
 
 /** Turns it on again with the bot and chat of last time. */
-export const retryVoiceChat = () => startVoiceChat(latest?.bot, latest?.chat);
+export const retryVoiceChat = () => startVoiceChat(latest?.bot, latest?.options);
 
 /** Starts over in the same chat, as after a change of how it listens. */
 async function restart(options: { readonly learn?: boolean } = {}) {
   const { target } = useVoiceChat.getState();
-  if (target !== null) await startVoiceChat(target, { ...options, threadId: target.threadId });
+  if (target !== null)
+    await startVoiceChat(target, { ...options, basicsDone: true, threadId: target.threadId });
 }
 /** Learns the person's voice anew. */
 export const relearnVoice = () =>
   useVoiceChat.getState().target === null
-    ? startVoiceChat(null, { learn: true })
+    ? startVoiceChat(null, { learn: true, basicsDone: true })
     : restart({ learn: true });
 /** Deletes what was learned of it, which also turns voice mode off. */
 export async function forgetVoice() {
@@ -456,7 +517,10 @@ export async function forgetVoice() {
 }
 
 export function setVoiceListening(listening: VoiceChatListening) {
-  void updateVoiceChat((current) => ({ ...current, listening })).then(() => restart());
+  void updateVoiceChat((current) => ({ ...current, listening })).then(() => {
+    if (session === undefined) useVoiceChat.setState({ listening });
+    else void restart();
+  });
 }
 
 export function setVoiceModel(selection: ModelSelection, profileId = readTarget()?.profileId) {
@@ -469,6 +533,35 @@ export function setVoiceModel(selection: ModelSelection, profileId = readTarget(
   });
 }
 
+/** Spoken, and the voice speaks English. */
+const SAMPLE = "This is how I sound now.";
+
+/** Lets them hear the voice used now. */
+export function playVoiceSample() {
+  if (session !== undefined) return session.conversation.speak(SAMPLE);
+  const target = readTarget();
+  if (target === undefined) return;
+  endSample?.();
+  const speaker = makeVoiceSpeaker(showVoiceLevel);
+  const own = () => {
+    if (endSample === own) endSample = undefined;
+    cancel();
+    speaker.close();
+  };
+  endSample = own;
+  const utterance = speaker.utter({ onSentence: () => undefined, onFinished: own });
+  const cancel = sayAloud(target.environmentId, SAMPLE, {
+    onEvent: (event) => {
+      if (event.type === "audio") utterance.add(event);
+      else if (event.type === "done") utterance.end();
+    },
+    onError: (problem) => {
+      console.error("The voice could not be played", problem);
+      own();
+    },
+  });
+}
+
 /** Picks a voice, which introduces itself when its bot is in voice mode. */
 export function setVoice(voice: VoiceChatSpeech, profileId: AgentProfileId) {
   void updateVoiceChat((current) => ({
@@ -477,7 +570,7 @@ export function setVoice(voice: VoiceChatSpeech, profileId: AgentProfileId) {
   }));
   if (readTarget()?.profileId !== profileId) return;
   useVoiceChat.setState({ voice });
-  session?.conversation.speak("This is how I sound now.");
+  playVoiceSample();
 }
 const readTarget = () => useVoiceChat.getState().target ?? undefined;
 

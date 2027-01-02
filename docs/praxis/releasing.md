@@ -37,6 +37,11 @@ it is lost, updates still download but stop installing, and everyone has to rein
 once. A build that skips `scripts/sign-local-mac.sh` is ad-hoc signed and cannot install its own
 updates.
 
+### Before publishing
+
+Turn voice mode on once in `vp run dev:desktop` and leave it on for a minute. That runs the real
+microphone helper. Tests replace it, so they pass even when it crashes at once, as in 0.1.26. Crash reports are in `~/Library/Logs/DiagnosticReports/t3-apple-speech-*.ips`.
+
 ## Android
 
 ```sh
