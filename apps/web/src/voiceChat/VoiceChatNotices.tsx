@@ -89,7 +89,7 @@ function ReplyLimit() {
   );
 }
 
-function FirstVoice({ target, name }: NoticeProps) {
+export function FirstVoice({ target, name }: Pick<NoticeProps, "target" | "name">) {
   const gt = useGT();
   const download = useVoiceDownload(({ current }) => current);
   const downloading = download !== null && download.problem === null;
@@ -111,27 +111,11 @@ function FirstVoice({ target, name }: NoticeProps) {
 
 /** What needs the person's eye, shown with every look. */
 export function VoiceChatNotices(props: NoticeProps) {
-  const gt = useGT();
   const { conversation } = props;
-  const { voice, listening } = useVoiceChat();
+  const voice = useVoiceChat((state) => state.voice);
   return (
     // A list of its own, so nothing is drawn around it while it is empty.
     <div className="grid gap-2 empty:hidden" aria-live="polite">
-      {conversation.phase === "fetching" ? (
-        <p className="text-xs text-muted-foreground">
-          {listening === "hold"
-            ? gt`macOS will ask for the microphone. No sound is kept or leaves this computer.`
-            : gt`macOS will ask for the microphone and for the sound your Mac plays, which tells your voice from a video. No sound is kept or leaves this computer.`}
-        </p>
-      ) : null}
-      {conversation.phase === "learning" ? (
-        <div className="grid gap-1 rounded-lg border p-2.5">
-          <p className="text-xs text-muted-foreground">{gt`Read this out loud, or say anything you like:`}</p>
-          <p className="text-sm">
-            {gt`I am teaching this computer the sound of my voice. It should answer me, and not the television or the people next to me. On quiet mornings I make coffee, open the window, and plan what I want to build today.`}
-          </p>
-        </div>
-      ) : null}
       <Job {...props} />
       {conversation.trouble === undefined ? null : (
         <p role="alert" className="text-xs text-destructive wrap-anywhere">
@@ -139,7 +123,7 @@ export function VoiceChatNotices(props: NoticeProps) {
         </p>
       )}
       <ReplyLimit />
-      {voice === null ? <FirstVoice {...props} /> : null}
+      {voice === null ? <FirstVoice target={props.target} name={props.name} /> : null}
     </div>
   );
 }

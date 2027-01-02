@@ -170,6 +170,7 @@
     "./voice-chat/daily-replies": "./src/voice-chat/dailyReplies.ts",
     "./voice-chat/news": "./src/voice-chat/voiceNews.ts",
     "./voice-chat/problems": "./src/voice-chat/voiceProblems.ts",
+    "./voice-chat/setup": "./src/voice-chat/voiceSetup.ts",
     "./voice-chat/commands": "./src/voice-chat/spokenCommands.ts",
     "./state/voice-chat": "./src/state/voiceChat.ts",
     "./voice-input": "./src/voice-input/index.ts",

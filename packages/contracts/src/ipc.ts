@@ -1180,6 +1180,18 @@ export const DesktopVoiceEarsEventSchema = Schema.Union([
 ]);
 export type DesktopVoiceEarsEvent = typeof DesktopVoiceEarsEventSchema.Type;
 
+/** What macOS has to allow first: the microphone, and the sound of other apps. */
+export const DesktopVoiceEarsAccessSchema = Schema.Literals(["microphone", "mac-sound"]);
+export type DesktopVoiceEarsAccess = typeof DesktopVoiceEarsAccessSchema.Type;
+
+export const DesktopVoiceEarsSetupSchema = Schema.Struct({
+  microphone: Schema.Boolean,
+  macSound: Schema.Boolean,
+  /** It has learned the person's voice. */
+  knowsVoice: Schema.Boolean,
+});
+export type DesktopVoiceEarsSetup = typeof DesktopVoiceEarsSetupSchema.Type;
+
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
@@ -1363,6 +1375,10 @@ export interface DesktopBridge {
   /** Listening for voice mode; absent where the system cannot, and in older desktop builds. */
   voiceEars?: {
     supported: () => Promise<boolean>;
+    /** What is in place, without asking the person for anything. */
+    setup: () => Promise<DesktopVoiceEarsSetup>;
+    /** Has macOS ask, or opens System Settings where it was turned down. Resolves after the answer. */
+    allow: (access: DesktopVoiceEarsAccess) => Promise<void>;
     start: (input: DesktopVoiceEarsStartInput) => Promise<void>;
     command: (command: DesktopVoiceEarsCommand) => Promise<void>;
     stop: () => Promise<void>;

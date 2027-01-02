@@ -3,8 +3,10 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodePath from "node:path";
 
 import type {
+  DesktopVoiceEarsAccess,
   DesktopVoiceEarsCommand,
   DesktopVoiceEarsEvent,
+  DesktopVoiceEarsSetup,
   DesktopVoiceEarsStartInput,
 } from "@t3tools/contracts/ipc";
 import * as Context from "effect/Context";
@@ -12,9 +14,13 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
+import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { VOICE_EARS_EVENT_CHANNEL } from "../ipc/channels.ts";
 import { appleSpeechHelper } from "../speech/AppleSpeech.ts";
@@ -30,6 +36,10 @@ export class VoiceEars extends Context.Service<
   VoiceEars,
   {
     readonly supported: Effect.Effect<boolean>;
+    /** What is in place, without asking the person for anything. */
+    readonly setup: Effect.Effect<DesktopVoiceEarsSetup>;
+    /** Has macOS ask, or opens System Settings where it was turned down. */
+    readonly allow: (access: DesktopVoiceEarsAccess) => Effect.Effect<void>;
     readonly start: (input: DesktopVoiceEarsStartInput) => Effect.Effect<void>;
     readonly command: (command: DesktopVoiceEarsCommand) => Effect.Effect<void>;
     readonly stop: Effect.Effect<void>;
@@ -43,6 +53,10 @@ interface Session {
   readonly tell: (request: VoiceEarsWorkerRequest) => void;
   readonly end: () => void;
 }
+
+const decodeAccess = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Struct({ value: Schema.String })),
+);
 
 const workerPath = NodePath.join(__dirname, "voiceEars", "VoiceEarsWorker.cjs");
 
@@ -104,8 +118,21 @@ export const layer = Layer.effect(
     const fileSystem = yield* FileSystem.FileSystem;
     const powerMonitor = yield* ElectronPowerMonitor.ElectronPowerMonitor;
     const electronWindow = yield* ElectronWindow.ElectronWindow;
+    const shell = yield* ElectronShell.ElectronShell;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const helper = yield* appleSpeechHelper;
     const directory = environment.path.join(environment.stateDir, "voice-ears");
+    const printPath = environment.path.join(directory, VOICE_PRINT_FILE);
+
+    /** The helper reads it, since Electron cannot for the sound of other apps. */
+    const readAccess = Effect.fn("VoiceEars.readAccess")(function* (...args: readonly string[]) {
+      if (helper === undefined) return { microphone: "denied", "mac-sound": "denied" };
+      const output = yield* spawner.string(
+        ChildProcess.make(helper, args, { stdin: "ignore", stderr: "ignore" }),
+      );
+      const [microphone, macSound] = (yield* decodeAccess(output)).value.split(",");
+      return { microphone, "mac-sound": macSound };
+    });
     let current: Session | undefined;
     /** The page that asked to listen, until its session is open. */
     let starting: Electron.WebContents | undefined;
@@ -150,6 +177,20 @@ export const layer = Layer.effect(
 
     return VoiceEars.of({
       supported: Effect.succeed(helper !== undefined),
+      setup: Effect.gen(function* () {
+        const access = yield* readAccess("access");
+        return {
+          microphone: access.microphone === "granted",
+          macSound: access["mac-sound"] === "granted",
+          knowsVoice: yield* fileSystem.exists(printPath),
+        };
+      }).pipe(Effect.orDie),
+      allow: Effect.fn("VoiceEars.allow")(function* (access) {
+        // macOS asks once; after a no, only System Settings can change it.
+        if ((yield* readAccess("access"))[access] === "denied")
+          yield* shell.openSystemSettings(access);
+        else yield* readAccess("allow", access);
+      }, Effect.orDie),
       start: Effect.fn("VoiceEars.start")(function* (input) {
         yield* stop;
         paused = undefined;
@@ -171,9 +212,7 @@ export const layer = Layer.effect(
       ),
       stop,
       forget: stop.pipe(
-        Effect.andThen(
-          fileSystem.remove(environment.path.join(directory, VOICE_PRINT_FILE), { force: true }),
-        ),
+        Effect.andThen(fileSystem.remove(printPath, { force: true })),
         Effect.orDie,
       ),
     });

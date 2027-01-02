@@ -6,7 +6,13 @@ Talk out loud with Praxis, or with any of your [bots](./bots.md), and hear them 
 
 Press **Talk to Praxis** in the sidebar or `mod+alt+v`. To talk with another bot, open its chat and press the sound wave at the top.
 
-The first time, the app downloads what it needs to listen and macOS asks twice: for the microphone, and for system audio, which is how the app tells your voice from what your computer is playing. Then you talk for about 20 seconds so it learns your voice. After that it answers only you, not other people or a video. Holding a button to talk needs no learned voice.
+The first time, a short setup opens:
+
+1. **How you talk**: how talking starts, the voice you hear, and the model that answers.
+2. **Access**: allow the microphone, and system audio, which is how the app tells your voice from what your computer is playing. If you once said no, **Allow** opens the right page of System Settings.
+3. **Your voice**: read a few lines out loud, about 20 seconds, so it answers only you and not other people or a video. Holding a button to talk skips this step.
+
+The setup comes back by itself when something is missing, such as a permission you took away.
 
 Say **“Hey Praxis”**, wait for “Yes?”, and talk. Keep going without saying it again until you say “bye” or “stop talking now”. Talk over him to interrupt, or say “stop”.
 

@@ -9,8 +9,9 @@ import AVFoundation
 import CoreAudio
 import Foundation
 
+// Everything that changes is touched on one queue only.
 @available(macOS 26, *)
-final class VoiceEars {
+final class VoiceEars: @unchecked Sendable {
   struct Failure: LocalizedError {
     let step: String
     let status: OSStatus
@@ -52,7 +53,8 @@ final class VoiceEars {
 
   init(app: pid_t) { self.app = app }
 
-  func run() throws -> Never {
+  /// Everything handed to the system below keeps this alive, for as long as the process.
+  func run() async throws -> Never {
     let speakers: AudioObjectID = try Self.read(
       Self.system, kAudioHardwarePropertyDefaultOutputDevice, "Finding the speakers")
     let input: AudioObjectID = try Self.read(
@@ -108,7 +110,7 @@ final class VoiceEars {
     signal(SIGPIPE, SIG_IGN)
     try Self.check(
       AudioDeviceCreateIOProcIDWithBlock(&callback, device, audio) {
-        [unowned self] _, input, inputTime, output, outputTime in
+        _, input, inputTime, output, outputTime in
         self.hear(input, at: inputTime, play: output, at: outputTime)
       }, "Listening")
     try Self.check(AudioDeviceStart(device, callback), "Starting the microphone")
@@ -117,18 +119,18 @@ final class VoiceEars {
       kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDefaultInputDevice,
     ] {
       var address = Self.address(selector)
-      AudioObjectAddPropertyListenerBlock(Self.system, &address, audio) { [unowned self] _, _ in
+      AudioObjectAddPropertyListenerBlock(Self.system, &address, audio) { _, _ in
         self.stop(4)
       }
     }
     // A headset changes its rate, and not the device, when its microphone comes on.
     var rateAddress = Self.address(kAudioDevicePropertyNominalSampleRate)
-    AudioObjectAddPropertyListenerBlock(device, &rateAddress, audio) { [unowned self] _, _ in
+    AudioObjectAddPropertyListenerBlock(device, &rateAddress, audio) { _, _ in
       let now: Float64? = try? Self.read(
         self.device, kAudioDevicePropertyNominalSampleRate, "Reading the sample rate")
       if let now, now != rate { self.stop(4) }
     }
-    DispatchQueue.global().async { [unowned self] in
+    DispatchQueue.global().async {
       while let line = readLine() {
         let words = line.split(separator: " ")
         if words.count == 2, words[0] == "duck", let gain = Float(words[1]) {
@@ -138,7 +140,8 @@ final class VoiceEars {
       // After what was asked before, and never while a sound is being handled.
       self.control.async { self.audio.sync { self.stop(0) } }
     }
-    dispatchMain()
+    // `dispatchMain` would trap here: an async `main` already runs on the main queue.
+    await withUnsafeContinuation { (_: UnsafeContinuation<Never, Never>) in }
   }
 
   private func hear(
@@ -209,7 +212,7 @@ final class VoiceEars {
       played[0..<Self.frame].withUnsafeBytes { data.append(contentsOf: $0) }
       microphone.removeFirst(Self.frame)
       played.removeFirst(Self.frame)
-      output.async { [unowned self] in
+      output.async {
         do { try FileHandle.standardOutput.write(contentsOf: data) } catch {
           self.audio.async { self.stop(0) }
         }

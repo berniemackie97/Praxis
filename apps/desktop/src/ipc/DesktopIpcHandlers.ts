@@ -9,9 +9,11 @@ import {
   appleSpeechTranscribe,
 } from "./methods/appleSpeech.ts";
 import {
+  voiceEarsAllow,
   voiceEarsCommand,
   voiceEarsStart,
   voiceEarsForget,
+  voiceEarsSetup,
   voiceEarsStop,
   voiceEarsSupported,
 } from "./methods/voiceEars.ts";
@@ -195,6 +197,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(appleSpeechPrepare);
   yield* ipc.handle(appleSpeechTranscribe);
   yield* ipc.handle(voiceEarsSupported);
+  yield* ipc.handle(voiceEarsSetup);
+  yield* ipc.handle(voiceEarsAllow);
   yield* ipc.handle(voiceEarsStart);
   yield* ipc.handle(voiceEarsCommand);
   yield* ipc.handle(voiceEarsStop);
