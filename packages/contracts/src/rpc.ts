@@ -601,6 +601,15 @@ import {
   BotPartsGetInput,
   BotPartsGetResult,
 } from "./botLooks.ts";
+import {
+  VoiceChatCloseInput,
+  VoiceChatError,
+  VoiceChatOpenInput,
+  VoiceChatReplyEvent,
+  VoiceChatReplyInput,
+  VoiceChatSayInput,
+  VoiceChatSettleInput,
+} from "./voiceChat.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -671,6 +680,11 @@ export const WS_METHODS = {
   vcsSwitchRef: "vcs.switchRef",
   vcsInit: "vcs.init",
 
+  voiceChatOpen: "voiceChat.open",
+  voiceChatReply: "voiceChat.reply",
+  voiceChatSay: "voiceChat.say",
+  voiceChatSettle: "voiceChat.settle",
+  voiceChatClose: "voiceChat.close",
   gitRunStackedAction: "git.runStackedAction",
   gitResolvePullRequest: "git.resolvePullRequest",
   gitPreparePullRequestThread: "git.preparePullRequestThread",
@@ -2441,6 +2455,39 @@ const WsWorktreeSetupCancelRpc = Rpc.make(WS_METHODS.worktreeSetupCancel, {
   error: EnvironmentAuthorizationError,
 });
 
+const WsVoiceChatOpenRpc = Rpc.make(WS_METHODS.voiceChatOpen, {
+  payload: VoiceChatOpenInput,
+  success: Schema.Void,
+  error: Schema.Union([VoiceChatError, EnvironmentAuthorizationError]),
+});
+
+/** Ending the stream early stops the reply; its session stays open for the next one. */
+const WsVoiceChatReplyRpc = Rpc.make(WS_METHODS.voiceChatReply, {
+  payload: VoiceChatReplyInput,
+  success: VoiceChatReplyEvent,
+  error: Schema.Union([VoiceChatError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const WsVoiceChatSayRpc = Rpc.make(WS_METHODS.voiceChatSay, {
+  payload: VoiceChatSayInput,
+  success: VoiceChatReplyEvent,
+  error: Schema.Union([VoiceChatError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const WsVoiceChatSettleRpc = Rpc.make(WS_METHODS.voiceChatSettle, {
+  payload: VoiceChatSettleInput,
+  success: Schema.Void,
+  error: Schema.Union([VoiceChatError, EnvironmentAuthorizationError]),
+});
+
+const WsVoiceChatCloseRpc = Rpc.make(WS_METHODS.voiceChatClose, {
+  payload: VoiceChatCloseInput,
+  success: Schema.Void,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsGitRunStackedActionRpc = Rpc.make(WS_METHODS.gitRunStackedAction, {
   payload: GitRunStackedActionInput,
   success: GitActionProgressEvent,
@@ -3364,6 +3411,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorktreeSetupCancelRpc,
   WsVcsPullRpc,
   WsVcsRefreshStatusRpc,
+  WsVoiceChatOpenRpc,
+  WsVoiceChatReplyRpc,
+  WsVoiceChatSayRpc,
+  WsVoiceChatSettleRpc,
+  WsVoiceChatCloseRpc,
   WsGitRunStackedActionRpc,
   WsGitResolvePullRequestRpc,
   WsGitPreparePullRequestThreadRpc,

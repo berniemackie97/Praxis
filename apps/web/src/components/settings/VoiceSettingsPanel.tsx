@@ -1,5 +1,6 @@
 import { speechLanguageLabel } from "@t3tools/client-runtime/speech-model-search";
 import { ReadAloudSettingsSection } from "./ReadAloudSettingsSection";
+import { VoiceModeSettingsSection } from "../../voiceChat/VoiceModeSettingsSection";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import {
@@ -2125,6 +2126,7 @@ export function VoiceSettingsPanel() {
           ) : null}
         </AdvancedSettings>
       </SettingsSection>
+      <VoiceModeSettingsSection />
       <ReadAloudSettingsSection />
     </SettingsPageContainer>
   );

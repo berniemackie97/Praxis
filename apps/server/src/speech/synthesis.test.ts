@@ -212,33 +212,41 @@ it.each([
 it.effect("lists ElevenLabs voices by name and sends its key only in its own header", () =>
   Effect.gen(function* () {
     const upstream = vi.fn<typeof fetch>(async (url) =>
-      String(url).includes("/v2/voices")
-        ? Response.json({
-            // A page of 100 library voices passes 1 MiB, mostly in fields the catalog ignores.
-            voices: [
-              { voice_id: "voice-123", name: "Rachel", description: "x".repeat(1.5 * 1024 * 1024) },
-            ],
-          })
-        : String(url).endsWith("/v1/models")
-          ? Response.json([
-              {
-                model_id: "eleven_multilingual_v2",
-                name: "Multilingual v2",
-                can_do_text_to_speech: true,
-              },
-              {
-                model_id: "eleven_english_sts_v2",
-                name: "Speech to speech",
-                can_do_text_to_speech: false,
-              },
-            ])
-          : new Response(
-              `${JSON.stringify({
-                audio_base64: Buffer.from([73, 68, 51, 1]).toString("base64"),
-                alignment: null,
-              })}\n`,
-              { headers: { "content-type": "application/json" } },
-            ),
+      String(url).endsWith("next_page_token=page%2F2")
+        ? Response.json({ voices: [{ voice_id: "voice-456", name: "Adam" }], has_more: false })
+        : String(url).includes("/v2/voices")
+          ? Response.json({
+              // A page of 100 library voices passes 1 MiB, mostly in fields the catalog ignores.
+              voices: [
+                {
+                  voice_id: "voice-123",
+                  name: "Rachel",
+                  description: "x".repeat(1.5 * 1024 * 1024),
+                },
+              ],
+              has_more: true,
+              next_page_token: "page/2",
+            })
+          : String(url).endsWith("/v1/models")
+            ? Response.json([
+                {
+                  model_id: "eleven_multilingual_v2",
+                  name: "Multilingual v2",
+                  can_do_text_to_speech: true,
+                },
+                {
+                  model_id: "eleven_english_sts_v2",
+                  name: "Speech to speech",
+                  can_do_text_to_speech: false,
+                },
+              ])
+            : new Response(
+                `${JSON.stringify({
+                  audio_base64: Buffer.from([73, 68, 51, 1]).toString("base64"),
+                  alignment: null,
+                })}\n`,
+                { headers: { "content-type": "application/json" } },
+              ),
     );
     yield* Effect.gen(function* () {
       const service = yield* CloudSpeech.CloudSpeech;
@@ -268,8 +276,8 @@ it.effect("lists ElevenLabs voices by name and sends its key only in its own hea
           {
             id: "eleven_multilingual_v2",
             name: "Multilingual v2",
-            voices: ["voice-123"],
-            voiceNames: { "voice-123": "Rachel" },
+            voices: ["voice-123", "voice-456"],
+            voiceNames: { "voice-123": "Rachel", "voice-456": "Adam" },
           },
         ],
       });

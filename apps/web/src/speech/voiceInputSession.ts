@@ -389,6 +389,7 @@ export class VoiceInputSession {
       voiceInputBlocksSubmission(this.controller.currentState) &&
       this.target?.ownerKey !== target.ownerKey;
     if (busyElsewhere) return Promise.resolve();
+    for (const listener of startListeners) listener();
     this.pendingSubmission = null;
     this.target = target;
     this.onSpeechStatus = onSpeechStatus;
@@ -468,6 +469,13 @@ export class VoiceInputSession {
     this.activity = activity;
     for (const listener of this.activityListeners) listener();
   }
+}
+
+const startListeners = new Set<() => void>();
+/** Fires as a dictation takes the microphone, for whoever else holds it. */
+export function onVoiceInputStart(listener: () => void): () => void {
+  startListeners.add(listener);
+  return () => startListeners.delete(listener);
 }
 
 const sessions = new Map<VoiceInputSession, number>();
@@ -646,6 +654,14 @@ export function backgroundVoiceInput() {
       return session;
   }
   return null;
+}
+
+/** Ends a dictation that has the microphone or asks for it. What was recorded lands in the draft. */
+export function finishVoiceInput(): void {
+  for (const session of sessions.keys()) {
+    if (session.state.phase === "recording") void session.stop();
+    else if (session.state.phase === "preparing") session.cancel();
+  }
 }
 
 export function hasPresentedActiveVoiceInput(): boolean {

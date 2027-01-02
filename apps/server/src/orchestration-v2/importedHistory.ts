@@ -1,4 +1,5 @@
 import { EventId, MessageId, TurnItemId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { spokenReplyMessageId } from "@t3tools/contracts/voiceChat";
 import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import type {
   OrchestrationV2ConversationMessage,
@@ -47,10 +48,12 @@ export function importedMessageEvents(input: {
   readonly threadId: ThreadId;
   readonly index: number;
   readonly message: ImportedHistoryMessage;
+  /** For a message that has an id of its own. */
+  readonly messageId?: MessageId;
 }): ReadonlyArray<OrchestrationV2DomainEvent> {
   const ordinal = input.index + 1;
-  const suffix = String(input.index).padStart(6, "0");
-  const messageId = MessageId.make(`${input.threadId}:${suffix}`);
+  const suffix = input.messageId ?? String(input.index).padStart(6, "0");
+  const messageId = input.messageId ?? MessageId.make(`${input.threadId}:${suffix}`);
   const turnItemId = TurnItemId.make(`${input.prefix}:turn-item:${input.threadId}:${suffix}`);
   const at = DateTime.makeUnsafe(input.message.createdAt);
   const common = {
@@ -127,5 +130,29 @@ export function importedMessageEvents(input: {
       payload: message,
     },
     turnItemEvent(turnItem),
+  ];
+}
+
+/** What the person said and what was answered out loud, with no run behind them. */
+export function spokenExchangeEvents(input: {
+  readonly threadId: ThreadId;
+  readonly messageId: MessageId;
+  readonly said: string;
+  readonly reply: string;
+  readonly createdAt: string;
+}): ReadonlyArray<OrchestrationV2DomainEvent> {
+  const event = (index: number, messageId: MessageId, role: "user" | "assistant", text: string) =>
+    importedMessageEvents({
+      prefix: "spoken",
+      threadId: input.threadId,
+      index,
+      message: { role, text, createdAt: input.createdAt },
+      messageId,
+    });
+  return [
+    ...event(0, input.messageId, "user", input.said),
+    ...(input.reply === ""
+      ? []
+      : event(1, spokenReplyMessageId(input.messageId), "assistant", input.reply)),
   ];
 }

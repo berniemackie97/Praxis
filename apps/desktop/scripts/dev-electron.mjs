@@ -29,6 +29,7 @@ const requiredFiles = [
   "dist-electron/snapShot/GlobalShiftShortcutWorker.cjs",
   "dist-electron/snapShot/RegionSnapShotWorker.cjs",
   "dist-electron/snapShot/SnapShotAccessibilityWorker.cjs",
+  "dist-electron/voiceEars/VoiceEarsWorker.cjs",
   "../server/dist/bin.mjs",
 ];
 const watchedDirectories = [

@@ -2,7 +2,7 @@ import { mSource, msg, type M } from "gt-i18n";
 import { errorDisplayMessage, translatableMessage } from "../errors/translatable.ts";
 import type { QueryPersistence } from "./queryPersistence.ts";
 import { createCommandPermissions } from "./commandPermissions.ts";
-import { followStreamInEnvironment } from "./environmentStreams.ts";
+import { followStreamInEnvironment, runStreamInEnvironment } from "./environmentStreams.ts";
 import * as EnvironmentSessions from "./environmentSessions.ts";
 import {
   connectionChanges,
@@ -41,6 +41,7 @@ import {
   type EnvironmentRpcFailure,
   type EnvironmentRpcStreamFailure,
   type EnvironmentRpcStreamValue,
+  type EnvironmentStreamCommandRpcTag,
   type EnvironmentSubscriptionRpcTag,
   type EnvironmentUnaryRpcTag,
   EnvironmentRpcUnavailableError,
@@ -48,6 +49,7 @@ import {
   request,
   requestGuarded,
   RpcPermissionGuard,
+  runStreamGuarded,
   subscribe,
 } from "../rpc/client.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
@@ -1094,6 +1096,34 @@ export const runEnvironmentCommand = Effect.fn("EnvironmentCommand.run")(functio
     effect.pipe(Effect.provideService(RpcPermissionGuard, { authorize: sessions.authorize })),
   );
 });
+
+/** A guarded request answered by a stream, which reaches `onEvent` until the command ends. */
+export function createEnvironmentStreamCommand<R, ER, TTag extends EnvironmentStreamCommandRpcTag>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | R, ER>,
+  options: { readonly label: string; readonly tag: TTag },
+) {
+  const { authorize } = createCommandPermissions(runtime, options.tag);
+  return createRuntimeCommand(runtime, {
+    label: options.label,
+    execute: (
+      target: {
+        readonly environmentId: EnvironmentIdType;
+        readonly input: EnvironmentRpcInput<TTag>;
+        readonly onEvent: (event: EnvironmentRpcStreamValue<TTag>) => void;
+      },
+      registry,
+    ) =>
+      runStreamInEnvironment(
+        target.environmentId,
+        runStreamGuarded(options.tag, target.input),
+      ).pipe(
+        Stream.runForEach((event) => Effect.sync(() => target.onEvent(event))),
+        Effect.provideService(RpcPermissionGuard, {
+          authorize: (environmentId, _method, input) => authorize(registry, environmentId, input),
+        }),
+      ),
+  });
+}
 
 /** `createEnvironmentRpcCommand` for services: one guarded request with its scope check. */
 export const runEnvironmentRpcCommand = <TTag extends EnvironmentUnaryRpcTag>(

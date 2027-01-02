@@ -155,6 +155,7 @@ export default defineConfig({
         "src/snapShot/GlobalShiftShortcutWorker.ts",
         "src/snapShot/RegionSnapShotWorker.ts",
         "src/snapShot/SnapShotAccessibilityWorker.ts",
+        "src/voiceEars/VoiceEarsWorker.ts",
       ],
       clean: false,
       deps: {

@@ -3,6 +3,7 @@ import type { DatabaseMigrationProgress } from "./server.ts";
 import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import { SnapShotSource } from "./chatAttachment.ts";
+import { VoiceChatListening } from "./voiceChat.ts";
 import { EnvironmentId, PortSchema, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { BrowserProfileId } from "./browserProfile.ts";
 import type {
@@ -1112,6 +1113,73 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
   pcm: Schema.Uint8Array,
 });
 
+export const DesktopVoiceEarsStartInputSchema = Schema.Struct({
+  /** `always`: calling its name opens a conversation. `toggle`: `wake` does. `hold`: none opens. */
+  mode: VoiceChatListening,
+  /** Learns the person's voice anew before listening. It also does when it knows none. */
+  learn: Schema.Boolean,
+  locale: Schema.String.check(Schema.isMaxLength(64)),
+});
+export type DesktopVoiceEarsStartInput = typeof DesktopVoiceEarsStartInputSchema.Type;
+
+export const DesktopVoiceEarsCommandSchema = Schema.Union([
+  /** The app's voice started or stopped coming out of the speakers. */
+  Schema.Struct({ type: Schema.Literal("app-speaks"), on: Schema.Boolean }),
+  Schema.Struct({ type: Schema.Literal("hold"), down: Schema.Boolean }),
+  Schema.Struct({ type: Schema.Literal("wake") }),
+  Schema.Struct({ type: Schema.Literal("sleep") }),
+]);
+export type DesktopVoiceEarsCommand = typeof DesktopVoiceEarsCommandSchema.Type;
+
+export const DesktopVoiceEarsEventSchema = Schema.Union([
+  /** The listening models are being fetched, once. */
+  Schema.Struct({ type: Schema.Literal("fetching"), share: Schema.Finite }),
+  Schema.Struct({ type: Schema.Literal("ready") }),
+  Schema.Struct({ type: Schema.Literal("level"), level: Schema.Finite }),
+  /** `again`: what was heard held more than one voice, so learning starts over. */
+  Schema.Struct({
+    type: Schema.Literal("learning"),
+    share: Schema.Finite,
+    again: Schema.Boolean,
+  }),
+  Schema.Struct({ type: Schema.Literal("learned") }),
+  Schema.Struct({ type: Schema.Literal("awake"), awake: Schema.Boolean }),
+  /** Someone may be talking over the app: turn it down. */
+  Schema.Struct({ type: Schema.Literal("hush") }),
+  /** It is them: pause the app's voice. */
+  Schema.Struct({ type: Schema.Literal("hearing") }),
+  /** It was not them, or nothing worth answering: go on. */
+  Schema.Struct({ type: Schema.Literal("resume") }),
+  /** They paused mid-sentence. */
+  Schema.Struct({ type: Schema.Literal("waiting"), text: Schema.String }),
+  Schema.Struct({
+    type: Schema.Literal("heard"),
+    /** Empty when they only said the name. */
+    text: Schema.String,
+    /** They called first or held the button. */
+    addressed: Schema.Boolean,
+    called: Schema.Boolean,
+    startedAt: Schema.Finite,
+    endedAt: Schema.Finite,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("stopped"),
+    reason: Schema.Literals([
+      "microphone-denied",
+      "mac-sound-denied",
+      "unsupported",
+      "fetch-failed",
+      /** The Mac was locked or went to sleep. */
+      "paused",
+      "failed",
+    ]),
+    detail: Schema.optionalKey(Schema.String),
+  }),
+  /** The Mac is in use again after `paused`. Nothing listens until the page starts it. */
+  Schema.Struct({ type: Schema.Literal("unpaused") }),
+]);
+export type DesktopVoiceEarsEvent = typeof DesktopVoiceEarsEventSchema.Type;
+
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
@@ -1291,6 +1359,16 @@ export interface DesktopBridge {
     supportedLocales: () => Promise<readonly string[]>;
     prepare: (locale: string) => Promise<DesktopAppleSpeechResult>;
     transcribe: (input: { locale: string; pcm: Uint8Array }) => Promise<DesktopAppleSpeechResult>;
+  };
+  /** Listening for voice mode; absent where the system cannot, and in older desktop builds. */
+  voiceEars?: {
+    supported: () => Promise<boolean>;
+    start: (input: DesktopVoiceEarsStartInput) => Promise<void>;
+    command: (command: DesktopVoiceEarsCommand) => Promise<void>;
+    stop: () => Promise<void>;
+    /** Deletes what it knows of the person's voice. */
+    forget: () => Promise<void>;
+    onEvent: (listener: (event: DesktopVoiceEarsEvent) => void) => () => void;
   };
 }
 

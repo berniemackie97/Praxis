@@ -392,6 +392,7 @@ import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 import { BotMindError } from "@t3tools/contracts/botMind";
 import { NEW_BOT_SPAWN_POLICY } from "@t3tools/contracts/agentProfile";
+import * as VoiceChat from "./voiceChat/VoiceChat.ts";
 import * as ThreadCapabilitiesService from "./orchestration-v2/ThreadCapabilitiesService.ts";
 import * as LogosKnowledge from "./knowledge/LogosKnowledgeClient.ts";
 import * as AgentProfileService from "./argos/agentProfiles/AgentProfileService.ts";
@@ -3686,6 +3687,7 @@ const layerWsRpc = (
         const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
         const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
         const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+        const voiceChat = yield* VoiceChat.VoiceChat;
         const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
         const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
@@ -4674,6 +4676,11 @@ const layerWsRpc = (
               Effect.andThen(threadHandoff.cancel(input)),
               Effect.as({}),
             ),
+          [WS_METHODS.voiceChatOpen]: (input) => voiceChat.open(input),
+          [WS_METHODS.voiceChatReply]: (input) => voiceChat.reply(input),
+          [WS_METHODS.voiceChatSay]: (input) => voiceChat.say(input),
+          [WS_METHODS.voiceChatSettle]: (input) => voiceChat.settle(input),
+          [WS_METHODS.voiceChatClose]: (input) => voiceChat.close(input),
           [WS_METHODS.serverDiscoverSourceControl]: (_input) => sourceControlDiscovery.discover,
           [WS_METHODS.serverCheckSecretSource]: (input) => secretCheck.check(input.source),
           [WS_METHODS.knowledgeStatus]: (_input) =>
@@ -5708,6 +5715,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const voiceChat = yield* VoiceChat.VoiceChat;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -5758,7 +5766,12 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
-              Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
+              Layer.provide(
+                Layer.merge(
+                  Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff),
+                  Layer.succeed(VoiceChat.VoiceChat, voiceChat),
+                ),
+              ),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(

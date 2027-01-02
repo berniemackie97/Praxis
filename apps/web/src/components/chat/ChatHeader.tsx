@@ -48,6 +48,7 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { observeResize } from "~/lib/observeResize";
+import { ChatVoiceMode } from "../../voiceChat/VoiceModeButtons";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -143,6 +144,11 @@ export const ChatHeader = memo(function ChatHeader({
     bot == null && !draftProfile ? null : activeThreadEnvironmentId,
   );
   const draftBot = botProfiles.find((p) => p.id === draftProfile);
+  const voiceBot = !isBotChatThreadId(activeThreadId)
+    ? undefined
+    : bot != null
+      ? { profileId: bot.profileId, name: bot.name }
+      : draftBot && { profileId: draftBot.id, name: draftBot.name };
   const activeThreadTitle = directDraft ? (draftBot?.name ?? gt`Direct chat`) : threadTitle;
   const botChildCount =
     bot == null
@@ -555,6 +561,13 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      {voiceBot !== undefined && (isServerThread || activeProject !== undefined) ? (
+        <ChatVoiceMode
+          thread={activeThreadRef}
+          {...voiceBot}
+          draftIn={isServerThread ? undefined : activeProject?.id}
+        />
+      ) : null}
       {onOpenKnowledge !== undefined ? (
         <SharedTooltipTrigger
           render={

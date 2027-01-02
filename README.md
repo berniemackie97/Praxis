@@ -39,6 +39,13 @@ bot works in, and give it its own model if you want one.
 Bots are optional. One switch hides them all and keeps their conversations. See
 [Bots and agent profiles](docs/user/bots.md).
 
+### Talk out loud on macOS
+
+Say "Hey Praxis" and talk, interrupt him, and say "bye" when you are done. Your words are recognized
+on your Mac, he answers only your voice, and local voices cost nothing. Talking uses the subscription
+you already have. Real work goes to the chat and runs there. Every bot can have its own voice. See
+[Voice mode](docs/user/voice-mode.md).
+
 ### Memory you approve
 
 When a turn finishes, Praxis can propose something worth remembering. The proposal waits in

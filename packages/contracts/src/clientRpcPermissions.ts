@@ -146,6 +146,12 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.peerLinksAnswerRequest]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksPairClient]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksPairLink]: AuthAccessWriteScope,
+  // Each reply runs a model on this environment's providers and can start work in the chat.
+  [WS_METHODS.voiceChatOpen]: AuthOrchestrationOperateScope,
+  [WS_METHODS.voiceChatReply]: AuthOrchestrationOperateScope,
+  [WS_METHODS.voiceChatSay]: AuthOrchestrationOperateScope,
+  [WS_METHODS.voiceChatSettle]: AuthOrchestrationOperateScope,
+  [WS_METHODS.voiceChatClose]: AuthOrchestrationOperateScope,
   // Moving a thread ends its work here and starts it on the linked environment.
   [WS_METHODS.threadHandoffStart]: AuthOrchestrationOperateScope,
   [WS_METHODS.threadHandoffCancel]: AuthOrchestrationOperateScope,

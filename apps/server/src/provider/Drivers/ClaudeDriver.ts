@@ -18,6 +18,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 
+import { makeClaudeConversation } from "../../textGeneration/ClaudeConversation.ts";
 import { makeClaudeTextGeneration } from "../../textGeneration/ClaudeTextGeneration.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
@@ -234,6 +235,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       processEnv,
       modelCatalog,
       modelRoutes.route,
+    );
+    const openConversation = yield* makeClaudeConversation(
+      effectiveConfig,
+      processEnv,
+      modelCatalog,
     );
 
     // The organization ID comes from Claude's sign-in file, which T3 reads only with usage access.
@@ -583,6 +589,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         ),
       orchestrationAdapter,
       textGeneration,
+      openConversation,
       investigatesCheckout: true,
       consumeResetCredit,
       auth,

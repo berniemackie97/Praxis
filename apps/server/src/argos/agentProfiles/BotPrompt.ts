@@ -4,6 +4,7 @@ import {
   agentProfilePromptBlock,
   botHelloMessageId,
   isAgentProfileEligibleInProject,
+  isBotChatThreadId,
 } from "@t3tools/contracts/agentProfile";
 import {
   botMindChangesBlock,
@@ -18,6 +19,7 @@ import {
   type OrchestrationV2SenderBot,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isSpokenMessageId } from "@t3tools/contracts/voiceChat";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -30,7 +32,10 @@ import { checkInBlock, comingCheckIns } from "../../scheduledTasks/checkIns.ts";
 import * as BotTeamWork from "../../orchestration-v2/BotTeamWork.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as AgentProfileService from "./AgentProfileService.ts";
+import { spokenPromptBlock } from "../../voiceChat/voicePrompt.ts";
 import { botPlace } from "./botManagement.ts";
+
+const SPOKEN_MESSAGES = 30;
 
 type BotThread = Pick<
   OrchestrationV2AppThread,
@@ -112,6 +117,31 @@ export const layer = Layer.effect(
         return messages.find(({ id }) => id === messageIds[0])?.text;
       },
       Effect.orElseSucceed(() => undefined),
+    );
+
+    const spokenBefore = Effect.fn("BotPrompt.spokenBefore")(
+      function* (threadId: ThreadId, message: OrchestrationV2ConversationMessage) {
+        if (!isBotChatThreadId(threadId)) return "";
+        const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
+          recentMessageLimit: SPOKEN_MESSAGES,
+        });
+        const earlier = messages.filter(({ id }) => id !== message.id);
+        // An answer can land after talk its agent never heard, so only what the agent was given counts.
+        const lastTurn = earlier.findLastIndex(
+          ({ role, runId }) => role === "user" && runId !== null,
+        );
+        return spokenPromptBlock({
+          lines: earlier
+            .slice(lastTurn + 1)
+            .filter(({ id }) => isSpokenMessageId(id))
+            .map(({ role, text }) => ({ who: role === "assistant" ? "you" : "person", text })),
+          heard: isSpokenMessageId(message.id),
+        });
+      },
+      Effect.tapCause((cause) =>
+        Effect.logWarning("What was said out loud could not be read", { cause }),
+      ),
+      Effect.orElseSucceed(() => ""),
     );
 
     const placeOf = Effect.fn("BotPrompt.placeOf")(
@@ -236,6 +266,7 @@ export const layer = Layer.effect(
             checkInBlock(checkIns, DateTime.zoneMakeLocal()),
             botSkillsPromptBlock(mind?.skills ?? []),
             botRulesPromptBlock(mind?.rules ?? []),
+            yield* spokenBefore(thread.id, input.message),
           ]
             .filter((part) => part !== "")
             .join("\n\n"),

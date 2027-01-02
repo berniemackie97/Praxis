@@ -3255,9 +3255,11 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         NSCameraUsageDescription:
           "Praxis lets commands run by terminals and coding agents use the camera.",
         NSMicrophoneUsageDescription:
-          "Praxis lets commands run by terminals and coding agents use the microphone.",
+          "Praxis listens to you in voice mode and dictation, and lets commands run by terminals and coding agents use the microphone.",
         NSAppleEventsUsageDescription:
           "Praxis lets commands run by terminals and coding agents control other apps.",
+        NSAudioCaptureUsageDescription:
+          "In voice mode, Praxis takes the sound of other apps out of what your microphone hears, and turns them down while you talk.",
         NSSpeechRecognitionUsageDescription:
           "Praxis transcribes your dictation on this Mac when you choose Apple Speech.",
         // macOS lists an app under Default web browser only when it opens web
@@ -4568,9 +4570,12 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     );
   }
 
+  // The desktop app uses its copy for voice mode, which needs a Mac, and it is 290 MB.
+  const { "onnxruntime-node": _listening, ...windowsDependencies } =
+    resolvedDesktopRuntimeDependencies;
   const stageDependencies =
     options.platform === "win"
-      ? { ...resolvedDesktopRuntimeDependencies }
+      ? windowsDependencies
       : resolveMergedStageDependencies({
           platform: options.platform,
           serverDependencies: resolvedServerDependencies,

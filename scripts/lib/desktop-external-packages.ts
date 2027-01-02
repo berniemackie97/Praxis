@@ -6,6 +6,9 @@ const DESKTOP_RUNTIME_EXTERNAL_PREFIXES = [
   "electron-webauthn",
   "ffi-rs",
   "koffi",
+  // The voice mode worker loads its per-platform binary from disk.
+  "onnxruntime-node",
+  "onnxruntime-common",
   "@koromix/",
   "@yuuang/",
   // Playwright reads its runtime bundle/driver from disk; inlining cannot replace those files.

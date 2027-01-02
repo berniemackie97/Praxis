@@ -70,6 +70,61 @@ enum AppleSpeechEngine {
     try requireAvailable()
     guard file.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
     let audioFile = try AVAudioFile(forReading: file)
+    return try await transcribe(identifier) { try await $0.analyzeSequence(from: audioFile) }
+  }
+
+  #if os(macOS)
+    /// 16 kHz mono Int16 samples, straight from memory.
+    static func transcribe(_ identifier: String, samples: Data) async throws -> String {
+      try requireAvailable()
+      let count = samples.count / MemoryLayout<Int16>.size
+      guard count > 0 else { return "" }
+      let transcriber = makeTranscriber(for: Locale(identifier: identifier))
+      guard
+        let spoken = AVAudioFormat(
+          commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: true),
+        let wanted = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]),
+        let sound = AVAudioPCMBuffer(pcmFormat: spoken, frameCapacity: AVAudioFrameCount(count))
+      else { throw Failure.unavailable }
+      sound.frameLength = AVAudioFrameCount(count)
+      samples.withUnsafeBytes {
+        sound.int16ChannelData![0].update(
+          from: $0.bindMemory(to: Int16.self).baseAddress!, count: count)
+      }
+      let input = AnalyzerInput(buffer: try convert(sound, to: wanted))
+      return try await transcribe(identifier) {
+        try await $0.analyzeSequence(
+          AsyncStream { stream in
+            stream.yield(input)
+            stream.finish()
+          })
+      }
+    }
+
+    private static func convert(_ sound: AVAudioPCMBuffer, to format: AVAudioFormat) throws
+      -> AVAudioPCMBuffer
+    {
+      if sound.format == format { return sound }
+      let ratio = format.sampleRate / sound.format.sampleRate
+      let capacity = AVAudioFrameCount(Double(sound.frameLength) * ratio) + 1_024
+      guard let converter = AVAudioConverter(from: sound.format, to: format),
+        let converted = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity)
+      else { throw Failure.unavailable }
+      var given = false
+      var failure: NSError?
+      converter.convert(to: converted, error: &failure) { _, status in
+        status.pointee = given ? .endOfStream : .haveData
+        defer { given = true }
+        return given ? nil : sound
+      }
+      if let failure { throw failure }
+      return converted
+    }
+  #endif
+
+  private static func transcribe(
+    _ identifier: String, analyze: (SpeechAnalyzer) async throws -> CMTime?
+  ) async throws -> String {
     let transcriber = makeTranscriber(for: Locale(identifier: identifier))
     let analyzer = SpeechAnalyzer(modules: [transcriber])
     let collector = Task { () throws -> [String] in
@@ -81,7 +136,7 @@ enum AppleSpeechEngine {
       return texts
     }
     do {
-      if let lastSampleTime = try await analyzer.analyzeSequence(from: audioFile) {
+      if let lastSampleTime = try await analyze(analyzer) {
         try await analyzer.finalizeAndFinish(through: lastSampleTime)
       } else {
         await analyzer.cancelAndFinishNow()
