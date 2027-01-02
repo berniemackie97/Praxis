@@ -142,10 +142,7 @@ function Basics({ target, name }: { readonly target: VoiceChatTarget; readonly n
           <p className="flex h-6 items-center font-medium">{gt`Model for talking`}</p>
           <VoiceChatModelPicker bot={target} triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME} />
           <p className="text-xs text-muted-foreground">
-            <T>
-              Runs on the subscription you type with. A small, fast one feels best; work uses the
-              chat’s own model.
-            </T>
+            {gt`Voice replies and tasks use this model. Lower effort usually responds faster.`}
           </p>
         </div>
       </div>

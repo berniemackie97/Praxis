@@ -4102,7 +4102,10 @@ const layerWsRpc = (
                                 text: input.initialMessage.text,
                                 ...(input.initialMessage.botCallIns === undefined
                                   ? {}
-                                  : { botCallIns: input.initialMessage.botCallIns }),
+                                  : {
+                                      botCallIns: input.initialMessage.botCallIns,
+                                      botOnly: input.initialMessage.botOnly,
+                                    }),
                                 attachments: input.initialMessage.attachments,
                                 ...(input.initialMessage.context === undefined
                                   ? {}

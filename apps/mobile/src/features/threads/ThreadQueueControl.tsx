@@ -332,7 +332,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
             !queuedRuns[index]!.stopBlocksPromotion &&
             (!queuedRuns[index]!.startsOwnTurn || workflow?.promoteSkipsCompaction === true),
           canSendNow: !workspaceMissing && workflow?.canSendNow === true,
-          editBlocked: editBlockedReason !== null,
+          editBlocked: editBlockedReason !== null || run.addressedBots !== undefined,
           isEditing: editing?.runId === run.id,
           isSavingEdit,
           isGuestMessage: context?.guest !== undefined,

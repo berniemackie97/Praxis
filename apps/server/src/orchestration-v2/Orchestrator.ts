@@ -24,6 +24,7 @@ import { threadIssueKeysEqual } from "@t3tools/contracts/issue";
 import { managedRuntimeModeCeilingMessage } from "@t3tools/contracts/managedPolicy";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
+  messageAuthor,
   type OrchestrationV2ThreadLinkMetadata,
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2SearchThreadResult,
@@ -1095,22 +1096,17 @@ function delegatedTasksStopEffect(command: {
 const queueBotCallIns = (
   command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
   effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+  profileIds: NonNullable<typeof command.botCallIns>,
 ) =>
-  command.botCallIns === undefined || command.botCallIns.length === 0
-    ? Effect.void
-    : Ref.update(effects, (existing) => [
-        ...existing,
-        {
-          id: `effect:${command.commandId}:bot-call-in`,
-          commandId: command.commandId,
-          threadId: command.threadId,
-          request: {
-            type: "bot-call-in" as const,
-            messageId: command.messageId,
-            profileIds: command.botCallIns ?? [],
-          },
-        },
-      ]);
+  Ref.update(effects, (existing) => [
+    ...existing,
+    {
+      id: `effect:${command.commandId}:bot-call-in`,
+      commandId: command.commandId,
+      threadId: command.threadId,
+      request: { type: "bot-call-in" as const, messageId: command.messageId, profileIds },
+    },
+  ]);
 
 const WORKSPACE_PREPARATION_INPUT = "Preparing workspace";
 /** How long automatic settlement waits for a queued turn to start. */
@@ -9767,6 +9763,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
       projection = applyToProjection(projection, event);
     }
+    // The bot already speaking here answers in place, even when it has no delegation budget.
+    const invited = command.botCallIns?.filter(
+      (id) => id !== projection.thread.agentProfile?.profileId,
+    );
+    const addressedBots =
+      invited?.length &&
+      invited.length === command.botCallIns?.length &&
+      (command.botOnly ?? command.text.trimStart().startsWith("@")) &&
+      messageAuthor({ ...command, role: "user" }) === "owner" &&
+      command.outputSchema === undefined
+        ? { addressedBots: [...new Set(invited)] }
+        : undefined;
+    if (addressedBots === undefined && invited?.length)
+      yield* queueBotCallIns(command, effects, invited);
     const userMessages = projection.messages.filter((message) => message.role === "user");
     // The recent runs can hold only a `/compact` while an older prompt
     // exists, so when every loaded prompt is one, every user message is checked.
@@ -9794,6 +9804,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         0 &&
       !hasTitleSetBeforeFirstMessage(projection.thread, command.titleSeed);
     if (
+      addressedBots === undefined &&
       !isNativeMaintenanceCommand(command) &&
       (seedsUntitledThread ||
         (command.createdBy === "user" &&
@@ -9840,6 +9851,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       goalCommand === null
         ? resolveMessageDispatch(projection, command)
         : resolveMessageDispatchIntent(projection, command.dispatchMode, command.deliveryIntent);
+    // A bot request must never become input to a provider already running on the thread.
+    if (
+      addressedBots &&
+      (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active")
+    ) {
+      dispatchMode = { type: "queue_after_active" };
+    }
     if (dispatchMode.type === "steer_active" && askingProviderThreadId !== undefined) {
       const targetRunId = dispatchMode.targetRunId;
       // A turn on another session cannot take the answer, so it waits for its own turn.
@@ -10665,6 +10683,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(continuedTaskId === undefined ? {} : { delegatedTaskId: continuedTaskId }),
         ...(freshContext ? { freshContext: true } : {}),
         ...output,
+        ...addressedBots,
       };
       const attempt: OrchestrationV2RunAttempt = {
         id: attemptId,
@@ -11113,6 +11132,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...wakeWorkStartedAt(projection, command),
         ...(freshContext ? { freshContext: true } : {}),
         ...output,
+        ...addressedBots,
       };
       const attempt: OrchestrationV2RunAttempt = {
         id: attemptId,
@@ -11999,6 +12019,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(continuedTaskId === undefined ? {} : { delegatedTaskId: continuedTaskId }),
       ...wakeWorkStartedAt(projection, command),
       ...output,
+      ...addressedBots,
     };
     const attempt: OrchestrationV2RunAttempt = {
       id: attemptId,
@@ -12626,6 +12647,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(childAgentProfile === undefined ? {} : { agentProfile: childAgentProfile }),
         ...(command.workspaceStrategy === undefined ? {} : { branch: null, worktreePath: null }),
       };
+      const directRequest =
+        command.createdBy === "user" &&
+        command.agentProfile !== undefined &&
+        parentRun.addressedBots?.includes(command.agentProfile.profileId);
       const task: OrchestrationV2Subagent = {
         id: taskNodeId,
         threadId: command.parentThreadId,
@@ -12645,6 +12670,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         title: command.title ?? null,
         model: command.modelSelection.model,
         modelSelection: command.modelSelection,
+        // The card delivers a directly addressed bot's answer to the person.
+        ...(directRequest
+          ? { completionDelivery: { state: "disposed" as const, observedByRunId: null } }
+          : {}),
         ...(command.completionWake === undefined ? {} : { completionWake: command.completionWake }),
         status: "running",
         result: null,
@@ -12735,6 +12764,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         payload: taskTurnItem,
       });
 
+      // Only a directly addressed bot receives the owner's attached files and composer context.
+      const request = directRequest
+        ? (yield* projectionStore
+            .getMessagesById(command.parentThreadId, [parentRun.userMessageId])
+            .pipe(mapDispatchError(command))).get(parentRun.userMessageId)
+        : undefined;
       const childMessageCommand = {
         type: "message.dispatch",
         createdBy: command.createdBy,
@@ -12744,7 +12779,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         senderThreadId: command.parentThreadId,
         messageId: childMessageId,
         text: command.task,
-        attachments: [],
+        attachments: request?.attachments ?? [],
+        ...(request?.context ? { context: request.context } : {}),
         modelSelection: command.modelSelection,
         dispatchMode:
           command.workspaceStrategy === undefined
@@ -15423,6 +15459,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     // Skipping compaction starts the message as its own turn; steering would join the current one.
+    if (queuedRun.addressedBots) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "A message addressed to bots cannot steer the thread's agent.",
+      });
+    }
     if (queuedRun.freshContext === true) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
@@ -15875,6 +15918,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandId: command.commandId,
         commandType: command.type,
         cause: "Automatic completion deliveries cannot be edited.",
+      });
+    }
+    // The queue editor only sends plain text. It cannot change a bot recipient safely.
+    if (queuedRun.addressedBots) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Cancel this bot request and send a new one to change it.",
       });
     }
     // The agent text and the shown text of a guest message must stay the guest's words.
@@ -20251,7 +20302,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchThreadCreate(command, events, launcher);
         const initialMessage = threadCreateInitialMessage(command);
         if (initialMessage !== undefined) {
-          yield* queueBotCallIns(initialMessage, effects);
           cancelUnsettledEffects = yield* dispatchMessage(
             withoutGuestAttribution(initialMessage),
             events,
@@ -20626,7 +20676,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 text: guestSend.text,
                 context: { version: 1 as const, records: [], guest: guestSend.guest },
               };
-        yield* queueBotCallIns(dispatched, effects);
         cancelUnsettledEffects = yield* dispatchMessage(dispatched, events, effects);
         yield* recordSubagentFollowup(dispatched, events).pipe(mapDispatchError(command));
         break;

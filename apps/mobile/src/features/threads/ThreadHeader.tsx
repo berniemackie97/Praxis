@@ -217,10 +217,11 @@ export function ThreadHeader(props: {
                 ),
                 onPress: () => setShowsBot(true),
               },
+              ...actions,
             ]
           : actions
       }
-      menus={plainBot ? [] : menus}
+      menus={menus}
       hideBottomBorder
     />
   );

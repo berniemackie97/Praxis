@@ -236,8 +236,8 @@ import {
 } from "./WorktreeSetupCard.tsx";
 import { resolveWorktreeSetupAnchorIndex } from "./worktreeSetupState.ts";
 import { ThreadBotCompanion } from "./ThreadBotCompanion.tsx";
-import { ThreadBotReviews, BotTimeline } from "./ThreadBotReviews.tsx";
-import { selectBotTurnItems } from "@t3tools/client-runtime/state/bot-reviews";
+import { ThreadBotReviews, BotTimeline, useBotReplyGroups } from "./ThreadBotReviews.tsx";
+import { selectBotTurnItems, withoutBotReplyRows } from "@t3tools/client-runtime/state/bot-reviews";
 import { botHelloMessage, isPlainBotChat } from "@t3tools/client-runtime/state/bot-chats";
 import { openBotsSheet } from "../bots/BotsSheet.tsx";
 
@@ -1384,6 +1384,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           title: m(msg`About ${{ name: chatBot.name }}`),
           systemImage: "person.crop.circle",
         },
+        ...headerActions,
       ]
     : headerActions;
   const header =
@@ -1392,7 +1393,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           title,
           subtitle,
           contentSides.contentWidth,
-          plainBotChat ? 1 : headerActions.length + headerMenus.length,
+          barActions.length + headerMenus.length,
         )
       : { title, subtitle };
 
@@ -1563,7 +1564,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           }}
           {...(inspectorPreview !== undefined
             ? { menu: { title: m(msg("More actions")), items: activityMenuItems } }
-            : { menus: plainBotChat ? [] : headerMenus })}
+            : { menus: headerMenus })}
           {...(barActions.length === 0
             ? {}
             : {
@@ -1733,8 +1734,9 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const embedWidth = useTimelineEmbedWidth();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
 
-  const items = useAtomValue(
-    environmentThreadDetails.isolatedTimelineVisibleTurnItemsAtom(threadRef),
+  const items = withoutBotReplyRows(
+    useAtomValue(environmentThreadDetails.isolatedTimelineVisibleTurnItemsAtom(threadRef)),
+    useBotReplyGroups(),
   );
   const windowsHost =
     useAtomValue(serverEnvironment.configValueAtom(environmentId))?.environment.platform.os ===

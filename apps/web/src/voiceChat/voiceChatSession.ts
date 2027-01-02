@@ -25,8 +25,10 @@ import {
   type VoiceChatListening,
   type VoiceChatProblem,
   type VoiceChatReplyEvent,
+  type VoiceChatReplyInput,
   type VoiceChatSpeech,
 } from "@t3tools/contracts/voiceChat";
+import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { getMessages, msg } from "gt-react";
 
 import { readComposerDraftPrompt, useComposerDraftStore } from "../composerDraftStore";
@@ -39,7 +41,7 @@ import { agentProfileAtoms } from "../state/agentProfiles";
 import { readPrimaryEnvironmentId } from "../state/environments";
 import { projectEnvironment } from "../state/projects";
 import { readEnvironmentScope } from "../state/session";
-import { botChats, environmentThreadDetails } from "../state/threads";
+import { botChats, environmentThreadDetails, environmentThreadShells } from "../state/threads";
 import { voiceChatCommands } from "../state/voiceChat";
 import { readVoice, readVoiceModel, updateVoiceChat } from "./voiceChatSettings";
 import { findVoiceModel, readBots, readDraftChoices, readNewChatDefaults } from "./voiceChatSetup";
@@ -154,18 +156,6 @@ function pauseVoiceChat() {
   });
 }
 
-/** The model picked in the chat's composer, which a typed message would take along too. */
-function pickedWorkModel({ environmentId, threadId }: VoiceChatTarget) {
-  const draft = useComposerDraftStore
-    .getState()
-    .getComposerDraft(scopeThreadRef(environmentId, threadId));
-  const picked =
-    draft?.modelSelectionExplicit === true && draft.activeProvider !== null
-      ? draft.modelSelectionByProvider[draft.activeProvider]
-      : undefined;
-  return picked === undefined ? {} : { workModelSelection: picked };
-}
-
 /** Leaves what was said in the chat's composer, after what is there. */
 function keepAsDraft({ environmentId, threadId }: VoiceChatTarget, text: string) {
   const ref = scopeThreadRef(environmentId, threadId);
@@ -258,6 +248,7 @@ function listen(talk: Talk, listening: VoiceChatListening): Session {
             : setup,
     });
   };
+  const jobs = new Map<VoiceChatReplyInput["messageId"], ModelSelection>();
   const conversation = makeVoiceConversation(
     {
       ears: (input) => void ears()?.command(input),
@@ -271,11 +262,12 @@ function listen(talk: Talk, listening: VoiceChatListening): Session {
         return "That was the last reply for today. I put what you said in the chat, ready to send.";
       },
       reply: (input, listener) => {
-        countReplyToday();
         return streamed(async (onEvent, signal) => {
+          const modelSelection = readVoiceModel(environmentId, profileId);
           // The model reads the chat, so what was said before must be in it.
           await talk.settling;
           if (signal.aborted) return;
+          countReplyToday();
           await command(
             runAtomCommand(
               appAtomRegistry,
@@ -286,11 +278,13 @@ function listen(talk: Talk, listening: VoiceChatListening): Session {
                   ...input,
                   threadId,
                   sessionId: talk.sessionId,
-                  modelSelection: readVoiceModel(environmentId, profileId),
-                  ...pickedWorkModel(target),
+                  modelSelection,
                   speech: useVoiceChat.getState().voice,
                 },
-                onEvent,
+                onEvent: (event) => {
+                  if (event.type === "working") jobs.set(input.messageId, modelSelection);
+                  onEvent(event);
+                },
               },
               { ...quiet, signal },
             ),
@@ -299,6 +293,24 @@ function listen(talk: Talk, listening: VoiceChatListening): Session {
         }, listener);
       },
       settle: (input) => {
+        const job = jobs.get(input.messageId);
+        jobs.delete(input.messageId);
+        if (job && input.outcome === "heard") {
+          // A tool run switches the live provider. Keep the next typed send on its own pick.
+          const ref = scopeThreadRef(environmentId, threadId);
+          const store = useComposerDraftStore.getState();
+          const thread = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
+          if (
+            thread &&
+            !modelSelectionsEqual(job, thread.modelSelection) &&
+            !store.getComposerDraft(ref)?.modelSelectionExplicit
+          ) {
+            store.setModelSelection(ref, thread.modelSelection, {
+              explicit: true,
+              replaceOptions: true,
+            });
+          }
+        }
         // In order, so the chat reads as it was said.
         const settled = talk.settling.then(() =>
           command(
@@ -530,7 +542,9 @@ export function setVoiceModel(selection: ModelSelection, profileId = readTarget(
     ...current,
     models: { ...current.models, [profileId]: selection },
   })).then(() => {
-    if (talk?.target.profileId === profileId) warmUp(talk);
+    const phase = useVoiceChat.getState().conversation?.phase;
+    if (talk?.target.profileId === profileId && (phase === "listening" || phase === "waiting"))
+      warmUp(talk);
   });
 }
 

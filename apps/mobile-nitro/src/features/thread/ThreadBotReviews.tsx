@@ -124,6 +124,10 @@ const BotTimelineContext = createContext<{
   readonly mind: BotMindInChat | null;
 } | null>(null);
 
+export function useBotReplyGroups() {
+  return useContext(BotTimelineContext)?.groups;
+}
+
 export function BotTimeline({
   input,
   owner,

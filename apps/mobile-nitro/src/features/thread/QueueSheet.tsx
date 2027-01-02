@@ -259,6 +259,7 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
           !savingEdit &&
           !isEditing &&
           context?.guest === undefined &&
+          run.addressedBots === undefined &&
           editBlockedReason === null;
         const presentation = message ? resolveUserMessagePresentation(message) : null;
         const attribution = presentation?.attribution ?? null;

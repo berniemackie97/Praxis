@@ -21,7 +21,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Equal from "effect/Equal";
+import { modelSelectionsEqual } from "@t3tools/shared/model";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FiberMap from "effect/FiberMap";
@@ -46,7 +46,7 @@ import { makeSpokenText } from "./spokenText.ts";
 import { type ChatLine, voiceMessage, voiceSystemPrompt } from "./voicePrompt.ts";
 
 const IDLE = Duration.minutes(10);
-const RECENT_MESSAGES = 20;
+const RECENT_MESSAGES = 8;
 /** A session holds every word so far, so a long talk goes on in a new one before it gets dear. */
 const MAX_REPLIES = 40;
 const SILENCE = Duration.seconds(45);
@@ -71,7 +71,7 @@ interface Exchange {
   readonly sessionId: string;
   readonly said: string;
   readonly held: boolean;
-  readonly workModelSelection: VoiceChatReplyInput["workModelSelection"];
+  readonly modelSelection: ModelSelection;
   reply: string;
   /** How the chat's agent gets it, once it turned out to need one. */
   job: "queue" | "auto" | undefined;
@@ -155,7 +155,10 @@ const make = Effect.gen(function* () {
             Effect.map(({ reply }) => {
               // Words meant for someone else are no part of the talk.
               if (!/^\s*\[\s*skip/iu.test(reply)) said.push(`Person: ${text}`, `You: ${reply}`);
-              said.splice(0, said.length - 2 * RECENT_MESSAGES);
+              // A previous prompt can include a whole written transcript. Bound the replay by size too.
+              while (said.length > 2 * RECENT_MESSAGES || said.join("\n").length > 8_000) {
+                said.splice(0, 2);
+              }
               return reply;
             }),
           ),
@@ -205,7 +208,14 @@ const make = Effect.gen(function* () {
     const scope = yield* Scope.fork(serviceScope);
     const opening = Effect.gen(function* () {
       const snapshot = yield* instance.snapshot.getSnapshot;
-      if (!snapshot.enabled || snapshot.auth.status === "unauthenticated")
+      // Generation adapters can fall back to a flagship when a saved model disappears.
+      const selected = snapshot.models.find((candidate) => candidate.slug === model);
+      if (
+        !snapshot.enabled ||
+        snapshot.auth.status === "unauthenticated" ||
+        (snapshot.models.length > 0 && !selected) ||
+        selected?.supportsTextGeneration === false
+      )
         return yield* new VoiceChatError({ reason: "model-unavailable" });
       if (exhaustedUsageWindow(snapshot, DateTime.toEpochMillis(yield* DateTime.now), model))
         return yield* new VoiceChatError({ reason: "model-exhausted" });
@@ -258,7 +268,7 @@ const make = Effect.gen(function* () {
           talk.instance === instance &&
           talk.replies < MAX_REPLIES &&
           talk.systemPrompt === systemPrompt &&
-          Equal.equals(talk.modelSelection, modelSelection)
+          modelSelectionsEqual(talk.modelSelection, modelSelection)
         )
           return talk;
         yield* drop(threadId);
@@ -269,7 +279,7 @@ const make = Effect.gen(function* () {
   /** The same command however often it is asked for, so nothing is saved or started twice. */
   const save = Effect.fn("VoiceChat.save")(function* (
     messageId: MessageId,
-    { threadId, said, job, workModelSelection }: Exchange,
+    { threadId, said, job, modelSelection }: Exchange,
     reply: string,
   ) {
     const commandId = CommandId.make(`spoken:${messageId}`);
@@ -294,7 +304,7 @@ const make = Effect.gen(function* () {
           threadId,
           messageId,
           text: said,
-          ...(workModelSelection === undefined ? {} : { modelSelection: workModelSelection }),
+          modelSelection,
           attachments: [],
           mode: job,
           createdBy: "user",
@@ -480,13 +490,17 @@ const make = Effect.gen(function* () {
       return spoken.marks;
     });
 
-    const warm = talks.has(threadId);
+    const warm = talks.get(threadId);
     const marks = yield* ask().pipe(
-      Effect.catch((error) =>
-        // A warm session can die between replies, as after an update. A new one catches up.
-        warm && exchange.reply === "" && exchange.job === undefined
-          ? drop(threadId).pipe(Effect.andThen(ask()))
-          : Effect.fail(error),
+      Effect.catchIf(
+        (error) =>
+          // A warm session can die between replies, as after an update. A new one catches up.
+          warm?.instance.openConversation !== undefined &&
+          talks.get(threadId) === warm &&
+          error.reason === "model-failed" &&
+          exchange.reply === "" &&
+          exchange.job === undefined,
+        () => drop(threadId).pipe(Effect.andThen(ask())),
       ),
       // Talking over a reply interrupts it instead, which keeps the session.
       Effect.tapError(() => drop(threadId)),
@@ -529,7 +543,7 @@ const make = Effect.gen(function* () {
             sessionId: input.sessionId,
             said: input.text,
             held: input.held ?? false,
-            workModelSelection: input.workModelSelection,
+            modelSelection: input.modelSelection,
             reply: "",
             job: undefined,
           };

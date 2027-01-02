@@ -11,7 +11,6 @@ const OPEN_MARK = /\[[^\]]{0,8}$/u;
 const SENTENCE = /^\s*(.+?[.!?…]["'”’)]?)(?=\s)/su;
 // The first sound matters most, so a long first sentence starts at its first pause.
 const FIRST_CLAUSE = /^\s*(.{18,}?[,;:.!?…]["'”’)]?)(?=\s)/su;
-const SHORT_SENTENCE = 12;
 
 const speakable = (text: string) =>
   text
@@ -58,11 +57,13 @@ export function makeSpokenText() {
       const pieces: string[] = [];
       if (!started) {
         const clause = FIRST_CLAUSE.exec(pending);
-        if (clause !== null) pieces.push(...take(clause));
+        const sentence = SENTENCE.exec(pending);
+        if (clause && (!sentence || clause[0].length < sentence[0].length))
+          pieces.push(...take(clause));
       }
       for (
         let sentence = SENTENCE.exec(pending);
-        sentence !== null && (started || sentence[1]!.trim().length >= SHORT_SENTENCE);
+        sentence !== null;
         sentence = SENTENCE.exec(pending)
       )
         pieces.push(...take(sentence));

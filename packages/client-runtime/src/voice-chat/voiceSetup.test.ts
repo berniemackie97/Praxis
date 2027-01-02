@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { voiceReasoning } from "./voiceDefaults.ts";
 import { nextVoiceSetupStep } from "./voiceSetup.ts";
 
 const nothing = { microphone: false, macSound: false, knowsVoice: false };
@@ -26,4 +28,26 @@ describe("what voice mode asks for before it listens", () => {
     expect(nextVoiceSetupStep(allowed, { ...first, listening: "hold" })).toBeNull();
     expect(nextVoiceSetupStep(everything, { ...first, learn: true })).toBe("voice");
   });
+});
+
+it("uses low native voice effort unless explicitly picked, never a prompt-only option", () => {
+  const selection = { instanceId: ProviderInstanceId.make("voice"), model: "fast" };
+  const caps = {
+    optionDescriptors: [
+      {
+        type: "select" as const,
+        role: "reasoning" as const,
+        id: "thinking_level",
+        label: "Thinking",
+        currentValue: "high",
+        promptInjectedValues: ["max"],
+        options: ["low", "high", "max"].map((id) => ({ id, label: id })),
+      },
+    ],
+  };
+  const effort = voiceReasoning(selection, caps)!;
+  expect(effort.current?.id).toBe("low");
+  expect(effort.choices.map((choice) => choice.id)).toEqual(["low", "high"]);
+  expect(voiceReasoning(effort.choose("high"), caps)?.current?.id).toBe("high");
+  expect(voiceReasoning(selection, undefined)).toBeUndefined();
 });

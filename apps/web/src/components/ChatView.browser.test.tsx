@@ -91,7 +91,9 @@ import {
 } from "../../test/fakeEnvironment";
 import { openApp } from "../../test/openApp";
 import { trackPendingWorkspaceDefault } from "~/lib/draftWorkspaceDefaults";
-import { act, fakeTimers, stubGlobal } from "../../test/render";
+import { VoiceChatModelPicker } from "~/voiceChat/VoiceChatPickers";
+import { readVoiceModel } from "~/voiceChat/voiceChatSettings";
+import { act, fakeTimers, stubGlobal, render } from "../../test/render";
 import appCss from "~/index.css?inline";
 import { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
@@ -1596,6 +1598,59 @@ it("/fork in an embedded side chat forks from its last completed response", asyn
   expect(readComposerDraftPrompt(sideChatRef)).toBe("");
 });
 
+it("keeps voice effort on the bot independently of the open thread", async () => {
+  const thread = threadWithHistory("thread-voice-pick", 1);
+  const profileId = AgentProfileId.make("profile:voice-pick");
+  const claude = {
+    ...CLAUDE_PROVIDER,
+    models: [
+      {
+        slug: "claude-sonnet-4-6",
+        name: "Sonnet",
+        isCustom: false,
+        capabilities: {
+          optionDescriptors: [
+            {
+              id: "effort",
+              type: "select",
+              role: "reasoning",
+              label: "Effort",
+              currentValue: "high",
+              options: [
+                { id: "low", label: "Low" },
+                { id: "high", label: "High" },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  };
+  using _environment = installFakeEnvironment([thread], { providers: [CODEX_PROVIDER, claude] });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await expect.element(page.getByText("Answer 0 for thread-voice-pick.")).toBeVisible();
+  const voice = { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-sonnet-4-6" };
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    voiceChat: { ...DEFAULT_CLIENT_SETTINGS.voiceChat, models: { [profileId]: voice } },
+  });
+  await using picker = await render(
+    <VoiceChatModelPicker bot={{ environmentId: ENVIRONMENT_ID, profileId }} />,
+  );
+  const effort = picker.getByRole("combobox", { name: "Reasoning effort" });
+  await expect.element(effort).toHaveTextContent("Low");
+  await effort.click();
+  await page.getByRole("option", { name: "High", exact: true }).click();
+  await expect.element(effort).toHaveTextContent("High");
+  expect(readVoiceModel(ENVIRONMENT_ID, profileId)).toEqual({
+    ...voice,
+    options: [{ id: "effort", value: "high" }],
+  });
+  expect(
+    dispatchedCommands().some((command) => command.type === "thread.model-selection.set"),
+  ).toBe(false);
+});
+
 it("a model picked for an existing thread reaches the server before any message is sent", async () => {
   const stored = {
     instanceId: ProviderInstanceId.make("codex"),
@@ -1909,6 +1964,13 @@ it("bot invitations keep the project thread, draft and open diff", async () => {
   );
   await click("Message Fern");
   await expect.element(page.getByText("Message Fern…", { exact: true })).toBeVisible();
+  for (const name of [
+    "Toggle thread details panel",
+    "Toggle terminal drawer",
+    "Toggle right panel",
+  ]) {
+    await expect.element(page.getByRole("button", { name, exact: true })).toBeVisible();
+  }
   await userEvent.click(editor);
   await userEvent.keyboard("How do you review changes?");
   await expect.element(editor).toHaveTextContent("How do you review changes?");

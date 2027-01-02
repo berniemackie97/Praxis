@@ -140,6 +140,7 @@ import {
   stoppedDelegatedTasksNote,
   stoppedPullRequestWatchesNote,
 } from "./RestartBackgroundNote.ts";
+import * as BotCallInService from "./BotCallInService.ts";
 import * as BotPrompt from "../argos/agentProfiles/BotPrompt.ts";
 import * as BotMind from "../logos/BotMind.ts";
 
@@ -534,6 +535,7 @@ export class ProviderTurnStartServiceV2 extends Context.Service<
 export const layer: Layer.Layer<
   ProviderTurnStartServiceV2,
   never,
+  | BotCallInService.BotCallInService
   | BackgroundCompactionService.BackgroundCompactions
   | DelegateLaunches.DelegateLaunches
   | EventSink.EventSinkV2
@@ -573,6 +575,7 @@ export const layer: Layer.Layer<
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
     const botPrompt = yield* BotPrompt.BotPrompt;
+    const botCalls = yield* BotCallInService.BotCallInService;
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
     const runtimePolicy = yield* RuntimePolicy.RuntimePolicyV2;
@@ -859,6 +862,7 @@ export const layer: Layer.Layer<
         readonly providerInstanceId: OrchestrationV2Run["providerInstanceId"];
         readonly itemProviderThreadId: OrchestrationV2ProviderThread["id"] | null;
         readonly item:
+          | null
           | Pick<Extract<OrchestrationV2TurnItem, { type: "error" }>, "type" | "title" | "failure">
           | Pick<
               Extract<OrchestrationV2TurnItem, { type: "compaction" }>,
@@ -876,28 +880,31 @@ export const layer: Layer.Layer<
         const { run, rootNode, attempt, turnItems, now, status } = input;
         const runId = run.id;
         const started = input.startedAt === undefined ? {} : { startedAt: input.startedAt };
-        const item: OrchestrationV2TurnItem = {
-          id: idAllocator.derive.runSignalTurnItem({ runId, signal: input.signal }),
-          threadId: run.threadId,
-          runId,
-          nodeId: rootNode.id,
-          providerThreadId: input.itemProviderThreadId,
-          providerTurnId: null,
-          nativeItemRef: null,
-          parentItemId: null,
-          ordinal:
-            Math.max(
-              0,
-              ...turnItems.filter((item) => item.runId === runId).map((item) => item.ordinal),
-            ) + 1,
-          status: status === "starting" ? "completed" : status,
-          startedAt: now,
-          completedAt: now,
-          updatedAt: now,
-          ...input.item,
-        };
+        const item: OrchestrationV2TurnItem | null =
+          input.item === null
+            ? null
+            : {
+                id: idAllocator.derive.runSignalTurnItem({ runId, signal: input.signal }),
+                threadId: run.threadId,
+                runId,
+                nodeId: rootNode.id,
+                providerThreadId: input.itemProviderThreadId,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal:
+                  Math.max(
+                    0,
+                    ...turnItems.filter((item) => item.runId === runId).map((item) => item.ordinal),
+                  ) + 1,
+                status: status === "starting" ? "completed" : status,
+                startedAt: now,
+                completedAt: now,
+                updatedAt: now,
+                ...input.item,
+              };
         const eventPayloads = [
-          { type: "turn-item.updated", payload: item },
+          ...(item === null ? [] : [{ type: "turn-item.updated" as const, payload: item }]),
           ...(status === "starting"
             ? []
             : ([
@@ -1430,6 +1437,25 @@ export const layer: Layer.Layer<
           runId,
           cause: `Run ${runId} is missing its execution projection state.`,
         });
+      }
+      if (run.addressedBots !== undefined) {
+        // Launch from the durable run so workspace preparation, cancellation and retries still apply.
+        for (const profileId of run.addressedBots) {
+          yield* botCalls.callIn({ threadId, messageId: message.id, profileId });
+        }
+        yield* writeBeforeStart({
+          run,
+          rootNode,
+          attempt,
+          turnItems: projection.turnItems,
+          signal: "bot-call-in",
+          status: "completed",
+          now: yield* DateTime.now,
+          providerInstanceId: run.providerInstanceId,
+          itemProviderThreadId: null,
+          item: null,
+        });
+        return;
       }
       if (
         activeSideChatHandoffs.length > 0 &&

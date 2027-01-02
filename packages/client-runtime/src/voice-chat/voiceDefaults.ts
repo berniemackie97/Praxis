@@ -1,3 +1,10 @@
+import type { ModelCapabilities } from "@t3tools/contracts/model";
+import {
+  createModelSelection,
+  getProviderOptionDescriptors,
+  selectableProviderOptionChoices,
+} from "@t3tools/shared/model";
+import { isReasoningSelect } from "../modelTraits.ts";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
@@ -86,6 +93,34 @@ export const localTalkModels = ({ models }: SpeechSynthesisCatalog, language: st
     (recommended === true ? 0 : 1);
   return [...models].sort((left, right) => rank(left) - rank(right));
 };
+
+/** Voice can send native effort options, but cannot inject instructions into a spoken prompt. */
+export function voiceReasoning(selection: ModelSelection, caps: ModelCapabilities | undefined) {
+  if (!caps) return;
+  const descriptor = getProviderOptionDescriptors({ caps, selections: selection.options }).find(
+    isReasoningSelect,
+  );
+  if (!descriptor) return;
+  const choices = selectableProviderOptionChoices(descriptor);
+  if (choices.length < 2) return;
+  const saved = selection.options?.find((option) => option.id === descriptor.id);
+  const current =
+    choices.find((option) => option.id === saved?.value) ??
+    ["low", "minimal", "none"]
+      .map((level) =>
+        choices.find(
+          (option) => option.id.toLowerCase() === level || option.label.toLowerCase() === level,
+        ),
+      )
+      .find(Boolean) ??
+    choices.find((option) => option.id === descriptor.currentValue || option.isDefault);
+  const choose = (value: string) =>
+    createModelSelection(selection.instanceId, selection.model, [
+      ...(selection.options?.filter((option) => option.id !== descriptor.id) ?? []),
+      { id: descriptor.id, value },
+    ]);
+  return { choices, current, choose };
+}
 
 interface Instance {
   readonly instanceId: ProviderInstanceId;

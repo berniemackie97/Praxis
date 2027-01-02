@@ -4,6 +4,7 @@ import type { VoiceChatDraft } from "@t3tools/client-runtime/state/voice-chat";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { pickModelSelection } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Effect from "effect/Effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -103,5 +104,5 @@ export function findVoiceModel(
   const found = modelByName(name, own) ?? modelByName(name, models);
   return found === undefined
     ? undefined
-    : { name: found.name, selection: { instanceId: found.instanceId, model: found.model } };
+    : { name: found.name, selection: pickModelSelection(current, found.instanceId, found.model) };
 }

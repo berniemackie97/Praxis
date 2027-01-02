@@ -33,6 +33,14 @@ describe("makeSpokenText", () => {
     });
   });
 
+  it("starts speaking a short answer before the explanation arrives", () => {
+    const spoken = makeSpokenText();
+    expect(spoken.push("Yes. The ")).toEqual(["Yes."]);
+    expect(spoken.push("temperature is 72.5 degrees. ")).toEqual([
+      "The temperature is 72.5 degrees.",
+    ]);
+  });
+
   it("starts a long first sentence at its first pause", () => {
     const spoken = makeSpokenText();
     expect(spoken.push("Well, the short answer is no, because ")).toEqual([

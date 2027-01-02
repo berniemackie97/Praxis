@@ -17,6 +17,8 @@ test(
       .fill("A reviewer who looks for missing tests");
     await screen.getByRole("button", { name: "More", exact: true }).tap();
     await screen.getByRole("textbox", { name: "Name" }).fill("Iris");
+    await screen.getByRole("combobox", { name: "Chat in" }).tap();
+    await screen.getByRole("option", /bot-conversation/).tap();
     await screen.getByRole("button", { name: "Start chatting" }).tap();
     // The previous page's composer stays up until the chat opens and would take the text.
     await screen.getByText("Message Iris…", { exact: true }).waitFor();
@@ -24,7 +26,17 @@ test(
     await composer.fill("Keep this conversation.");
     await composer.press("Enter");
 
+    await screen.getByRole("button", { name: "Approve", exact: true }).tap();
     await screen.getByText("tests pass.", { exact: false }).waitFor();
+    for (const name of [
+      "Toggle thread details panel",
+      "Toggle right panel",
+      "Toggle terminal drawer",
+    ]) {
+      const toggle = screen.getByRole("button", { name, exact: true });
+      await toggle.tap();
+      await toggle.tap();
+    }
     const threadPath = new URL(await browser.url()).pathname;
     expect(threadPath).not.toContain("/draft/");
 

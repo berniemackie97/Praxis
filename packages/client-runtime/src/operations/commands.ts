@@ -230,7 +230,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
     readonly idleCompaction?: import("@t3tools/contracts/orchestrationV2").OrchestrationV2IdleCompaction;
   };
   readonly modelSelection?: ModelSelection;
-  /** Bots this message calls into its thread. */
+  /** The person addressed the bots directly, without asking the thread to answer too. */
+  readonly botOnly?: boolean;
   readonly botCallIns?: ReadonlyArray<import("@t3tools/contracts/agentProfile").AgentProfileId>;
   /** Argos profile for a thread this send creates; ignored when it continues one. */
   readonly agentProfileId?: import("@t3tools/contracts/agentProfile").AgentProfileId;
@@ -1017,7 +1018,9 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       initialMessage: {
         messageId: input.message.messageId,
         text: input.message.text,
-        ...(input.botCallIns === undefined ? {} : { botCallIns: input.botCallIns }),
+        ...(input.botCallIns === undefined
+          ? {}
+          : { botCallIns: input.botCallIns, botOnly: input.botOnly }),
         ...(context ? { context } : {}),
         attachments,
       },
@@ -1044,7 +1047,9 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
           attachments.length === 0
             ? MANUAL_CONTINUATION_FALLBACK_TEXT
             : input.message.text,
-        ...(input.botCallIns === undefined ? {} : { botCallIns: input.botCallIns }),
+        ...(input.botCallIns === undefined
+          ? {}
+          : { botCallIns: input.botCallIns, botOnly: input.botOnly }),
         ...(context ? { context } : {}),
         ...(input.message.idleCompaction === undefined
           ? {}
@@ -1075,7 +1080,9 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       threadId: input.threadId,
       messageId: input.message.messageId,
       text: input.message.text,
-      ...(input.botCallIns === undefined ? {} : { botCallIns: input.botCallIns }),
+      ...(input.botCallIns === undefined
+        ? {}
+        : { botCallIns: input.botCallIns, botOnly: input.botOnly }),
       ...(context ? { context } : {}),
       ...(input.message.idleCompaction === undefined
         ? {}

@@ -80,7 +80,7 @@ export const VoiceChatReplyInput = Schema.Struct({
   /** What they had heard of the reply they talked over. */
   talkedOver: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(VOICE_CHAT_MAX_TEXT))),
   modelSelection: ModelSelection,
-  /** What the chat works with from now on, when the person picked another model for it. */
+  /** Legacy clients sent the typed draft here. Ignored, even when present. */
   workModelSelection: Schema.optionalKey(ModelSelection),
   /** Null answers in text only. */
   speech: Schema.NullOr(VoiceChatSpeech),
