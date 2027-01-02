@@ -1,8 +1,15 @@
-import { defaultVoice, defaultVoiceModel } from "@t3tools/client-runtime/voice-chat/defaults";
+import {
+  defaultVoice,
+  defaultVoiceModel,
+  voiceReasoning,
+} from "@t3tools/client-runtime/voice-chat/defaults";
 import { VoiceChatStartError } from "@t3tools/client-runtime/voice-chat/problems";
+import { createModelSelection } from "@t3tools/shared/model";
 import { getSpeechSynthesisModels } from "@t3tools/client-runtime/voice-input";
 import type { AgentProfileId } from "@t3tools/contracts/agentProfile";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { UnifiedSettings } from "@t3tools/contracts/settings";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { VoiceChatSettings, VoiceChatSpeech } from "@t3tools/contracts/voiceChat";
 
@@ -12,7 +19,8 @@ import {
   persistClientSettingsUpdate,
 } from "../hooks/useSettings";
 import { resolveAppModelSelectionState } from "../modelSelection";
-import { deriveProviderInstanceEntries } from "../providerInstances";
+import { providerInstanceEntriesFor } from "../providerInstances";
+import { getProviderModelCapabilities } from "../providerModels";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { runEnvironmentSpeech } from "../speech/runEnvironmentSpeech";
 import { readEnvironmentProviders } from "../state/environments";
@@ -32,16 +40,39 @@ export function readVoiceModel(
 ): ModelSelection {
   const client = getClientSettings();
   const config = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId));
-  const providers = (readEnvironmentProviders(environmentId) ?? []).filter(
-    (provider) => provider.supportsTextGeneration !== false,
-  );
-  const picked = client.voiceChat.models[profileId];
-  if (picked !== undefined) return picked;
   if (config === null) throw new VoiceChatStartError({ reason: "not-connected" });
-  return defaultVoiceModel(
-    deriveProviderInstanceEntries(providers),
-    resolveAppModelSelectionState(mergeEnvironmentSettings(config.settings, client), providers),
-  );
+  return resolveVoiceModel(
+    client.voiceChat.models[profileId],
+    mergeEnvironmentSettings(config.settings, client),
+    readEnvironmentProviders(environmentId) ?? config.providers,
+  ).selection;
+}
+
+export function resolveVoiceModel(
+  picked: ModelSelection | undefined,
+  settings: UnifiedSettings,
+  catalog: ReadonlyArray<ServerProvider>,
+) {
+  const providers = catalog.filter((provider) => provider.supportsTextGeneration !== false);
+  const entries = providerInstanceEntriesFor(providers, settings, null);
+  const selected =
+    picked ??
+    defaultVoiceModel(entries, resolveAppModelSelectionState(settings, providers, entries));
+  // Only the model is inherited. A text-generation preset may request expensive effort or speed.
+  const selection = picked ?? createModelSelection(selected.instanceId, selected.model);
+  const entry = entries.find((candidate) => candidate.instanceId === selection.instanceId);
+  const effort = entry?.enabled
+    ? voiceReasoning(
+        selection,
+        getProviderModelCapabilities(entry.models, selection.model, entry.driverKind),
+      )
+    : undefined;
+  return {
+    entries,
+    providers,
+    effort,
+    selection: effort?.current ? effort.choose(effort.current.id) : selection,
+  };
 }
 
 /** The voice a bot speaks in, or null when this environment has none yet. */

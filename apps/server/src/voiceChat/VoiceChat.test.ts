@@ -61,6 +61,7 @@ const withVoice = <A, E, R>(
   let opened = 0;
   const snapshot: Partial<ServerProvider> = {
     enabled: true,
+    models: [{ slug: "voice-model", name: "Voice", isCustom: false, capabilities: null }],
     installed: true,
     status: "ready",
     auth: { status: "authenticated" },
@@ -143,7 +144,12 @@ const withVoice = <A, E, R>(
             messageId: spokenMessageId(id),
             text,
             addressed: true,
-            modelSelection: TEST_MODEL_SELECTION,
+            modelSelection: {
+              ...TEST_MODEL_SELECTION,
+              model: "voice-model",
+              options: [{ id: "reasoningEffort", value: "low" }],
+            },
+            workModelSelection: { ...TEST_MODEL_SELECTION, model: "legacy-draft" },
             speech: null,
           })
           .pipe(Stream.runCollect);
@@ -158,10 +164,23 @@ const withVoice = <A, E, R>(
 };
 
 describe("VoiceChat", () => {
+  it.effect("refuses a vanished pick before the adapter can substitute a different model", () =>
+    withVoice([], ({ opened }) =>
+      Effect.gen(function* () {
+        const voice = yield* VoiceChat.VoiceChat;
+        const failure = yield* Effect.flip(
+          voice.open({ threadId, modelSelection: TEST_MODEL_SELECTION, speech: null }),
+        );
+        expect(failure.reason).toBe("model-unavailable");
+        expect(opened()).toBe(0);
+      }),
+    ),
+  );
+
   it.effect("keeps what was heard, and nothing of a reply to an unfinished sentence", () =>
     withVoice(
       ["Morning. It is a fine day.", "It is raining. Take a coat.", "Sure.", "[skip]"],
-      ({ say, saved, heard }) =>
+      ({ say, saved, heard, opened }) =>
         Effect.gen(function* () {
           const voice = yield* VoiceChat.VoiceChat;
           const settle = (id: string, outcome: "heard" | "withdrawn" | { cutAfter: string }) =>
@@ -170,7 +189,7 @@ describe("VoiceChat", () => {
           const events = yield* say("one", "Good morning");
           expect(
             events.flatMap((event) => (event.type === "sentence" ? [event.text] : [])),
-          ).toEqual(["Morning. It is a fine day."]);
+          ).toEqual(["Morning.", "It is a fine day."]);
           expect(yield* saved).toEqual([]);
           yield* settle("one", "heard");
           yield* say("two", "And the weather?");
@@ -190,6 +209,7 @@ describe("VoiceChat", () => {
           ]);
           // The session already knows its own talk, so none of it is sent again.
           expect(heard.join("\n")).not.toContain("<written_chat>");
+          expect(opened()).toBe(1);
         }),
     ),
   );
@@ -214,6 +234,16 @@ describe("VoiceChat", () => {
         yield* settle("job", true);
         yield* settle("job", true);
         expect(yield* saved).toEqual([{ text: "Fix the failing test", ran: true }]);
+        const store = yield* ProjectionStore.ProjectionStoreV2;
+        const { runs } = yield* store.getThreadRecords(threadId, ["runs"]);
+        expect(runs.map((run) => run.modelSelection)).toEqual([
+          {
+            ...TEST_MODEL_SELECTION,
+            model: "voice-model",
+            options: [{ id: "reasoningEffort", value: "low" }],
+          },
+        ]);
+        expect(runs[0]?.userMessageId).toBe(spokenMessageId("job"));
         expect(yield* say("next", "Now run the linter")).toContainEqual({
           type: "working",
           click: null,

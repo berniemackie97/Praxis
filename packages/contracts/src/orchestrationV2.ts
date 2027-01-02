@@ -1045,6 +1045,8 @@ export const OrchestrationV2Run = Schema.Struct({
   modelSelection: ModelSelection,
   providerThreadId: Schema.NullOr(ProviderThreadId),
   userMessageId: MessageId,
+  /** A direct address is answered by these bots alone, even after queueing or workspace setup. */
+  addressedBots: Schema.optional(BotCallIns),
   rootNodeId: Schema.NullOr(NodeId),
   activeAttemptId: Schema.NullOr(RunAttemptId),
   status: OrchestrationV2RunStatus,
@@ -3832,6 +3834,7 @@ export const OrchestrationV2Command = Schema.Union([
         senderThreadId: Schema.optional(ThreadId),
         linkedSender: Schema.optional(OrchestrationV2LinkedSender),
         botCallIns: Schema.optional(BotCallIns),
+        botOnly: Schema.optional(Schema.Boolean),
         outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
         workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
       }),
@@ -4120,6 +4123,7 @@ export const OrchestrationV2Command = Schema.Union([
     text: Schema.String,
     /** Bots this message calls in. They start with the message, so a lost client loses none. */
     botCallIns: Schema.optional(BotCallIns),
+    botOnly: Schema.optional(Schema.Boolean),
     context: Schema.optional(OrchestrationMessageContext),
     attachments: Schema.Array(ChatAttachment),
     titleSeed: Schema.optional(TrimmedNonEmptyString),
@@ -4814,6 +4818,7 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
       messageId: Schema.optional(MessageId),
       text: Schema.String,
       botCallIns: Schema.optional(BotCallIns),
+      botOnly: Schema.optional(Schema.Boolean),
       context: Schema.optional(OrchestrationMessageContext),
       attachments: Schema.Array(ChatAttachment),
     }),

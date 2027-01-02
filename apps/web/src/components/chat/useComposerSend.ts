@@ -190,7 +190,7 @@ import { departInvitedBots } from "~/agentProfiles/botFlights";
 import { useAgentProfilesList } from "~/agentProfiles/useAgentProfilesList";
 import { useBotsEnabled } from "~/agentProfiles/botPreferences";
 import { isBotChatThreadId, newBotChatThreadId } from "@t3tools/client-runtime/state/bot-chats";
-import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
+import { botCallInMentions, prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
 
 const ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE = 3;
 
@@ -865,7 +865,12 @@ export function useComposerSend(input: ComposerSendInput) {
       notifyDirectAnnotationAttached();
       return;
     }
-    const multipleModelSelections = sendCtx.multipleModelSelections;
+    const multipleModelSelections =
+      sendCtx.multipleModelSelections &&
+      botsEnabled &&
+      botCallInMentions(promptAtSend.trimStart())[0]?.start === 0
+        ? null
+        : sendCtx.multipleModelSelections;
     const approvalFeedbackTarget = pendingApprovalsRef.current.find(
       (approval) =>
         approval.supportsFeedback && approval.requestId === sendCtx.shownPendingApprovalIds[0],
@@ -1258,19 +1263,22 @@ export function useComposerSend(input: ComposerSendInput) {
     const messageCreatedAt = new Date().toISOString();
     // The server calls mentioned bots in with the message. The parent reads each mention as a
     // name, not as the chip's profile-id token.
-    const { text: parentMessageText, botCallIns } = prepareBotCallIns(
-      messageTextForSend,
-      botProfiles,
-      botsEnabled,
-    );
+    const {
+      text: parentMessageText,
+      botCallIns,
+      botOnly,
+    } = prepareBotCallIns(messageTextForSend, botProfiles, botsEnabled);
     if (botCallIns?.length) departInvitedBots(routeThreadKey, botCallIns);
-    const outgoingMessageText = formatOutgoingPrompt({
-      provider: ctxSelectedProvider,
-      model: ctxSelectedModel,
-      models: ctxSelectedProviderModels,
-      effort: ctxSelectedPromptEffort,
-      text: parentMessageText || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
-    });
+    const outgoingMessageText =
+      botOnly && parentMessageText
+        ? parentMessageText
+        : formatOutgoingPrompt({
+            provider: ctxSelectedProvider,
+            model: ctxSelectedModel,
+            models: ctxSelectedProviderModels,
+            effort: ctxSelectedPromptEffort,
+            text: parentMessageText || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+          });
     if (
       isCurrentRouteThread() &&
       composerRef.current?.validateProviderInput(outgoingMessageText) === false
@@ -1645,7 +1653,7 @@ export function useComposerSend(input: ComposerSendInput) {
     clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: messageSent });
     writeToEditor("");
 
-    const title = deriveComposerSendTitle(sendSnapshot, m);
+    const title = deriveComposerSendTitle({ ...sendSnapshot, messageText: parentMessageText }, m);
     const threadCreateModelSelection = createModelSelection(
       ctxSelectedModelSelection.instanceId,
       ctxSelectedModel || activeProjectDefaultModelSelection?.model || DEFAULT_MODEL,
@@ -1687,7 +1695,7 @@ export function useComposerSend(input: ComposerSendInput) {
         ? (planAdvanceToNextThread(scopeThreadRef(environmentId, threadIdForSend)) ??
           handleNewThreadInActiveProject)
         : null;
-    if (failure === null && compactBeforeSend) {
+    if (failure === null && compactBeforeSend && !botOnly) {
       const compactResult = await startThreadTurn({
         environmentId,
         input: {
@@ -1793,7 +1801,7 @@ export function useComposerSend(input: ComposerSendInput) {
           dispatchMode: turnDispatchMode,
           ...(agentProfileId === null ? {} : { agentProfileId }),
           ...(raisesBotCeiling ? { raisesBotCeiling: true } : {}),
-          ...(botCallIns === undefined ? {} : { botCallIns }),
+          ...(botCallIns === undefined ? {} : { botCallIns, botOnly }),
           ...(freshArm === undefined ? {} : { freshContext: true }),
           ...(bootstrap ? { bootstrap } : {}),
           createdAt: messageCreatedAt,

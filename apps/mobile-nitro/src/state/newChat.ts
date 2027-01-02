@@ -1,6 +1,7 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import { rememberModelOptions } from "@t3tools/client-runtime/model-option-memory";
+import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import {
   CommandId,
@@ -140,10 +141,16 @@ export const newChatDraftAtom = Atom.make<NewChatDraft | null>(null).pipe(
   Atom.withLabel("nitro:new-chat-draft"),
 );
 
-function newChatTitle(text: string, attachments: ReadonlyArray<DraftAttachment>) {
+function newChatTitle(
+  environmentId: EnvironmentId,
+  text: string,
+  attachments: ReadonlyArray<DraftAttachment>,
+) {
   return deriveThreadTitleSeed(
     {
-      text,
+      text: text.includes("@")
+        ? prepareBotCallIns(text, readAgentProfiles(environmentId), false).text
+        : text,
       attachments: attachments.map((attachment) => ({
         type: attachment.kind === "image" ? "image" : "file",
         name: attachment.name,
@@ -196,7 +203,7 @@ export const pendingTasksAtom = Atom.family((activeDraftKey: string | undefined)
           environmentId: newChat.environmentId,
           projectId: newChat.projectId,
           branch: newChat.workspaceMode === "local" ? null : newChat.baseBranch,
-          title: newChatTitle(text, attachments),
+          title: newChatTitle(newChat.environmentId, text, attachments),
         },
       ];
     });
@@ -639,7 +646,7 @@ export async function startNewChat(input: {
     input.mentions?.records.length,
   );
   const records = [...(input.mentions?.records ?? []), ...(chips.context?.records ?? [])];
-  const title = newChatTitle(text, input.attachments);
+  const title = newChatTitle(environmentId, text, input.attachments);
   // A direct chat's draft moved to another project is an ordinary thread, so it needs another id.
   const threadId =
     draft.botChat !== true && isBotChatThreadId(draft.threadId)

@@ -395,6 +395,10 @@ export function makeVoiceConversation(ports: VoiceConversationPorts, mode: Voice
       if (!event.addressed && isEchoOf(text, near)) return goOn();
     }
     switch (command?.type) {
+      case "mic-check":
+        if (current !== undefined) interrupt(current);
+        show({ heard: text, said: "", trouble: undefined });
+        return speak("Yes, I can hear you.");
       case "goodbye":
         if (current !== undefined) interrupt(current);
         show({ heard: text, said: "" });

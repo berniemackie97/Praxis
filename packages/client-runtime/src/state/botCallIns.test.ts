@@ -88,9 +88,23 @@ describe("parent text after bot mentions", () => {
     ).toBe("Ask @Iris and");
   });
 
+  it("routes by the leading chip, before resolving names", () => {
+    const bot = botMentionSource(iris);
+    expect(prepareBotCallIns(`  ${bot} hi ${bot}`, profiles)).toEqual({
+      text: "@Iris hi @Iris",
+      botCallIns: [iris],
+      botOnly: true,
+    });
+    expect(prepareBotCallIns(`@file.ts ask ${bot}`, profiles).botOnly).toBe(false);
+  });
+
   it("asks nobody while bots are off, and still names them in the message", () => {
     const text = `Ask ${botMentionSource(iris)}`;
-    expect(prepareBotCallIns(text, profiles)).toEqual({ text: "Ask @Iris", botCallIns: [iris] });
+    expect(prepareBotCallIns(text, profiles)).toEqual({
+      text: "Ask @Iris",
+      botCallIns: [iris],
+      botOnly: false,
+    });
     expect(prepareBotCallIns(text, profiles, false)).toEqual({ text: "Ask @Iris" });
   });
 });

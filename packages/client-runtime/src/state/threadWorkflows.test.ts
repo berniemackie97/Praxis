@@ -244,11 +244,13 @@ describe("thread workflows", () => {
         { id: "plain", status: "queued", userMessageId: "a", ordinal: 1 },
         { id: "fresh", status: "queued", userMessageId: "b", ordinal: 2, freshContext: true },
         { id: "result", status: "queued", userMessageId: "c", ordinal: 3, outputSchema: {} },
+        { id: "bot", status: "queued", userMessageId: "d", ordinal: 4, addressedBots: ["iris"] },
       ],
       messages: [
         { id: "a", text: "A" },
         { id: "b", text: "B" },
         { id: "c", text: "C" },
+        { id: "d", text: "@Iris hi" },
       ],
       providerThreads: [],
       providerTurns: [],
@@ -259,6 +261,7 @@ describe("thread workflows", () => {
       ["plain", false],
       ["fresh", true],
       ["result", true],
+      ["bot", true],
     ]);
   });
 

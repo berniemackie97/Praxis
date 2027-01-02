@@ -134,6 +134,7 @@ export interface ThreadLaunchInitialMessage {
   readonly linkedSender?: OrchestrationV2LinkedSender;
   readonly text: string;
   /** Bots this message calls into the new thread. */
+  readonly botOnly?: boolean | undefined;
   readonly botCallIns?: ReadonlyArray<AgentProfileId> | undefined;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly context?:
@@ -1800,7 +1801,9 @@ const make = Effect.gen(function* () {
                 })(),
               });
       }
-      const botCallIns = input.initialMessage?.botCallIns ?? [];
+      const botCallIns =
+        input.initialMessage?.botCallIns?.filter((id) => id !== agentProfileBinding?.profileId) ??
+        [];
       if (botCallIns.length > 0 && !replaysAcceptedLaunch) {
         yield* agentProfiles
           .assertCallable({
@@ -1912,7 +1915,10 @@ const make = Effect.gen(function* () {
               attachments: input.initialMessage.attachments,
               ...(input.initialMessage.botCallIns === undefined
                 ? {}
-                : { botCallIns: input.initialMessage.botCallIns }),
+                : {
+                    botCallIns: input.initialMessage.botCallIns,
+                    botOnly: input.initialMessage.botOnly,
+                  }),
               ...(input.initialMessage.context ? { context: input.initialMessage.context } : {}),
               ...(input.initialMessage.outputSchema === undefined
                 ? {}

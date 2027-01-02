@@ -13,6 +13,10 @@ const BYE = new RegExp(
   `^(?:${LEAD} )*(?:good ?bye|bye|bye bye|see you|see ya|see you later|talk later|talk to you later|thats all|thatll be all|that will be all|that is all|thats it|were done|im done|stop talking|stop listening|stop talking to me|stop listening to me|go to sleep|go away|good night|leave me alone|dismissed)(?: ${TAIL})*$`,
   "u",
 );
+const END_VOICE = new RegExp(
+  `^(?:${LEAD} )*(?:(?:can|could|would) you )?(?:(?:turn|switch) off|end|stop|exit|close) voice (?:mode|chat)(?: ${TAIL})*$`,
+  "u",
+);
 const HUSH = new RegExp(
   `^(?:${LEAD} )*(?:stop|stop it|wait|wait wait|hold on|hang on|quiet|be quiet|shush|hush|shut up|enough|thats enough|never mind|nevermind|forget it|forget that|scratch that|(?:cancel|dont(?: do| send)?)(?: it| that)?|pause)(?: ${TAIL})*$`,
   "u",
@@ -24,6 +28,7 @@ const CUTS = new Set("stop wait no hang hold actually quiet".split(" "));
 
 export type SpokenCommand =
   | { readonly type: "turn-off" }
+  | { readonly type: "mic-check" }
   | { readonly type: "goodbye"; readonly farewell: string }
   /** Only an end to what is being said now. */
   | { readonly type: "hush" }
@@ -31,7 +36,9 @@ export type SpokenCommand =
 
 export function spokenCommand(text: string): SpokenCommand | undefined {
   const said = wordsOf(text).join(" ");
-  if (/\b(?:turn|switch) off voice mode\b/u.test(said)) return { type: "turn-off" };
+  if (END_VOICE.test(said)) return { type: "turn-off" };
+  if (/^(?:hey |ok |okay )?(?:can you hear me(?: now)?|mic check|microphone check)$/u.test(said))
+    return { type: "mic-check" };
   if (BYE.test(said))
     return { type: "goodbye", farewell: /bye|see y|later|night/u.test(said) ? "Bye." : "Okay." };
   if (HUSH.test(said)) return { type: "hush" };

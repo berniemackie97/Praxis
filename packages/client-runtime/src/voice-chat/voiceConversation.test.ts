@@ -100,6 +100,15 @@ function setup(mode: "always" | "toggle" | "hold" = "always") {
 }
 
 describe("voice conversation", () => {
+  it("answers a microphone check and closes voice mode without asking a model", () => {
+    const t = setup("toggle");
+    t.hear("Can you hear me?");
+    expect(t.log).toContain("says Yes, I can hear you.");
+    t.hear("Alright, end voice mode.");
+    expect(t.log).toContain("off");
+    expect(t.asked).toEqual([]);
+  });
+
   it("keeps only what was heard when the person talks over a reply", () => {
     const t = setup();
     t.hear("Tell me about Rome");
@@ -264,6 +273,8 @@ describe("spoken commands", () => {
     ["Wait, stop. What was the keeper's name?", undefined],
     ["Can you switch to Opus?", "switch-model"],
     ["Please turn off voice mode", "turn-off"],
+    ["All right, end voice mode.", "turn-off"],
+    ["How do I turn off voice mode?", undefined],
     ["Stop the dev server", undefined],
   ])("%s", (text, type) => {
     expect(spokenCommand(text)?.type).toBe(type);

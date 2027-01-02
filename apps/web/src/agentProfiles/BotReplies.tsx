@@ -78,6 +78,10 @@ const ReplyContext = createContext<{
   readonly openMind: () => void;
 } | null>(null);
 
+export function useBotReplyGroups() {
+  return use(ReplyContext)?.groups;
+}
+
 export function BotConversation({
   info,
   children,

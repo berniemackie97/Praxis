@@ -39,13 +39,13 @@ import {
 import { useClientSettings, useMergedSettings } from "../hooks/useSettings";
 import { getTextGenerationModelOptionsByInstance } from "../modelSelection";
 import { runEnvironmentSpeech } from "../speech/runEnvironmentSpeech";
-import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../state/server";
+import { useEnvironmentProvidersIgnoringCheckedAt } from "../state/environments";
+import { serverEnvironment } from "../state/server";
 import { useEnvironments } from "../state/environments";
 import { useEnvironmentScope, usePreparedConnection } from "../state/session";
-import { useTextGenerationTargets } from "../textGenerators";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { setVoice, setVoiceListening, setVoiceModel } from "./voiceChatSession";
-import { readVoiceModel, updateVoiceChat } from "./voiceChatSettings";
+import { resolveVoiceModel, updateVoiceChat } from "./voiceChatSettings";
 import type { VoiceChatBotRef } from "./voiceChatStore";
 import { cancelVoiceDownload, downloadVoice, useVoiceDownload } from "./voiceDownload";
 
@@ -61,38 +61,53 @@ export function VoiceChatModelPicker({
   const config = useAtomValue(serverEnvironment.configValueAtom(bot.environmentId));
   const settings = useMergedSettings(config?.settings ?? DEFAULT_SERVER_SETTINGS);
   const picked = useClientSettings((client) => client.voiceChat.models[bot.profileId]);
-  const providers = (config?.providers ?? EMPTY_SERVER_PROVIDERS).filter(
-    (provider) => provider.supportsTextGeneration !== false,
-  );
-  const selection =
-    config === null ? null : (picked ?? readVoiceModel(bot.environmentId, bot.profileId));
-  const targets = useTextGenerationTargets({
-    environmentId: bot.environmentId,
+  const catalog = useEnvironmentProvidersIgnoringCheckedAt().get(bot.environmentId);
+  if (config === null) return null;
+  const { providers, entries, selection, effort } = resolveVoiceModel(
+    picked,
     settings,
-    providers,
-    projectId: null,
-    selections: [selection],
-  });
-  if (selection === null) return null;
+    catalog ?? config.providers,
+  );
   return (
-    <ProviderModelPicker
-      environmentId={bot.environmentId}
-      activeInstanceId={selection.instanceId}
-      model={selection.model}
-      lockedProvider={null}
-      instanceEntries={targets.entries}
-      modelOptionsByInstance={getTextGenerationModelOptionsByInstance(
-        settings,
-        targets.providers,
-        selection.instanceId,
-        selection.model,
-      )}
-      triggerClassName={triggerClassName ?? ""}
-      settingLabel={gt`Voice mode model`}
-      onInstanceModelChange={(instanceId, model) =>
-        setVoiceModel(pickModelSelection(selection, instanceId, model), bot.profileId)
-      }
-    />
+    <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1">
+      <ProviderModelPicker
+        environmentId={bot.environmentId}
+        activeInstanceId={selection.instanceId}
+        model={selection.model}
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={getTextGenerationModelOptionsByInstance(
+          settings,
+          providers,
+          selection.instanceId,
+          selection.model,
+        )}
+        triggerClassName={triggerClassName ?? ""}
+        settingLabel={gt`Voice mode model`}
+        onInstanceModelChange={(instanceId, model) =>
+          setVoiceModel(pickModelSelection(selection, instanceId, model), bot.profileId)
+        }
+      />
+      {effort ? (
+        <Select
+          value={effort.current?.id ?? ""}
+          onValueChange={(id) => {
+            if (id && id !== effort.current?.id) setVoiceModel(effort.choose(id), bot.profileId);
+          }}
+        >
+          <SelectTrigger size="sm" className="w-auto max-w-full" aria-label={gt`Reasoning effort`}>
+            <SelectValue>{effort.current?.label ?? gt`Reasoning effort`}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup>
+            {effort.choices.map(({ id, label }) => (
+              <SelectItem key={id} value={id}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      ) : null}
+    </div>
   );
 }
 

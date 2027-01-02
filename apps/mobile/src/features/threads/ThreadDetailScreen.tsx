@@ -275,9 +275,10 @@ import { reviewPrompt } from "../app-store/reviewPrompt";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
 import { prepareBotCallIns } from "@t3tools/client-runtime/state/bot-call-ins";
 import { readAgentProfiles } from "../../state/agentProfiles";
+import { withoutBotReplyRows } from "@t3tools/client-runtime/state/bot-reviews";
 import { readBotsEnabled } from "../../state/botPreferences";
 import { ThreadBotCompanion } from "./ThreadBotCompanion";
-import { ThreadBotReviews, BotTimeline } from "./ThreadBotReviews";
+import { ThreadBotReviews, BotTimeline, useBotReplyGroups } from "./ThreadBotReviews";
 
 export interface ThreadDetailScreenProps {
   readonly draftMode?: {
@@ -532,14 +533,17 @@ function ThreadTimelineFeed(
           ).text,
         })
       : [];
-  const baseFeed = buildThreadFeed(timelineVisibleTurnItems, {
-    anchoredMessages: pendingCreation,
-    attempts: structure?.projection.attempts,
-    nodes: structure?.projection.nodes,
-    cache: feedCache,
-    resolve,
-    locale,
-  });
+  const baseFeed = buildThreadFeed(
+    withoutBotReplyRows(timelineVisibleTurnItems, useBotReplyGroups()),
+    {
+      anchoredMessages: pendingCreation,
+      attempts: structure?.projection.attempts,
+      nodes: structure?.projection.nodes,
+      cache: feedCache,
+      resolve,
+      locale,
+    },
+  );
   const pendingAcknowledgments = selectPendingAcknowledgedMessages(acknowledgedMessages, {
     threadKey,
     queuedMessages: feedProps.queuedMessages.filter((message) => message.creation === undefined),

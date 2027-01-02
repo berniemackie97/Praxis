@@ -31,8 +31,9 @@ function botDescription(profile: AgentProfileSummary): string {
 
 /** Bot mentions outside Markdown code: an example in a code sample is not a call-in. */
 export function botCallInMentions(text: string): BotMention[] {
-  const code = markdownLinkExclusionRanges(text);
   const mentions = collectBotMentions(text);
+  if (!mentions.length) return mentions;
+  const code = markdownLinkExclusionRanges(text);
   if (code.length === 0) return mentions;
   return mentions.filter(
     (mention) => !code.some((range) => mention.start < range.end && mention.end > range.start),
@@ -60,7 +61,14 @@ export function parentTextForBotCallIns(
   text: string,
   nameFor: (profileId: AgentProfileId) => string | undefined,
 ): string {
-  const mentions = botCallInMentions(text);
+  return replaceMentions(text, botCallInMentions(text), nameFor);
+}
+
+function replaceMentions(
+  text: string,
+  mentions: ReadonlyArray<BotMention>,
+  nameFor: (profileId: AgentProfileId) => string | undefined,
+) {
   if (mentions.length === 0) return text;
   // Only the mention spans change: the rest of the message, code indentation included, stays.
   let result = "";
@@ -133,10 +141,21 @@ export function prepareBotCallIns(
   text: string,
   profiles: ReadonlyArray<Pick<AgentProfileSummary, "id" | "name">>,
   enabled = true,
-): { readonly text: string; readonly botCallIns?: ReadonlyArray<AgentProfileId> } {
-  const botCallIns = botCallInProfileIds(text).slice(0, BOT_CALL_IN_MAX);
+): {
+  readonly text: string;
+  readonly botCallIns?: ReadonlyArray<AgentProfileId>;
+  readonly botOnly?: boolean;
+} {
+  const mentions = botCallInMentions(text);
+  const botCallIns = [...new Set(mentions.map((mention) => mention.profileId))].slice(
+    0,
+    BOT_CALL_IN_MAX,
+  );
   if (botCallIns.length === 0) return { text };
   const names = new Map(profiles.map((profile) => [profile.id, profile.name]));
-  const parentText = parentTextForBotCallIns(text, (id) => names.get(id));
-  return enabled ? { text: parentText, botCallIns } : { text: parentText };
+  const parentText = replaceMentions(text, mentions, (id) => names.get(id));
+  if (!enabled) return { text: parentText };
+  // Only a leading bot chip addresses the bots directly. A file or thread can also start with @.
+  const first = mentions[0]!;
+  return { text: parentText, botCallIns, botOnly: text.slice(0, first.start).trim() === "" };
 }

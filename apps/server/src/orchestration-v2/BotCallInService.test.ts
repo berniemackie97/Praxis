@@ -10,6 +10,7 @@ import {
   ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -71,6 +72,8 @@ const parentBinding = (overrides: Partial<AgentProfileBinding> = {}): AgentProfi
 const send = (input: {
   readonly threadId: ThreadId;
   readonly messageId: MessageId;
+  readonly text?: string;
+  readonly attachments?: ReadonlyArray<ChatAttachment>;
   readonly botCallIns: ReadonlyArray<AgentProfileId>;
   readonly dispatchMode?: Extract<
     OrchestrationV2Command,
@@ -89,8 +92,8 @@ const send = (input: {
       commandId: CommandId.make(`command:send:${input.messageId}`),
       threadId: input.threadId,
       messageId: input.messageId,
-      text: `Ask @Iris to review this`,
-      attachments: [],
+      text: input.text ?? "Ask @Iris to review this",
+      attachments: input.attachments ?? [],
       botCallIns: input.botCallIns,
       dispatchMode: input.dispatchMode ?? { type: "start_immediately" },
       createdBy: "user",
@@ -249,7 +252,29 @@ it.effect.each([
   }).pipe(Effect.provide(makeLayer()));
 });
 
-it.effect("uses the bot's own model when the parent pins none", () => {
+it.effect("addressing the bot in its own chat never calls a second copy", () => {
+  const projectId = ProjectId.make("project:bot-self");
+  const threadId = ThreadId.make("thread:bot-self");
+  return Effect.gen(function* () {
+    yield* seedProject(projectId);
+    const agentProfile = parentBinding({
+      spawnPolicy: { canCreateAgents: false, maxChildDepth: 0, maxChildren: 0 },
+    });
+    yield* createThread({ threadId, projectId, agentProfile });
+    yield* send({
+      threadId,
+      messageId: MessageId.make("message:bot-self"),
+      text: "@Lead hi",
+      botCallIns: [agentProfile.profileId],
+    });
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const parent = yield* orchestrator.getThreadProjection(threadId);
+    expect(parent.runs).toHaveLength(1);
+    expect(parent.runs[0]?.addressedBots).toBeUndefined();
+  }).pipe(Effect.provide(makeLayer()));
+});
+
+it.effect("a leading mention runs the bot's own model once without a parent turn or wake", () => {
   const projectId = ProjectId.make("project:bot-model");
   const threadId = ThreadId.make("thread:bot-model");
   return Effect.gen(function* () {
@@ -263,12 +288,30 @@ it.effect("uses the bot's own model when the parent pins none", () => {
       createdBy: { kind: "owner" },
     });
     yield* createThread({ threadId, projectId });
+    const image = {
+      type: "image",
+      id: "capture",
+      name: "capture.png",
+      sizeBytes: 512,
+      mimeType: "image/png",
+    } as const;
     yield* send({
       threadId,
+      attachments: [image],
       messageId: MessageId.make("message:bot-model"),
-      botCallIns: [moss.id],
+      text: "@Moss hi",
+      botCallIns: [moss.id, moss.id],
     });
     yield* runCallIn;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const parent = yield* orchestrator.getThreadProjection(threadId);
+    expect(parent.runs.map((run) => run.status)).toEqual(["completed"]);
+    expect(parent.providerTurns).toHaveLength(0);
+    expect(parent.subagents).toHaveLength(1);
+    expect(parent.subagents[0]?.completionDelivery?.state).toBe("disposed");
+    expect(parent.subagents[0]?.prompt).toBe("hi");
+    const child = yield* orchestrator.getThreadProjection(parent.subagents[0]!.childThreadId!);
+    expect(child.messages[0]?.attachments).toEqual([image]);
     expect((yield* calledIn(threadId))[0]?.child.modelSelection).toEqual({
       instanceId,
       model: "gpt-5.6",

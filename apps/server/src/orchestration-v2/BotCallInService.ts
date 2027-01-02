@@ -289,7 +289,12 @@ const make = Effect.gen(function* () {
           ? { ...resolved.binding, ...modelPin, modelPreference: thread.modelSelection }
           : resolved.binding;
 
-      const prompt = stripBotMentions(message?.text ?? "");
+      const text = message?.text.trimStart() ?? "";
+      const address = `@${binding.name}`;
+      const prompt =
+        text.startsWith(address) && /^(?:[,:]?\s|$)/u.test(text.slice(address.length))
+          ? text.slice(address.length).replace(/^[,:]?\s*/u, "")
+          : stripBotMentions(text);
       const result = yield* threads
         .dispatch({
           type: "delegated_task.request",
@@ -307,8 +312,7 @@ const make = Effect.gen(function* () {
           runtimeMode: narrowRuntimeMode(thread.runtimeMode, binding.runtimeModeCeiling),
           interactionMode: thread.interactionMode,
           agentProfile: binding,
-          // The answer must reach the thread even when the mentioned message's turn is over.
-          completionWake: "always",
+          ...(parentRun.addressedBots === undefined ? { completionWake: "always" as const } : {}),
         })
         .pipe(
           // Only this refusal is the owner's to fix. Any other failure stays one, and is retried.

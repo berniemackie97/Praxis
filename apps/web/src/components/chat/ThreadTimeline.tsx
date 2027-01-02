@@ -1,3 +1,5 @@
+import { withoutBotReplyRows } from "@t3tools/client-runtime/state/bot-reviews";
+import { useBotReplyGroups } from "../../agentProfiles/BotReplies";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { type ComponentProps, useLayoutEffect } from "react";
 import { useIncrementalTimelineEntries } from "../../hooks/useIncrementalTimelineEntries";
@@ -38,7 +40,10 @@ export function ThreadTimeline({
   syncing: boolean;
   detailLoading: boolean;
 }) {
-  const visibleTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
+  const visibleTurnItems = withoutBotReplyRows(
+    useTimelineVisibleTurnItems(threadDetailRef),
+    useBotReplyGroups(),
+  );
   const nodes = useThreadNodes(threadDetailRef);
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
   const serverEntries = useIncrementalTimelineEntries(

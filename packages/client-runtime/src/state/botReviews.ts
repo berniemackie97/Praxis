@@ -9,7 +9,10 @@ import type {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ProjectedTurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-i18n";
 
@@ -375,6 +378,23 @@ export function botRepliesByMessage(reviews: ReadonlyArray<BotReview>) {
     else slots.set(review.messageId, [review]);
   }
   return slots;
+}
+
+/** A visible reply card already presents this task. Keep the ordinary row if its message
+ * hasn't loaded yet or the reader has turned bots off. */
+export function withoutBotReplyRows(
+  rows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  groups: ReturnType<typeof botRepliesByMessage> | undefined,
+) {
+  if (!groups?.size) return rows;
+  const shown = new Set<NodeId>();
+  for (const { item } of rows) {
+    if (item.type !== "user_message") continue;
+    for (const reply of groups.get(item.messageId) ?? []) shown.add(reply.taskId);
+  }
+  return shown.size
+    ? rows.filter(({ item }) => item.type !== "subagent" || !shown.has(item.subagentId))
+    : rows;
 }
 
 /** Bots asked in one message, together, so their answers can be compared. */

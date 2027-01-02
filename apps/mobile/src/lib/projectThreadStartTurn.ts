@@ -40,6 +40,7 @@ export interface ProjectThreadStartTurnSpec {
   readonly agentProfileId?: AgentProfileId;
   /** Owner explicitly picked a mode above the bot's ceiling in a draft. */
   readonly raisesBotCeiling?: boolean;
+  readonly botOnly?: boolean;
   readonly botCallIns?: ReadonlyArray<AgentProfileId>;
   /** The group the new thread starts in. */
   readonly group?: ThreadGroup;
@@ -71,7 +72,9 @@ export function buildProjectThreadStartTurnInput(
     interactionMode: spec.interactionMode,
     ...(spec.agentProfileId === undefined ? {} : { agentProfileId: spec.agentProfileId }),
     ...(spec.raisesBotCeiling === true ? { raisesBotCeiling: true } : {}),
-    ...(spec.botCallIns === undefined ? {} : { botCallIns: spec.botCallIns }),
+    ...(spec.botCallIns === undefined
+      ? {}
+      : { botCallIns: spec.botCallIns, botOnly: spec.botOnly }),
     bootstrap: {
       createThread: {
         projectId: spec.projectId,

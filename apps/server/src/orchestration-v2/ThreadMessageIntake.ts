@@ -160,11 +160,13 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
   ) {
     const agentProfiles = yield* AgentProfileService.AgentProfileService;
     const { thread } = yield* threads.getThreadRecords(command.threadId, []);
-    yield* agentProfiles.assertCallable({
-      callerPolicy: thread.agentProfile?.spawnPolicy,
-      profileIds: command.botCallIns,
-      projectId: thread.projectId,
-    });
+    const others = command.botCallIns.filter((id) => id !== thread.agentProfile?.profileId);
+    if (others.length)
+      yield* agentProfiles.assertCallable({
+        callerPolicy: thread.agentProfile?.spawnPolicy,
+        profileIds: others,
+        projectId: thread.projectId,
+      });
   }
   if (command.type === "runtime-request.respond" && command.attachmentsByQuestionId) {
     const config = yield* ServerConfig.ServerConfig;

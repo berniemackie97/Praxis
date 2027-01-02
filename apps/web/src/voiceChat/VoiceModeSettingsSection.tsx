@@ -90,7 +90,7 @@ export function VoiceModeSettingsSection() {
           <SettingsRow
             title={gt`Model for talking`}
             devicePreference
-            description={gt`Answers while you talk, on the same subscription as typing. A small, fast one feels best. Work is done by the model picked in the chat.`}
+            description={gt`Voice replies and tasks use this model. Lower effort usually responds faster.`}
             control={
               <VoiceChatModelPicker
                 bot={ref}

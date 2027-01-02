@@ -113,6 +113,10 @@ const BotTimelineContext = createContext<{
 } | null>(null);
 type MindOpened = { readonly reply: string } | "everything";
 
+export function useBotReplyGroups() {
+  return useContext(BotTimelineContext)?.groups;
+}
+
 export function BotTimeline({
   input,
   owner,
