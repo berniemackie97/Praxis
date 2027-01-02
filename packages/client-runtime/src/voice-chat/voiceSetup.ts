@@ -1,6 +1,8 @@
 import type { DesktopVoiceEarsSetup } from "@t3tools/contracts/ipc";
 import type { VoiceChatListening } from "@t3tools/contracts/voiceChat";
 
+import type { VoiceConversationState } from "./voiceConversation.ts";
+
 /** `basics`: how he sounds and when he listens. `access`: what macOS must allow. `voice`: learning theirs. */
 export type VoiceSetupStep = "basics" | "access" | "voice";
 
@@ -29,3 +31,7 @@ export function nextVoiceSetupStep(
   if (!basicsDone && !knowsVoice) return "basics";
   return allowed ? "voice" : "access";
 }
+
+/** Whether a talk that was started got past learning the person's voice. */
+export const knowsVoiceNow = (phase: VoiceConversationState["phase"] = "starting") =>
+  phase !== "starting" && phase !== "fetching" && phase !== "learning";

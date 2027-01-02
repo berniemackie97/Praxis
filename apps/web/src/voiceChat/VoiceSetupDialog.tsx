@@ -1,5 +1,9 @@
 import type { VoiceConversationState } from "@t3tools/client-runtime/voice-chat";
-import { type VoiceSetupStep, voiceSetupSteps } from "@t3tools/client-runtime/voice-chat/setup";
+import {
+  knowsVoiceNow,
+  type VoiceSetupStep,
+  voiceSetupSteps,
+} from "@t3tools/client-runtime/voice-chat/setup";
 import type { DesktopVoiceEarsAccess } from "@t3tools/contracts/ipc";
 import { PRAXIS_BOT } from "@t3tools/contracts/praxisBot";
 import type { CloudSpeechSynthesisProvider } from "@t3tools/contracts/readAloud";
@@ -242,10 +246,6 @@ function Progress({
   );
 }
 
-function isLearned(conversation: VoiceConversationState | null) {
-  return !["starting", "fetching", "learning"].includes(conversation?.phase ?? "starting");
-}
-
 function YourVoice({
   name,
   conversation,
@@ -255,7 +255,7 @@ function YourVoice({
 }) {
   const gt = useGT();
   const { listening } = useVoiceChat();
-  if (isLearned(conversation))
+  if (knowsVoiceNow(conversation?.phase))
     return (
       <div className="space-y-4 text-sm">
         <Intro
@@ -341,7 +341,7 @@ export function VoiceSetupDialog() {
   if (setup === null || target === null) return null;
   const steps = voiceSetupSteps(listening);
   const at = steps.indexOf(setup);
-  const learned = setup === "voice" && ended === null && isLearned(conversation);
+  const learned = setup === "voice" && ended === null && knowsVoiceNow(conversation?.phase);
   return (
     <Dialog
       open

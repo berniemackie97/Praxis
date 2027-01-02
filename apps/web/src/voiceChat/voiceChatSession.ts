@@ -427,8 +427,9 @@ interface StartOptions extends ChatToOpen {
 
 /** Listens, or opens the setup at what is missing. */
 async function goOn(own: symbol) {
-  const { target, listening, voice } = useVoiceChat.getState();
   const inPlace = await ears()?.setup();
+  // Read only now, since both can be changed while the setup is open.
+  const { target, listening, voice } = useVoiceChat.getState();
   if (attempt !== own || target === null || inPlace === undefined) return;
   const { learn = false, basicsDone = false } = latest?.options ?? {};
   const setup = nextVoiceSetupStep(inPlace, { listening, learn, basicsDone });
