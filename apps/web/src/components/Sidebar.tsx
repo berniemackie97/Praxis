@@ -322,6 +322,7 @@ import { useAgentProfilesList } from "../agentProfiles/useAgentProfilesList";
 import { useBotRoster, useBotsEnabled } from "../agentProfiles/botPreferences";
 import { SidebarBotAttention } from "../agentProfiles/SidebarBotAttention";
 import { SidebarBots } from "../agentProfiles/SidebarBots";
+import { SidebarVoiceMode } from "../voiceChat/VoiceModeButtons";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -4104,6 +4105,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               )}
             </div>
           ) : null}
+          {showThreadList ? <SidebarVoiceMode /> : null}
           {showThreadList && botsEnabled ? (
             <SidebarBotAttention
               threads={allThreads}

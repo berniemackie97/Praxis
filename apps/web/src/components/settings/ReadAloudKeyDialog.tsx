@@ -43,12 +43,15 @@ const isApiKey = Schema.is(CloudSpeechApiKey);
 export function ReadAloudKeyDialog({
   environment,
   provider,
+  title,
   active,
   onEnable,
   close,
 }: {
   environment: Pick<EnvironmentPresentation, "environmentId" | "label" | "serverConfig">;
   provider: CloudSpeechSynthesisProvider;
+  /** What the provider is turned on for, when not for reading replies aloud. */
+  title?: string;
   /** Read-aloud already uses this provider here, so the dialog only manages its key. */
   active: boolean;
   onEnable: () => void;
@@ -119,7 +122,7 @@ export function ReadAloudKeyDialog({
               ? gt`Remove the ${{ company }} key?`
               : active
                 ? gt`Manage ${{ company }} key`
-                : gt`Read replies aloud with ${{ name }}?`}
+                : (title ?? gt`Read replies aloud with ${{ name }}?`)}
           </DialogTitle>
           <DialogDescription>
             {remove ? (

@@ -190,6 +190,7 @@ import * as VcsProjectConfig from "./vcs/VcsProjectConfig.ts";
 import * as VcsProcess from "./vcs/VcsProcess.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
+import * as VoiceChat from "./voiceChat/VoiceChat.ts";
 import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as ReviewService from "./review/ReviewService.ts";
@@ -1141,7 +1142,10 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   // Grouped because `.pipe` is only typed up to 20 steps.
   Layer.provide(
-    SpeechSynthesisStreams.layer.pipe(
+    Layer.merge(
+      SpeechSynthesisStreams.layer,
+      VoiceChat.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+    ).pipe(
       Layer.provideMerge(
         Layer.mergeAll(
           SpeechService.layer.pipe(

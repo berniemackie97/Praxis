@@ -111,6 +111,7 @@ const makeLocalSpeechSynthesis = (
       download: () => Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG),
       cancel: () => Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG),
       prepare: () => Effect.void,
+      release: Effect.void,
       link: () => Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG),
       remove: () => Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG),
       stream: () => Stream.empty,

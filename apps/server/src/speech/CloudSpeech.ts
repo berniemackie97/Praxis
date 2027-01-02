@@ -133,6 +133,7 @@ const decodeElevenLabsVoices = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Struct({
       voices: Schema.Array(Schema.Struct({ voice_id: Schema.String, name: Schema.String })),
+      next_page_token: Schema.optionalKey(Schema.NullOr(Schema.String)),
     }),
   ),
 );
@@ -146,6 +147,7 @@ const endpoints = {
 const ELEVENLABS_API = "https://api.elevenlabs.io";
 // Library voices list every verified language, up to about 28 KB each, so 100 can pass 1 MiB.
 const MAX_ELEVENLABS_CATALOG_BYTES = 4 * 1024 * 1024;
+const MAX_ELEVENLABS_VOICE_PAGES = 5;
 const ELEVENLABS_DEFAULT_MODEL = "eleven_multilingual_v2";
 // George, a premade voice every account has, as in ElevenLabs' own examples.
 const ELEVENLABS_DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb";
@@ -406,15 +408,25 @@ export const layer = Layer.effect(
             );
           });
           if (provider === "elevenlabs") {
-            const [models, { voices }] = yield* Effect.all([
+            const voicePages = Effect.fnUntraced(function* () {
+              const voices: Array<{ readonly voice_id: string; readonly name: string }> = [];
+              let token: string | null | undefined;
+              for (let page = 0; page < MAX_ELEVENLABS_VOICE_PAGES; page++) {
+                const found = yield* get(
+                  `${ELEVENLABS_API}/v2/voices?page_size=100${token ? `&next_page_token=${encodeURIComponent(token)}` : ""}`,
+                ).pipe(Effect.flatMap(decodeElevenLabsVoices), Effect.mapError(unavailable));
+                voices.push(...found.voices);
+                token = found.next_page_token;
+                if (!token) break;
+              }
+              return voices;
+            });
+            const [models, voices] = yield* Effect.all([
               get(`${ELEVENLABS_API}/v1/models`).pipe(
                 Effect.flatMap(decodeElevenLabsModels),
                 Effect.mapError(unavailable),
               ),
-              get(`${ELEVENLABS_API}/v2/voices?page_size=100`).pipe(
-                Effect.flatMap(decodeElevenLabsVoices),
-                Effect.mapError(unavailable),
-              ),
+              voicePages(),
             ]);
             const voiceIds = voices.map((voice) => voice.voice_id);
             const voiceNames = Object.fromEntries(

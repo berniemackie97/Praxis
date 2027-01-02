@@ -741,6 +741,21 @@ const SETTINGS_ROWS = [
     ],
   },
   {
+    id: "voice-mode",
+    title: msg("Voice mode"),
+    to: "/settings/voice",
+    desktopOnly: true,
+    macOnly: true,
+    searchTerms: [
+      msg("talk conversation hey praxis wake word listen hands free speak bot voice model"),
+      msg("Who you talk to"),
+      msg("How talking starts"),
+      msg("Learn my voice again"),
+      msg("Forget my voice"),
+      msg("Daily limit for talking"),
+    ],
+  },
+  {
     id: "read-aloud",
     title: msg("Read aloud"),
     to: "/settings/voice",

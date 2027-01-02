@@ -320,7 +320,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 import { narrowAgentSpawnPolicy } from "@t3tools/contracts/agentProfile";
 import type { BotHandoverAsk } from "@t3tools/contracts/botAsk";
-import { importedMessageEvents } from "./importedHistory.ts";
+import { importedMessageEvents, spokenExchangeEvents } from "./importedHistory.ts";
 import { handoverReply } from "./botQuestions.ts";
 
 const isMessageQuestionAnswer = Schema.is(
@@ -995,6 +995,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "queued-run.edit":
     case "runtime-request.respond":
     case "runtime-request.delivery.fail":
+    case "thread.spoken.record":
     case "thread.user-input.dismiss":
     case "checkpoint.rollback":
     case "checkpoint.rollback.fail":
@@ -15154,6 +15155,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
   });
 
+  const dispatchThreadSpokenRecord = Effect.fn("Orchestrator.dispatchThreadSpokenRecord")(
+    function* (
+      command: Extract<OrchestrationV2InternalCommand, { readonly type: "thread.spoken.record" }>,
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    ) {
+      const thread = yield* projectionStore
+        .getThread(command.threadId)
+        .pipe(mapDispatchError(command));
+      if (thread.deletedAt !== null) return;
+      const exchange = spokenExchangeEvents({
+        ...command,
+        createdAt: DateTime.formatIso(yield* DateTime.now),
+      });
+      yield* Ref.update(events, (existing) => [...existing, ...exchange]);
+    },
+  );
+
   const dispatchThreadUserInputDismiss = Effect.fn("Orchestrator.dispatchThreadUserInputDismiss")(
     function* (
       command: Extract<OrchestrationV2Command, { readonly type: "thread.user-input.dismiss" }>,
@@ -20794,6 +20812,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "runtime-request.delivery.fail":
         yield* dispatchRuntimeRequestDeliveryFail(command, events);
+        break;
+      case "thread.spoken.record":
+        yield* dispatchThreadSpokenRecord(command, events);
         break;
       case "thread.background-work.settle":
         cancelUnsettledEffects = yield* dispatchBackgroundWorkSettle(command, events, effects);

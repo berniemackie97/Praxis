@@ -8,6 +8,13 @@ import {
   appleSpeechPrepare,
   appleSpeechTranscribe,
 } from "./methods/appleSpeech.ts";
+import {
+  voiceEarsCommand,
+  voiceEarsStart,
+  voiceEarsForget,
+  voiceEarsStop,
+  voiceEarsSupported,
+} from "./methods/voiceEars.ts";
 import * as DesktopIpc from "./DesktopIpc.ts";
 import { installNotificationBadge } from "./methods/notificationBadge.ts";
 import { getClientSettings, setClientSettings } from "./methods/clientSettings.ts";
@@ -187,6 +194,11 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(appleSpeechAvailable);
   yield* ipc.handle(appleSpeechPrepare);
   yield* ipc.handle(appleSpeechTranscribe);
+  yield* ipc.handle(voiceEarsSupported);
+  yield* ipc.handle(voiceEarsStart);
+  yield* ipc.handle(voiceEarsCommand);
+  yield* ipc.handle(voiceEarsStop);
+  yield* ipc.handle(voiceEarsForget);
   yield* ipc.handle(pasteAsText);
   yield* ipc.handle(flushLocalStorage);
   yield* ipc.handle(revealWindow);

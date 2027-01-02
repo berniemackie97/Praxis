@@ -4549,6 +4549,16 @@ const OrchestrationV2InternalCommand = Schema.Union([
     requestId: CommandId,
     message: TrimmedNonEmptyString,
   }),
+  /** A spoken exchange that no run answered. Saving the same message again changes nothing. */
+  Schema.Struct({
+    type: Schema.Literal("thread.spoken.record"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    messageId: MessageId,
+    said: Schema.String,
+    /** Empty when nothing was answered. */
+    reply: Schema.String,
+  }),
   /** Delivering the answer to request `requestId` failed on its last attempt. */
   Schema.Struct({
     type: Schema.Literal("runtime-request.delivery.fail"),

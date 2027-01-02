@@ -67,6 +67,7 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   AppWindowIcon,
   ArrowLeftIcon,
+  AudioLinesIcon,
   BotIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
@@ -318,6 +319,12 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { useBotsEnabled } from "../agentProfiles/botPreferences";
 import { useOfferedBots } from "../agentProfiles/useAgentProfilesList";
 import { botChatProjectId } from "@t3tools/client-runtime/state/bot-chats";
+import {
+  toggleVoiceChat,
+  useVoiceChat,
+  useVoiceChatBot,
+  useVoiceShortcutToggles,
+} from "../voiceChat/voiceChatStore";
 import { botDefaultProjectRef, sidebarBots } from "@t3tools/client-runtime/state/bot-conversations";
 import { BotAvatar } from "../agentProfiles/BotAvatar";
 import { openTeams } from "../agentProfiles/BotDirectory";
@@ -545,6 +552,9 @@ function OpenCommandPaletteDialog(props: {
   const openBotChat = useOpenBotChat();
   const paletteBots = sidebarBots(useOfferedBots(primaryEnvironmentId));
   const [botsEnabled] = useBotsEnabled();
+  const voiceModeOn = useVoiceChat((state) => state.status !== "off");
+  const voiceShortcutToggles = useVoiceShortcutToggles();
+  const { offered: voiceModeOffered, name: voiceBotName } = useVoiceChatBot();
   const paletteThreads = useQuietThreadShells();
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
@@ -1612,6 +1622,17 @@ function OpenCommandPaletteDialog(props: {
     projects,
   );
 
+  if (voiceModeOffered) {
+    actionItems.push({
+      kind: "action",
+      value: "action:voice-mode",
+      searchTerms: ["voice mode", "talk", "speak", "praxis", "conversation", "listen"],
+      title: voiceModeOn ? gt`Turn off voice mode` : gt`Talk to ${{ name: voiceBotName }}`,
+      icon: <AudioLinesIcon className={ITEM_ICON_CLASS} />,
+      ...(voiceShortcutToggles ? { shortcutCommand: "voiceMode.talk" as const } : {}),
+      run: async () => toggleVoiceChat(),
+    });
+  }
   if (botsEnabled && primaryEnvironmentId !== null) {
     actionItems.push({
       kind: "action",

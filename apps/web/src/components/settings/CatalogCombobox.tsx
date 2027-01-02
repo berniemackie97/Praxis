@@ -10,7 +10,12 @@ import {
   useComboboxFilter,
 } from "../ui/combobox";
 
-type CatalogEntry = { readonly id: string; readonly name: string };
+type CatalogEntry = {
+  readonly id: string;
+  readonly name: string;
+  /** Shown under the name, in place of the id. */
+  readonly detail?: string | undefined;
+};
 
 /** Searchable pick from a provider catalog, such as its models or voices, by name or id. */
 export function CatalogCombobox<Entry extends CatalogEntry>({
@@ -39,6 +44,7 @@ export function CatalogCombobox<Entry extends CatalogEntry>({
   // Base UI resets a typed query whenever `value` changes identity, so it gets primitive ids.
   const names = new Map(items.map((entry) => [entry.id, entry.name]));
   const nameOf = (entryId: string) => names.get(entryId) ?? entryId;
+  const details = new Map(items.map((entry) => [entry.id, entry.detail]));
   return (
     <Combobox
       items={[...names.keys()]}
@@ -48,7 +54,8 @@ export function CatalogCombobox<Entry extends CatalogEntry>({
         const needle = foldSearchText(query);
         return (
           contains(foldSearchText(nameOf(entryId)), needle) ||
-          contains(foldSearchText(entryId), needle)
+          contains(foldSearchText(entryId), needle) ||
+          contains(foldSearchText(details.get(entryId) ?? ""), needle)
         );
       }}
       value={names.has(value) ? value : null}
@@ -57,13 +64,16 @@ export function CatalogCombobox<Entry extends CatalogEntry>({
       disabled={disabled}
     >
       <ComboboxInput id={id} aria-label={label} placeholder={placeholder} size="sm" />
-      <ComboboxPopup>
+      <ComboboxPopup className="max-w-[min(var(--available-width),max(var(--anchor-width),22rem))]">
         <ComboboxEmpty>{empty}</ComboboxEmpty>
         <ComboboxList scrollAreaClassName="max-h-64">
           {(entryId: string) => (
             <ComboboxItem key={entryId} value={entryId}>
               <span className="flex min-w-0 flex-col">
                 <span className="truncate">{nameOf(entryId)}</span>
+                {details.get(entryId) ? (
+                  <span className="text-xs text-muted-foreground">{details.get(entryId)}</span>
+                ) : null}
                 {showIds && entryId && entryId !== nameOf(entryId) && (
                   <span className="truncate text-xs text-muted-foreground">{entryId}</span>
                 )}

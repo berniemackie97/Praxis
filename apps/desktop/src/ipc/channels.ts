@@ -150,6 +150,12 @@ export const CHECK_SYSTEM_PERMISSION_CHANNEL = "desktop:check-system-permission"
 export const APPLE_SPEECH_AVAILABLE_CHANNEL = "desktop:apple-speech-available";
 export const APPLE_SPEECH_PREPARE_CHANNEL = "desktop:apple-speech-prepare";
 export const APPLE_SPEECH_TRANSCRIBE_CHANNEL = "desktop:apple-speech-transcribe";
+export const VOICE_EARS_SUPPORTED_CHANNEL = "desktop:voice-ears-supported";
+export const VOICE_EARS_START_CHANNEL = "desktop:voice-ears-start";
+export const VOICE_EARS_COMMAND_CHANNEL = "desktop:voice-ears-command";
+export const VOICE_EARS_STOP_CHANNEL = "desktop:voice-ears-stop";
+export const VOICE_EARS_FORGET_CHANNEL = "desktop:voice-ears-forget";
+export const VOICE_EARS_EVENT_CHANNEL = "desktop:voice-ears-event";
 
 export const PREVIEW_RECORDING_INPUT_CHANNEL = "desktop:preview-recording-input";
 

@@ -1257,6 +1257,7 @@ const totalSize = (files: readonly SpeechModelStore.ModelFile[]) =>
   files.reduce((size, file) => size + file.size, 0);
 
 const IDLE_UNLOAD_MS = 10 * 60_000;
+const RELEASED_UNLOAD_MS = 20_000;
 
 class LocalSynthesisUnknownModel extends Schema.TaggedError<LocalSynthesisUnknownModel>()(
   "LocalSynthesisUnknownModel",
@@ -1298,6 +1299,8 @@ export class LocalSpeechSynthesis extends Context.Service<
     readonly cancel: (modelId: string) => Effect.Effect<SpeechSynthesisCatalog>;
     /** Loads an installed model ahead of playback, so the first reply starts sooner. */
     readonly prepare: (modelId: string) => Effect.Effect<void>;
+    /** Frees the loaded voice soon, unless something speaks before then. */
+    readonly release: Effect.Effect<void>;
     /** Uses model files already on this machine, from a file or a folder to search. */
     readonly link: (
       source: string,
@@ -1701,12 +1704,10 @@ const make = Effect.gen(function* () {
     lock: Semaphore.Semaphore,
     unload: Effect.Effect<void>,
   ) {
-    const deadlines = yield* Queue.sliding<void>(1);
+    const deadlines = yield* Queue.sliding<number>(1);
     yield* Stream.fromQueue(deadlines).pipe(
-      Stream.switchMap(() =>
-        Stream.fromEffect(
-          Effect.sleep(IDLE_UNLOAD_MS).pipe(Effect.andThen(lock.withPermits(1)(unload))),
-        ),
+      Stream.switchMap((delay) =>
+        Stream.fromEffect(Effect.sleep(delay).pipe(Effect.andThen(lock.withPermits(1)(unload)))),
       ),
       Stream.runDrain,
       Effect.forkScoped,
@@ -1754,7 +1755,7 @@ const make = Effect.gen(function* () {
             new SpeechSynthesisError({ provider: "local", reason: "unavailable", cause }),
         });
       }).pipe(
-        Effect.ensuring(Effect.sync(() => Queue.offerUnsafe(alignerIdleDeadlines, undefined))),
+        Effect.ensuring(Effect.sync(() => Queue.offerUnsafe(alignerIdleDeadlines, IDLE_UNLOAD_MS))),
       ),
     );
   });
@@ -1921,7 +1922,7 @@ const make = Effect.gen(function* () {
     yield* permit
       .withPermits(1)(ensureWorker(definition, paths))
       .pipe(
-        Effect.andThen(Effect.sync(() => Queue.offerUnsafe(idleDeadlines, undefined))),
+        Effect.andThen(Effect.sync(() => Queue.offerUnsafe(idleDeadlines, IDLE_UNLOAD_MS))),
         Effect.catchTags({
           SpeechSynthesisError: (error) =>
             Effect.logWarning("Local speech model failed to load.", error),
@@ -1959,7 +1960,7 @@ const make = Effect.gen(function* () {
       Semaphore.take(permit, 1),
       () =>
         Semaphore.release(permit, 1).pipe(
-          Effect.andThen(Effect.sync(() => Queue.offerUnsafe(idleDeadlines, undefined))),
+          Effect.andThen(Effect.sync(() => Queue.offerUnsafe(idleDeadlines, IDLE_UNLOAD_MS))),
         ),
       { interruptible: true },
     );
@@ -2032,6 +2033,7 @@ const make = Effect.gen(function* () {
     link,
     remove,
     prepare,
+    release: Effect.sync(() => Queue.offerUnsafe(idleDeadlines, RELEASED_UNLOAD_MS)),
     stream,
     wordTiming,
     align,

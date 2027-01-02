@@ -290,6 +290,8 @@ function resolveMacBundleInfoPlistStrings(executableName) {
     CFBundleIdentifier: APP_BUNDLE_ID,
     CFBundleExecutable: executableName,
     CFBundleIconFile: "icon.icns",
+    NSAudioCaptureUsageDescription:
+      "In voice mode, Praxis takes the sound of other apps out of what your microphone hears.",
     NSScreenCaptureUsageDescription:
       "Praxis captures the active window when you use the snapshot shortcut.",
     NSDocumentsFolderUsageDescription: "Praxis reads project files you open in the desktop app.",

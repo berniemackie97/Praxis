@@ -108,6 +108,20 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
 // Toggling this setting relaunches the app; cache per window to avoid repeated sync IPC.
 let cachedLocalEnvironmentEnabled: boolean | undefined;
 
+const voiceEars: NonNullable<DesktopBridge["voiceEars"]> = {
+  supported: () => ipcRenderer.invoke(IpcChannels.VOICE_EARS_SUPPORTED_CHANNEL, undefined),
+  start: (input) => ipcRenderer.invoke(IpcChannels.VOICE_EARS_START_CHANNEL, input),
+  command: (command) => ipcRenderer.invoke(IpcChannels.VOICE_EARS_COMMAND_CHANNEL, command),
+  stop: () => ipcRenderer.invoke(IpcChannels.VOICE_EARS_STOP_CHANNEL, undefined),
+  forget: () => ipcRenderer.invoke(IpcChannels.VOICE_EARS_FORGET_CHANNEL, undefined),
+  onEvent: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, event: unknown) =>
+      listener(event as Parameters<typeof listener>[0]);
+    ipcRenderer.on(IpcChannels.VOICE_EARS_EVENT_CHANNEL, handler);
+    return () => ipcRenderer.removeListener(IpcChannels.VOICE_EARS_EVENT_CHANNEL, handler);
+  },
+};
+
 contextBridge.exposeInMainWorld("desktopBridge", {
   connectConfig: __T3CODE_BUILD_CONNECT_CONFIG__,
   isCustomFrontend: () => ipcRenderer.sendSync(IpcChannels.IS_CUSTOM_FRONTEND_CHANNEL) === true,
@@ -299,6 +313,10 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     transcribe: (input: { locale: string; pcm: Uint8Array }) =>
       ipcRenderer.invoke(IpcChannels.APPLE_SPEECH_TRANSCRIBE_CHANNEL, input),
   },
+  // The helper needs macOS 26.
+  ...(clientPlatform === "darwin" && Number.parseInt(process.getSystemVersion(), 10) >= 26
+    ? { voiceEars }
+    : {}),
   openSystemSettings: (pane: string) =>
     ipcRenderer.invoke(IpcChannels.OPEN_SYSTEM_SETTINGS_CHANNEL, pane),
   probeRemoteEditors: () => ipcRenderer.invoke(IpcChannels.PROBE_REMOTE_EDITORS_CHANNEL, undefined),
